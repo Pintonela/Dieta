@@ -425,13 +425,13 @@
       <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
         <div>
           <h3 class="text-base font-bold text-white">Fotos de Evolução Semanal</h3>
-          <p class="text-[11px] text-amber-300/90 mt-0.5">Aviso: fotos ficam em Base64 no localStorage (~5 MB de limite do navegador). Use imagens compactadas.</p>
+          <p class="text-[11px] text-amber-300/90 mt-0.5">Adicione até 4 fotos por avaliação; você pode selecionar várias de uma vez. As fotos ficam em Base64 no localStorage (~5 MB de limite do navegador). Use imagens compactadas.</p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <input id="photoDate" type="date" class="px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
           <label class="flex items-center justify-center py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm cursor-pointer transition">
-            <span>+ Adicionar Foto</span>
-            <input id="photoInput" type="file" accept="image/*" class="hidden" />
+            <span>+ Adicionar Fotos</span>
+            <input id="photoInput" type="file" accept="image/*" multiple class="hidden" />
           </label>
         </div>
         <div id="photosGallery" class="grid grid-cols-2 gap-3 pt-1"></div>
@@ -1964,20 +1964,45 @@
         showToast('Medição salva');
       });
 
-      document.getElementById('photoInput').addEventListener('change', e => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
+      document.getElementById('photoInput').addEventListener('change', async e => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
         const date = document.getElementById('photoDate').value || today;
-        const reader = new FileReader();
-        reader.onload = () => {
-          state.photos.push({ id: `p-${Date.now()}`, date, dataUrl: reader.result });
+        const existingCount = state.photos.filter(photo => photo.date === date).length;
+        const availableSlots = Math.max(0, 4 - existingCount);
+        const filesToAdd = files.slice(0, availableSlots);
+        if (!filesToAdd.length) {
+          showToast('Limite de 4 fotos nesta avaliação');
+          e.target.value = '';
+          return;
+        }
+
+        try {
+          const photosToAdd = await Promise.all(filesToAdd.map((file, index) => new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve({
+              id: `p-${Date.now()}-${index}`,
+              date,
+              dataUrl: reader.result
+            });
+            reader.onerror = () => reject(new Error(`Não foi possível ler ${file.name}`));
+            reader.readAsDataURL(file);
+          })));
+          const previousPhotos = state.photos;
+          state.photos = [...previousPhotos, ...photosToAdd];
           if (saveState()) {
             renderProgresso();
-            showToast('Foto salva');
+            showToast(files.length > availableSlots
+              ? `Limite de 4 fotos: ${photosToAdd.length} adicionada(s)`
+              : `${photosToAdd.length} foto(s) salva(s)`);
+          } else {
+            state.photos = previousPhotos;
           }
+        } catch (error) {
+          showToast(error.message || 'Erro ao carregar as fotos');
+        } finally {
           e.target.value = '';
-        };
-        reader.readAsDataURL(file);
+        }
       });
 
       const exportJsonBtn = document.getElementById('exportJsonBtn');
