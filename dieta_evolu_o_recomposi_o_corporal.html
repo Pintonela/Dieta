@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dieta &amp; Evolução — Recomposição Corporal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            surface: '#090d16',
+            card: '#111827',
+            cardElev: '#172033',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .glass-bar {
+      background: rgba(9, 13, 22, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-28">
+  <!-- Toast de feedback (sem alert/confirm) -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 px-4 py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-semibold text-sm shadow-xl whitespace-nowrap">
+    Salvo
+  </div>
+
+  <!-- Modal de Substituição de Alimento (clique e segure ou toque no botão ⇄) -->
+  <div id="swapModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full max-w-lg bg-card border border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">Substituir Alimento</p>
+          <h3 id="swapModalTitle" class="text-base sm:text-lg font-bold text-white mt-0.5">--</h3>
+          <p id="swapModalSubtitle" class="text-xs text-slate-400 mt-0.5">--</p>
+        </div>
+        <button id="closeSwapModalBtn" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm flex items-center justify-center shrink-0">
+          ✕
+        </button>
+      </div>
+
+      <!-- Escopo da substituição -->
+      <div class="bg-surface border border-slate-800 rounded-2xl p-2 flex items-center gap-1.5 text-xs">
+        <button id="swapScopeDayBtn" type="button" class="flex-1 py-2 px-3 rounded-xl font-bold bg-emerald-500 text-slate-950 transition">
+          Apenas neste dia
+        </button>
+        <button id="swapScopeAllBtn" type="button" class="flex-1 py-2 px-3 rounded-xl font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+          Todos os dias (Seg–Dom)
+        </button>
+      </div>
+
+      <div id="swapOptionsContainer" class="space-y-2 overflow-y-auto pr-1 flex-1"></div>
+
+      <div id="swapRestoreWrap" class="hidden pt-1 border-t border-slate-800">
+        <button id="swapRestoreOriginalBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-bold transition">
+          ↺ Restaurar alimento original
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabeçalho -->
+  <header class="sticky top-0 z-30 glass-bar border-b border-slate-800/80">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Dieta &amp; Evolução</h1>
+        </div>
+        <p class="text-[11px] sm:text-xs text-slate-400">175 cm · 81 kg · TMB ~1.700 · GET ~2.700 kcal</p>
+      </div>
+      <button id="headerResetDayBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/70 transition">
+        Limpar dia
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+    <!-- ABA 1: PLANO -->
+    <section id="tab-plano" class="space-y-4">
+      <div class="bg-card border border-slate-800 rounded-2xl p-2.5">
+        <div id="daySelector" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+
+      <div id="daySummaryCard" class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg space-y-4"></div>
+
+      <!-- Alertas de conformidade nutricional do dia -->
+      <div id="complianceCard" class="bg-card border border-slate-800 rounded-2xl p-3.5 text-xs space-y-2"></div>
+
+      <!-- Água, Cardio Zona 3 & Progresso -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="bg-card border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Hidratação Diária</p>
+              <p id="waterLabel" class="text-xl font-bold text-white mt-0.5">0 / 3.750 ml</p>
+            </div>
+            <span class="text-[11px] px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 font-medium">3,5–4,0 L</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="waterBar" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-water="-250" class="water-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition">-250 ml</button>
+            <button type="button" data-water="250" class="water-btn py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 text-sm font-semibold transition">+250 ml</button>
+            <button type="button" data-water="500" class="water-btn py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-bold transition">+500 ml</button>
+          </div>
+        </div>
+
+        <div class="bg-card border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Consumido Hoje</p>
+              <p id="consumedLabel" class="text-xl font-bold text-white mt-0.5">0 / 1.865 kcal</p>
+            </div>
+            <span id="mealsDoneBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">0 / 3 ref.</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <!-- Checklist Cardio Zona 3 -->
+          <label id="cardioToggleWrap" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+            <div class="flex items-center gap-2.5">
+              <input id="cardioCheck" type="checkbox" class="sr-only" />
+              <span id="cardioBox" class="w-5 h-5 rounded-lg border border-slate-600 bg-card flex items-center justify-center text-xs shrink-0"></span>
+              <span class="text-xs font-semibold text-slate-200">Cardio Zona 3 (20 min)</span>
+            </div>
+            <span id="cardioBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Pendente</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Protocolo de Sábado -->
+      <div id="saturdaySpecialCard" class="hidden bg-amber-500/10 border border-amber-400/40 rounded-3xl p-4 sm:p-5 space-y-2">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Protocolo Especial · Sábado</span>
+            <h2 class="text-base sm:text-lg font-bold text-white mt-0.5">Pull 2 + Deadlift em Jejum &amp; Refeed (~1.500 kcal)</h2>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl bg-amber-400/20 text-amber-200 text-xs font-semibold shrink-0">Jejum + Refeed</span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+          Treino de costas/terra em jejum com água e eletrólitos, refeições diárias controladas e refeição livre/refeed à noite (~1.500 kcal) para recomposição sustentável.
+        </p>
+      </div>
+
+      <!-- Refeições calculadas dinamicamente -->
+      <div id="mealsContainer" class="space-y-4"></div>
+    </section>
+
+    <!-- ABA 2: PROGRESSO -->
+    <section id="tab-progresso" class="hidden space-y-4">
+      <div class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Composição Corporal</p>
+            <h2 class="text-lg font-bold text-white">Meta: 75–80 kg · BF 10–12% (2027)</h2>
+          </div>
+          <span class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Sem dobras cutâneas</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="bg-surface border border-slate-800 rounded-2xl p-3">
+            <p class="text-[11px] text-slate-400">Peso Atual</p>
+            <p id="statWeight" class="text-lg font-extrabold text-white mt-0.5">81,0 kg</p>
+            <p class="text-[10px] text-slate-500">Alvo: 75–80 kg</p>
+          </div>
+          <div class="bg-surface border border-slate-800 rounded-2xl p-3">
+            <p class="text-[11px] text-slate-400">% BF Atual</p>
+            <p id="statBf" class="text-lg font-extrabold text-amber-300 mt-0.5">19,0%</p>
+            <p class="text-[10px] text-emerald-400">Alvo: 10–12%</p>
+          </div>
+          <div class="bg-surface border border-slate-800 rounded-2xl p-3">
+            <p class="text-[11px] text-slate-400">Cintura</p>
+            <p id="statWaist" class="text-lg font-extrabold text-sky-400 mt-0.5">88,0 cm</p>
+            <p class="text-[10px] text-slate-500">Histórico</p>
+          </div>
+        </div>
+
+        <!-- Gráfico SVG de Peso & Cintura -->
+        <div class="bg-surface border border-slate-800 rounded-2xl p-3">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-2">
+            <span>Evolução (Peso em kg / Cintura em cm)</span>
+            <span class="flex items-center gap-3">
+              <span class="text-emerald-400">● Peso</span>
+              <span class="text-sky-400">● Cintura</span>
+            </span>
+          </div>
+          <svg id="progressChart" viewBox="0 0 600 180" class="w-full h-40 overflow-visible"></svg>
+        </div>
+      </div>
+
+      <!-- Gráfico de Progressão Detalhado & Semanas Restantes -->
+      <div class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-3xl p-5 space-y-4 shadow-lg">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Projeção Visual</p>
+            <h3 class="text-base sm:text-lg font-bold text-white">Gráfico de Progressão &amp; Semanas Restantes</h3>
+          </div>
+          <span id="obsProjWeeksBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">
+            -- semanas
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-surface border border-slate-800 rounded-2xl p-2.5">
+            <p class="text-[10px] text-slate-400">Semanas Faltando</p>
+            <p id="obsProjWeeks" class="text-base sm:text-lg font-extrabold text-emerald-400 mt-0.5">--</p>
+          </div>
+          <div class="bg-surface border border-slate-800 rounded-2xl p-2.5">
+            <p class="text-[10px] text-slate-400">Data Estimada</p>
+            <p id="obsProjEta" class="text-xs sm:text-sm font-extrabold text-white mt-1">--/--/----</p>
+          </div>
+          <div class="bg-surface border border-slate-800 rounded-2xl p-2.5">
+            <p class="text-[10px] text-slate-400">Meta Peso / %BF</p>
+            <p id="obsProjGoal" class="text-xs sm:text-sm font-extrabold text-sky-400 mt-1">-- kg</p>
+          </div>
+        </div>
+
+        <!-- Barra de progresso visual até a meta de gordura -->
+        <div class="bg-surface border border-slate-800 rounded-2xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-400 font-medium">Progresso até o %BF Alvo</span>
+            <span id="projProgressPctLabel" class="font-bold text-emerald-400">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="projProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-sky-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-surface border border-slate-800 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>Curva semanal projetada</span>
+            <span class="flex items-center gap-3">
+              <span class="text-emerald-400">● Peso (kg)</span>
+              <span class="text-amber-300">● %BF</span>
+            </span>
+          </div>
+          <svg id="obsProgressChart" viewBox="0 0 600 200" class="w-full h-44 overflow-visible"></svg>
+        </div>
+      </div>
+
+      <!-- Métrica Semanal & Projeção de Meta -->
+      <div class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-3xl p-5 space-y-4 shadow-lg">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Projeção Dinâmica</p>
+            <h2 class="text-lg font-bold text-white">Métrica Semanal &amp; Projeção de Meta</h2>
+          </div>
+          <span id="projStatusBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
+            Em déficit calórico
+          </span>
+        </div>
+
+        <!-- Configurações de GET e Meta de BF -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-surface border border-slate-800 rounded-2xl p-3.5">
+          <label class="block">
+            <div class="flex items-center justify-between text-xs text-slate-300 mb-1.5">
+              <span class="font-medium">GET Diário (kcal/dia)</span>
+              <span id="projGetWeeklyLabel" class="text-[11px] text-sky-400 font-semibold">18.900 kcal/sem</span>
+            </div>
+            <input id="projGetInput" type="number" min="1500" max="5000" step="50" value="2700"
+              class="w-full px-3 py-2 rounded-xl bg-card border border-slate-700 text-white text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+          </label>
+          <label class="block">
+            <div class="flex items-center justify-between text-xs text-slate-300 mb-1.5">
+              <span class="font-medium">Meta de %BF</span>
+              <span id="projTargetBfLabel" class="text-sm font-extrabold text-emerald-400">11,0%</span>
+            </div>
+            <input id="projTargetBfSlider" type="range" min="10" max="12" step="0.5" value="11"
+              class="w-full accent-emerald-400 cursor-pointer mt-2" />
+            <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+              <span>10%</span>
+              <span>11%</span>
+              <span>12%</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- Balanço Calórico Semanal -->
+        <div class="space-y-2">
+          <h3 class="text-xs uppercase tracking-wider font-bold text-sky-400">Balanço Calórico Semanal</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="bg-surface border border-slate-800 rounded-2xl p-3">
+              <p class="text-[10px] text-slate-400">GET Semanal</p>
+              <p id="projGetWeekly" class="text-sm sm:text-base font-extrabold text-white mt-0.5">18.900 kcal</p>
+            </div>
+            <div class="bg-surface border border-slate-800 rounded-2xl p-3">
+              <p class="text-[10px] text-slate-400">Consumo Dieta</p>
+              <p id="projConsumeWeekly" class="text-sm sm:text-base font-extrabold text-sky-400 mt-0.5">0 kcal</p>
+            </div>
+            <div class="bg-surface border border-slate-800 rounded-2xl p-3">
+              <p class="text-[10px] text-slate-400">Déficit Semanal</p>
+              <p id="projDeficitWeekly" class="text-sm sm:text-base font-extrabold text-emerald-400 mt-0.5">0 kcal</p>
+              <p id="projDeficitDaily" class="text-[10px] text-slate-500">0 kcal/dia</p>
+            </div>
+            <div class="bg-surface border border-slate-800 rounded-2xl p-3">
+              <p class="text-[10px] text-slate-400">Perda / Semana</p>
+              <p id="projLossPerWeek" class="text-sm sm:text-base font-extrabold text-amber-300 mt-0.5">0,00 kg</p>
+              <p class="text-[10px] text-slate-500">Base: 7.700 kcal/kg</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card de Estimativa de Chegada na Meta -->
+        <div id="projArrivalCard" class="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider font-bold text-emerald-300">Estimativa de Chegada na Meta</p>
+              <p id="projEtaHeadline" class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">-- semanas</p>
+              <p id="projEtaDate" class="text-xs text-emerald-200 mt-0.5">Data estimada: --/--/----</p>
+            </div>
+            <div class="text-right bg-surface/80 border border-slate-800 rounded-2xl px-3.5 py-2.5">
+              <p class="text-[10px] text-slate-400">Peso Alvo (%BF Meta)</p>
+              <p id="projTargetWeight" class="text-lg font-extrabold text-white">-- kg</p>
+              <p id="projFatToLose" class="text-[10px] text-amber-300 font-semibold">Faltam -- kg de gordura</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center pt-1">
+            <div class="bg-surface/80 border border-slate-800/90 rounded-xl p-2">
+              <p class="text-[10px] text-slate-400">Massa Gorda Atual</p>
+              <p id="projFatMass" class="text-xs sm:text-sm font-bold text-amber-300">-- kg</p>
+            </div>
+            <div class="bg-surface/80 border border-slate-800/90 rounded-xl p-2">
+              <p class="text-[10px] text-slate-400">Massa Magra Est.</p>
+              <p id="projLeanMass" class="text-xs sm:text-sm font-bold text-sky-400">-- kg</p>
+            </div>
+            <div class="bg-surface/80 border border-slate-800/90 rounded-xl p-2">
+              <p class="text-[10px] text-slate-400">%BF Atual</p>
+              <p id="projCurrentBf" class="text-xs sm:text-sm font-bold text-white">--%</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabela Compacta de Métrica Semanal (Projeção) -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs uppercase tracking-wider font-bold text-slate-300">Métrica Semanal (Marcos de Projeção)</h3>
+            <span class="text-[10px] text-slate-500">Preservando massa magra</span>
+          </div>
+          <div class="overflow-x-auto bg-surface border border-slate-800 rounded-2xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400">
+                  <th class="py-2 px-3 font-medium">Marco</th>
+                  <th class="py-2 px-3 font-medium">Data Est.</th>
+                  <th class="py-2 px-3 font-medium">Peso Proj.</th>
+                  <th class="py-2 px-3 text-right font-medium">%BF Proj.</th>
+                </tr>
+              </thead>
+              <tbody id="projMilestonesBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <form id="measurementForm" class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
+        <h3 class="text-base font-bold text-white">Registrar Nova Medição</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block">
+            <span class="text-xs text-slate-400">Data</span>
+            <input id="mDate" type="date" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400">Peso (kg)</span>
+            <input id="mWeight" type="number" step="0.1" min="40" max="220" placeholder="81.0" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400">% de Gordura (% BF)</span>
+            <input id="mBf" type="number" step="0.1" min="4" max="55" placeholder="19.0" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
+          </label>
+          <label class="block">
+            <span class="text-xs text-slate-400">Cintura (cm)</span>
+            <input id="mWaist" type="number" step="0.1" min="45" max="170" placeholder="88.0" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
+          </label>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+          Salvar Medição
+        </button>
+      </form>
+
+      <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-white">Histórico de Medições</h3>
+          <span id="measurementsCount" class="text-xs text-slate-400">0 registros</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400">
+                <th class="py-2 pr-2 font-medium">Data</th>
+                <th class="py-2 px-2 font-medium">Peso</th>
+                <th class="py-2 px-2 font-medium">% BF</th>
+                <th class="py-2 px-2 font-medium">Cintura</th>
+                <th class="py-2 pl-2 text-right font-medium">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="measurementsTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Fotos de Evolução Semanal</h3>
+          <p class="text-[11px] text-amber-300/90 mt-0.5">Aviso: fotos ficam em Base64 no localStorage (~5 MB de limite do navegador). Use imagens compactadas.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input id="photoDate" type="date" class="px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
+          <label class="flex items-center justify-center py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm cursor-pointer transition">
+            <span>+ Adicionar Foto</span>
+            <input id="photoInput" type="file" accept="image/*" class="hidden" />
+          </label>
+        </div>
+        <div id="photosGallery" class="grid grid-cols-2 gap-3 pt-1"></div>
+      </div>
+    </section>
+
+    <!-- ABA 3: RESUMO -->
+    <section id="tab-resumo" class="hidden space-y-4">
+      <!-- Sub-navegação da aba Resumo -->
+      <div class="bg-card border border-slate-800 rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
+        <button id="resumoSubVisaoBtn" type="button" class="resumo-sub-btn py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition">
+          Visão Geral &amp; Backup
+        </button>
+        <button id="resumoSubObsBtn" type="button" class="resumo-sub-btn py-2.5 px-3 rounded-xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition">
+          Observações &amp; Macros
+        </button>
+      </div>
+
+      <!-- Sub-página 1: Visão Geral -->
+      <div id="resumo-visao" class="space-y-4">
+        <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-4">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Cálculo Dinâmico Semanal</p>
+            <h2 class="text-lg font-bold text-white">Metas &amp; Adensamento Calórico</h2>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-surface border border-slate-800 rounded-2xl p-3.5">
+              <p class="text-[11px] text-slate-400">Meta Corporal (2027)</p>
+              <p class="text-base sm:text-lg font-extrabold text-white mt-0.5">75–80 kg</p>
+              <p class="text-[10px] text-emerald-400">10–12% de gordura</p>
+            </div>
+            <div class="bg-surface border border-slate-800 rounded-2xl p-3.5">
+              <p class="text-[11px] text-slate-400">Dia Moderado (Exato)</p>
+              <p class="text-base sm:text-lg font-extrabold text-sky-400 mt-0.5">1.865 kcal</p>
+              <p class="text-[10px] text-slate-400">Adensamento calórico</p>
+            </div>
+            <div class="bg-surface border border-slate-800 rounded-2xl p-3.5">
+              <p class="text-[11px] text-slate-400">Total Semanal Calculado</p>
+              <p id="weeklyTotalKcal" class="text-lg font-extrabold text-white mt-0.5">0 kcal</p>
+            </div>
+            <div class="bg-surface border border-slate-800 rounded-2xl p-3.5">
+              <p class="text-[11px] text-slate-400">Média Diária Real</p>
+              <p id="weeklyAvgKcal" class="text-lg font-extrabold text-emerald-400 mt-0.5">0 kcal/dia</p>
+            </div>
+          </div>
+
+          <!-- Distribuição de macros do dia de adensamento calórico -->
+          <div class="bg-surface border border-slate-800 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs uppercase tracking-wider font-bold text-sky-400">Macros — Adensamento Calórico (1.865 kcal)</h3>
+              <span class="text-[11px] text-slate-400">Ref: Seg / Ter</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+              <div class="bg-card border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">Proteínas</p>
+                <p class="text-sm font-bold text-emerald-400">131,78g</p>
+              </div>
+              <div class="bg-card border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">Carboidratos</p>
+                <p class="text-sm font-bold text-sky-400">185,23g</p>
+              </div>
+              <div class="bg-card border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">Fibras</p>
+                <p class="text-sm font-bold text-purple-300">34,70g</p>
+              </div>
+              <div class="bg-card border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">Carbs Líq.</p>
+                <p class="text-sm font-bold text-cyan-300">150,54g</p>
+              </div>
+              <div class="bg-card border border-slate-800 rounded-xl p-2 col-span-2 sm:col-span-1">
+                <p class="text-[10px] text-slate-400">Gorduras</p>
+                <p class="text-sm font-bold text-amber-300">68,41g</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="fruitsCheckCard" class="bg-surface border border-slate-800 rounded-2xl p-3.5 text-xs text-slate-300"></div>
+          <div id="weeklyOverviewList" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
+          <h3 class="text-base font-bold text-white">Regras Fixas &amp; Observações Práticas</h3>
+          <ul class="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1 w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <span><strong class="text-white">Proporção Arroz : Feijão (1:1):</strong> Nos dias com arroz e feijão, as quantidades em gramas devem ser sempre idênticas (100g:100g nos Dias Moderados; 160g:160g nos Dias Altos).</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1 w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+              <span><strong class="text-white">Limite de Mamão Formosa:</strong> Máximo de <strong>160 g/dia</strong> (atualmente configurado em 150 g no jantar para manter folga segura).</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1 w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+              <span><strong class="text-white">As 6 Frutas Diárias:</strong> Abacate, Morangos, Abacaxi, Uva Crimson, Maçã e Mamão Formosa presentes todos os dias para garantir micronutrientes e fibras.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1 w-2 h-2 rounded-full bg-purple-400 shrink-0"></span>
+              <span><strong class="text-white">Cardápio Base (Adensamento Calórico):</strong> Segunda e Terça operam exatamente em <strong>1.865 kcal</strong> (Café 705 · Almoço 684 · Jantar 476 kcal).</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1 w-2 h-2 rounded-full bg-rose-400 shrink-0"></span>
+              <span><strong class="text-white">Sábado (Pull 2 + Deadlift em Jejum):</strong> Hidratação com eletrólitos antes do treino e refeed noturno controlado (~1.500 kcal) para recuperação de glicogênio.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1 w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span>
+              <span><strong class="text-white">Hidratação &amp; Cardio:</strong> Meta diária de <strong>3,5 L a 4,0 L de água</strong> e <strong>20 min de cardio em Zona 3</strong> todos os dias.</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Backup & Reset de Dados -->
+        <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
+          <div>
+            <h3 class="text-base font-bold text-white">Backup &amp; Dados Locais</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Exporte seus dados para não perder histórico, medições e fotos ao limpar o navegador.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="exportJsonBtn" type="button" class="py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+              Exportar Backup (JSON)
+            </button>
+            <label class="flex items-center justify-center py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-sm cursor-pointer transition">
+              <span>Importar Backup (JSON)</span>
+              <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+          <div class="pt-1 space-y-2">
+            <button id="resetAllBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold text-xs sm:text-sm transition">
+              Resetar Todos os Dados
+            </button>
+            <p id="resetConfirmHint" class="hidden text-center text-[11px] text-rose-300 font-medium">
+              Clique novamente em até 4 segundos para confirmar o reset completo.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-página 2: Observações & Macros -->
+      <div id="resumo-observacoes" class="hidden space-y-4">
+        <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Variações Calóricas</p>
+              <h2 class="text-lg font-bold text-white">Observações &amp; Macros da Dieta</h2>
+            </div>
+            <span id="obsWeightBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">Base: 81,0 kg</span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Dias agrupados automaticamente pela variação calórica e ciclagem de carboidratos.
+          </p>
+        </div>
+
+        <div id="macroVariationsContainer" class="space-y-3"></div>
+
+        <!-- Sub-tela escondida / recolhível: Tabela de Substituições -->
+        <div class="bg-card border border-slate-800 rounded-3xl overflow-hidden">
+          <button id="toggleSubsBtn" type="button" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-800/40 transition">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">Consulta Rápida</p>
+              <h3 class="text-base font-bold text-white mt-0.5">Tabela de Substituições Equivalentes</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Troque frutas, carboidratos, proteínas e gorduras mantendo os macros.</p>
+            </div>
+            <span id="toggleSubsIcon" class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 font-bold text-sm shrink-0 transition-transform duration-200">
+              +
+            </span>
+          </button>
+
+          <div id="subsPanel" class="hidden border-t border-slate-800 p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap gap-1.5" id="subsFilterBar">
+              <button type="button" data-cat="todas" class="subs-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 transition">Todas</button>
+              <button type="button" data-cat="frutas" class="subs-cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Frutas</button>
+              <button type="button" data-cat="carbos" class="subs-cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Carboidratos</button>
+              <button type="button" data-cat="proteinas" class="subs-cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Proteínas</button>
+              <button type="button" data-cat="gorduras" class="subs-cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Gorduras Boas</button>
+            </div>
+
+            <div id="subsListContainer" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navegação Inferior Fixa -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-slate-800/90">
+    <div class="max-w-3xl mx-auto grid grid-cols-3 p-2 gap-1.5">
+      <button type="button" data-tab="plano" class="nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition">Plano</button>
+      <button type="button" data-tab="progresso" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition">Progresso</button>
+      <button type="button" data-tab="resumo" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition">Resumo</button>
+    </div>
+  </nav>
+
+  <script>
+    /**
+     * Aplicativo de Dieta, Ciclagem de Carboidratos e Evolução Corporal.
+     * Incorpora exatamente o cardápio de Adensamento Calórico (1.865 kcal) nos Dias Moderados.
+     */
+    const STORAGE_KEY = 'dieta_evolucao_adensamento_v2';
+    const WATER_TARGET = 3750;
+    const REQUIRED_FRUITS = ['abacate', 'morango', 'abacaxi', 'uva', 'maçã', 'mamão'];
+
+    // Banco de substituições equivalentes por grupo alimentar (macros aproximados por porção)
+    const SUBSTITUTIONS_DATA = [
+      {
+        cat: 'frutas',
+        title: 'Frutas',
+        color: 'text-sky-400',
+        badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+        items: [
+          { matchKey: 'morango', original: 'Morango (80 g)', refMacros: '26 kcal · C 6,1g', swap: 'Melancia (90 g) ou Melão (85 g) ou Kiwi (45 g)', swapMacros: '25–28 kcal · C 6–7g', options: [
+            { name: 'Melancia', qty: '90 g', grams: 90, kcal: 27, g: 0.14, c: 6.80, f: 0.4, cl: 6.40, p: 0.55 },
+            { name: 'Melão', qty: '85 g', grams: 85, kcal: 29, g: 0.16, c: 6.94, f: 0.8, cl: 6.14, p: 0.71 },
+            { name: 'Kiwi', qty: '45 g', grams: 45, kcal: 27, g: 0.23, c: 6.60, f: 1.4, cl: 5.20, p: 0.51 }
+          ]},
+          { matchKey: 'abacaxi', original: 'Abacaxi (80 g)', refMacros: '38 kcal · C 10,1g', swap: 'Pera (65 g) ou Laranja (80 g) ou Tangerina (75 g)', swapMacros: '36–40 kcal · C 9–10g', options: [
+            { name: 'Pera', qty: '65 g', grams: 65, kcal: 37, g: 0.09, c: 9.89, f: 2.0, cl: 7.89, p: 0.23 },
+            { name: 'Laranja', qty: '80 g', grams: 80, kcal: 38, g: 0.10, c: 9.40, f: 1.9, cl: 7.50, p: 0.75 },
+            { name: 'Tangerina', qty: '75 g', grams: 75, kcal: 40, g: 0.23, c: 10.00, f: 1.4, cl: 8.60, p: 0.61 }
+          ]},
+          { matchKey: 'uva', original: 'Uva Crimson (80 g)', refMacros: '55 kcal · C 14,4g', swap: 'Banana prata (60 g) ou Manga (90 g)', swapMacros: '53–56 kcal · C 13–14g', options: [
+            { name: 'Banana prata', qty: '60 g', grams: 60, kcal: 54, g: 0.20, c: 13.70, f: 1.6, cl: 12.10, p: 0.65 },
+            { name: 'Manga', qty: '90 g', grams: 90, kcal: 54, g: 0.34, c: 13.50, f: 1.4, cl: 12.10, p: 0.74 }
+          ]},
+          { matchKey: 'maca', original: 'Maçã (100 g)', refMacros: '52 kcal · C 13,8g', swap: 'Pera (90 g) ou Goiaba (80 g) ou Ameixa (110 g)', swapMacros: '50–55 kcal · C 13–14g', options: [
+            { name: 'Pera', qty: '90 g', grams: 90, kcal: 51, g: 0.13, c: 13.70, f: 2.8, cl: 10.90, p: 0.32 },
+            { name: 'Goiaba', qty: '80 g', grams: 80, kcal: 54, g: 0.76, c: 11.46, f: 4.3, cl: 7.16, p: 2.04 },
+            { name: 'Ameixa', qty: '110 g', grams: 110, kcal: 51, g: 0.31, c: 12.56, f: 1.5, cl: 11.06, p: 0.77 }
+          ]},
+          { matchKey: 'mamao', original: 'Mamão Formosa (150 g)', refMacros: '67 kcal · C 17,4g', swap: 'Banana prata (75 g) ou Manga (110 g) ou Melão (190 g)', swapMacros: '65–70 kcal · C 16–18g', options: [
+            { name: 'Banana prata', qty: '75 g', grams: 75, kcal: 67, g: 0.25, c: 17.13, f: 2.0, cl: 15.13, p: 0.82 },
+            { name: 'Manga', qty: '110 g', grams: 110, kcal: 66, g: 0.42, c: 16.50, f: 1.8, cl: 14.70, p: 0.90 },
+            { name: 'Melão', qty: '190 g', grams: 190, kcal: 65, g: 0.36, c: 15.50, f: 1.7, cl: 13.80, p: 1.60 }
+          ]}
+        ]
+      },
+      {
+        cat: 'carbos',
+        title: 'Carboidratos & Grãos',
+        color: 'text-emerald-400',
+        badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        items: [
+          { matchKey: 'aveia', original: 'Aveia em Flocos (45 g)', refMacros: '165 kcal · C 25,5g · P 6,3g', swap: 'Pão integral (2 fatias / 60 g) ou Pão francês (1 unid. / 50 g) ou Tapioca (45 g)', swapMacros: '150–170 kcal · C 25–28g', options: [
+            { name: 'Pão integral (2 fatias)', qty: '60 g', grams: 60, kcal: 152, g: 2.10, c: 25.80, f: 3.6, cl: 22.20, p: 6.20 },
+            { name: 'Pão francês (1 unid.)', qty: '50 g', grams: 50, kcal: 150, g: 1.55, c: 29.30, f: 1.2, cl: 28.10, p: 4.00 },
+            { name: 'Tapioca (goma hidratada)', qty: '45 g', grams: 45, kcal: 155, g: 0.05, c: 38.00, f: 0.5, cl: 37.50, p: 0.10 }
+          ]},
+          { matchKey: 'arroz', original: 'Arroz Branco cozido (100 g)', refMacros: '129 kcal · C 28,2g', swap: 'Batata inglesa cozida (150 g) ou Batata-doce (140 g) ou Macarrão cozido (95 g)', swapMacros: '125–135 kcal · C 27–30g', options: [
+            { name: 'Batata inglesa cozida', qty: '150 g', grams: 150, kcal: 131, g: 0.15, c: 30.00, f: 2.7, cl: 27.30, p: 2.85 },
+            { name: 'Batata-doce cozida', qty: '140 g', grams: 140, kcal: 126, g: 0.14, c: 29.10, f: 4.2, cl: 24.90, p: 2.24 },
+            { name: 'Macarrão cozido', qty: '95 g', grams: 95, kcal: 134, g: 0.90, c: 26.60, f: 1.4, cl: 25.20, p: 4.80 }
+          ]},
+          { matchKey: 'feijao', original: 'Feijão Carioca cozido (100 g)', refMacros: '76 kcal · C 13,6g · P 5,0g', swap: 'Lentilha cozida (65 g) ou Grão-de-bico cozido (50 g) ou Ervilha cozida (90 g)', swapMacros: '75–82 kcal · C 12–14g · P 4–6g', options: [
+            { name: 'Lentilha cozida', qty: '65 g', grams: 65, kcal: 75, g: 0.25, c: 13.00, f: 5.1, cl: 7.90, p: 5.85 },
+            { name: 'Grão-de-bico cozido', qty: '50 g', grams: 50, kcal: 82, g: 1.30, c: 13.70, f: 3.8, cl: 9.90, p: 4.45 },
+            { name: 'Ervilha cozida', qty: '90 g', grams: 90, kcal: 76, g: 0.20, c: 13.90, f: 4.9, cl: 9.00, p: 4.86 }
+          ]}
+        ]
+      },
+      {
+        cat: 'proteinas',
+        title: 'Proteínas',
+        color: 'text-rose-300',
+        badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        items: [
+          { matchKey: 'frango', original: 'Peito de Frango grelhado (100 g)', refMacros: '195 kcal · P 29,5g · G 7,7g', swap: 'Patinho moído magro (105 g) ou Tilápia/Pescada (130 g) ou Lombo suíno magro (95 g)', swapMacros: '185–205 kcal · P 27–30g', options: [
+            { name: 'Patinho moído magro', qty: '105 g', grams: 105, kcal: 200, g: 7.70, c: 0, f: 0, cl: 0, p: 29.80 },
+            { name: 'Tilápia / Pescada grelhada', qty: '130 g', grams: 130, kcal: 166, g: 3.40, c: 0, f: 0, cl: 0, p: 33.80 },
+            { name: 'Lombo suíno magro', qty: '95 g', grams: 95, kcal: 199, g: 8.50, c: 0, f: 0, cl: 0, p: 28.50 }
+          ]},
+          { matchKey: 'whey', original: 'Whey Protein (15 g)', refMacros: '57 kcal · P 13,0g', swap: 'Claras de ovo (4 unid. / 120 g) ou Frango desfiado (45 g) ou Atum em água (55 g)', swapMacros: '55–65 kcal · P 12–13g', options: [
+            { name: 'Claras de ovo (4 unid.)', qty: '120 g', grams: 120, kcal: 62, g: 0.20, c: 0.88, f: 0, cl: 0.88, p: 13.08 },
+            { name: 'Frango desfiado', qty: '45 g', grams: 45, kcal: 74, g: 1.60, c: 0, f: 0, cl: 0, p: 13.95 },
+            { name: 'Atum em água', qty: '55 g', grams: 55, kcal: 64, g: 0.45, c: 0, f: 0, cl: 0, p: 14.00 }
+          ]},
+          { matchKey: 'ovo', original: 'Ovos inteiros (2 grandes)', refMacros: '147 kcal · P 12,6g · G 9,9g', swap: 'Queijo minas frescal (60 g) ou Frango (45 g) + azeite (5 g)', swapMacros: '140–155 kcal · P 11–13g · G 9–10g', options: [
+            { name: 'Queijo minas frescal', qty: '60 g', grams: 60, kcal: 158, g: 12.10, c: 1.90, f: 0, cl: 1.90, p: 10.40 },
+            { name: 'Frango (45 g) + azeite (5 g)', qty: '50 g', grams: 50, kcal: 133, g: 8.40, c: 0, f: 0, cl: 0, p: 13.30 }
+          ]},
+          { matchKey: 'iogurte', original: 'Iogurte Natural Desnatado (170 g)', refMacros: '72 kcal · P 6,3g · C 12,0g', swap: 'Leite desnatado (200 ml) ou Coalhada desnatada (170 g)', swapMacros: '68–75 kcal · P 6–7g · C 10–12g', options: [
+            { name: 'Leite desnatado', qty: '200 ml', grams: 200, kcal: 68, g: 0.20, c: 10.00, f: 0, cl: 10.00, p: 6.80 },
+            { name: 'Coalhada desnatada', qty: '170 g', grams: 170, kcal: 74, g: 0.30, c: 11.20, f: 0, cl: 11.20, p: 6.50 }
+          ]}
+        ]
+      },
+      {
+        cat: 'gorduras',
+        title: 'Gorduras Boas',
+        color: 'text-amber-300',
+        badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        items: [
+          { matchKey: 'abacate', original: 'Abacate (40 g)', refMacros: '64 kcal · G 5,9g', swap: 'Azeite extra-virgem (6 g) ou Pasta de amendoim (10 g)', swapMacros: '54–62 kcal · G 5–6g', options: [
+            { name: 'Azeite extra-virgem', qty: '6 g', grams: 6, kcal: 53, g: 6.00, c: 0, f: 0, cl: 0, p: 0 },
+            { name: 'Pasta de amendoim', qty: '10 g', grams: 10, kcal: 60, g: 5.00, c: 2.00, f: 0.6, cl: 1.40, p: 2.50 }
+          ]},
+          { matchKey: 'amendoim', original: 'Amendoim torrado (10 g)', refMacros: '61 kcal · G 5,1g · P 2,9g', swap: 'Castanha-do-pará (8 g) ou Amêndoas (10 g) ou Nozes (9 g)', swapMacros: '56–62 kcal · G 5–6g', options: [
+            { name: 'Castanha-do-pará (2 unid.)', qty: '8 g', grams: 8, kcal: 53, g: 5.30, c: 1.00, f: 0.6, cl: 0.40, p: 1.15 },
+            { name: 'Amêndoas torradas', qty: '10 g', grams: 10, kcal: 58, g: 5.00, c: 2.20, f: 1.2, cl: 1.00, p: 2.10 },
+            { name: 'Nozes sem casca', qty: '9 g', grams: 9, kcal: 59, g: 5.87, c: 1.23, f: 0.6, cl: 0.63, p: 1.37 }
+          ]},
+          { matchKey: 'nozes', original: 'Nozes sem casca (15 g)', refMacros: '101 kcal · G 9,8g', swap: 'Castanha de caju (18 g) ou Pasta de amendoim (17 g) ou Azeite (11 g)', swapMacros: '98–104 kcal · G 9–10g', options: [
+            { name: 'Castanha de caju', qty: '18 g', grams: 18, kcal: 100, g: 7.90, c: 5.40, f: 0.6, cl: 4.80, p: 3.30 },
+            { name: 'Pasta de amendoim', qty: '17 g', grams: 17, kcal: 102, g: 8.50, c: 3.40, f: 1.0, cl: 2.40, p: 4.25 },
+            { name: 'Azeite extra-virgem', qty: '11 g', grams: 11, kcal: 97, g: 11.00, c: 0, f: 0, cl: 0, p: 0 }
+          ]},
+          { matchKey: 'chia', original: 'Semente de Chia (10 g)', refMacros: '58 kcal · G 4,7g · F 4,3g', swap: 'Linhaça dourada/marrom (10 g) ou Aveia (10 g) + azeite (3 g)', swapMacros: '55–62 kcal · G 4–5g · F 3–4g', options: [
+            { name: 'Linhaça dourada/marrom', qty: '10 g', grams: 10, kcal: 53, g: 4.20, c: 2.90, f: 2.7, cl: 0.20, p: 1.80 },
+            { name: 'Aveia (10 g) + azeite (3 g)', qty: '13 g', grams: 13, kcal: 63, g: 3.60, c: 5.67, f: 0.9, cl: 4.77, p: 1.40 }
+          ]}
+        ]
+      }
+    ];
+
+    /**
+     * Encontra as opções de substituição equivalentes para um item da dieta.
+     */
+    function findSwapOptionsForItem(item) {
+      const targetKey = (item.originalKey || item.key || '').toLowerCase();
+      const targetName = (item.originalName || item.name || '').toLowerCase();
+
+      for (const group of SUBSTITUTIONS_DATA) {
+        for (const sub of group.items) {
+          if (
+            (sub.matchKey && targetKey.includes(sub.matchKey)) ||
+            (sub.matchKey && targetName.includes(sub.matchKey))
+          ) {
+            return { group, sub, options: sub.options || [] };
+          }
+        }
+      }
+      return { group: null, sub: null, options: [] };
+    }
+
+    function buildModerateExactMeals() {
+      return [
+        {
+          id: 'cafe',
+          title: 'Café da Manhã',
+          time: '07:30',
+          items: [
+            { name: 'Lindt Chocolate 70% Cacau', key: 'chocolate', qty: '10 g', grams: 10, kcal: 57, g: 4.10, c: 3.50, f: 1.2, cl: 2.30, p: 0.95 },
+            { name: 'Da Colônia Amendoim Torrado sem Pele', key: 'amendoim', qty: '10 g', grams: 10, kcal: 61, g: 5.07, c: 0.73, f: 0.7, cl: 0.06, p: 2.93 },
+            { name: 'Abacate', key: 'abacate', qty: '40 g', grams: 40, kcal: 64, g: 5.86, c: 3.41, f: 2.7, cl: 0.71, p: 0.80 },
+            { name: 'Morangos', key: 'morango', qty: '80 g', grams: 80, kcal: 26, g: 0.24, c: 6.14, f: 1.6, cl: 4.54, p: 0.54 },
+            { name: 'Abacaxi', key: 'abacaxi', qty: '80 g', grams: 80, kcal: 38, g: 0.10, c: 10.10, f: 1.1, cl: 9.00, p: 0.43 },
+            { name: 'Whey Protein', key: 'whey', qty: '15 g', grams: 15, kcal: 57, g: 0.58, c: 0.18, f: 0.1, cl: 0.08, p: 12.99 },
+            { name: 'Quaker Aveia em Flocos', key: 'aveia', qty: '45 g', grams: 45, kcal: 165, g: 2.70, c: 25.50, f: 4.2, cl: 21.30, p: 6.30 },
+            { name: 'Fazenda Bela Vista Iogurte Natural Desnatado', key: 'iogurte', qty: '170 g', grams: 170, kcal: 72, g: 0.00, c: 12.00, f: 0.0, cl: 12.00, p: 6.30 },
+            { name: 'Tomates', key: 'tomate', qty: '100 g', grams: 100, kcal: 18, g: 0.20, c: 3.92, f: 1.2, cl: 2.72, p: 0.88 },
+            { name: 'Ovo', key: 'ovo', qty: '2 grandes', grams: 120, kcal: 147, g: 9.94, c: 0.77, f: 0.0, cl: 0.77, p: 12.58 }
+          ]
+        },
+        {
+          id: 'almoco',
+          title: 'Almoço',
+          time: '12:30',
+          items: [
+            { name: 'Qualitá Uva sem Semente Crimson', key: 'uva', qty: '80 g', grams: 80, kcal: 55, g: 0.00, c: 14.40, f: 0.7, cl: 13.68, p: 0.56 },
+            { name: 'Maçã', key: 'maca', qty: '100 g', grams: 100, kcal: 52, g: 0.17, c: 13.81, f: 2.4, cl: 11.41, p: 0.26 },
+            { name: 'Azeite de Oliva Extra-Virgem', key: 'azeite', qty: '6 g', grams: 6, kcal: 53, g: 6.00, c: 0.00, f: 0.0, cl: 0.00, p: 0.00 },
+            { name: 'Peito de Frango Grelhado', key: 'frango', qty: '130 g', grams: 130, kcal: 254, g: 10.04, c: 0.00, f: 0.0, cl: 0.00, p: 38.41 },
+            { name: 'Arroz Branco (Cozido)', key: 'arroz', qty: '100 g', grams: 100, kcal: 129, g: 0.23, c: 28.18, f: 0.2, cl: 27.98, p: 2.50 },
+            { name: 'Feijão Carioca Cozido', key: 'feijao', qty: '100 g', grams: 100, kcal: 76, g: 0.85, c: 13.61, f: 2.6, cl: 11.01, p: 5.04 },
+            { name: 'Legumes Cozidos', key: 'legumes', qty: '100 g', grams: 100, kcal: 65, g: 0.15, c: 13.09, f: 4.4, cl: 8.69, p: 2.86 }
+          ]
+        },
+        {
+          id: 'jantar',
+          title: 'Jantar',
+          time: '19:30',
+          items: [
+            { name: 'Qualitá Nozes sem Casca', key: 'nozes', qty: '15 g', grams: 15, kcal: 101, g: 9.80, c: 1.10, f: 1.0, cl: 0.10, p: 2.30 },
+            { name: 'Legumes Cozidos', key: 'legumes', qty: '100 g', grams: 100, kcal: 65, g: 0.15, c: 13.09, f: 4.4, cl: 8.69, p: 2.86 },
+            { name: 'Sabor da Terra Semente de Chia', key: 'chia', qty: '10 g', grams: 10, kcal: 58, g: 4.70, c: 4.30, f: 4.3, cl: 0.00, p: 3.00 },
+            { name: 'Mamão Formosa', key: 'mamao', qty: '150 g', grams: 150, kcal: 67, g: 0.20, c: 17.40, f: 1.9, cl: 15.50, p: 1.22 },
+            { name: 'Peito de Frango Grelhado', key: 'frango', qty: '95 g', grams: 95, kcal: 185, g: 7.33, c: 0.00, f: 0.0, cl: 0.00, p: 28.07 }
+          ]
+        }
+      ];
+    }
+
+    // Constrói os outros dias da semana com base nos mesmos alimentos estruturados
+    function buildMealsForDay(dayId) {
+      if (dayId === 'seg' || dayId === 'ter') {
+        return buildModerateExactMeals();
+      }
+      const base = buildModerateExactMeals();
+      if (dayId === 'qui' || dayId === 'dom') {
+        // Dias Baixos: remove arroz/feijão e reduz aveia
+        base[0].items = base[0].items.map(i =>
+          i.key === 'aveia' ? { ...i, qty: '25 g', grams: 25, kcal: 92, g: 1.50, c: 14.17, f: 2.3, cl: 11.83, p: 3.50 } : i
+        );
+        base[1].items = base[1].items.filter(i => i.key !== 'arroz' && i.key !== 'feijao');
+        return base;
+      }
+      if (dayId === 'qua' || dayId === 'sex') {
+        // Dia Alto: aumenta arroz/feijão 1:1 (160g cada) e aveia (60g)
+        base[0].items = base[0].items.map(i =>
+          i.key === 'aveia' ? { ...i, qty: '60 g', grams: 60, kcal: 220, g: 3.60, c: 34.00, f: 5.6, cl: 28.40, p: 8.40 } : i
+        );
+        base[1].items = base[1].items.map(i => {
+          if (i.key === 'arroz') return { ...i, qty: '160 g', grams: 160, kcal: 206, g: 0.37, c: 45.09, f: 0.3, cl: 44.77, p: 4.00 };
+          if (i.key === 'feijao') return { ...i, qty: '160 g', grams: 160, kcal: 122, g: 1.36, c: 21.78, f: 4.2, cl: 17.62, p: 8.06 };
+          return i;
+        });
+        return base;
+      }
+      // Sábado: Dia Alto + Refeed noturno (~1.500 kcal)
+      base[2].items.push({
+        name: 'Refeed Noturno (pós-deadlift)',
+        key: 'refeed',
+        qty: '1 refeição livre',
+        grams: 1,
+        kcal: 1500, g: 45.0, c: 210.0, f: 8.0, cl: 202.0, p: 60.0
+      });
+      return base;
+    }
+
+    const DAYS_META = [
+      { id: 'seg', short: 'Seg', name: 'Segunda-feira', workout: 'Push', carbType: 'Moderado · Adensamento', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+      { id: 'ter', short: 'Ter', name: 'Terça-feira', workout: 'Pull', carbType: 'Moderado · Adensamento', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+      { id: 'qua', short: 'Qua', name: 'Quarta-feira', workout: 'Legs', carbType: 'Dia Alto', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+      { id: 'qui', short: 'Qui', name: 'Quinta-feira', workout: 'Off', carbType: 'Dia Baixo', badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
+      { id: 'sex', short: 'Sex', name: 'Sexta-feira', workout: 'Push 2', carbType: 'Dia Alto', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+      { id: 'sab', short: 'Sáb', name: 'Sábado', workout: 'Pull 2 + Deadlift (Jejum)', carbType: 'Alto + Refeed', isSaturday: true, badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+      { id: 'dom', short: 'Dom', name: 'Domingo', workout: 'Off', carbType: 'Dia Baixo', badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30' }
+    ];
+
+    function sumMacros(items) {
+      return items.reduce((acc, it) => {
+        acc.kcal += Number(it.kcal) || 0;
+        acc.p += Number(it.p) || 0;
+        acc.c += Number(it.c) || 0;
+        acc.f += Number(it.f) || 0;
+        acc.cl += Number(it.cl) || 0;
+        acc.g += Number(it.g) || 0;
+        return acc;
+      }, { kcal: 0, p: 0, c: 0, f: 0, cl: 0, g: 0 });
+    }
+
+    function calcDayMacros(meals) {
+      return sumMacros(meals.flatMap(m => m.items));
+    }
+
+    function fmt(n, d = 2) {
+      return Number(n).toFixed(d).replace('.', ',');
+    }
+
+    function createDefaultState() {
+      const mealsByDay = {};
+      DAYS_META.forEach(d => { mealsByDay[d.id] = buildMealsForDay(d.id); });
+      return {
+        selectedDay: 'seg',
+        activeTab: 'plano',
+        checks: {},
+        cardio: {},
+        water: {},
+        mealsByDay,
+        measurements: [
+          { id: 'm-init', date: new Date().toISOString().slice(0, 10), weight: 81.0, bf: 19.0, waist: 88.0 }
+        ],
+        photos: [],
+        projection: {
+          getDaily: 2700,
+          targetBf: 11.0
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = createDefaultState();
+        return {
+          selectedDay: parsed.selectedDay || def.selectedDay,
+          activeTab: parsed.activeTab || def.activeTab,
+          checks: parsed.checks || {},
+          cardio: parsed.cardio || {},
+          water: parsed.water || {},
+          mealsByDay: parsed.mealsByDay || def.mealsByDay,
+          measurements: Array.isArray(parsed.measurements) ? parsed.measurements : def.measurements,
+          photos: Array.isArray(parsed.photos) ? parsed.photos : [],
+          projection: {
+            getDaily: Number(parsed.projection?.getDaily) || def.projection.getDaily,
+            targetBf: Number(parsed.projection?.targetBf) || def.projection.targetBf
+          }
+        };
+      } catch (e) {
+        return createDefaultState();
+      }
+    }
+
+    let state = loadState();
+    let resetConfirmTimer = null;
+    let toastTimer = null;
+    let activeSwapCtx = null; // { dayId, mealId, itemIdx }
+    let swapScope = 'day'; // 'day' | 'all'
+    let longPressTimer = null;
+    let longPressTriggered = false;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        return true;
+      } catch (e) {
+        showToast('Limite do localStorage atingido!');
+        return false;
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('opacity-100'), 1800);
+    }
+
+    function getDayMeta(id) {
+      return DAYS_META.find(d => d.id === id) || DAYS_META[0];
+    }
+
+    function getDayMeals(dayId) {
+      if (!state.mealsByDay[dayId]) state.mealsByDay[dayId] = buildMealsForDay(dayId);
+      return state.mealsByDay[dayId];
+    }
+
+    function checkCompliance(meals) {
+      const allItems = meals.flatMap(m => m.items);
+      const rice = allItems.find(i => i.key === 'arroz');
+      const bean = allItems.find(i => i.key === 'feijao');
+      const papayaGrams = allItems.filter(i => i.key === 'mamao').reduce((s, i) => s + (Number(i.grams) || 0), 0);
+
+      const riceG = rice ? rice.grams : 0;
+      const beanG = bean ? bean.grams : 0;
+      const riceBeanOk = riceG === beanG;
+      const papayaOk = papayaGrams <= 160;
+
+      const joined = allItems.map(i => i.name.toLowerCase()).join(' ');
+      const fruitCount = REQUIRED_FRUITS.filter(f => joined.includes(f)).length;
+
+      return { riceBeanOk, riceG, beanG, papayaOk, papayaGrams, fruitCount };
+    }
+
+    function renderDaySelector() {
+      const container = document.getElementById('daySelector');
+      container.innerHTML = DAYS_META.map(d => {
+        const active = d.id === state.selectedDay;
+        const total = Math.round(calcDayMacros(getDayMeals(d.id)).kcal);
+        return `
+          <button type="button" data-day="${d.id}"
+            class="day-btn py-2 px-1 rounded-xl flex flex-col items-center gap-0.5 transition border ${
+              active
+                ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold shadow'
+                : 'bg-surface/80 text-slate-300 border-slate-800 hover:border-slate-700'
+            }">
+            <span class="text-xs">${d.short}</span>
+            <span class="text-[9px] ${active ? 'text-slate-950 font-semibold' : 'text-slate-400'}">${total}</span>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.day-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedDay = btn.dataset.day;
+          saveState();
+          renderPlano();
+        });
+      });
+    }
+
+    function renderPlano() {
+      renderDaySelector();
+      const day = getDayMeta(state.selectedDay);
+      const meals = getDayMeals(day.id);
+      const total = calcDayMacros(meals);
+      const comp = checkCompliance(meals);
+
+      // Macros consumidos (itens marcados)
+      const checkedItems = [];
+      meals.forEach(m => {
+        m.items.forEach((item, idx) => {
+          if (state.checks[`${day.id}:${m.id}:${idx}`]) checkedItems.push(item);
+        });
+      });
+      const cons = sumMacros(checkedItems);
+
+      document.getElementById('daySummaryCard').innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-lg sm:text-xl font-extrabold text-white">${day.name}</h2>
+              <span class="text-[11px] px-2.5 py-0.5 rounded-full border ${day.badge} font-semibold">${day.carbType}</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Treino PPL: <strong class="text-slate-200">${day.workout}</strong></p>
+          </div>
+          <div class="text-right">
+            <p class="text-2xl font-extrabold text-white">${Math.round(total.kcal).toLocaleString('pt-BR')} <span class="text-xs font-medium text-slate-400">kcal</span></p>
+            <p class="text-[11px] text-slate-400">Consumido: <strong class="text-emerald-400">${Math.round(cons.kcal)} kcal</strong></p>
+          </div>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5 pt-1 text-center">
+          <div class="bg-surface/90 border border-slate-800 rounded-xl p-2">
+            <p class="text-[10px] text-slate-400">Prot</p>
+            <p class="text-xs sm:text-sm font-bold text-emerald-400">${fmt(total.p)}g</p>
+          </div>
+          <div class="bg-surface/90 border border-slate-800 rounded-xl p-2">
+            <p class="text-[10px] text-slate-400">Carbs</p>
+            <p class="text-xs sm:text-sm font-bold text-sky-400">${fmt(total.c)}g</p>
+          </div>
+          <div class="bg-surface/90 border border-slate-800 rounded-xl p-2">
+            <p class="text-[10px] text-slate-400">Fibras</p>
+            <p class="text-xs sm:text-sm font-bold text-purple-300">${fmt(total.f, 1)}g</p>
+          </div>
+          <div class="bg-surface/90 border border-slate-800 rounded-xl p-2">
+            <p class="text-[10px] text-slate-400">C Líq</p>
+            <p class="text-xs sm:text-sm font-bold text-cyan-300">${fmt(total.cl)}g</p>
+          </div>
+          <div class="bg-surface/90 border border-slate-800 rounded-xl p-2">
+            <p class="text-[10px] text-slate-400">Gord</p>
+            <p class="text-xs sm:text-sm font-bold text-amber-300">${fmt(total.g)}g</p>
+          </div>
+        </div>
+      `;
+
+      // Badges de validação automática
+      document.getElementById('complianceCard').innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-1 rounded-xl font-semibold border ${
+            comp.riceBeanOk ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/10 text-rose-300 border-rose-500/30'
+          }">
+            ${comp.riceBeanOk
+              ? `✓ Arroz = Feijão (${comp.riceG}g : ${comp.beanG}g - OK)`
+              : `✕ Arroz ≠ Feijão (${comp.riceG}g : ${comp.beanG}g)`}
+          </span>
+          <span class="px-2.5 py-1 rounded-xl font-semibold border ${
+            comp.papayaOk ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/10 text-rose-300 border-rose-500/30'
+          }">
+            ${comp.papayaOk
+              ? `✓ Mamão ≤ 160g (${comp.papayaGrams}g - OK)`
+              : `✕ Mamão > 160g (${comp.papayaGrams}g)`}
+          </span>
+          <span class="px-2.5 py-1 rounded-xl font-semibold border ${
+            comp.fruitCount === 6 ? 'bg-sky-500/10 text-sky-300 border-sky-500/30' : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+          }">
+            Frutas diárias: ${comp.fruitCount}/6
+          </span>
+        </div>
+      `;
+
+      document.getElementById('saturdaySpecialCard').classList.toggle('hidden', !day.isSaturday);
+
+      // Água
+      const waterMl = state.water[day.id] || 0;
+      const pctWater = Math.min(100, Math.round((waterMl / WATER_TARGET) * 100));
+      document.getElementById('waterLabel').textContent = `${waterMl.toLocaleString('pt-BR')} / ${WATER_TARGET.toLocaleString('pt-BR')} ml`;
+      document.getElementById('waterBar').style.width = `${pctWater}%`;
+
+      // Consumido vs Planejado
+      document.getElementById('consumedLabel').textContent = `${Math.round(cons.kcal).toLocaleString('pt-BR')} / ${Math.round(total.kcal).toLocaleString('pt-BR')} kcal`;
+      const kcalPct = total.kcal > 0 ? Math.min(100, Math.round((cons.kcal / total.kcal) * 100)) : 0;
+      document.getElementById('progressBar').style.width = `${kcalPct}%`;
+
+      let doneMeals = 0;
+      meals.forEach(m => {
+        if (m.items.length > 0 && m.items.every((_, idx) => Boolean(state.checks[`${day.id}:${m.id}:${idx}`]))) doneMeals += 1;
+      });
+      document.getElementById('mealsDoneBadge').textContent = `${doneMeals} / ${meals.length} ref.`;
+
+      // Cardio Zona 3
+      const cardioDone = Boolean(state.cardio[day.id]);
+      document.getElementById('cardioCheck').checked = cardioDone;
+      const cBox = document.getElementById('cardioBox');
+      cBox.textContent = cardioDone ? '✓' : '';
+      cBox.className = cardioDone
+        ? 'w-5 h-5 rounded-lg border border-emerald-500 bg-emerald-500 text-slate-950 font-bold flex items-center justify-center text-xs shrink-0'
+        : 'w-5 h-5 rounded-lg border border-slate-600 bg-card flex items-center justify-center text-xs shrink-0';
+      const cBadge = document.getElementById('cardioBadge');
+      cBadge.textContent = cardioDone ? 'Concluído' : 'Pendente';
+      cBadge.className = cardioDone
+        ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300'
+        : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+
+      // Refeições
+      const container = document.getElementById('mealsContainer');
+      container.innerHTML = meals.map(meal => {
+        const mSub = sumMacros(meal.items);
+        const doneCount = meal.items.filter((_, idx) => Boolean(state.checks[`${day.id}:${meal.id}:${idx}`])).length;
+        const allDone = meal.items.length > 0 && doneCount === meal.items.length;
+
+        return `
+          <article class="bg-card border ${allDone ? 'border-emerald-500/40' : 'border-slate-800'} rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-start justify-between gap-2 flex-wrap">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-base sm:text-lg font-bold text-white">${meal.title}</h3>
+                  <span class="text-xs px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 font-medium">${meal.time}</span>
+                  <span class="text-xs px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-300 font-bold">${Math.round(mSub.kcal)} kcal</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1">
+                  P: ${fmt(mSub.p)}g · C: ${fmt(mSub.c)}g · F: ${fmt(mSub.f, 1)}g · CL: ${fmt(mSub.cl)}g · G: ${fmt(mSub.g)}g
+                </p>
+              </div>
+              <button type="button" data-meal="${meal.id}" class="toggle-meal-btn px-3 py-1.5 rounded-xl text-xs font-semibold border bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700 transition">
+                ${allDone ? '✓ Concluída' : `Marcar (${doneCount}/${meal.items.length})`}
+              </button>
+            </div>
+
+            <div class="divide-y divide-slate-800/70">
+              ${meal.items.map((item, idx) => {
+                const key = `${day.id}:${meal.id}:${idx}`;
+                const checked = Boolean(state.checks[key]);
+                const hasSwap = findSwapOptionsForItem(item).options.length > 0;
+                const isReplaced = Boolean(item.originalName);
+                return `
+                  <div class="swap-row flex items-start justify-between gap-2 py-2.5 select-none" data-meal-id="${meal.id}" data-item-idx="${idx}">
+                    <label class="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
+                      <input type="checkbox" data-key="${key}" class="item-check sr-only" ${checked ? 'checked' : ''} />
+                      <span class="mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 text-xs ${
+                        checked ? 'bg-emerald-500 border-emerald-500 text-slate-950 font-bold' : 'border-slate-600 bg-surface'
+                      }">${checked ? '✓' : ''}</span>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <p class="text-sm font-medium ${checked ? 'line-through text-slate-500' : 'text-slate-100'}">${item.name}</p>
+                          ${isReplaced ? '<span class="text-[9px] px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">⇄ Trocado</span>' : ''}
+                        </div>
+                        <p class="text-[11px] text-slate-400">${item.qty} · G ${fmt(item.g)} · C ${fmt(item.c)} · F ${fmt(item.f, 1)} · CL ${fmt(item.cl)} · P ${fmt(item.p)}</p>
+                        ${isReplaced ? `<p class="text-[10px] text-slate-500">Original: ${item.originalName} (${item.originalQty || ''})</p>` : ''}
+                      </div>
+                    </label>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${hasSwap ? `
+                        <button type="button" data-meal-id="${meal.id}" data-item-idx="${idx}" title="Substituir alimento (ou clique e segure)"
+                          class="open-swap-btn w-7 h-7 rounded-lg bg-slate-800/90 hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 border border-slate-700/80 text-xs font-bold flex items-center justify-center transition">
+                          ⇄
+                        </button>
+                      ` : ''}
+                      <span class="text-xs font-bold ${checked ? 'text-slate-500' : 'text-slate-200'} min-w-[54px] text-right">${Math.round(item.kcal)} kcal</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // Botão rápido de substituição (⇄)
+      container.querySelectorAll('.open-swap-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          openSwapModal(day.id, btn.dataset.mealId, Number(btn.dataset.itemIdx));
+        });
+      });
+
+      // Clique e segure (long-press 500ms) no alimento para abrir substituição
+      container.querySelectorAll('.swap-row').forEach(row => {
+        const startPress = () => {
+          longPressTriggered = false;
+          clearTimeout(longPressTimer);
+          longPressTimer = setTimeout(() => {
+            longPressTriggered = true;
+            const mealId = row.dataset.mealId;
+            const itemIdx = Number(row.dataset.itemIdx);
+            const meal = getDayMeals(day.id).find(m => m.id === mealId);
+            const item = meal?.items?.[itemIdx];
+            if (item && findSwapOptionsForItem(item).options.length > 0) {
+              openSwapModal(day.id, mealId, itemIdx);
+            }
+          }, 500);
+        };
+        const cancelPress = () => clearTimeout(longPressTimer);
+
+        row.addEventListener('touchstart', startPress, { passive: true });
+        row.addEventListener('touchend', cancelPress);
+        row.addEventListener('touchmove', cancelPress);
+        row.addEventListener('mousedown', e => {
+          if (e.button === 0) startPress();
+        });
+        row.addEventListener('mouseup', cancelPress);
+        row.addEventListener('mouseleave', cancelPress);
+      });
+
+      container.querySelectorAll('.item-check').forEach(input => {
+        input.addEventListener('change', () => {
+          if (longPressTriggered) {
+            input.checked = !input.checked;
+            longPressTriggered = false;
+            return;
+          }
+          state.checks[input.dataset.key] = input.checked;
+          saveState();
+          renderPlano();
+        });
+      });
+
+      container.querySelectorAll('.toggle-meal-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const meal = meals.find(m => m.id === btn.dataset.meal);
+          if (!meal || meal.items.length === 0) return;
+          const allDone = meal.items.every((_, idx) => Boolean(state.checks[`${day.id}:${meal.id}:${idx}`]));
+          meal.items.forEach((_, idx) => { state.checks[`${day.id}:${meal.id}:${idx}`] = !allDone; });
+          saveState();
+          renderPlano();
+          showToast(!allDone ? `${meal.title} concluída` : `${meal.title} desmarcada`);
+        });
+      });
+    }
+
+    function renderChart(sortedMeasurements) {
+      const svg = document.getElementById('progressChart');
+      const pts = [...sortedMeasurements].reverse();
+      if (pts.length < 2) {
+        svg.innerHTML = '<text x="300" y="95" text-anchor="middle" fill="#64748b" font-size="14">Adicione 2+ medições para ver o gráfico</text>';
+        return;
+      }
+      const w = 600, h = 165, pad = 26;
+      const weights = pts.map(p => Number(p.weight));
+      const waists = pts.map(p => Number(p.waist));
+      const minW = Math.min(...weights) - 2, maxW = Math.max(...weights) + 2;
+      const minWa = Math.min(...waists) - 2, maxWa = Math.max(...waists) + 2;
+
+      const pathW = pts.map((p, i) => {
+        const x = pad + (i / (pts.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((Number(p.weight) - minW) / (maxW - minW || 1)) * (h - pad * 2);
+        return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+
+      const pathWa = pts.map((p, i) => {
+        const x = pad + (i / (pts.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((Number(p.waist) - minWa) / (maxWa - minWa || 1)) * (h - pad * 2);
+        return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+
+      svg.innerHTML = `
+        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#334155" stroke-width="1" />
+        <path d="${pathW}" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" />
+        <path d="${pathWa}" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 4" />
+      `;
+    }
+
+    function renderProgresso() {
+      const sorted = [...state.measurements].sort((a, b) => b.date.localeCompare(a.date));
+      const latest = sorted[0];
+      if (latest) {
+        document.getElementById('statWeight').textContent = `${fmt(latest.weight, 1)} kg`;
+        document.getElementById('statBf').textContent = `${fmt(latest.bf, 1)}%`;
+        document.getElementById('statWaist').textContent = `${fmt(latest.waist, 1)} cm`;
+      }
+      renderChart(sorted);
+
+      document.getElementById('measurementsCount').textContent = `${sorted.length} ${sorted.length === 1 ? 'registro' : 'registros'}`;
+      const tbody = document.getElementById('measurementsTableBody');
+      tbody.innerHTML = sorted.length === 0
+        ? '<tr><td colspan="5" class="py-4 text-center text-slate-500">Sem registros.</td></tr>'
+        : sorted.map(m => `
+          <tr>
+            <td class="py-2.5 pr-2 text-slate-300">${m.date.split('-').reverse().join('/')}</td>
+            <td class="py-2.5 px-2 font-semibold text-white">${fmt(m.weight, 1)} kg</td>
+            <td class="py-2.5 px-2 text-amber-300">${fmt(m.bf, 1)}%</td>
+            <td class="py-2.5 px-2 text-sky-300">${fmt(m.waist, 1)} cm</td>
+            <td class="py-2.5 pl-2 text-right">
+              <button type="button" data-id="${m.id}" class="del-m-btn px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-semibold">Excluir</button>
+            </td>
+          </tr>
+        `).join('');
+
+      tbody.querySelectorAll('.del-m-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.measurements = state.measurements.filter(x => x.id !== btn.dataset.id);
+          saveState();
+          renderProgresso();
+          showToast('Medição excluída');
+        });
+      });
+
+      const gallery = document.getElementById('photosGallery');
+      gallery.innerHTML = state.photos.length === 0
+        ? '<div class="col-span-2 py-6 text-center text-xs text-slate-500 bg-surface rounded-2xl border border-dashed border-slate-800">Nenhuma foto enviada.</div>'
+        : [...state.photos].sort((a, b) => b.date.localeCompare(a.date)).map(p => `
+          <div class="bg-surface border border-slate-800 rounded-2xl overflow-hidden">
+            <img src="${p.dataUrl}" alt="Evolução ${p.date}" class="w-full h-44 object-cover" />
+            <div class="p-2.5 flex items-center justify-between">
+              <span class="text-xs text-slate-300">${p.date.split('-').reverse().join('/')}</span>
+              <button type="button" data-id="${p.id}" class="del-photo-btn text-xs text-rose-400 font-semibold">Remover</button>
+            </div>
+          </div>
+        `).join('');
+
+      gallery.querySelectorAll('.del-photo-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.photos = state.photos.filter(x => x.id !== btn.dataset.id);
+          saveState();
+          renderProgresso();
+          showToast('Foto removida');
+        });
+      });
+    }
+
+    function renderResumo() {
+      let weeklyTotal = 0;
+      const list = document.getElementById('weeklyOverviewList');
+      list.innerHTML = DAYS_META.map(d => {
+        const meals = getDayMeals(d.id);
+        const macros = calcDayMacros(meals);
+        weeklyTotal += macros.kcal;
+        return `
+          <div class="flex items-center justify-between bg-surface border border-slate-800 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm">
+            <div>
+              <p class="font-semibold text-white">${d.short} · ${d.workout}</p>
+              <p class="text-[11px] text-slate-400">${d.carbType}</p>
+            </div>
+            <div class="text-right">
+              <span class="font-bold text-slate-100">${Math.round(macros.kcal).toLocaleString('pt-BR')} kcal</span>
+              <p class="text-[10px] text-slate-400">P ${Math.round(macros.p)}g · C ${Math.round(macros.c)}g · G ${Math.round(macros.g)}g</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const avg = Math.round(weeklyTotal / 7);
+      document.getElementById('weeklyTotalKcal').textContent = `${Math.round(weeklyTotal).toLocaleString('pt-BR')} kcal`;
+      document.getElementById('weeklyAvgKcal').textContent = `${avg.toLocaleString('pt-BR')} kcal/dia`;
+
+      const modComp = checkCompliance(getDayMeals('seg'));
+      document.getElementById('fruitsCheckCard').innerHTML = `
+        <strong class="text-white">6 frutas diárias (Dia Moderado):</strong> ${modComp.fruitCount}/6 presentes (Abacate, Morangos, Abacaxi, Uva, Maçã e Mamão Formosa).
+      `;
+
+      renderProjection(weeklyTotal);
+      renderObservacoesMacros();
+      renderSubstitutions('todas');
+    }
+
+    /**
+     * Renderiza a tabela de substituições equivalentes dentro da sub-tela recolhível
+     * em Resumo > Observações & Macros.
+     */
+    function renderSubstitutions(filterCat = 'todas') {
+      const container = document.getElementById('subsListContainer');
+      if (!container) return;
+
+      const groups = filterCat === 'todas'
+        ? SUBSTITUTIONS_DATA
+        : SUBSTITUTIONS_DATA.filter(g => g.cat === filterCat);
+
+      container.innerHTML = groups.map(group => `
+        <div class="bg-surface border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs uppercase tracking-wider font-bold ${group.color}">${group.title}</h4>
+            <span class="text-[10px] px-2 py-0.5 rounded-full border ${group.badge} font-semibold">${group.items.length} opções</span>
+          </div>
+          <div class="divide-y divide-slate-800/80">
+            ${group.items.map(it => `
+              <div class="py-2.5 first:pt-1 last:pb-0 space-y-1 text-xs">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="font-semibold text-white">${it.original}</span>
+                  <span class="text-[10px] text-slate-400 shrink-0">${it.refMacros}</span>
+                </div>
+                <div class="flex items-start justify-between gap-2 pl-2 border-l-2 border-emerald-500/50">
+                  <span class="text-emerald-300">⇄ ${it.swap}</span>
+                  <span class="text-[10px] text-slate-500 shrink-0">${it.swapMacros}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /**
+     * Renderiza o gráfico SVG detalhado de progressão semanal (Peso e %BF)
+     * dentro da sub-aba Resumo > Observações & Macros.
+     */
+    function renderObsProgressChart(data) {
+      const svg = document.getElementById('obsProgressChart');
+      const weeksEl = document.getElementById('obsProjWeeks');
+      const badgeEl = document.getElementById('obsProjWeeksBadge');
+      const etaEl = document.getElementById('obsProjEta');
+      const goalEl = document.getElementById('obsProjGoal');
+      if (!svg) return;
+
+      const labelWeeks = `${data.weeksNeeded} ${data.weeksNeeded === 1 ? 'sem.' : 'sem.'}`;
+      if (weeksEl) weeksEl.textContent = data.weeksNeeded;
+      if (badgeEl) badgeEl.textContent = `Faltam ${data.weeksNeeded} ${data.weeksNeeded === 1 ? 'semana' : 'semanas'}`;
+      if (etaEl) etaEl.textContent = data.etaDateStr;
+      if (goalEl) goalEl.textContent = `${fmt(data.targetWeight, 1)} kg / ${fmt(data.targetBf, 1)}%`;
+
+      const w = 600, h = 190, padL = 42, padR = 42, padT = 20, padB = 34;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      // Gera até 10 pontos distribuídos da Semana 0 até weeksNeeded
+      const steps = Math.min(data.weeksNeeded, 10);
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const week = Math.round((i / (steps || 1)) * data.weeksNeeded);
+        const weight = i === steps ? data.targetWeight : Math.max(data.targetWeight, data.currentWeight - week * data.weeklyFatLoss);
+        const bf = ((weight - data.leanMass) / weight) * 100;
+        pts.push({ week, weight, bf });
+      }
+
+      const minW = Math.floor(Math.min(...pts.map(p => p.weight)) - 1);
+      const maxW = Math.ceil(Math.max(...pts.map(p => p.weight)) + 1);
+      const minBf = Math.floor(Math.min(...pts.map(p => p.bf)) - 1);
+      const maxBf = Math.ceil(Math.max(...pts.map(p => p.bf)) + 1);
+
+      const xFor = i => padL + (i / (pts.length - 1 || 1)) * plotW;
+      const yW = val => padT + plotH - ((val - minW) / (maxW - minW || 1)) * plotH;
+      const yBf = val => padT + plotH - ((val - minBf) / (maxBf - minBf || 1)) * plotH;
+
+      const pathW = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yW(p.weight).toFixed(1)}`).join(' ');
+      const areaW = `${pathW} L${xFor(pts.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)} L${padL},${(padT + plotH).toFixed(1)} Z`;
+      const pathBf = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yBf(p.bf).toFixed(1)}`).join(' ');
+
+      const gridLines = [0, 0.5, 1].map(t => {
+        const y = (padT + plotH * t).toFixed(1);
+        const wVal = fmt(maxW - (maxW - minW) * t, 0);
+        const bfVal = fmt(maxBf - (maxBf - minBf) * t, 0);
+        return `
+          <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 4" />
+          <text x="${padL - 6}" y="${Number(y) + 4}" text-anchor="end" fill="#64748b" font-size="10">${wVal}kg</text>
+          <text x="${w - padR + 6}" y="${Number(y) + 4}" text-anchor="start" fill="#94a3b8" font-size="10">${bfVal}%</text>
+        `;
+      }).join('');
+
+      const dotsAndLabels = pts.map((p, i) => {
+        const x = xFor(i).toFixed(1);
+        const yw = yW(p.weight).toFixed(1);
+        const ybf = yBf(p.bf).toFixed(1);
+        const label = i === 0 ? 'Hoje' : `S${p.week}`;
+        return `
+          <circle cx="${x}" cy="${yw}" r="3.5" fill="#34d399" />
+          <circle cx="${x}" cy="${ybf}" r="3" fill="#fcd34d" />
+          <text x="${x}" y="${h - 8}" text-anchor="middle" fill="#94a3b8" font-size="10">${label}</text>
+        `;
+      }).join('');
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="obsAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#34d399" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="#34d399" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+        ${gridLines}
+        <path d="${areaW}" fill="url(#obsAreaGrad)" />
+        <path d="${pathW}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" />
+        <path d="${pathBf}" fill="none" stroke="#fcd34d" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" />
+        ${dotsAndLabels}
+      `;
+    }
+
+    function renderProjection(weeklyTotalKcal) {
+      const sorted = [...state.measurements].sort((a, b) => b.date.localeCompare(a.date));
+      const latest = sorted[0] || { weight: 81.0, bf: 19.0, waist: 88.0 };
+      const currentWeight = Number(latest.weight) || 81.0;
+      const currentBf = Number(latest.bf) || 19.0;
+
+      const proj = state.projection || { getDaily: 2700, targetBf: 11.0 };
+      const getDaily = Number(proj.getDaily) || 2700;
+      const targetBf = Math.min(12, Math.max(10, Number(proj.targetBf) || 11.0));
+
+      const getWeekly = getDaily * 7;
+      const deficitWeekly = getWeekly - weeklyTotalKcal;
+      const deficitDaily = deficitWeekly / 7;
+      const weeklyFatLoss = deficitWeekly > 0 ? deficitWeekly / 7700 : 0;
+
+      const fatMass = currentWeight * (currentBf / 100);
+      const leanMass = currentWeight - fatMass;
+      const targetWeight = leanMass / (1 - targetBf / 100);
+      const fatToLose = Math.max(0, currentWeight - targetWeight);
+
+      const initialBf = 19.0;
+      const totalBfDelta = Math.max(0.5, initialBf - targetBf);
+      const doneBfDelta = Math.max(0, initialBf - currentBf);
+      const progressPct = Math.min(100, Math.max(0, Math.round((doneBfDelta / totalBfDelta) * 100)));
+
+      const weeksNeeded = fatToLose <= 0
+        ? 0
+        : (weeklyFatLoss > 0 ? Math.ceil(fatToLose / weeklyFatLoss) : 999);
+
+      const etaDate = new Date();
+      if (weeksNeeded < 999) {
+        etaDate.setDate(etaDate.getDate() + weeksNeeded * 7);
+      }
+      const etaDateStr = weeksNeeded < 999 ? etaDate.toLocaleDateString('pt-BR') : 'Sem déficit';
+
+      const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      const getInput = document.getElementById('projGetInput');
+      if (getInput && document.activeElement !== getInput) getInput.value = getDaily;
+      const bfSlider = document.getElementById('projTargetBfSlider');
+      if (bfSlider) bfSlider.value = targetBf;
+
+      setText('projGetWeeklyLabel', `${Math.round(getWeekly).toLocaleString('pt-BR')} kcal/sem`);
+      setText('projTargetBfLabel', `${fmt(targetBf, 1)}%`);
+      setText('projGetWeekly', `${Math.round(getWeekly).toLocaleString('pt-BR')} kcal`);
+      setText('projConsumeWeekly', `${Math.round(weeklyTotalKcal).toLocaleString('pt-BR')} kcal`);
+      setText('projDeficitWeekly', `${deficitWeekly >= 0 ? '-' : '+'}${Math.abs(Math.round(deficitWeekly)).toLocaleString('pt-BR')} kcal`);
+      setText('projDeficitDaily', `${deficitDaily >= 0 ? '-' : '+'}${Math.abs(Math.round(deficitDaily)).toLocaleString('pt-BR')} kcal/dia`);
+      setText('projLossPerWeek', `${fmt(weeklyFatLoss, 2)} kg`);
+
+      const statusBadge = document.getElementById('projStatusBadge');
+      if (statusBadge) {
+        if (deficitWeekly > 0) {
+          statusBadge.textContent = 'Em déficit calórico';
+          statusBadge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold';
+        } else {
+          statusBadge.textContent = 'Superávit / Manutenção';
+          statusBadge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold';
+        }
+      }
+
+      setText('projEtaHeadline', fatToLose <= 0 ? 'Meta atingida!' : (weeksNeeded < 999 ? `~${weeksNeeded} semanas` : 'Ajuste o déficit'));
+      setText('projEtaDate', `Data estimada: ${etaDateStr}`);
+      setText('projTargetWeight', `${fmt(targetWeight, 1)} kg`);
+      setText('projFatToLose', `Faltam ${fmt(fatToLose, 1)} kg de gordura`);
+      setText('projFatMass', `${fmt(fatMass, 1)} kg`);
+      setText('projLeanMass', `${fmt(leanMass, 1)} kg`);
+      setText('projCurrentBf', `${fmt(currentBf, 1)}%`);
+
+      setText('projProgressPctLabel', `${progressPct}%`);
+      const pBar = document.getElementById('projProgressBar');
+      if (pBar) pBar.style.width = `${progressPct}%`;
+
+      const tbody = document.getElementById('projMilestonesBody');
+      if (tbody) {
+        if (weeksNeeded >= 999 || fatToLose <= 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="py-3 px-3 text-center text-slate-400">Meta atingida ou sem déficit semanal positivo.</td></tr>';
+        } else {
+          const marks = [1, 4, 8, 12, 16, 24, weeksNeeded].filter((v, i, arr) => v <= weeksNeeded && arr.indexOf(v) === i).sort((a, b) => a - b);
+          tbody.innerHTML = marks.map(wk => {
+            const d = new Date();
+            d.setDate(d.getDate() + wk * 7);
+            const wProj = wk === weeksNeeded ? targetWeight : Math.max(targetWeight, currentWeight - wk * weeklyFatLoss);
+            const bfProj = ((wProj - leanMass) / wProj) * 100;
+            return `
+              <tr class="${wk === weeksNeeded ? 'bg-emerald-500/10 text-emerald-200 font-semibold' : 'text-slate-300'}">
+                <td class="py-2 px-3">Semana ${wk}${wk === weeksNeeded ? ' (Meta)' : ''}</td>
+                <td class="py-2 px-3">${d.toLocaleDateString('pt-BR')}</td>
+                <td class="py-2 px-3">${fmt(wProj, 1)} kg</td>
+                <td class="py-2 px-3 text-right">${fmt(bfProj, 1)}%</td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      renderObsProgressChart({
+        currentWeight,
+        leanMass,
+        targetWeight,
+        targetBf,
+        weeklyFatLoss,
+        weeksNeeded: Math.min(weeksNeeded, 52),
+        etaDateStr
+      });
+    }
+
+    function renderObservacoesMacros() {
+      const container = document.getElementById('macroVariationsContainer');
+      if (!container) return;
+
+      const sorted = [...state.measurements].sort((a, b) => b.date.localeCompare(a.date));
+      const weight = Number(sorted[0]?.weight) || 81.0;
+      const badge = document.getElementById('obsWeightBadge');
+      if (badge) badge.textContent = `Base: ${fmt(weight, 1)} kg`;
+
+      const groups = [
+        {
+          title: 'Dias Moderados (Adensamento Calórico)',
+          days: ['seg', 'ter'],
+          note: 'Cardápio base exato de 1.865 kcal (Café 705 · Almoço 684 · Jantar 476 kcal).',
+          accent: 'border-sky-500/30 text-sky-300'
+        },
+        {
+          title: 'Dias Altos (Ciclagem de Carboidratos)',
+          days: ['qua', 'sex'],
+          note: 'Aveia 60g e Arroz/Feijão 160g:160g para suporte de treinos pesados.',
+          accent: 'border-emerald-500/30 text-emerald-300'
+        },
+        {
+          title: 'Sábado (Pull 2 + Deadlift em Jejum & Refeed)',
+          days: ['sab'],
+          note: 'Inclui refeed noturno (~1.500 kcal) para reposição de glicogênio.',
+          accent: 'border-amber-500/30 text-amber-300'
+        },
+        {
+          title: 'Dias Baixos (Recuperação / Off)',
+          days: ['qui', 'dom'],
+          note: 'Sem arroz/feijão e aveia reduzida para maximizar o déficit semanal.',
+          accent: 'border-purple-500/30 text-purple-300'
+        }
+      ];
+
+      container.innerHTML = groups.map(g => {
+        const m = calcDayMacros(getDayMeals(g.days[0]));
+        const pPerKg = weight > 0 ? (m.p / weight) : 0;
+        const diff = Math.round(m.kcal - 1865);
+        const diffLabel = diff === 0 ? 'Base (0 kcal)' : `${diff > 0 ? '+' : ''}${diff.toLocaleString('pt-BR')} kcal vs base`;
+        return `
+          <div class="bg-card border ${g.accent.split(' ')[0]} rounded-3xl p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-2 flex-wrap">
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-white">${g.title}</h3>
+                <p class="text-[11px] text-slate-400">${g.note}</p>
+              </div>
+              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-surface border border-slate-700 font-semibold ${g.accent.split(' ')[1]}">${diffLabel}</span>
+            </div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center text-xs">
+              <div class="bg-surface border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">Calorias</p>
+                <p class="font-bold text-white">${Math.round(m.kcal).toLocaleString('pt-BR')}</p>
+              </div>
+              <div class="bg-surface border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">Proteína</p>
+                <p class="font-bold text-emerald-400">${fmt(m.p, 1)}g</p>
+              </div>
+              <div class="bg-surface border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">P / kg</p>
+                <p class="font-bold text-emerald-300">${fmt(pPerKg, 2)}g/kg</p>
+              </div>
+              <div class="bg-surface border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">Carbs</p>
+                <p class="font-bold text-sky-400">${fmt(m.c, 1)}g</p>
+              </div>
+              <div class="bg-surface border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">Fibras</p>
+                <p class="font-bold text-purple-300">${fmt(m.f, 1)}g</p>
+              </div>
+              <div class="bg-surface border border-slate-800 rounded-xl p-2">
+                <p class="text-[10px] text-slate-400">Gorduras</p>
+                <p class="font-bold text-amber-300">${fmt(m.g, 1)}g</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function switchResumoSubTab(sub) {
+      const isObs = sub === 'observacoes';
+      document.getElementById('resumo-visao').classList.toggle('hidden', isObs);
+      document.getElementById('resumo-observacoes').classList.toggle('hidden', !isObs);
+      document.getElementById('resumoSubVisaoBtn').className = !isObs
+        ? 'resumo-sub-btn py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition'
+        : 'resumo-sub-btn py-2.5 px-3 rounded-xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition';
+      document.getElementById('resumoSubObsBtn').className = isObs
+        ? 'resumo-sub-btn py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition'
+        : 'resumo-sub-btn py-2.5 px-3 rounded-xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition';
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      ['plano', 'progresso', 'resumo'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition'
+          : 'nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition';
+      });
+      if (tab === 'progresso') {
+        renderProgresso();
+        const weeklyTotal = DAYS_META.reduce((s, d) => s + calcDayMacros(getDayMeals(d.id)).kcal, 0);
+        renderProjection(weeklyTotal);
+      }
+      if (tab === 'resumo') renderResumo();
+    }
+
+    function openSwapModal(dayId, mealId, itemIdx) {
+      const meal = getDayMeals(dayId).find(m => m.id === mealId);
+      const item = meal?.items?.[itemIdx];
+      if (!item) return;
+
+      const { group, options } = findSwapOptionsForItem(item);
+      if (!options.length) {
+        showToast('Sem equivalentes cadastrados para este item');
+        return;
+      }
+
+      activeSwapCtx = { dayId, mealId, itemIdx };
+      document.getElementById('swapModalTitle').textContent = `${item.name} (${item.qty})`;
+      document.getElementById('swapModalSubtitle').textContent = `${group ? group.title : 'Equivalentes'} · Atual: ${Math.round(item.kcal)} kcal (P ${fmt(item.p,1)} · C ${fmt(item.c,1)} · G ${fmt(item.g,1)})`;
+
+      const restoreWrap = document.getElementById('swapRestoreWrap');
+      restoreWrap.classList.toggle('hidden', !item.originalName);
+
+      const optsContainer = document.getElementById('swapOptionsContainer');
+      optsContainer.innerHTML = options.map((opt, idx) => `
+        <button type="button" data-opt-idx="${idx}"
+          class="apply-swap-opt w-full text-left bg-surface hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-3.5 transition flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-white">${opt.name}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${opt.qty} · P ${fmt(opt.p,1)}g · C ${fmt(opt.c,1)}g · F ${fmt(opt.f,1)}g · G ${fmt(opt.g,1)}g</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-bold shrink-0">
+            ${Math.round(opt.kcal)} kcal
+          </span>
+        </button>
+      `).join('');
+
+      optsContainer.querySelectorAll('.apply-swap-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const opt = options[Number(btn.dataset.optIdx)];
+          applyFoodSwap(opt);
+        });
+      });
+
+      updateSwapScopeButtons();
+      document.getElementById('swapModal').classList.remove('hidden');
+    }
+
+    function updateSwapScopeButtons() {
+      const dayBtn = document.getElementById('swapScopeDayBtn');
+      const allBtn = document.getElementById('swapScopeAllBtn');
+      const isDay = swapScope === 'day';
+      dayBtn.className = isDay
+        ? 'flex-1 py-2 px-3 rounded-xl font-bold bg-emerald-500 text-slate-950 transition'
+        : 'flex-1 py-2 px-3 rounded-xl font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      allBtn.className = !isDay
+        ? 'flex-1 py-2 px-3 rounded-xl font-bold bg-emerald-500 text-slate-950 transition'
+        : 'flex-1 py-2 px-3 rounded-xl font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+    }
+
+    function applyFoodSwap(opt) {
+      if (!activeSwapCtx) return;
+      const { dayId, mealId, itemIdx } = activeSwapCtx;
+      const srcMeal = getDayMeals(dayId).find(m => m.id === mealId);
+      const srcItem = srcMeal?.items?.[itemIdx];
+      if (!srcItem) return;
+
+      const matchKey = srcItem.originalKey || srcItem.key;
+      const targetDays = swapScope === 'all' ? DAYS_META.map(d => d.id) : [dayId];
+
+      targetDays.forEach(dId => {
+        const meals = getDayMeals(dId);
+        meals.forEach(m => {
+          m.items.forEach((it, idx) => {
+            const isSameSlot = dId === dayId && m.id === mealId && idx === itemIdx;
+            const isMatchingAll = swapScope === 'all' && ((it.originalKey || it.key) === matchKey);
+            if (isSameSlot || isMatchingAll) {
+              const orig = it._original || {
+                name: it.name,
+                key: it.key,
+                qty: it.qty,
+                grams: it.grams,
+                kcal: it.kcal,
+                g: it.g, c: it.c, f: it.f, cl: it.cl, p: it.p
+              };
+              m.items[idx] = {
+                ...opt,
+                key: orig.key,
+                originalKey: orig.key,
+                originalName: orig.name,
+                originalQty: orig.qty,
+                _original: orig
+              };
+            }
+          });
+        });
+      });
+
+      saveState();
+      closeSwapModal();
+      renderPlano();
+      renderResumo();
+      showToast(swapScope === 'all' ? `Trocado por ${opt.name} (Seg–Dom)` : `Trocado por ${opt.name}`);
+    }
+
+    function restoreOriginalFood() {
+      if (!activeSwapCtx) return;
+      const { dayId, mealId, itemIdx } = activeSwapCtx;
+      const srcMeal = getDayMeals(dayId).find(m => m.id === mealId);
+      const srcItem = srcMeal?.items?.[itemIdx];
+      if (!srcItem) return;
+
+      const matchKey = srcItem.originalKey || srcItem.key;
+      const targetDays = swapScope === 'all' ? DAYS_META.map(d => d.id) : [dayId];
+
+      targetDays.forEach(dId => {
+        const meals = getDayMeals(dId);
+        meals.forEach(m => {
+          m.items.forEach((it, idx) => {
+            const isSameSlot = dId === dayId && m.id === mealId && idx === itemIdx;
+            const isMatchingAll = swapScope === 'all' && ((it.originalKey || it.key) === matchKey);
+            if ((isSameSlot || isMatchingAll) && it._original) {
+              m.items[idx] = { ...it._original };
+            }
+          });
+        });
+      });
+
+      saveState();
+      closeSwapModal();
+      renderPlano();
+      renderResumo();
+      showToast('Alimento original restaurado');
+    }
+
+    function closeSwapModal() {
+      document.getElementById('swapModal').classList.add('hidden');
+      activeSwapCtx = null;
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+      const closeSwapBtn = document.getElementById('closeSwapModalBtn');
+      if (closeSwapBtn) closeSwapBtn.addEventListener('click', closeSwapModal);
+      const swapModal = document.getElementById('swapModal');
+      if (swapModal) {
+        swapModal.addEventListener('click', e => {
+          if (e.target === swapModal) closeSwapModal();
+        });
+      }
+      const scopeDayBtn = document.getElementById('swapScopeDayBtn');
+      const scopeAllBtn = document.getElementById('swapScopeAllBtn');
+      if (scopeDayBtn) scopeDayBtn.addEventListener('click', () => { swapScope = 'day'; updateSwapScopeButtons(); });
+      if (scopeAllBtn) scopeAllBtn.addEventListener('click', () => { swapScope = 'all'; updateSwapScopeButtons(); });
+      const restoreBtn = document.getElementById('swapRestoreOriginalBtn');
+      if (restoreBtn) restoreBtn.addEventListener('click', restoreOriginalFood);
+
+      document.getElementById('resumoSubVisaoBtn').addEventListener('click', () => switchResumoSubTab('visao'));
+      document.getElementById('resumoSubObsBtn').addEventListener('click', () => switchResumoSubTab('observacoes'));
+
+      const toggleSubsBtn = document.getElementById('toggleSubsBtn');
+      const subsPanel = document.getElementById('subsPanel');
+      const toggleSubsIcon = document.getElementById('toggleSubsIcon');
+      if (toggleSubsBtn && subsPanel && toggleSubsIcon) {
+        toggleSubsBtn.addEventListener('click', () => {
+          const willOpen = subsPanel.classList.contains('hidden');
+          subsPanel.classList.toggle('hidden', !willOpen);
+          toggleSubsIcon.textContent = willOpen ? '−' : '+';
+          toggleSubsIcon.classList.toggle('bg-emerald-500', willOpen);
+          toggleSubsIcon.classList.toggle('text-slate-950', willOpen);
+        });
+      }
+
+      document.querySelectorAll('.subs-cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cat = btn.dataset.cat;
+          document.querySelectorAll('.subs-cat-btn').forEach(b => {
+            const active = b.dataset.cat === cat;
+            b.className = active
+              ? 'subs-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 transition'
+              : 'subs-cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+          });
+          renderSubstitutions(cat);
+        });
+      });
+
+      const projGetInput = document.getElementById('projGetInput');
+      if (projGetInput) {
+        projGetInput.addEventListener('input', e => {
+          const val = parseFloat(e.target.value);
+          if (!isNaN(val) && val >= 1200 && val <= 6000) {
+            state.projection = state.projection || { getDaily: 2700, targetBf: 11.0 };
+            state.projection.getDaily = val;
+            saveState();
+            const weeklyTotal = DAYS_META.reduce((s, d) => s + calcDayMacros(getDayMeals(d.id)).kcal, 0);
+            renderProjection(weeklyTotal);
+          }
+        });
+      }
+
+      const projBfSlider = document.getElementById('projTargetBfSlider');
+      if (projBfSlider) {
+        projBfSlider.addEventListener('input', e => {
+          const val = parseFloat(e.target.value);
+          if (!isNaN(val)) {
+            state.projection = state.projection || { getDaily: 2700, targetBf: 11.0 };
+            state.projection.targetBf = val;
+            saveState();
+            const weeklyTotal = DAYS_META.reduce((s, d) => s + calcDayMacros(getDayMeals(d.id)).kcal, 0);
+            renderProjection(weeklyTotal);
+          }
+        });
+      }
+
+      document.getElementById('cardioCheck').addEventListener('change', e => {
+        state.cardio[state.selectedDay] = e.target.checked;
+        saveState();
+        renderPlano();
+        showToast(e.target.checked ? 'Cardio Zona 3 concluído!' : 'Cardio desmarcado');
+      });
+
+      document.querySelectorAll('.water-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const delta = Number(btn.dataset.water) || 0;
+          const dayId = state.selectedDay;
+          state.water[dayId] = Math.max(0, Math.min(6000, (state.water[dayId] || 0) + delta));
+          saveState();
+          renderPlano();
+          showToast(delta > 0 ? `+${delta} ml` : `${delta} ml`);
+        });
+      });
+
+      document.getElementById('headerResetDayBtn').addEventListener('click', () => {
+        const dayId = state.selectedDay;
+        getDayMeals(dayId).forEach(m => m.items.forEach((_, idx) => delete state.checks[`${dayId}:${m.id}:${idx}`]));
+        state.cardio[dayId] = false;
+        state.water[dayId] = 0;
+        saveState();
+        renderPlano();
+        showToast('Dia limpo');
+      });
+
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('mDate').value = today;
+      document.getElementById('photoDate').value = today;
+
+      document.getElementById('measurementForm').addEventListener('submit', e => {
+        e.preventDefault();
+        state.measurements.push({
+          id: `m-${Date.now()}`,
+          date: document.getElementById('mDate').value,
+          weight: parseFloat(document.getElementById('mWeight').value),
+          bf: parseFloat(document.getElementById('mBf').value),
+          waist: parseFloat(document.getElementById('mWaist').value)
+        });
+        saveState();
+        renderProgresso();
+        renderResumo();
+        showToast('Medição salva');
+      });
+
+      document.getElementById('photoInput').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const date = document.getElementById('photoDate').value || today;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.photos.push({ id: `p-${Date.now()}`, date, dataUrl: reader.result });
+          if (saveState()) {
+            renderProgresso();
+            showToast('Foto salva');
+          }
+          e.target.value = '';
+        };
+        reader.readAsDataURL(file);
+      });
+
+      const exportJsonBtn = document.getElementById('exportJsonBtn');
+      if (exportJsonBtn) {
+        exportJsonBtn.addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `backup-dieta-${today}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('Backup exportado');
+        });
+      }
+
+      const importJsonInput = document.getElementById('importJsonInput');
+      if (importJsonInput) {
+        importJsonInput.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const imported = JSON.parse(reader.result);
+              if (imported && typeof imported === 'object' && imported.mealsByDay) {
+                state = { ...createDefaultState(), ...imported };
+                saveState();
+                renderPlano();
+                renderProgresso();
+                renderResumo();
+                showToast('Backup importado');
+              } else {
+                showToast('JSON inválido');
+              }
+            } catch (err) {
+              showToast('Erro ao ler JSON');
+            }
+            e.target.value = '';
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      const resetAllBtn = document.getElementById('resetAllBtn');
+      const hint = document.getElementById('resetConfirmHint');
+      if (resetAllBtn && hint) {
+        resetAllBtn.addEventListener('click', () => {
+          if (hint.classList.contains('hidden')) {
+            hint.classList.remove('hidden');
+            clearTimeout(resetConfirmTimer);
+            resetConfirmTimer = setTimeout(() => hint.classList.add('hidden'), 4000);
+            return;
+          }
+          hint.classList.add('hidden');
+          localStorage.removeItem(STORAGE_KEY);
+          state = createDefaultState();
+          saveState();
+          renderPlano();
+          renderProgresso();
+          renderResumo();
+          showToast('Tudo resetado');
+        });
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      renderPlano();
+      renderProgresso();
+      renderResumo();
+      switchTab(state.activeTab || 'plano');
+    });
+  </script>
+</body>
+</html>
