@@ -53,6 +53,14 @@ test("rejects authenticated identities outside the one-user allowlist", async ()
   assert.equal(calls.length, 0);
 });
 
+test("fails closed when the private allowlist secret is missing", async () => {
+  const calls = mockHevy();
+  const { ALLOWED_EMAIL: _removed, ...envWithoutAllowlist } = env;
+  const response = await worker.fetch(request(), envWithoutAllowlist, allowedContext);
+  assert.equal(response.status, 403);
+  assert.equal(calls.length, 0);
+});
+
 test("allows preflight only from the configured exact origin", async () => {
   const response = await worker.fetch(request("/api/workouts", { method: "OPTIONS" }), env);
   assert.equal(response.status, 204);

@@ -8,7 +8,7 @@ O frontend solicita a primeira página com cinco treinos ao abrir, por ação ma
 
 ## Configuração e deployment manual
 
-1. `ALLOWED_ORIGIN` já está configurada como `https://pintonela.github.io`, a origem correta para `https://pintonela.github.io/Dieta/`. Defina `ALLOWED_EMAIL` em `wrangler.toml` com o e-mail exato autorizado. Não são necessários domínio próprio, Access Team domain nem AUD manual.
+1. `ALLOWED_ORIGIN` já está configurada como `https://pintonela.github.io`, a origem correta para `https://pintonela.github.io/Dieta/`. Não coloque o e-mail pessoal em `wrangler.toml`: ele será definido como Worker Secret. Não são necessários domínio próprio, Access Team domain nem AUD manual.
 2. Crie o Worker e o hostname `workers.dev`:
 
    ```sh
@@ -17,14 +17,15 @@ O frontend solicita a primeira página com cinco treinos ao abrir, por ação ma
    ```
 
    Copie o URL de produção informado pelo Wrangler, no formato `https://dieta-hevy-proxy.<subdominio-da-conta>.workers.dev`. `workers_dev = true` habilita esse hostname. Até Cloudflare Access ser ativado, as requisições GET falham fechadas porque `ctx.access` não está disponível; a chave Hevy ainda não está configurada.
-3. Antes de cadastrar a chave, ative Cloudflare Access para o Worker: no dashboard, abra **Workers & Pages → dieta-hevy-proxy → Access → Protect this Worker behind Access**, selecione **All traffic** e configure uma política **Allow** somente para o e-mail definido em `ALLOWED_EMAIL`. Aplique a política. Isso protege o hostname `workers.dev` de produção e os previews; o Worker usa `ctx.access.getIdentity()` para confirmar a identidade e não faz validação JWT manual.
-4. Somente depois do Worker existir e Access estar aplicado, cadastre a chave como secret:
+3. Antes de cadastrar qualquer secret, ative Cloudflare Access para o Worker: no dashboard, abra **Workers & Pages → dieta-hevy-proxy → Access → Protect this Worker behind Access**, selecione **All traffic** e configure uma política **Allow** somente para o e-mail do usuário. Aplique a política. Isso protege o hostname `workers.dev` de produção e os previews; o Worker usa `ctx.access.getIdentity()` e compara a identidade com a allowlist privada, sem validação JWT manual.
+4. Somente depois do Worker existir e Access estar aplicado, cadastre a allowlist e a chave como secrets, diretamente nos prompts:
 
    ```sh
+   npx wrangler secret put ALLOWED_EMAIL
    npx wrangler secret put HEVY_API_KEY
    ```
 
-   Digite-a diretamente no prompt do Wrangler/Cloudflare; não a coloque no repositório, no HTML, em logs ou no chat.
+   Digite cada valor diretamente no prompt do Wrangler/Cloudflare; não os coloque no repositório, no HTML, em logs ou no chat. Sem o secret `ALLOWED_EMAIL`, o Worker nega a requisição, mesmo se Access autenticar.
 5. Edite `HEVY_WORKER_URL` no HTML para o URL recebido, acrescentando `/api/workouts`, por exemplo `https://dieta-hevy-proxy.<subdominio-da-conta>.workers.dev/api/workouts`. Publique a página no GitHub Pages.
 
 ## CORS e cookies entre sites
@@ -39,4 +40,4 @@ Nada foi implantado por esta implementação. A proteção só estará ativa dep
 
 ## Testes locais
 
-Com Node.js, execute `npm test` neste diretório. Os testes simulam `ctx.access`, identidades permitidas/negadas e respostas upstream; não precisam de dependências externas.
+Com Node.js, execute `npm test` neste diretório. Os testes simulam `ctx.access`, identidades permitidas/negadas, ausência do secret `ALLOWED_EMAIL` e respostas upstream; não precisam de dependências externas.
