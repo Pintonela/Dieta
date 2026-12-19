@@ -115,6 +115,28 @@
 
       <div id="daySummaryCard" class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg space-y-4"></div>
 
+      <!-- Treinos Hevy: atividade por data, separada dos indicadores nutricionais -->
+      <section class="bg-card border border-slate-800 rounded-2xl p-4 space-y-3" aria-labelledby="hevyWorkoutHeading">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="hevyWorkoutHeading" class="text-xs uppercase tracking-wider text-violet-300 font-semibold">Treinos Hevy</h2>
+            <p id="hevySyncStatus" class="text-xs text-slate-400 mt-1" role="status" aria-live="polite">Sincronização não configurada.</p>
+            <p class="text-[10px] text-slate-500 mt-1">Última sincronização: <span id="hevyLastSync">Nunca</span></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <a id="hevyAccessLoginLink" class="hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition" target="_blank" rel="noopener noreferrer">
+              Entrar no Access
+            </a>
+            <button id="hevySyncButton" type="button" class="px-3 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 text-violet-200 border border-violet-500/30 text-xs font-semibold transition">
+              Atualizar
+            </button>
+          </div>
+        </div>
+        <div id="hevyWorkoutList" class="space-y-2" aria-live="polite">
+          <p class="text-xs text-slate-500">Configure o Worker para carregar treinos.</p>
+        </div>
+      </section>
+
       <!-- Alertas de conformidade nutricional do dia -->
       <div id="complianceCard" class="bg-card border border-slate-800 rounded-2xl p-3.5 text-xs space-y-2"></div>
 
@@ -657,6 +679,12 @@
     const STORAGE_KEY = 'dieta_evolucao_adensamento_v2';
     const WATER_TARGET = 3750;
     const REQUIRED_FRUITS = ['abacate', 'morango', 'abacaxi', 'uva', 'maçã', 'mamão'];
+    const HEVY_WORKER_URL = 'https://dieta-hevy-proxy.YOUR_WORKERS_SUBDOMAIN.workers.dev/api/workouts';
+    const HEVY_SYNC_INTERVAL_MS = 15 * 60 * 1000;
+    let hevyWorkouts = [];
+    let hevyLastSyncedAt = null;
+    let hevyLastAttemptAt = null;
+    let hevySyncInProgress = false;
 
     // Banco de substituições equivalentes por grupo alimentar (macros aproximados por porção)
     const SUBSTITUTIONS_DATA = [
@@ -1016,6 +1044,145 @@
       el.classList.add('opacity-100');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove('opacity-100'), 1800);
+    }
+
+    function hevyDateKey(startTime) {
+      const date = new Date(startTime);
+      if (!Number.isFinite(date.getTime())) return null;
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function renderHevyWorkouts() {
+      const list = document.getElementById('hevyWorkoutList');
+      const grouped = new Map();
+      hevyWorkouts.forEach(workout => {
+        const dateKey = hevyDateKey(workout.startTime);
+        if (!dateKey) return;
+        if (!grouped.has(dateKey)) grouped.set(dateKey, []);
+        grouped.get(dateKey).push(workout);
+      });
+
+      const dates = [...grouped.keys()].sort((a, b) => b.localeCompare(a));
+      if (!dates.length) {
+        list.innerHTML = '<p class="text-xs text-slate-500">Nenhum treino encontrado.</p>';
+        return;
+      }
+
+      list.replaceChildren();
+      dates.forEach(dateKey => {
+        const dateLabel = new Date(`${dateKey}T12:00:00`).toLocaleDateString('pt-BR', {
+          weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'
+        });
+        const group = document.createElement('div');
+        group.className = 'rounded-xl border border-slate-800 bg-surface p-3 space-y-2';
+        const heading = document.createElement('p');
+        heading.className = 'text-[11px] font-semibold text-violet-200 capitalize';
+        heading.textContent = dateLabel;
+        group.append(heading);
+
+        grouped.get(dateKey).forEach(workout => {
+          const item = document.createElement('div');
+          item.className = 'border-t border-slate-800 pt-2';
+          const title = document.createElement('p');
+          title.className = 'text-sm font-semibold text-white';
+          title.textContent = workout.title;
+          const details = [];
+          details.push(new Date(workout.startTime).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+          if (Number.isFinite(workout.durationSeconds)) {
+            details.push(`${Math.floor(workout.durationSeconds / 60)} min`);
+          }
+          if (Array.isArray(workout.exercises) && workout.exercises.length) {
+            const setCount = workout.exercises.reduce((total, exercise) => total + (Number(exercise.sets) || 0), 0);
+            details.push(`${workout.exercises.length} exercícios`);
+            if (setCount) details.push(`${setCount} séries`);
+          }
+          const meta = document.createElement('p');
+          meta.className = 'text-[11px] text-slate-400 mt-0.5';
+          meta.textContent = details.join(' · ');
+          item.append(title, meta);
+          group.append(item);
+        });
+        list.append(group);
+      });
+    }
+
+    async function syncHevyWorkouts() {
+      const status = document.getElementById('hevySyncStatus');
+      const lastSync = document.getElementById('hevyLastSync');
+      const button = document.getElementById('hevySyncButton');
+      const loginLink = document.getElementById('hevyAccessLoginLink');
+      if (!HEVY_WORKER_URL || HEVY_WORKER_URL.includes('YOUR_')) {
+        status.textContent = 'Sincronização indisponível: configure HEVY_WORKER_URL após criar o Worker.';
+        return;
+      }
+      if (hevySyncInProgress) return;
+
+      let endpoint;
+      try {
+        endpoint = new URL(HEVY_WORKER_URL);
+        if (endpoint.protocol !== 'https:' || !endpoint.hostname.endsWith('.workers.dev') ||
+            endpoint.pathname !== '/api/workouts') throw new Error();
+      } catch {
+        status.textContent = 'Configuração do Worker inválida.';
+        return;
+      }
+
+      const loginUrl = new URL(endpoint);
+      loginUrl.searchParams.set('page', '1');
+      loginUrl.searchParams.set('pageSize', '5');
+      loginLink.href = loginUrl.toString();
+      loginLink.classList.remove('hidden');
+
+      hevySyncInProgress = true;
+      hevyLastAttemptAt = Date.now();
+      button.disabled = true;
+      button.textContent = 'Carregando…';
+      status.textContent = 'Carregando treinos…';
+      try {
+        endpoint.searchParams.set('page', '1');
+        endpoint.searchParams.set('pageSize', '5');
+        const response = await fetch(endpoint, {
+          method: 'GET',
+          credentials: 'include'
+        });
+        if (!response.ok) throw new Error('Sync failed');
+        const result = await response.json();
+        if (!result || !Array.isArray(result.workouts)) throw new Error('Invalid response');
+
+        const unique = new Map();
+        result.workouts.forEach(workout => {
+          if (
+            workout &&
+            (typeof workout.id === 'string' || typeof workout.id === 'number') &&
+            typeof workout.startTime === 'string' &&
+            Number.isFinite(Date.parse(workout.startTime)) &&
+            typeof workout.title === 'string'
+          ) {
+            unique.set(String(workout.id), {
+              id: String(workout.id),
+              startTime: new Date(workout.startTime).toISOString(),
+              title: workout.title,
+              durationSeconds: Number.isFinite(workout.durationSeconds) ? workout.durationSeconds : null,
+              exercises: Array.isArray(workout.exercises) ? workout.exercises : []
+            });
+          }
+        });
+        hevyWorkouts = [...unique.values()].sort((a, b) => b.startTime.localeCompare(a.startTime));
+        hevyLastSyncedAt = new Date();
+        lastSync.textContent = hevyLastSyncedAt.toLocaleString('pt-BR');
+        status.textContent = hevyWorkouts.length ? 'Treinos atualizados.' : 'Nenhum treino encontrado.';
+        renderHevyWorkouts();
+      } catch {
+        status.textContent = 'Falha ao sincronizar. Entre no Access pelo link e atualize; cookies de terceiros podem estar bloqueados.';
+        if (!hevyWorkouts.length) renderHevyWorkouts();
+      } finally {
+        hevySyncInProgress = false;
+        button.disabled = false;
+        button.textContent = 'Atualizar';
+      }
     }
 
     let pdfJsPromise = null;
@@ -2235,6 +2402,8 @@
     function bindEvents() {
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
+      document.getElementById('hevySyncButton').addEventListener('click', syncHevyWorkouts);
+
       const closeSwapBtn = document.getElementById('closeSwapModalBtn');
       if (closeSwapBtn) closeSwapBtn.addEventListener('click', closeSwapModal);
       const swapModal = document.getElementById('swapModal');
@@ -2536,6 +2705,19 @@
       renderProgresso();
       renderResumo();
       switchTab(state.activeTab || 'plano');
+      syncHevyWorkouts();
+      setInterval(() => {
+        if (document.visibilityState === 'visible' && hevyLastAttemptAt &&
+            Date.now() - hevyLastAttemptAt >= HEVY_SYNC_INTERVAL_MS) {
+          syncHevyWorkouts();
+        }
+      }, HEVY_SYNC_INTERVAL_MS);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && hevyLastAttemptAt &&
+            Date.now() - hevyLastAttemptAt >= HEVY_SYNC_INTERVAL_MS) {
+          syncHevyWorkouts();
+        }
+      });
     });
   </script>
 </body>
