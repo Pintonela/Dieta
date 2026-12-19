@@ -38,6 +38,16 @@
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
     }
+    @keyframes exam-result-enter {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .exam-result-enter {
+      animation: exam-result-enter 360ms ease both;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .exam-result-enter { animation: none; }
+    }
   </style>
 </head>
 <body class="min-h-screen pb-28">
@@ -587,8 +597,9 @@
         <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
           <div>
             <h3 class="text-base font-bold text-white">Exames</h3>
-            <p class="text-[11px] text-slate-400 mt-0.5">Envie laudos em PDF para extrair e guardar o texto completo, inclusive de documentos digitalizados.</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Envie laudos em PDF para separar resultados e agrupá-los por classe, inclusive em documentos digitalizados.</p>
             <p class="text-[11px] text-amber-300/90 mt-1">O processamento é feito neste navegador; é necessária internet para carregar os leitores. O texto extraído fica salvo neste navegador e no backup; o PDF original não é armazenado. Confira o texto reconhecido, pois o OCR pode cometer erros. Máximo de 25 MB e 80 páginas por arquivo.</p>
+            <p class="text-[11px] text-slate-500 mt-1">Para reorganizar laudos enviados antes desta atualização, exclua o registro antigo e envie o PDF novamente.</p>
           </div>
           <label class="flex items-center justify-center py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm cursor-pointer transition">
             <span>+ Enviar PDF(s)</span>
@@ -1055,6 +1066,137 @@
       return tesseractPromise;
     }
 
+    function getPdfPageText(content) {
+      const items = content.items.filter(item => typeof item.str === 'string' && item.str.trim());
+      const positionedItems = items.map(item => ({
+        text: item.str.trim(),
+        x: Number(item.transform?.[4]),
+        y: Number(item.transform?.[5])
+      }));
+
+      if (positionedItems.length && positionedItems.every(item => Number.isFinite(item.x) && Number.isFinite(item.y))) {
+        positionedItems.sort((a, b) => b.y - a.y || a.x - b.x);
+        const rows = [];
+        positionedItems.forEach(item => {
+          let row = rows[rows.length - 1];
+          if (!row || Math.abs(row.y - item.y) > 2.5) {
+            row = { y: item.y, items: [] };
+            rows.push(row);
+          }
+          row.items.push(item);
+        });
+        return rows.map(row => row.items.sort((a, b) => a.x - b.x).map(item => item.text).join(' ').replace(/\s+/g, ' ').trim()).join('\n');
+      }
+
+      return items.map(item => `${item.str.trim()}${item.hasEOL ? '\n' : ' '}`).join('').trim();
+    }
+
+    function normalizeExamText(value) {
+      return String(value)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    }
+
+    const EXAM_CATEGORY_RULES = [
+      { name: 'Glicemia e diabetes', pattern: /glic|hba1c|hemoglobina glicada|insulina|homa|frutosamina/ },
+      { name: 'Hemograma', pattern: /hemacia|eritroc|hemoglobina|hematocrito|leucoc|neutrofil|linfocit|monocit|eosinof|basof|plaquet|vcm|hcm|chcm|rdw|vpm/ },
+      { name: 'Perfil lipídico', pattern: /colesterol|\bhdl\b|\bldl\b|\bvldl\b|triglicer|apolipoproteina|lipoproteina/ },
+      { name: 'Função renal', pattern: /creatinina|ureia|ure|filtracao glomerular|\btfg\b|\begfr\b|cistatina|acido urico/ },
+      { name: 'Função hepática', pattern: /\btgo\b|\bast\b|\btgp\b|\balt\b|\bggt\b|gama glutamil|fosfatase alcalina|bilirrubina|albumina|proteinas totais/ },
+      { name: 'Tireoide', pattern: /\btsh\b|\bt\s*[34]\b|tireoide|anti-tpo|tireoglobulina/ },
+      { name: 'Vitaminas e minerais', pattern: /vitamina|\bvit\.?\s*[a-z0-9]|cobalamina|folato|acido folico|ferritina|ferro|transferrina|calcio|magnesio|zinco|sodio|potassio|fosforo|cloreto/ },
+      { name: 'Hormônios', pattern: /testosterona|estradiol|\blh\b|\bfsh\b|prolactina|cortisol|\bshbg\b|dhea|progesterona/ },
+      { name: 'Urina', pattern: /urina|urocultura|\beas\b|sedimento urinario/ },
+      { name: 'Sorologia', pattern: /hbsag|hbsab|anti-hbc|anti-hcv|hepatite|\bhiv\b|\bvdrl\b|treponema|toxoplasmose|rubeola|citomegalovirus|epstein.?barr/ },
+      { name: 'Inflamação e imunidade', pattern: /proteina c reativa|\bpcr\b|\bvhs\b|hemossedimentacao|\bfan\b|\bana\b|fator reumatoide|complemento/ }
+    ];
+
+    function classifyExamCategory(label) {
+      const normalized = normalizeExamText(label);
+      return EXAM_CATEGORY_RULES.find(category => category.pattern.test(normalized))?.name || 'Outros exames';
+    }
+
+    function isExamHeading(line) {
+      return /^(hemograma(?: completo)?|perfil lipidico|perfil glicemico|perfil tireoidiano|funcao renal|funcao hepatica|vitaminas?(?: e minerais)?|hormonios?|exames?|resultados?)$/.test(normalizeExamText(line).trim());
+    }
+
+    function parseExamResultLine(rawLine) {
+      const line = rawLine.replace(/\s+/g, ' ').trim();
+      const normalized = normalizeExamText(line);
+      if (line.length < 3 || /^(pagina|ocr|texto do pdf)\b/.test(normalized)) return null;
+      if (/^(paciente|nome|nascimento|data de coleta|data da coleta|protocolo|pedido|convenio|laboratorio|material|metodo)\b/.test(normalized)) return null;
+      if (isExamHeading(line)) return null;
+
+      const qualitativeMatch = /\b(nao\s+reagente|não\s+reagente|negativo|positivo|reagente|normal|alterado|ausente|presente|detectado|indetectado|inconclusivo)\b/i.exec(line);
+      let label = '';
+      let value = '';
+      let suffix = '';
+
+      if (qualitativeMatch) {
+        label = line.slice(0, qualitativeMatch.index).trim();
+        value = qualitativeMatch[0].trim();
+        suffix = line.slice(qualitativeMatch.index + qualitativeMatch[0].length).trim();
+      } else {
+        const numericPattern = /(^|\s)([<>≤≥]?\s*-?\d+(?:[.,]\d+)?)(?=\s|$)/g;
+        let numericMatch;
+        while ((numericMatch = numericPattern.exec(line))) {
+          const valueStart = numericMatch.index + numericMatch[1].length;
+          const candidateLabel = line.slice(0, valueStart).trim();
+          const normalizedLabel = normalizeExamText(candidateLabel);
+          if (candidateLabel.length < 3 || !/[a-zA-ZÀ-ÿ]/.test(candidateLabel)) continue;
+          if (/\b(?:vitamina|vit|t|b)$/.test(normalizedLabel)) continue;
+          if (/^-\s*oh\b/i.test(line.slice(valueStart + numericMatch[2].length)) && /\bvit(?:amina)?\b/.test(normalizedLabel)) continue;
+          label = candidateLabel;
+          value = numericMatch[2].replace(/\s+/g, '');
+          suffix = line.slice(valueStart + numericMatch[2].length).trim();
+          break;
+        }
+      }
+
+      if (label.length < 3 || label.length > 90) return null;
+      const unitMatch = /^(%|(?:[a-zA-ZÀ-ÿµμ]+|10(?:\^?\d+)?)(?:[0-9²³]+)?(?:\/[a-zA-ZÀ-ÿµμ0-9²³.^-]+)?)/u.exec(suffix);
+      const unit = unitMatch ? unitMatch[0] : '';
+      const details = suffix.slice(unit.length).trim();
+      return {
+        category: classifyExamCategory(label),
+        label,
+        value,
+        unit,
+        details,
+        raw: line
+      };
+    }
+
+    function parseExamResults(text) {
+      const lines = String(text).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      const results = [];
+      const seen = new Set();
+      for (let index = 0; index < lines.length && results.length < 300; index++) {
+        let result = parseExamResultLine(lines[index]);
+        if (!result && !isExamHeading(lines[index]) && index + 1 < lines.length) {
+          result = parseExamResultLine(`${lines[index]} ${lines[index + 1]}`);
+          if (result) index++;
+        }
+        if (!result && classifyExamCategory(lines[index]) !== 'Outros exames' && lines[index].length <= 90) {
+          result = {
+            category: classifyExamCategory(lines[index]),
+            label: lines[index],
+            value: '',
+            unit: '',
+            details: 'Resultado não reconhecido; confira o texto original.',
+            raw: lines[index]
+          };
+        }
+        if (!result) continue;
+        const key = normalizeExamText(`${result.label}|${result.value}|${result.unit}`);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        results.push(result);
+      }
+      return results;
+    }
+
     async function extractExamPdf(file, getOcrWorker, updateStatus) {
       const pdfjs = await loadPdfJs();
       const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
@@ -1067,11 +1209,7 @@
           updateStatus(`Lendo página ${pageNumber} de ${pdf.numPages} de ${file.name}...`);
           const page = await pdf.getPage(pageNumber);
           const content = await page.getTextContent();
-          let text = content.items
-            .map(item => typeof item.str === 'string' ? item.str : '')
-            .filter(Boolean)
-            .join(' ')
-            .trim();
+          let text = getPdfPageText(content);
           const operatorList = await page.getOperatorList();
           const imageOperators = [
             pdfjs.OPS.paintImageXObject,
@@ -1110,12 +1248,15 @@
 
         const extractedText = pages.join('\n\n').trim();
         if (!extractedText) throw new Error('Nenhum texto foi encontrado neste PDF.');
+        updateStatus(`Separando os resultados por classe: ${file.name}...`);
+        const results = parseExamResults(extractedText);
         return {
           id: `exam-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           fileName: file.name,
           uploadedAt: new Date().toISOString(),
           pageCount: pdf.numPages,
           usedOcr,
+          results,
           text: extractedText
         };
       } finally {
@@ -1140,21 +1281,50 @@
         String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || ''))
       );
       container.innerHTML = exams.length
-        ? exams.map(exam => `
-          <article class="bg-surface border border-slate-800 rounded-2xl p-3.5 space-y-3">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <h4 class="text-sm font-bold text-white break-words">${escapeHtml(exam.fileName)}</h4>
-                <p class="text-[11px] text-slate-400 mt-1">${escapeHtml(new Date(exam.uploadedAt).toLocaleDateString('pt-BR'))} · ${Number(exam.pageCount) || 0} página(s) · ${exam.usedOcr ? 'OCR aplicado' : 'Texto extraído'}</p>
+        ? exams.map(exam => {
+          const results = Array.isArray(exam.results) ? exam.results : parseExamResults(exam.text || '');
+          const groups = [...new Set(results.map(result => result.category))]
+            .sort((a, b) => {
+              const aIndex = EXAM_CATEGORY_RULES.findIndex(category => category.name === a);
+              const bIndex = EXAM_CATEGORY_RULES.findIndex(category => category.name === b);
+              return (aIndex < 0 ? EXAM_CATEGORY_RULES.length : aIndex) - (bIndex < 0 ? EXAM_CATEGORY_RULES.length : bIndex);
+            });
+          return `
+            <article class="bg-surface border border-slate-800 rounded-2xl p-3.5 space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h4 class="text-sm font-bold text-white break-words">${escapeHtml(exam.fileName)}</h4>
+                  <p class="text-[11px] text-slate-400 mt-1">${escapeHtml(new Date(exam.uploadedAt).toLocaleDateString('pt-BR'))} · ${Number(exam.pageCount) || 0} página(s) · ${exam.usedOcr ? 'OCR aplicado' : 'Texto extraído'}</p>
+                  <p class="text-[11px] text-emerald-300 mt-1">${results.length} resultado(s) organizado(s) em ${groups.length} classe(s)</p>
+                </div>
+                <button type="button" data-exam-id="${escapeHtml(exam.id)}" class="delete-exam-btn text-xs text-rose-400 font-semibold shrink-0">Excluir</button>
               </div>
-              <button type="button" data-exam-id="${escapeHtml(exam.id)}" class="delete-exam-btn text-xs text-rose-400 font-semibold shrink-0">Excluir</button>
-            </div>
-            <details class="border-t border-slate-800 pt-2">
-              <summary class="text-xs text-sky-300 font-semibold cursor-pointer">Ver texto extraído</summary>
-              <pre class="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words text-xs text-slate-300 font-sans">${escapeHtml(exam.text)}</pre>
-            </details>
-          </article>
-        `).join('')
+              ${groups.length
+                ? `<div class="space-y-2">${groups.map((category, groupIndex) => {
+                  const categoryResults = results.filter(result => result.category === category);
+                  return `
+                    <section class="exam-result-enter bg-card border border-slate-800 rounded-xl p-3" style="animation-delay:${Math.min(groupIndex * 80, 600)}ms">
+                      <h5 class="text-xs font-bold text-sky-300">${escapeHtml(category)} <span class="text-slate-500">(${categoryResults.length})</span></h5>
+                      <ul class="mt-2 space-y-1.5">${categoryResults.map((result, resultIndex) => `
+                        <li class="exam-result-enter rounded-lg bg-surface px-3 py-2" style="animation-delay:${Math.min(groupIndex * 80 + resultIndex * 45, 900)}ms">
+                          <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                            <span class="text-xs font-semibold text-slate-200">${escapeHtml(result.label)}</span>
+                            <span class="text-xs font-bold text-emerald-300">${escapeHtml(result.value || 'Conferir texto')} ${escapeHtml(result.unit || '')}</span>
+                          </div>
+                          ${result.details ? `<p class="text-[10px] text-slate-400 mt-1">Referência / trecho: ${escapeHtml(result.details)}</p>` : ''}
+                        </li>
+                      `).join('')}</ul>
+                    </section>
+                  `;
+                }).join('')}</div>`
+                : '<p class="text-xs text-amber-300">Não consegui identificar linhas de resultado neste arquivo. Confira o texto integral abaixo.</p>'}
+              <details class="border-t border-slate-800 pt-2">
+                <summary class="text-xs text-sky-300 font-semibold cursor-pointer">Ver texto integral para conferência</summary>
+                <pre class="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words text-xs text-slate-300 font-sans">${escapeHtml(exam.text)}</pre>
+              </details>
+            </article>
+          `;
+        }).join('')
         : '<p class="text-xs text-slate-500 text-center py-4 border border-dashed border-slate-800 rounded-xl">Nenhum exame salvo ainda.</p>';
 
       container.querySelectorAll('.delete-exam-btn').forEach(button => {
