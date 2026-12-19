@@ -584,6 +584,20 @@
           </p>
         </div>
 
+        <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
+          <div>
+            <h3 class="text-base font-bold text-white">Exames</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Envie laudos em PDF para extrair e guardar o texto completo, inclusive de documentos digitalizados.</p>
+            <p class="text-[11px] text-amber-300/90 mt-1">O processamento é feito neste navegador; é necessária internet para carregar os leitores. O texto extraído fica salvo neste navegador e no backup; o PDF original não é armazenado. Confira o texto reconhecido, pois o OCR pode cometer erros. Máximo de 25 MB e 80 páginas por arquivo.</p>
+          </div>
+          <label class="flex items-center justify-center py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm cursor-pointer transition">
+            <span>+ Enviar PDF(s)</span>
+            <input id="examPdfInput" type="file" accept="application/pdf,.pdf" multiple class="hidden" />
+          </label>
+          <p id="examUploadStatus" class="text-xs text-slate-300 min-h-4" role="status" aria-live="polite"></p>
+          <div id="examRecordsList" class="space-y-3"></div>
+        </div>
+
         <div id="macroVariationsContainer" class="space-y-3"></div>
 
         <!-- Sub-tela escondida / recolhível: Tabela de Substituições -->
@@ -893,6 +907,7 @@
           { id: 'm-init', date: new Date().toISOString().slice(0, 10), weight: 81.0, bf: 19.0, waist: 88.0 }
         ],
         photos: [],
+        exams: [],
         projection: {
           getDaily: 2700,
           targetBf: 11.0
@@ -915,6 +930,7 @@
           mealsByDay: parsed.mealsByDay || def.mealsByDay,
           measurements: Array.isArray(parsed.measurements) ? parsed.measurements : def.measurements,
           photos: Array.isArray(parsed.photos) ? parsed.photos : [],
+          exams: Array.isArray(parsed.exams) ? parsed.exams : [],
           projection: {
             getDaily: Number(parsed.projection?.getDaily) || def.projection.getDaily,
             targetBf: Number(parsed.projection?.targetBf) || def.projection.targetBf
@@ -989,6 +1005,170 @@
       el.classList.add('opacity-100');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove('opacity-100'), 1800);
+    }
+
+    let pdfJsPromise = null;
+    let tesseractPromise = null;
+
+    function loadExamScript(src, globalName) {
+      if (window[globalName]) return Promise.resolve(window[globalName]);
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = true;
+        script.onload = () => window[globalName]
+          ? resolve(window[globalName])
+          : reject(new Error('A biblioteca de leitura não foi inicializada.'));
+        script.onerror = () => reject(new Error('Não foi possível carregar a biblioteca. Verifique a conexão e tente novamente.'));
+        document.head.appendChild(script);
+      });
+    }
+
+    function loadPdfJs() {
+      if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+      if (!pdfJsPromise) {
+        pdfJsPromise = loadExamScript(
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+          'pdfjsLib'
+        ).then(pdfjs => {
+          pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          return pdfjs;
+        }).catch(error => {
+          pdfJsPromise = null;
+          throw error;
+        });
+      }
+      return pdfJsPromise;
+    }
+
+    function loadTesseract() {
+      if (window.Tesseract) return Promise.resolve(window.Tesseract);
+      if (!tesseractPromise) {
+        tesseractPromise = loadExamScript(
+          'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+          'Tesseract'
+        ).catch(error => {
+          tesseractPromise = null;
+          throw error;
+        });
+      }
+      return tesseractPromise;
+    }
+
+    async function extractExamPdf(file, getOcrWorker, updateStatus) {
+      const pdfjs = await loadPdfJs();
+      const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      try {
+        if (pdf.numPages > 80) throw new Error('O PDF excede o limite de 80 páginas.');
+        const pages = [];
+        let usedOcr = false;
+
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+          updateStatus(`Lendo página ${pageNumber} de ${pdf.numPages} de ${file.name}...`);
+          const page = await pdf.getPage(pageNumber);
+          const content = await page.getTextContent();
+          let text = content.items
+            .map(item => typeof item.str === 'string' ? item.str : '')
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+          const operatorList = await page.getOperatorList();
+          const imageOperators = [
+            pdfjs.OPS.paintImageXObject,
+            pdfjs.OPS.paintInlineImageXObject,
+            pdfjs.OPS.paintImageMaskXObject
+          ].filter(Number.isInteger);
+          const hasEmbeddedImages = operatorList.fnArray.some(operator => imageOperators.includes(operator));
+          const textLength = text.replace(/\s/g, '').length;
+
+          if (textLength < 80 || (textLength < 400 && hasEmbeddedImages)) {
+            usedOcr = true;
+            updateStatus(`Preparando OCR em português e inglês para ${file.name}...`);
+            const worker = await getOcrWorker();
+            const baseViewport = page.getViewport({ scale: 1 });
+            const scale = Math.min(1.75, Math.sqrt(3000000 / (baseViewport.width * baseViewport.height)));
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Não foi possível preparar a página para OCR.');
+            await page.render({ canvasContext: context, viewport }).promise;
+            const result = await worker.recognize(canvas);
+            const ocrText = result.data.text.trim();
+            text = [
+              text && `Texto do PDF:\n${text}`,
+              ocrText && `OCR:\n${ocrText}`
+            ].filter(Boolean).join('\n\n');
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+
+          pages.push(`Página ${pageNumber}\n${text}`);
+          page.cleanup();
+        }
+
+        const extractedText = pages.join('\n\n').trim();
+        if (!extractedText) throw new Error('Nenhum texto foi encontrado neste PDF.');
+        return {
+          id: `exam-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          fileName: file.name,
+          uploadedAt: new Date().toISOString(),
+          pageCount: pdf.numPages,
+          usedOcr,
+          text: extractedText
+        };
+      } finally {
+        await pdf.destroy();
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]);
+    }
+
+    function renderExams() {
+      const container = document.getElementById('examRecordsList');
+      if (!container) return;
+      const exams = [...(state.exams || [])].sort((a, b) =>
+        String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || ''))
+      );
+      container.innerHTML = exams.length
+        ? exams.map(exam => `
+          <article class="bg-surface border border-slate-800 rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h4 class="text-sm font-bold text-white break-words">${escapeHtml(exam.fileName)}</h4>
+                <p class="text-[11px] text-slate-400 mt-1">${escapeHtml(new Date(exam.uploadedAt).toLocaleDateString('pt-BR'))} · ${Number(exam.pageCount) || 0} página(s) · ${exam.usedOcr ? 'OCR aplicado' : 'Texto extraído'}</p>
+              </div>
+              <button type="button" data-exam-id="${escapeHtml(exam.id)}" class="delete-exam-btn text-xs text-rose-400 font-semibold shrink-0">Excluir</button>
+            </div>
+            <details class="border-t border-slate-800 pt-2">
+              <summary class="text-xs text-sky-300 font-semibold cursor-pointer">Ver texto extraído</summary>
+              <pre class="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words text-xs text-slate-300 font-sans">${escapeHtml(exam.text)}</pre>
+            </details>
+          </article>
+        `).join('')
+        : '<p class="text-xs text-slate-500 text-center py-4 border border-dashed border-slate-800 rounded-xl">Nenhum exame salvo ainda.</p>';
+
+      container.querySelectorAll('.delete-exam-btn').forEach(button => {
+        button.addEventListener('click', () => {
+          const previousExams = state.exams;
+          state.exams = state.exams.filter(exam => exam.id !== button.dataset.examId);
+          if (saveState()) {
+            renderExams();
+            showToast('Exame removido');
+          } else {
+            state.exams = previousExams;
+          }
+        });
+      });
     }
 
     function getDayMeta(id) {
@@ -1374,6 +1554,7 @@
     }
 
     function renderResumo() {
+      renderExams();
       let weeklyTotal = 0;
       const list = document.getElementById('weeklyOverviewList');
       list.innerHTML = DAYS_META.map(d => {
@@ -1901,6 +2082,80 @@
 
       document.getElementById('resumoSubVisaoBtn').addEventListener('click', () => switchResumoSubTab('visao'));
       document.getElementById('resumoSubObsBtn').addEventListener('click', () => switchResumoSubTab('observacoes'));
+
+      const examPdfInput = document.getElementById('examPdfInput');
+      if (examPdfInput) {
+        examPdfInput.addEventListener('change', async e => {
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+
+          const status = document.getElementById('examUploadStatus');
+          const errors = [];
+          let savedCount = 0;
+          let ocrWorker = null;
+          const updateStatus = message => { status.textContent = message; };
+          const getOcrWorker = async () => {
+            if (!ocrWorker) {
+              const tesseract = await loadTesseract();
+              ocrWorker = await tesseract.createWorker(['por', 'eng'], 1, {
+                langPath: 'https://tessdata.projectnaptha.com/4.0.0',
+                logger: message => {
+                  if (message.status === 'recognizing text') {
+                    updateStatus(`OCR em andamento: ${Math.round(message.progress * 100)}%`);
+                  }
+                }
+              });
+            }
+            return ocrWorker;
+          };
+
+          try {
+            for (let index = 0; index < files.length; index++) {
+              const file = files[index];
+              if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+                errors.push(`${file.name}: selecione um arquivo PDF.`);
+                continue;
+              }
+              if (file.size > 25 * 1024 * 1024) {
+                errors.push(`${file.name}: excede o limite de 25 MB.`);
+                continue;
+              }
+
+              try {
+                updateStatus(`Processando ${index + 1} de ${files.length}: ${file.name}`);
+                const exam = await extractExamPdf(file, getOcrWorker, updateStatus);
+                const previousExams = state.exams;
+                state.exams = [exam, ...previousExams];
+                if (!saveState()) {
+                  state.exams = previousExams;
+                  errors.push(`${file.name}: não há espaço suficiente para salvar o texto extraído.`);
+                  break;
+                }
+                savedCount++;
+                renderExams();
+              } catch (error) {
+                errors.push(`${file.name}: ${error.message || 'não foi possível processar o PDF.'}`);
+              }
+            }
+          } finally {
+            if (ocrWorker) {
+              try {
+                await ocrWorker.terminate();
+              } catch (error) {
+                errors.push(`Não foi possível encerrar o OCR: ${error.message || 'erro desconhecido.'}`);
+              }
+            }
+            e.target.value = '';
+          }
+
+          if (errors.length) {
+            updateStatus(`${savedCount} PDF(s) salvo(s). ${errors.join(' ')}`);
+          } else {
+            updateStatus(`${savedCount} PDF(s) processado(s) e salvo(s) neste navegador.`);
+          }
+          if (savedCount) showToast(`${savedCount} exame(s) salvo(s)`);
+        });
+      }
 
       const toggleSubsBtn = document.getElementById('toggleSubsBtn');
       const subsPanel = document.getElementById('subsPanel');
