@@ -107,26 +107,6 @@
   </header>
 
   <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
-    <section class="bg-card border border-slate-800 rounded-2xl p-3.5 space-y-3" aria-labelledby="cloudSyncHeading">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <h2 id="cloudSyncHeading" class="text-xs uppercase tracking-wider text-sky-300 font-semibold">Backup na nuvem</h2>
-          <p id="cloudSyncStatus" class="text-xs text-slate-400 mt-1" role="status" aria-live="polite">Mantido neste navegador.</p>
-          <p class="text-[10px] text-slate-500 mt-1">Inclui o estado completo do app, como fotos e exames. A cópia local é salva primeiro.</p>
-        </div>
-        <a id="cloudAccessLoginLink" class="hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition" target="_blank" rel="noopener noreferrer">
-          Entrar no Access
-        </a>
-      </div>
-      <div id="cloudSyncConflict" class="hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2" role="group" aria-labelledby="cloudSyncConflictHeading">
-        <p id="cloudSyncConflictHeading" class="text-xs text-amber-100">Os dados locais e da nuvem são diferentes. Escolha qual versão manter; a outra será substituída.</p>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="cloudUseLocalBtn" type="button" class="py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">Manter neste navegador</button>
-          <button id="cloudUseCloudBtn" type="button" class="py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">Usar versão da nuvem</button>
-        </div>
-      </div>
-    </section>
-
     <!-- ABA 1: PLANO -->
     <section id="tab-plano" class="space-y-4">
       <div class="bg-card border border-slate-800 rounded-2xl p-2.5">
@@ -578,7 +558,7 @@
       <!-- Sub-navegação da aba Resumo -->
       <div class="bg-card border border-slate-800 rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
         <button id="resumoSubVisaoBtn" type="button" class="resumo-sub-btn py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition">
-          Visão Geral &amp; Backup
+          Visão geral e backup
         </button>
         <button id="resumoSubObsBtn" type="button" class="resumo-sub-btn py-2.5 px-3 rounded-xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition">
           Observações &amp; Macros
@@ -587,6 +567,29 @@
 
       <!-- Sub-página 1: Visão Geral -->
       <div id="resumo-visao" class="space-y-4">
+        <section class="space-y-2" aria-labelledby="cloudSyncHeading">
+          <h2 class="text-xs uppercase tracking-wider text-sky-300 font-semibold">Visão geral e backup</h2>
+          <div class="bg-card border border-slate-800 rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="cloudSyncHeading" class="text-xs uppercase tracking-wider text-sky-300 font-semibold">Backup na nuvem</h3>
+                <p id="cloudSyncStatus" class="text-xs text-slate-400 mt-1" role="status" aria-live="polite">Mantido neste navegador.</p>
+                <p class="text-[10px] text-slate-500 mt-1">Inclui o estado completo do app, como fotos e exames. A cópia local é salva primeiro.</p>
+              </div>
+              <a id="cloudAccessLoginLink" class="hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition" target="_blank" rel="noopener noreferrer">
+                Entrar no Access
+              </a>
+            </div>
+            <div id="cloudSyncConflict" class="hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2" role="group" aria-labelledby="cloudSyncConflictHeading">
+              <p id="cloudSyncConflictHeading" class="text-xs text-amber-100">Os dados locais e da nuvem são diferentes. Escolha qual versão manter; a outra será substituída.</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="cloudUseLocalBtn" type="button" class="py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">Manter neste navegador</button>
+                <button id="cloudUseCloudBtn" type="button" class="py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">Usar versão da nuvem</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-4">
           <div>
             <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Cálculo Dinâmico Semanal</p>
