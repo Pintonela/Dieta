@@ -4,7 +4,13 @@ Este Worker encaminha somente `GET /api/workouts` para o endpoint informado, `ht
 
 O Worker limita `page` a 1–5 e `pageSize` a 1–20 (padrão 5), usa URL upstream fixa, rejeita redirects, aplica timeout e não retorna o corpo de erros upstream. Nenhum treino é persistido no Worker. Configure também uma regra de rate limiting para `/api/workouts` no Cloudflare.
 
-O frontend solicita a primeira página com cinco treinos ao abrir, por ação manual e a cada 15 minutos. Deduplica por ID em memória e agrupa pela data local derivada do início do treino; não salva esse histórico nem calcula/mescla pontuação nutricional e indicadores de treino. O HTML existente armazena as marcações nutricionais por dia da semana, não por data de calendário, então essa integração mostra a data real do treino sem reatribuir marcações ou inventar uma pontuação diária histórica.
+O frontend solicita a primeira página com cinco treinos ao abrir, por ação manual e a cada 15 minutos. Deduplica por ID em memória e agrupa pela data local derivada do início do treino; o histórico retornado não é persistido. Em Progresso, os treinos sincronizados alimentam um indicador separado de consistência na janela móvel de 7 dias: 100 somente quando há sessões em pelo menos dois dias distintos; com menos evidência, a pontuação fica indisponível (descanso e histórico incompleto não viram zero). Duração, exercícios e séries são exibidos como observações, não como notas.
+
+## Pontuação em Progresso
+
+- **Nutrição:** usa somente o checklist alimentar explicitamente marcado na data local atual. As marcações antigas continuam no plano por dia da semana, mas não são reinterpretadas como consumo de hoje. A pontuação só é exibida quando o checklist do dia está completo e não há refeição sem composição classificável. É uma rubrica transparente do app, não o HEI-2020 nem uma medida clínica: até 50 pontos pela proporção entre frutas/hortaliças registradas e a referência geral de 400 g/dia da OMS; 50 pontos pela presença de feijões ou outras leguminosas, em linha com o Guia Alimentar para a População Brasileira. O cálculo cobre apenas itens do plano, não alimentos fora dele, e não mede sódio, açúcares, ultraprocessados ou adequação individual.
+- **Exames:** exibidos apenas como contexto individual, com valores, unidades, referências extraídas e data de envio do laudo. Comparações numéricas só são mostradas para resultados com mesmo marcador e unidade; datas de envio podem diferir das datas de coleta. Não há pontuação ou interpretação diagnóstica.
+- **Fontes:** [OMS — Healthy diet](https://www.who.int/news-room/fact-sheets/detail/healthy-diet), [OMS — Physical activity](https://www.who.int/news-room/fact-sheets/detail/physical-activity) e [Guia Alimentar para a População Brasileira](https://bvsms.saude.gov.br/bvs/publicacoes/guia_alimentar_populacao_brasileira_2ed.pdf).
 
 ## Configuração e deployment manual
 

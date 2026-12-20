@@ -182,6 +182,71 @@
     <!-- ABA 2: PROGRESSO -->
     <section id="tab-progresso" class="hidden space-y-4">
       <div id="progressoOverview" class="space-y-4">
+        <section class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3" aria-labelledby="scoreHeading">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Acompanhamento</p>
+              <h2 id="scoreHeading" class="text-base sm:text-lg font-bold text-white mt-0.5">Pontuação de dieta e treinos</h2>
+            </div>
+            <span class="text-[10px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Indicadores separados</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <section class="bg-surface border border-emerald-500/20 rounded-2xl p-3.5 space-y-2.5" aria-labelledby="nutritionScoreHeading">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 id="nutritionScoreHeading" class="text-xs uppercase tracking-wider text-emerald-300 font-bold">Qualidade nutricional observável</h3>
+                  <p id="nutritionScoreWindow" class="text-[10px] text-slate-500 mt-1">Hoje · checklist de alimentos</p>
+                </div>
+                <p class="shrink-0 text-right">
+                  <span id="nutritionScoreValue" class="text-2xl font-extrabold text-white">—</span>
+                  <span class="text-[10px] text-slate-500">/100</span>
+                </p>
+              </div>
+              <p id="nutritionScoreStatus" class="text-xs text-slate-300" role="status" aria-live="polite">Sem dados alimentares registrados para hoje.</p>
+              <p id="nutritionScoreCoverage" class="text-[10px] text-slate-400"></p>
+              <div id="nutritionScoreBreakdown" class="space-y-1.5 text-[11px]"></div>
+              <div id="nutritionScoreFoods" class="text-[10px] text-slate-400"></div>
+              <button id="openTodayFoodLogButton" type="button" class="w-full py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/30 text-xs font-semibold transition">
+                Abrir checklist de hoje
+              </button>
+              <details class="border-t border-slate-800 pt-2">
+                <summary class="text-[10px] text-sky-300 font-semibold cursor-pointer">Como esta pontuação é calculada</summary>
+                <div class="mt-2 space-y-1.5 text-[10px] leading-relaxed text-slate-400">
+                  <p>Rubrica parcial do app, não é HEI-2020 nem instrumento clínico: até 50 pontos pela proporção de frutas e hortaliças registradas em relação à referência geral de 400 g/dia da <a class="text-sky-300 underline" href="https://www.who.int/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener noreferrer">OMS</a>; 50 pontos pela presença de feijões ou outras leguminosas, valorizados no <a class="text-sky-300 underline" href="https://bvsms.saude.gov.br/bvs/publicacoes/guia_alimentar_populacao_brasileira_2ed.pdf" target="_blank" rel="noopener noreferrer">Guia Alimentar brasileiro</a>.</p>
+                  <p>O cálculo só aparece com o checklist de hoje completo e alimentos classificáveis. Considera apenas itens do plano marcados como consumidos; refeições e alimentos fora do plano não estão registrados. A rubrica não avalia sódio, açúcares, ultraprocessados ou adequação individual e não representa qualidade total da dieta.</p>
+                </div>
+              </details>
+            </section>
+
+            <section class="bg-surface border border-violet-500/20 rounded-2xl p-3.5 space-y-2.5" aria-labelledby="trainingScoreHeading">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 id="trainingScoreHeading" class="text-xs uppercase tracking-wider text-violet-300 font-bold">Consistência de treinos</h3>
+                  <p class="text-[10px] text-slate-500 mt-1">Janela móvel de 7 dias · Hevy</p>
+                </div>
+                <p class="shrink-0 text-right">
+                  <span id="trainingScoreValue" class="text-2xl font-extrabold text-white">—</span>
+                  <span class="text-[10px] text-slate-500">/100</span>
+                </p>
+              </div>
+              <p id="trainingScoreStatus" class="text-xs text-slate-300" role="status" aria-live="polite">Aguardando sincronização Hevy.</p>
+              <p id="trainingScoreWindow" class="text-[10px] text-slate-400"></p>
+              <div id="trainingScoreObservations" class="space-y-1.5 text-[11px]"></div>
+              <p class="text-[10px] leading-relaxed text-slate-500 border-t border-slate-800 pt-2">100 significa atingir a referência geral da <a class="text-sky-300 underline" href="https://www.who.int/news-room/fact-sheets/detail/physical-activity" target="_blank" rel="noopener noreferrer">OMS</a> para fortalecimento em 2 ou mais dias na semana; não mede qualidade, intensidade ou cobertura muscular. Abaixo disso, a pontuação fica indisponível: os dados atuais incluem no máximo 5 sessões e podem não cobrir toda a semana. Duração, exercícios e séries são apenas dados observados.</p>
+            </section>
+          </div>
+
+          <section class="bg-surface border border-slate-800 rounded-2xl p-3.5 space-y-2" aria-labelledby="examContextHeading">
+            <div>
+              <h3 id="examContextHeading" class="text-xs uppercase tracking-wider text-sky-300 font-bold">Exames · contexto individual, sem pontuação</h3>
+              <p class="text-[10px] text-slate-500 mt-1">Resultados, unidades e referências extraídos dos laudos salvos; a data exibida é a de envio do arquivo.</p>
+            </div>
+            <div id="scoreExamContext" class="space-y-2 text-[11px]"></div>
+            <p class="text-[10px] leading-relaxed text-amber-200/80">Exames não medem a qualidade diária da alimentação, não estabelecem causalidade nem permitem diagnóstico por esta tela. A interpretação clínica cabe ao profissional de saúde. Comparações entre laudos usam as datas de envio, que podem diferir das datas de coleta.</p>
+          </section>
+        </section>
+
         <section class="bg-card border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3" aria-labelledby="hevyShortcutHeading">
           <div class="min-w-0">
             <p class="text-xs uppercase tracking-wider text-violet-300 font-semibold">Treinos</p>
@@ -689,7 +754,14 @@
     </div>
   </nav>
 
-  <script>
+  <script type="module">
+    import {
+      calculateNutritionScore,
+      calculateTrainingScore,
+      getLocalDateKey,
+      getWeekdayId
+    } from './scoring.mjs';
+
     /**
      * Aplicativo de Dieta, Ciclagem de Carboidratos e Evolução Corporal.
      * Incorpora exatamente o cardápio de Adensamento Calórico (1.865 kcal) nos Dias Moderados.
@@ -957,6 +1029,7 @@
         selectedDay: 'seg',
         activeTab: 'plano',
         checks: {},
+        checkDates: {},
         cardio: {},
         water: {},
         mealsByDay,
@@ -982,6 +1055,7 @@
           selectedDay: parsed.selectedDay || def.selectedDay,
           activeTab: parsed.activeTab || def.activeTab,
           checks: parsed.checks || {},
+          checkDates: parsed.checkDates && typeof parsed.checkDates === 'object' && !Array.isArray(parsed.checkDates) ? parsed.checkDates : {},
           cardio: parsed.cardio || {},
           water: parsed.water || {},
           mealsByDay: parsed.mealsByDay || def.mealsByDay,
@@ -1193,9 +1267,11 @@
         lastSync.textContent = hevyLastSyncedAt.toLocaleString('pt-BR');
         status.textContent = hevyWorkouts.length ? 'Treinos atualizados.' : 'Nenhum treino encontrado.';
         renderHevyWorkouts();
+        renderScoring();
       } catch {
         status.textContent = 'Falha ao sincronizar. Entre no Access pelo link e atualize; cookies de terceiros podem estar bloqueados.';
         if (!hevyWorkouts.length) renderHevyWorkouts();
+        renderScoring();
       } finally {
         hevySyncInProgress = false;
         button.disabled = false;
@@ -1552,6 +1628,15 @@
       return { riceBeanOk, riceG, beanG, papayaOk, papayaGrams, fruitCount };
     }
 
+    function getFoodCheckKey(dayId, mealId, itemIdx) {
+      return `${dayId}:${mealId}:${itemIdx}`;
+    }
+
+    function isFoodChecked(dayId, mealId, itemIdx) {
+      const key = getFoodCheckKey(dayId, mealId, itemIdx);
+      return Boolean(state.checks[key]);
+    }
+
     function renderDaySelector() {
       const container = document.getElementById('daySelector');
       container.innerHTML = DAYS_META.map(d => {
@@ -1590,7 +1675,7 @@
       const checkedItems = [];
       meals.forEach(m => {
         m.items.forEach((item, idx) => {
-          if (state.checks[`${day.id}:${m.id}:${idx}`]) checkedItems.push(item);
+          if (isFoodChecked(day.id, m.id, idx)) checkedItems.push(item);
         });
       });
       const cons = sumMacros(checkedItems);
@@ -1673,7 +1758,7 @@
 
       let doneMeals = 0;
       meals.forEach(m => {
-        if (m.items.length > 0 && m.items.every((_, idx) => Boolean(state.checks[`${day.id}:${m.id}:${idx}`]))) doneMeals += 1;
+        if (m.items.length > 0 && m.items.every((_, idx) => isFoodChecked(day.id, m.id, idx))) doneMeals += 1;
       });
       document.getElementById('mealsDoneBadge').textContent = `${doneMeals} / ${meals.length} ref.`;
 
@@ -1695,7 +1780,7 @@
       const container = document.getElementById('mealsContainer');
       container.innerHTML = meals.map(meal => {
         const mSub = sumMacros(meal.items);
-        const doneCount = meal.items.filter((_, idx) => Boolean(state.checks[`${day.id}:${meal.id}:${idx}`])).length;
+        const doneCount = meal.items.filter((_, idx) => isFoodChecked(day.id, meal.id, idx)).length;
         const allDone = meal.items.length > 0 && doneCount === meal.items.length;
 
         return `
@@ -1718,8 +1803,8 @@
 
             <div class="divide-y divide-slate-800/70">
               ${meal.items.map((item, idx) => {
-                const key = `${day.id}:${meal.id}:${idx}`;
-                const checked = Boolean(state.checks[key]);
+                const key = getFoodCheckKey(day.id, meal.id, idx);
+                const checked = isFoodChecked(day.id, meal.id, idx);
                 const hasSwap = findSwapOptionsForItem(item).options.length > 0;
                 const isReplaced = Boolean(item.originalName);
                 return `
@@ -1800,8 +1885,10 @@
             return;
           }
           state.checks[input.dataset.key] = input.checked;
+          if (day.id === getWeekdayId()) state.checkDates[input.dataset.key] = getLocalDateKey();
           saveState();
           renderPlano();
+          renderScoring();
         });
       });
 
@@ -1809,11 +1896,21 @@
         btn.addEventListener('click', () => {
           const meal = meals.find(m => m.id === btn.dataset.meal);
           if (!meal || meal.items.length === 0) return;
-          const allDone = meal.items.every((_, idx) => Boolean(state.checks[`${day.id}:${meal.id}:${idx}`]));
-          meal.items.forEach((_, idx) => { state.checks[`${day.id}:${meal.id}:${idx}`] = !allDone; });
+          const allDone = meal.items.every((_, idx) => isFoodChecked(day.id, meal.id, idx));
+          const allDoneToday = day.id === getWeekdayId() && meal.items.every((_, idx) =>
+            state.checkDates[getFoodCheckKey(day.id, meal.id, idx)] === getLocalDateKey() &&
+            isFoodChecked(day.id, meal.id, idx)
+          );
+          const markDone = day.id === getWeekdayId() && !allDoneToday ? true : !allDone;
+          meal.items.forEach((_, idx) => {
+            const key = getFoodCheckKey(day.id, meal.id, idx);
+            state.checks[key] = markDone;
+            if (day.id === getWeekdayId()) state.checkDates[key] = getLocalDateKey();
+          });
           saveState();
           renderPlano();
-          showToast(!allDone ? `${meal.title} concluída` : `${meal.title} desmarcada`);
+          renderScoring();
+          showToast(markDone ? `${meal.title} concluída` : `${meal.title} desmarcada`);
         });
       });
     }
@@ -1850,7 +1947,226 @@
       `;
     }
 
+    function formatDateKey(dateKey) {
+      return new Date(`${dateKey}T12:00:00`).toLocaleDateString('pt-BR');
+    }
+
+    function renderNutritionScore(now) {
+      const scoreValue = document.getElementById('nutritionScoreValue');
+      const status = document.getElementById('nutritionScoreStatus');
+      const coverage = document.getElementById('nutritionScoreCoverage');
+      const breakdown = document.getElementById('nutritionScoreBreakdown');
+      const foodsList = document.getElementById('nutritionScoreFoods');
+      scoreValue.textContent = '—';
+      coverage.textContent = '';
+      breakdown.replaceChildren();
+      foodsList.replaceChildren();
+
+      const dateKey = getLocalDateKey(now);
+      const dayId = getWeekdayId(now);
+      document.getElementById('nutritionScoreWindow').textContent = `Hoje · ${formatDateKey(dateKey)} · checklist de alimentos`;
+      const today = getDayMeta(dayId);
+      const meals = getDayMeals(dayId);
+      const totalItems = meals.reduce((total, meal) => total + meal.items.length, 0);
+
+      if (state.selectedDay !== dayId) {
+        status.textContent = `Hoje é ${today.name}; o plano selecionado é ${getDayMeta(state.selectedDay).name}. Abra o checklist de hoje para registrar alimentos sem misturar dias.`;
+        return;
+      }
+
+      let recordedItems = 0;
+      const consumedItems = [];
+      meals.forEach(meal => meal.items.forEach((item, index) => {
+        const key = getFoodCheckKey(dayId, meal.id, index);
+        if (state.checkDates?.[key] !== dateKey) return;
+        recordedItems++;
+        if (state.checks[key]) consumedItems.push(item);
+      }));
+
+      coverage.textContent = `${recordedItems}/${totalItems} itens do plano tiveram status registrado hoje.`;
+      if (consumedItems.length) {
+        foodsList.innerHTML = `
+          <details class="border-t border-slate-800 pt-2">
+            <summary class="text-sky-300 font-semibold cursor-pointer">Ver ${consumedItems.length} alimento(s) marcado(s) como consumido(s)</summary>
+            <ul class="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
+              ${consumedItems.map(item => `<li>${escapeHtml(item.name)}${item.qty ? ` · ${escapeHtml(item.qty)}` : ''}</li>`).join('')}
+            </ul>
+          </details>
+        `;
+      }
+      if (!recordedItems || !consumedItems.length) {
+        status.textContent = 'Sem alimentos registrados com data de hoje. Marcações antigas do checklist semanal não contam como consumo atual; nenhuma pontuação foi atribuída.';
+        return;
+      }
+
+      if (recordedItems < totalItems) {
+        status.textContent = 'Registro parcial. A pontuação fica indisponível até o checklist de hoje ser concluído; itens não registrados não contam como consumo zero.';
+        return;
+      }
+
+      const result = calculateNutritionScore({ items: consumedItems, isComplete: true });
+      if (result.status !== 'scored') {
+        const unknownFoods = consumedItems.filter(item => /refeed|refei[cç][aã]o livre/i.test(item.name || ''));
+        status.textContent = unknownFoods.length
+          ? 'Pontuação indisponível: há refeição sem composição detalhada, então não presumi seus grupos alimentares.'
+          : 'Pontuação indisponível: faltam gramas ou classificação em um indicador necessário.';
+        return;
+      }
+
+      scoreValue.textContent = String(result.score);
+      status.textContent = `Pontuação observável de hoje baseada em ${consumedItems.length} alimento(s) do plano marcado(s) como consumido(s).`;
+      breakdown.innerHTML = `
+        ${[
+          {
+            label: 'Frutas e hortaliças',
+            detail: `${fmt(result.fruitVegetableGrams, 0)} / 400 g de referência geral`,
+            points: result.fruitVegetablePoints
+          },
+          {
+            label: 'Feijões ou outras leguminosas',
+            detail: result.beansObserved ? 'presentes nos itens consumidos' : 'não observados nos itens consumidos',
+            points: result.beansPoints
+          }
+        ].map(component => `
+          <div class="space-y-1">
+            <div class="flex items-start justify-between gap-2 text-slate-300">
+              <span><strong class="text-slate-200">${component.label}</strong><br>${component.detail}</span>
+              <strong class="shrink-0 text-emerald-300">${component.points}/50</strong>
+            </div>
+            <div class="h-2 rounded-full bg-slate-800 overflow-hidden" role="progressbar" aria-label="${component.label}: ${component.points} de 50 pontos" aria-valuemin="0" aria-valuemax="50" aria-valuenow="${component.points}">
+              <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-300" style="width:${component.points * 2}%"></div>
+            </div>
+          </div>
+        `).join('')}
+        <p class="text-[10px] text-slate-500">Variedades de frutas registradas: ${result.fruitVarieties} · não pontuadas.</p>
+      `;
+    }
+
+    function renderTrainingScore(now) {
+      const scoreValue = document.getElementById('trainingScoreValue');
+      const status = document.getElementById('trainingScoreStatus');
+      const windowLabel = document.getElementById('trainingScoreWindow');
+      const observations = document.getElementById('trainingScoreObservations');
+      scoreValue.textContent = '—';
+      observations.replaceChildren();
+
+      const result = calculateTrainingScore(hevyWorkouts, { now, isSynced: Boolean(hevyLastSyncedAt) });
+      const startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      windowLabel.textContent = `De ${startDate.toLocaleDateString('pt-BR')} a ${now.toLocaleDateString('pt-BR')} · até 5 sessões do retorno Hevy atual.`;
+
+      if (result.status === 'no_data') {
+        status.textContent = 'Aguardando uma sincronização Hevy concluída. Sem dados de treino para pontuar.';
+        return;
+      }
+
+      if (result.status === 'meets_reference') {
+        scoreValue.textContent = String(result.score);
+        status.textContent = `Referência geral atingida: treino de fortalecimento em ${result.trainingDays} dias distintos da janela.`;
+      } else if (result.trainingDays === 0) {
+        status.textContent = 'Nenhum treino retornado nesta janela; pode ser descanso ou histórico ausente. Sem pontuação zero.';
+      } else {
+        status.textContent = `Treino observado em ${result.trainingDays} dia; abaixo da referência, mas não há histórico completo para atribuir pontuação.`;
+      }
+
+      const duration = result.durationSeconds === null
+        ? 'não informado'
+        : `${Math.round(result.durationSeconds / 60)} min`;
+      const exerciseCount = result.exerciseCount === null ? 'não informado' : result.exerciseCount;
+      const setCount = result.setCount === null ? 'não informado' : result.setCount;
+      observations.innerHTML = `
+        <p class="flex justify-between gap-2 text-slate-300"><span>Sessões retornadas na janela</span><strong class="text-violet-200">${result.sessions.length}</strong></p>
+        <p class="flex justify-between gap-2 text-slate-300"><span>Dias distintos com treino</span><strong class="text-violet-200">${result.trainingDays} / 2+</strong></p>
+        <p class="flex justify-between gap-2 text-slate-400"><span>Duração somada</span><span>${duration}</span></p>
+        <p class="flex justify-between gap-2 text-slate-400"><span>Exercícios / séries observados</span><span>${exerciseCount} / ${setCount}</span></p>
+      `;
+    }
+
+    function renderExamScoreContext() {
+      const container = document.getElementById('scoreExamContext');
+      const reports = [...(state.exams || [])].sort((a, b) =>
+        String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || ''))
+      );
+      if (!reports.length) {
+        container.innerHTML = '<p class="text-slate-500">Nenhum exame salvo. Exames não entram na pontuação alimentar.</p>';
+        return;
+      }
+
+      const recentReports = reports.slice(0, 3);
+      const reportMarkup = recentReports.map(report => {
+        const uploaded = Date.parse(report.uploadedAt || '');
+        const uploadDate = Number.isFinite(uploaded)
+          ? new Date(uploaded).toLocaleDateString('pt-BR')
+          : 'data de envio indisponível';
+        const results = Array.isArray(report.results) ? report.results : parseExamResults(report.text || '');
+        const resultMarkup = results.slice(0, 6).map(result => `
+          <li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span class="text-slate-300">${escapeHtml(result.label)}</span>
+            <span class="font-semibold text-sky-200">${escapeHtml(result.value || 'valor não extraído')} ${escapeHtml(result.unit || '')}</span>
+            ${result.details ? `<span class="w-full text-[10px] text-slate-500">Referência / trecho: ${escapeHtml(result.details)}</span>` : ''}
+          </li>
+        `).join('');
+        return `
+          <article class="rounded-xl border border-slate-800 bg-card p-2.5 space-y-1.5">
+            <p class="font-semibold text-slate-200">${escapeHtml(report.fileName || 'Laudo')} · enviado em ${uploadDate}</p>
+            ${resultMarkup
+              ? `<ul class="space-y-1.5">${resultMarkup}</ul>`
+              : '<p class="text-slate-500">Sem resultados organizados neste laudo.</p>'}
+          </article>
+        `;
+      }).join('');
+
+      const trends = new Map();
+      reports.forEach(report => {
+        const uploadedAt = Date.parse(report.uploadedAt || '');
+        if (!Number.isFinite(uploadedAt)) return;
+        const results = Array.isArray(report.results) ? report.results : parseExamResults(report.text || '');
+        results.forEach(result => {
+          if (!/^-?\d+(?:[.,]\d+)?$/.test(String(result.value || '').trim())) return;
+          const label = normalizeExamText(result.label || '');
+          const unit = normalizeExamText(result.unit || '');
+          const key = `${label}|${unit}`;
+          if (!label) return;
+          if (!trends.has(key)) trends.set(key, []);
+          trends.get(key).push({
+            label: result.label,
+            unit: result.unit || '',
+            value: Number(String(result.value).replace(',', '.')),
+            uploadedAt,
+            reportId: report.id
+          });
+        });
+      });
+      const trendMarkup = [...trends.values()].flatMap(entries => {
+        const ordered = entries.sort((a, b) => a.uploadedAt - b.uploadedAt);
+        const byReport = new Map();
+        ordered.forEach(entry => byReport.set(entry.reportId || String(entry.uploadedAt), entry));
+        const distinctReports = [...byReport.values()].sort((a, b) => a.uploadedAt - b.uploadedAt);
+        if (distinctReports.length < 2) return [];
+        const previous = distinctReports[distinctReports.length - 2];
+        const latest = distinctReports[distinctReports.length - 1];
+        const direction = latest.value > previous.value ? 'subiu' : latest.value < previous.value ? 'desceu' : 'não mudou';
+        return [`
+          <li class="text-slate-400">
+            ${escapeHtml(latest.label)}: ${fmt(previous.value, 2)} ${escapeHtml(latest.unit)} (${new Date(previous.uploadedAt).toLocaleDateString('pt-BR')}) → ${fmt(latest.value, 2)} ${escapeHtml(latest.unit)} (${new Date(latest.uploadedAt).toLocaleDateString('pt-BR')}); ${direction} entre envios.
+          </li>
+        `];
+      }).slice(0, 4);
+
+      container.innerHTML = `${reportMarkup}${
+        trendMarkup.length
+          ? `<div class="space-y-1"><p class="font-semibold text-slate-300">Comparações numéricas entre laudos:</p><ul class="space-y-1">${trendMarkup.join('')}</ul></div>`
+          : '<p class="text-slate-500">Tendências não disponíveis: são necessários pelo menos dois resultados numéricos comparáveis com unidade e datas de envio.</p>'
+      }`;
+    }
+
+    function renderScoring(now = new Date()) {
+      renderNutritionScore(now);
+      renderTrainingScore(now);
+      renderExamScoreContext();
+    }
+
     function renderProgresso() {
+      renderScoring();
       const sorted = [...state.measurements].sort((a, b) => b.date.localeCompare(a.date));
       const latest = sorted[0];
       if (latest) {
@@ -2427,6 +2743,13 @@
     function bindEvents() {
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
+      document.getElementById('openTodayFoodLogButton').addEventListener('click', () => {
+        state.selectedDay = getWeekdayId();
+        saveState();
+        switchTab('plano');
+        renderPlano();
+      });
+
       document.getElementById('openHevyWorkoutsButton').addEventListener('click', () => switchProgressoView('hevy'));
       document.getElementById('backToProgressButton').addEventListener('click', () => switchProgressoView('overview'));
       document.getElementById('hevySyncButton').addEventListener('click', syncHevyWorkouts);
@@ -2597,7 +2920,11 @@
 
       document.getElementById('headerResetDayBtn').addEventListener('click', () => {
         const dayId = state.selectedDay;
-        getDayMeals(dayId).forEach(m => m.items.forEach((_, idx) => delete state.checks[`${dayId}:${m.id}:${idx}`]));
+        getDayMeals(dayId).forEach(m => m.items.forEach((_, idx) => {
+          const key = getFoodCheckKey(dayId, m.id, idx);
+          delete state.checks[key];
+          delete state.checkDates[key];
+        }));
         state.cardio[dayId] = false;
         state.water[dayId] = 0;
         saveState();
@@ -2687,6 +3014,9 @@
               const imported = JSON.parse(reader.result);
               if (imported && typeof imported === 'object' && imported.mealsByDay) {
                 state = { ...createDefaultState(), ...imported };
+                state.checkDates = state.checkDates && typeof state.checkDates === 'object' && !Array.isArray(state.checkDates)
+                  ? state.checkDates
+                  : {};
                 saveState();
                 renderPlano();
                 renderProgresso();
