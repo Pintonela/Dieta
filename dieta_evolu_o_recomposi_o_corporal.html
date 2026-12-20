@@ -107,6 +107,26 @@
   </header>
 
   <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+    <section class="bg-card border border-slate-800 rounded-2xl p-3.5 space-y-3" aria-labelledby="cloudSyncHeading">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="cloudSyncHeading" class="text-xs uppercase tracking-wider text-sky-300 font-semibold">Backup na nuvem</h2>
+          <p id="cloudSyncStatus" class="text-xs text-slate-400 mt-1" role="status" aria-live="polite">Mantido neste navegador.</p>
+          <p class="text-[10px] text-slate-500 mt-1">Inclui o estado completo do app, como fotos e exames. A cópia local é salva primeiro.</p>
+        </div>
+        <a id="cloudAccessLoginLink" class="hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition" target="_blank" rel="noopener noreferrer">
+          Entrar no Access
+        </a>
+      </div>
+      <div id="cloudSyncConflict" class="hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2" role="group" aria-labelledby="cloudSyncConflictHeading">
+        <p id="cloudSyncConflictHeading" class="text-xs text-amber-100">Os dados locais e da nuvem são diferentes. Escolha qual versão manter; a outra será substituída.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="cloudUseLocalBtn" type="button" class="py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">Manter neste navegador</button>
+          <button id="cloudUseCloudBtn" type="button" class="py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">Usar versão da nuvem</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ABA 1: PLANO -->
     <section id="tab-plano" class="space-y-4">
       <div class="bg-card border border-slate-800 rounded-2xl p-2.5">
@@ -770,11 +790,27 @@
     const WATER_TARGET = 3750;
     const REQUIRED_FRUITS = ['abacate', 'morango', 'abacaxi', 'uva', 'maçã', 'mamão'];
     const HEVY_WORKER_URL = 'https://dieta-hevy-proxy.lukaobr45.workers.dev/api/workouts';
+    const STATE_WORKER_URL = HEVY_WORKER_URL.replace(/\/api\/workouts$/, '/api/state');
     const HEVY_SYNC_INTERVAL_MS = 15 * 60 * 1000;
     let hevyWorkouts = [];
     let hevyLastSyncedAt = null;
     let hevyLastAttemptAt = null;
     let hevySyncInProgress = false;
+    const hadLocalStateAtLoad = (() => {
+      try {
+        return localStorage.getItem(STORAGE_KEY) !== null;
+      } catch (e) {
+        return false;
+      }
+    })();
+    const cloudSync = {
+      version: 0,
+      initialized: false,
+      syncing: false,
+      timer: null,
+      conflict: null,
+      restoring: false
+    };
 
     // Banco de substituições equivalentes por grupo alimentar (macros aproximados por porção)
     const SUBSTITUTIONS_DATA = [
@@ -1045,28 +1081,32 @@
       };
     }
 
+    function normalizeState(parsed) {
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return createDefaultState();
+      const def = createDefaultState();
+      return {
+        selectedDay: parsed.selectedDay || def.selectedDay,
+        activeTab: parsed.activeTab || def.activeTab,
+        checks: parsed.checks || {},
+        checkDates: parsed.checkDates && typeof parsed.checkDates === 'object' && !Array.isArray(parsed.checkDates) ? parsed.checkDates : {},
+        cardio: parsed.cardio || {},
+        water: parsed.water || {},
+        mealsByDay: parsed.mealsByDay || def.mealsByDay,
+        measurements: Array.isArray(parsed.measurements) ? parsed.measurements : def.measurements,
+        photos: Array.isArray(parsed.photos) ? parsed.photos : [],
+        exams: Array.isArray(parsed.exams) ? parsed.exams : [],
+        projection: {
+          getDaily: Number(parsed.projection?.getDaily) || def.projection.getDaily,
+          targetBf: Number(parsed.projection?.targetBf) || def.projection.targetBf
+        }
+      };
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return createDefaultState();
-        const parsed = JSON.parse(raw);
-        const def = createDefaultState();
-        return {
-          selectedDay: parsed.selectedDay || def.selectedDay,
-          activeTab: parsed.activeTab || def.activeTab,
-          checks: parsed.checks || {},
-          checkDates: parsed.checkDates && typeof parsed.checkDates === 'object' && !Array.isArray(parsed.checkDates) ? parsed.checkDates : {},
-          cardio: parsed.cardio || {},
-          water: parsed.water || {},
-          mealsByDay: parsed.mealsByDay || def.mealsByDay,
-          measurements: Array.isArray(parsed.measurements) ? parsed.measurements : def.measurements,
-          photos: Array.isArray(parsed.photos) ? parsed.photos : [],
-          exams: Array.isArray(parsed.exams) ? parsed.exams : [],
-          projection: {
-            getDaily: Number(parsed.projection?.getDaily) || def.projection.getDaily,
-            targetBf: Number(parsed.projection?.targetBf) || def.projection.targetBf
-          }
-        };
+        return normalizeState(JSON.parse(raw));
       } catch (e) {
         return createDefaultState();
       }
@@ -1122,6 +1162,7 @@
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (!cloudSync.restoring) scheduleCloudSync();
         return true;
       } catch (e) {
         showToast('Limite do localStorage atingido!');
@@ -1136,6 +1177,165 @@
       el.classList.add('opacity-100');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove('opacity-100'), 1800);
+    }
+
+    function setCloudSyncStatus(message, requiresAccess = false) {
+      document.getElementById('cloudSyncStatus').textContent = message;
+      const loginLink = document.getElementById('cloudAccessLoginLink');
+      if (requiresAccess) {
+        try {
+          loginLink.href = `${new URL(HEVY_WORKER_URL).origin}/`;
+          loginLink.classList.remove('hidden');
+        } catch (e) {
+          loginLink.classList.add('hidden');
+        }
+      } else {
+        loginLink.classList.add('hidden');
+      }
+    }
+
+    function scheduleCloudSync() {
+      if (!cloudSync.initialized || cloudSync.conflict) return;
+      clearTimeout(cloudSync.timer);
+      cloudSync.timer = setTimeout(syncCloudState, 700);
+    }
+
+    async function fetchCloudState(options = {}) {
+      return fetch(STATE_WORKER_URL, {
+        credentials: 'include',
+        ...options
+      });
+    }
+
+    function renderStateAfterCloudRestore() {
+      renderPlano();
+      renderProgresso();
+      renderResumo();
+      switchTab(state.activeTab || 'plano');
+    }
+
+    function restoreCloudState(remoteState) {
+      state = normalizeState(remoteState);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Dados carregados, mas não foi possível salvar neste navegador.');
+      }
+      cloudSync.restoring = true;
+      try {
+        renderStateAfterCloudRestore();
+      } finally {
+        cloudSync.restoring = false;
+      }
+    }
+
+    function showCloudConflict(remoteState, version) {
+      cloudSync.conflict = { state: remoteState, version };
+      document.getElementById('cloudSyncConflict').classList.remove('hidden');
+      document.getElementById('cloudSyncConflictHeading').textContent = remoteState === null
+        ? 'A nuvem não tem uma versão salva. Escolha manter os dados deste navegador.'
+        : 'Os dados locais e da nuvem são diferentes. Escolha qual versão manter; a outra será substituída.';
+      document.getElementById('cloudUseCloudBtn').disabled = remoteState === null;
+      document.getElementById('cloudUseCloudBtn').classList.toggle('opacity-50', remoteState === null);
+      setCloudSyncStatus('Conflito de sincronização: escolha qual versão manter.');
+    }
+
+    async function syncCloudState() {
+      if (!cloudSync.initialized || cloudSync.syncing || cloudSync.conflict) return;
+      cloudSync.syncing = true;
+      const snapshot = JSON.stringify(state);
+      setCloudSyncStatus('Sincronizando backup…');
+      try {
+        const response = await fetchCloudState({
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: JSON.parse(snapshot), version: cloudSync.version })
+        });
+        if (response.status === 409) {
+          const remote = await response.json();
+          cloudSync.version = remote.version;
+          showCloudConflict(remote.state, remote.version);
+          return;
+        }
+        if (response.status === 401 || response.status === 403) {
+          setCloudSyncStatus('Entre no Cloudflare Access para sincronizar. Seus dados locais continuam disponíveis.', true);
+          return;
+        }
+        if (response.status === 413) {
+          setCloudSyncStatus('Backup maior que o limite da nuvem (1,8 MB). Os dados continuam salvos neste navegador.');
+          return;
+        }
+        if (!response.ok) {
+          setCloudSyncStatus('Falha ao sincronizar. Os dados permanecem salvos neste navegador.');
+          return;
+        }
+        const result = await response.json();
+        cloudSync.version = result.version;
+        if (JSON.stringify(state) === snapshot) {
+          setCloudSyncStatus('Backup sincronizado com a nuvem.');
+        } else {
+          scheduleCloudSync();
+        }
+      } catch (e) {
+        setCloudSyncStatus('Não foi possível acessar a nuvem. Verifique a conexão ou entre no Cloudflare Access; seus dados locais continuam disponíveis.', true);
+      } finally {
+        cloudSync.syncing = false;
+        if (!cloudSync.conflict && cloudSync.initialized && JSON.stringify(state) !== snapshot) {
+          scheduleCloudSync();
+        }
+      }
+    }
+
+    async function initializeCloudSync() {
+      let endpoint;
+      try {
+        endpoint = new URL(STATE_WORKER_URL);
+        if (endpoint.protocol !== 'https:' || !endpoint.pathname.endsWith('/api/state')) throw new Error();
+      } catch (e) {
+        setCloudSyncStatus('Backup na nuvem indisponível; os dados ficam neste navegador.');
+        return;
+      }
+
+      const startupSnapshot = JSON.stringify(state);
+      setCloudSyncStatus('Verificando backup na nuvem…');
+      try {
+        const response = await fetchCloudState();
+        if (response.status === 401 || response.status === 403) {
+          setCloudSyncStatus('Entre no Cloudflare Access para sincronizar. Seus dados locais continuam disponíveis.', true);
+          return;
+        }
+        if (!response.ok) throw new Error();
+        const remote = await response.json();
+        if (!Number.isSafeInteger(remote.version) || remote.version < 0 ||
+            (remote.version === 0 ? remote.state !== null : !remote.state || typeof remote.state !== 'object')) {
+          throw new Error();
+        }
+        cloudSync.version = remote.version;
+        cloudSync.initialized = true;
+        const changedDuringCheck = JSON.stringify(state) !== startupSnapshot;
+
+        if (remote.state === null) {
+          if (hadLocalStateAtLoad || changedDuringCheck) {
+            await syncCloudState();
+          } else {
+            setCloudSyncStatus('Pronto. As alterações serão sincronizadas após o primeiro salvamento.');
+          }
+          return;
+        }
+
+        if (!hadLocalStateAtLoad && !changedDuringCheck) {
+          restoreCloudState(remote.state);
+          setCloudSyncStatus('Backup restaurado da nuvem.');
+          return;
+        }
+        if (JSON.stringify(normalizeState(state)) === JSON.stringify(normalizeState(remote.state))) {
+          setCloudSyncStatus('Backup sincronizado com a nuvem.');
+          return;
+        }
+        showCloudConflict(remote.state, remote.version);
+      } catch (e) {
+        setCloudSyncStatus('Não foi possível acessar a nuvem. Verifique a conexão ou entre no Cloudflare Access; seus dados locais continuam disponíveis.', true);
+      }
     }
 
     function hevyDateKey(startTime) {
@@ -2743,6 +2943,25 @@
     function bindEvents() {
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
+      document.getElementById('cloudUseLocalBtn').addEventListener('click', async () => {
+        if (!cloudSync.conflict) return;
+        cloudSync.version = cloudSync.conflict.version;
+        cloudSync.conflict = null;
+        document.getElementById('cloudSyncConflict').classList.add('hidden');
+        setCloudSyncStatus('Mantendo os dados deste navegador e atualizando a nuvem…');
+        await syncCloudState();
+      });
+
+      document.getElementById('cloudUseCloudBtn').addEventListener('click', () => {
+        if (!cloudSync.conflict || cloudSync.conflict.state === null) return;
+        const remote = cloudSync.conflict;
+        cloudSync.version = remote.version;
+        cloudSync.conflict = null;
+        document.getElementById('cloudSyncConflict').classList.add('hidden');
+        restoreCloudState(remote.state);
+        setCloudSyncStatus('Versão da nuvem aplicada neste navegador.');
+      });
+
       document.getElementById('openTodayFoodLogButton').addEventListener('click', () => {
         state.selectedDay = getWeekdayId();
         saveState();
@@ -3062,6 +3281,7 @@
       renderProgresso();
       renderResumo();
       switchTab(state.activeTab || 'plano');
+      initializeCloudSync();
       syncHevyWorkouts();
       setInterval(() => {
         if (document.visibilityState === 'visible' && hevyLastAttemptAt &&

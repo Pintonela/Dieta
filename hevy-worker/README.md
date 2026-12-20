@@ -4,6 +4,10 @@ Este Worker encaminha somente `GET /api/workouts` para o endpoint informado, `ht
 
 O Worker limita `page` a 1–5 e `pageSize` a 1–20 (padrão 5), usa URL upstream fixa, rejeita redirects, aplica timeout e não retorna o corpo de erros upstream. Nenhum treino é persistido no Worker. Configure também uma regra de rate limiting para `/api/workouts` no Cloudflare.
 
+O mesmo Worker sincroniza o estado do app em `GET /api/state` e `PUT /api/state`, usando o binding D1 `DB` definido em `wrangler.toml` para `dieta-app-data`. O proprietário é derivado no servidor do e-mail autenticado pelo Cloudflare Access (SHA-256); o cliente não pode escolher nem enviar um `owner_id`. A allowlist privada `ALLOWED_EMAIL` continua obrigatória. O endpoint valida JSON e versão, limita o payload a 1.800.000 bytes e responde `409` com a cópia atual quando há gravações concorrentes. A tabela `app_state` já foi criada no D1 informado; não reaplique nem altere essa migration.
+
+O navegador salva primeiro no `localStorage` e sincroniza depois. Ao encontrar versões locais e remotas diferentes, o app pausa a sincronização até a pessoa escolher explicitamente qual cópia manter. O backup inclui todo o estado do app, inclusive fotos e exames. Erros de rede ou autenticação não impedem o uso local.
+
 O frontend solicita a primeira página com cinco treinos ao abrir, por ação manual e a cada 15 minutos. Deduplica por ID em memória e agrupa pela data local derivada do início do treino; o histórico retornado não é persistido. Em Progresso, os treinos sincronizados alimentam um indicador separado de consistência na janela móvel de 7 dias: 100 somente quando há sessões em pelo menos dois dias distintos; com menos evidência, a pontuação fica indisponível (descanso e histórico incompleto não viram zero). Duração, exercícios e séries são exibidos como observações, não como notas.
 
 ## Pontuação em Progresso
@@ -15,14 +19,14 @@ O frontend solicita a primeira página com cinco treinos ao abrir, por ação ma
 ## Configuração e deployment manual
 
 1. `ALLOWED_ORIGIN` já está configurada como `https://pintonela.github.io`, a origem correta para `https://pintonela.github.io/Dieta/`. Não coloque o e-mail pessoal em `wrangler.toml`: ele será definido como Worker Secret. Não são necessários domínio próprio, Access Team domain nem AUD manual.
-2. Crie o Worker e o hostname `workers.dev`:
+2. Crie ou atualize o Worker e o hostname `workers.dev`. A configuração em `wrangler.toml` já vincula o D1 existente; ela não cria nem modifica a tabela:
 
    ```sh
    cd hevy-worker
    npx wrangler deploy
    ```
 
-   Copie o URL de produção informado pelo Wrangler, no formato `https://dieta-hevy-proxy.<subdominio-da-conta>.workers.dev`. `workers_dev = true` habilita esse hostname. Até Cloudflare Access ser ativado, as requisições GET falham fechadas porque `ctx.access` não está disponível; a chave Hevy ainda não está configurada.
+   Copie o URL de produção informado pelo Wrangler, no formato `https://dieta-hevy-proxy.<subdominio-da-conta>.workers.dev`. `workers_dev = true` habilita esse hostname. Até Cloudflare Access ser ativado, as requisições protegidas falham fechadas porque `ctx.access` não está disponível; a chave Hevy ainda não está configurada.
 3. Antes de cadastrar qualquer secret, ative Cloudflare Access para o Worker: no dashboard, abra **Workers & Pages → dieta-hevy-proxy → Access → Protect this Worker behind Access**, selecione **All traffic** e configure uma política **Allow** somente para o e-mail do usuário. Aplique a política. Isso protege o hostname `workers.dev` de produção e os previews; o Worker usa `ctx.access.getIdentity()` e compara a identidade com a allowlist privada, sem validação JWT manual.
 4. Somente depois do Worker existir e Access estar aplicado, cadastre a allowlist e a chave como secrets, diretamente nos prompts:
 
@@ -36,7 +40,7 @@ O frontend solicita a primeira página com cinco treinos ao abrir, por ação ma
 
 ## CORS e cookies entre sites
 
-O frontend faz somente um GET simples com `credentials: 'include'`; a origem CORS é exata e a resposta inclui `Access-Control-Allow-Credentials`. Assim, o GET normal não requer preflight. O link **Entrar no Access** abre o endpoint do Worker para autenticação inicial; depois do login, volte à página e atualize.
+O frontend usa `credentials: 'include'`; a origem CORS é exata e a resposta inclui `Access-Control-Allow-Credentials`. GET não requer preflight; PUT usa JSON e precisa de OPTIONS. Configure o CORS de Cloudflare Access para permitir a origem `https://pintonela.github.io`, credenciais e preflight para o Worker. O link **Entrar no Access** abre o endpoint do Worker para autenticação inicial; depois do login, volte à página e atualize.
 
 Esta integração usa `CF_Authorization` entre `pintonela.github.io` e `workers.dev`, que são sites distintos. Navegadores podem bloquear cookies de terceiros, especialmente em navegação privada; se isso ocorrer, permita cookies de terceiros para o hostname `workers.dev` nas configurações do navegador. Sem esse cookie, o fetch cross-origin pode falhar com erro CORS mesmo após o login. Requests que adicionem headers/métodos não simples também podem exigir configuração CORS de Access para OPTIONS, que não inclui cookies.
 

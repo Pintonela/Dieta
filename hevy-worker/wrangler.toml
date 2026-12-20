@@ -5,3 +5,8 @@ workers_dev = true
 
 [vars]
 ALLOWED_ORIGIN = "https://pintonela.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dieta-app-data"
+database_id = "3dd6e042-e377-4904-b5a5-9a8108c8d0ac"

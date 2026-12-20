@@ -1,6 +1,8 @@
 const HEVY_API_URL = "https://api.hevyapp.com/v1/workouts";
 const MAX_PAGE = 5;
 const MAX_PAGE_SIZE = 20;
+const MAX_STATE_BYTES = 1800000;
+const MAX_STATE_NODES = 100000;
 const FETCH_ERROR_NAMES = new Map([
   ["AbortError", "aborted"],
   ["TimeoutError", "timeout"],
@@ -67,7 +69,7 @@ function corsHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Credentials": "true",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "600",
     Vary: "Origin",
@@ -92,9 +94,157 @@ async function isAuthorized(ctx, env) {
   try {
     const identity = await ctx.access.getIdentity();
     return typeof identity?.email === "string" &&
-      identity.email.toLowerCase() === env.ALLOWED_EMAIL.toLowerCase();
+      identity.email.trim().toLowerCase() === env.ALLOWED_EMAIL.trim().toLowerCase();
   } catch {
     return false;
+  }
+}
+
+async function getOwnerId(ctx, env) {
+  if (!ctx?.access || typeof ctx.access.getIdentity !== "function" ||
+      !isConfigured(env.ALLOWED_EMAIL)) return null;
+  try {
+    const identity = await ctx.access.getIdentity();
+    const email = identity?.email;
+    if (typeof email !== "string" ||
+        email.trim().toLowerCase() !== env.ALLOWED_EMAIL.trim().toLowerCase()) return null;
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(email.trim().toLowerCase()),
+    );
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
+}
+
+function isValidState(state) {
+  if (!state || typeof state !== "object" || Array.isArray(state)) return false;
+  let nodeCount = 0;
+  function visit(value, depth) {
+    nodeCount += 1;
+    if (nodeCount > MAX_STATE_NODES || depth > 40) return false;
+    if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+    if (typeof value === "number") return Number.isFinite(value);
+    if (Array.isArray(value)) return value.every((item) => visit(item, depth + 1));
+    if (typeof value !== "object") return false;
+    return Object.entries(value).every(([key, item]) =>
+      key.length <= 256 && visit(item, depth + 1));
+  }
+  return Object.keys(state).length > 0 && visit(state, 0);
+}
+
+async function readJsonBody(request) {
+  const contentType = request.headers.get("Content-Type") ?? "";
+  if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+    return { error: "Content-Type must be application/json", status: 415 };
+  }
+  const contentLength = request.headers.get("Content-Length");
+  if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_STATE_BYTES) {
+    return { error: "State payload is too large", status: 413 };
+  }
+  if (!request.body) return { error: "Invalid JSON payload", status: 400 };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_STATE_BYTES) {
+        await reader.cancel();
+        return { error: "State payload is too large", status: 413 };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { error: "Invalid JSON payload", status: 400 };
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { value: JSON.parse(new TextDecoder().decode(bytes)) };
+  } catch {
+    return { error: "Invalid JSON payload", status: 400 };
+  }
+}
+
+async function readStoredState(env, ownerId) {
+  const row = await env.DB.prepare(
+    "SELECT state_json, version FROM app_state WHERE owner_id = ?1",
+  ).bind(ownerId).first();
+  if (!row) return { state: null, version: 0 };
+  const state = JSON.parse(row.state_json);
+  if (!isValidState(state) || !Number.isSafeInteger(row.version) || row.version < 1) {
+    throw new Error("Stored app state is invalid");
+  }
+  return { state, version: row.version };
+}
+
+async function handleState(request, env, origin, ctx) {
+  const cors = corsHeaders(origin);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "GET" && request.method !== "PUT") {
+    return jsonResponse({ error: "Method not allowed" }, 405, cors);
+  }
+  if (!ctx?.access) {
+    return jsonResponse({ error: "Cloudflare Access authentication required" }, 401, cors);
+  }
+  const ownerId = await getOwnerId(ctx, env);
+  if (!ownerId) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  if (!env.DB || typeof env.DB.prepare !== "function") {
+    return jsonResponse({ error: "Cloudflare D1 is not configured" }, 503, cors);
+  }
+
+  try {
+    if (request.method === "GET") {
+      return jsonResponse(await readStoredState(env, ownerId), 200, cors);
+    }
+
+    const parsedBody = await readJsonBody(request);
+    if (parsedBody.error) {
+      return jsonResponse({ error: parsedBody.error }, parsedBody.status, cors);
+    }
+    const payload = parsedBody.value;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        Object.keys(payload).length !== 2 ||
+        !Object.hasOwn(payload, "state") ||
+        !Object.hasOwn(payload, "version") ||
+        !Number.isSafeInteger(payload.version) ||
+        payload.version < 0 ||
+        payload.version >= Number.MAX_SAFE_INTEGER ||
+        !isValidState(payload.state)) {
+      return jsonResponse({ error: "Invalid state payload" }, 400, cors);
+    }
+
+    const result = await env.DB.prepare(
+      `INSERT INTO app_state (owner_id, state_json, version, updated_at)
+       SELECT ?1, ?2, ?3 + 1, CURRENT_TIMESTAMP
+       WHERE (?3 = 0 AND NOT EXISTS (
+         SELECT 1 FROM app_state WHERE owner_id = ?1
+       )) OR EXISTS (
+         SELECT 1 FROM app_state WHERE owner_id = ?1 AND version = ?3
+       )
+       ON CONFLICT(owner_id) DO UPDATE SET
+         state_json = excluded.state_json,
+         version = app_state.version + 1,
+         updated_at = CURRENT_TIMESTAMP
+       WHERE app_state.version = ?3`,
+    ).bind(ownerId, JSON.stringify(payload.state), payload.version).run();
+    if (result.meta?.changes === 1) {
+      return jsonResponse({ state: payload.state, version: payload.version + 1 }, 200, cors);
+    }
+    return jsonResponse({
+      error: "State version conflict",
+      ...await readStoredState(env, ownerId),
+    }, 409, cors);
+  } catch {
+    return jsonResponse({ error: "Cloudflare D1 request failed" }, 503, cors);
   }
 }
 
@@ -246,7 +396,7 @@ async function handleWorkouts(request, env, origin, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname !== "/api/workouts") {
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state") {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
@@ -258,6 +408,7 @@ export default {
     if (request.method === "OPTIONS" && requestOrigin !== allowedOrigin) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
+    if (url.pathname === "/api/state") return handleState(request, env, requestOrigin, ctx);
     return handleWorkouts(request, env, requestOrigin, ctx);
   },
 };
