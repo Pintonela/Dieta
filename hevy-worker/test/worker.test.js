@@ -91,6 +91,31 @@ test("does not call Hevy when the server secret is missing", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("rejects API keys containing line breaks without logging the secret", async () => {
+  const calls = mockHevy();
+  const logs = [];
+  const originalError = console.error;
+  const invalidKey = "mock-secret\r\nx-header: injected";
+  console.error = (...args) => logs.push(args);
+  try {
+    const response = await worker.fetch(
+      request(),
+      { ...env, HEVY_API_KEY: invalidKey },
+      allowedContext,
+    );
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "Hevy service is unavailable" });
+    assert.equal(calls.length, 0);
+    assert.deepEqual(logs, [["hevy_upstream_preflight_rejected", "invalid_api_key_header"]]);
+    const serializedLogs = JSON.stringify(logs);
+    assert.equal(serializedLogs.includes(invalidKey), false);
+    assert.equal(serializedLogs.includes("x-header"), false);
+    assert.equal(serializedLogs.includes("injected"), false);
+  } finally {
+    console.error = originalError;
+  }
+});
+
 test("logs upstream HTTP failures without exposing the response body", async () => {
   const logs = [];
   const originalError = console.error;
@@ -103,6 +128,32 @@ test("logs upstream HTTP failures without exposing the response body", async () 
     assert.deepEqual(logs, [["hevy_upstream_http_error", 503]]);
     assert.equal(JSON.stringify(logs).includes("private upstream body"), false);
     assert.equal(JSON.stringify(logs).includes(env.HEVY_API_KEY), false);
+  } finally {
+    console.error = originalError;
+  }
+});
+
+test("does not follow upstream redirects and logs only their status", async () => {
+  const logs = [];
+  const calls = [];
+  const originalError = console.error;
+  const redirectLocation = "https://redirect.example/path?token=location-private";
+  console.error = (...args) => logs.push(args);
+  globalThis.fetch = async (input, options) => {
+    calls.push({ url: String(input), options });
+    return new Response(null, { status: 307, headers: { Location: redirectLocation } });
+  };
+  try {
+    const response = await worker.fetch(request(), env, allowedContext);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "Hevy service request failed" });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "https://api.hevyapp.com/v1/workouts?page=1&pageSize=5");
+    assert.equal(calls[0].options.redirect, "manual");
+    assert.deepEqual(logs, [["hevy_upstream_redirect", 307]]);
+    const serializedLogs = JSON.stringify(logs);
+    assert.equal(serializedLogs.includes(redirectLocation), false);
+    assert.equal(serializedLogs.includes(env.HEVY_API_KEY), false);
   } finally {
     console.error = originalError;
   }
@@ -194,5 +245,5 @@ test("returns only allowlisted workout fields from the fixed Hevy endpoint", asy
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://api.hevyapp.com/v1/workouts?page=1&pageSize=5");
   assert.equal(calls[0].options.headers["api-key"], env.HEVY_API_KEY);
-  assert.equal(calls[0].options.redirect, "error");
+  assert.equal(calls[0].options.redirect, "manual");
 });

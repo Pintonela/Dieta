@@ -167,6 +167,10 @@ async function handleWorkouts(request, env, origin, ctx) {
   if (!isConfigured(env.HEVY_API_KEY)) {
     return jsonResponse({ error: "Hevy integration is not configured" }, 503, cors);
   }
+  if (/[\r\n]/.test(env.HEVY_API_KEY)) {
+    console.error("hevy_upstream_preflight_rejected", "invalid_api_key_header");
+    return jsonResponse({ error: "Hevy service is unavailable" }, 502, cors);
+  }
 
   const url = new URL(request.url);
   if (!hasSingleOrNoParameter(url.searchParams, "page") ||
@@ -187,11 +191,15 @@ async function handleWorkouts(request, env, origin, ctx) {
     response = await fetch(upstreamUrl, {
       headers: { "api-key": env.HEVY_API_KEY, Accept: "application/json" },
       signal: AbortSignal.timeout(10000),
-      redirect: "error",
+      redirect: "manual",
     });
   } catch (error) {
     console.error("hevy_upstream_fetch_exception", classifyFetchError(error));
     return jsonResponse({ error: "Hevy service is unavailable" }, 502, cors);
+  }
+  if (response.status >= 300 && response.status < 400) {
+    console.error("hevy_upstream_redirect", response.status);
+    return jsonResponse({ error: "Hevy service request failed" }, 502, cors);
   }
   if (!response.ok) {
     console.error("hevy_upstream_http_error", response.status);
