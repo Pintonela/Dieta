@@ -108,20 +108,49 @@ test("logs upstream HTTP failures without exposing the response body", async () 
   }
 });
 
-test("logs fetch exceptions without exposing exception details", async () => {
+test("classifies allowlisted fetch exceptions without exposing exception details", async () => {
   const logs = [];
   const originalError = console.error;
   console.error = (...args) => logs.push(args);
-  globalThis.fetch = async () => {
-    throw new Error("private exception detail containing mock-secret");
-  };
+  const errors = [
+    new TypeError("private exception detail containing mock-secret", {
+      cause: Object.assign(new Error("private cause detail"), { code: "ECONNRESET" }),
+    }),
+    Object.assign(new Error("private timeout detail"), {
+      name: "TimeoutError",
+      cause: { code: "PRIVATE_CODE" },
+    }),
+    Object.assign(new Error("private unknown detail"), {
+      name: "customer@example.com",
+      cause: { code: "secret-code-should-not-log" },
+    }),
+  ];
   try {
-    const response = await worker.fetch(request(), env, allowedContext);
-    assert.equal(response.status, 502);
-    assert.deepEqual(await response.json(), { error: "Hevy service is unavailable" });
-    assert.deepEqual(logs, [["hevy_upstream_fetch_exception"]]);
-    assert.equal(JSON.stringify(logs).includes("private exception detail"), false);
-    assert.equal(JSON.stringify(logs).includes(env.HEVY_API_KEY), false);
+    for (const error of errors) {
+      globalThis.fetch = async () => {
+        throw error;
+      };
+      const response = await worker.fetch(request(), env, allowedContext);
+      assert.equal(response.status, 502);
+      assert.deepEqual(await response.json(), { error: "Hevy service is unavailable" });
+    }
+    assert.deepEqual(logs, [
+      ["hevy_upstream_fetch_exception", "connection_reset"],
+      ["hevy_upstream_fetch_exception", "timeout"],
+      ["hevy_upstream_fetch_exception", "other"],
+    ]);
+    const serializedLogs = JSON.stringify(logs);
+    for (const privateValue of [
+      "private exception detail",
+      "private cause detail",
+      "private timeout detail",
+      "customer@example.com",
+      "PRIVATE_CODE",
+      "secret-code-should-not-log",
+      env.HEVY_API_KEY,
+    ]) {
+      assert.equal(serializedLogs.includes(privateValue), false, privateValue);
+    }
   } finally {
     console.error = originalError;
   }

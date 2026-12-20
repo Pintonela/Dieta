@@ -1,6 +1,39 @@
 const HEVY_API_URL = "https://api.hevyapp.com/v1/workouts";
 const MAX_PAGE = 5;
 const MAX_PAGE_SIZE = 20;
+const FETCH_ERROR_NAMES = new Map([
+  ["AbortError", "aborted"],
+  ["TimeoutError", "timeout"],
+  ["TypeError", "network_error"],
+]);
+const FETCH_ERROR_CODES = new Map([
+  ["ECONNRESET", "connection_reset"],
+  ["ETIMEDOUT", "connection_timeout"],
+  ["ENOTFOUND", "dns_not_found"],
+  ["EAI_AGAIN", "dns_temporary_failure"],
+  ["ECONNREFUSED", "connection_refused"],
+]);
+
+function getProperty(value, key) {
+  if ((typeof value !== "object" && typeof value !== "function") || value === null) return undefined;
+  try {
+    return value[key];
+  } catch {
+    return undefined;
+  }
+}
+
+function classifyFetchError(error) {
+  const causeCode = getProperty(getProperty(error, "cause"), "code");
+  if (typeof causeCode === "string" && FETCH_ERROR_CODES.has(causeCode)) {
+    return FETCH_ERROR_CODES.get(causeCode);
+  }
+  const name = getProperty(error, "name");
+  if (typeof name === "string" && FETCH_ERROR_NAMES.has(name)) {
+    return FETCH_ERROR_NAMES.get(name);
+  }
+  return "other";
+}
 
 function jsonResponse(body, status, corsHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -156,8 +189,8 @@ async function handleWorkouts(request, env, origin, ctx) {
       signal: AbortSignal.timeout(10000),
       redirect: "error",
     });
-  } catch {
-    console.error("hevy_upstream_fetch_exception");
+  } catch (error) {
+    console.error("hevy_upstream_fetch_exception", classifyFetchError(error));
     return jsonResponse({ error: "Hevy service is unavailable" }, 502, cors);
   }
   if (!response.ok) {
