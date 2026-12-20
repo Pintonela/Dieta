@@ -149,14 +149,23 @@ async function handleWorkouts(request, env, origin, ctx) {
   const upstreamUrl = new URL(HEVY_API_URL);
   upstreamUrl.searchParams.set("page", String(page));
   upstreamUrl.searchParams.set("pageSize", String(pageSize));
+  let response;
   try {
-    const response = await fetch(upstreamUrl, {
+    response = await fetch(upstreamUrl, {
       headers: { "api-key": env.HEVY_API_KEY, Accept: "application/json" },
       signal: AbortSignal.timeout(10000),
       redirect: "error",
     });
-    if (!response.ok) return jsonResponse({ error: "Hevy service request failed" }, 502, cors);
+  } catch {
+    console.error("hevy_upstream_fetch_exception");
+    return jsonResponse({ error: "Hevy service is unavailable" }, 502, cors);
+  }
+  if (!response.ok) {
+    console.error("hevy_upstream_http_error", response.status);
+    return jsonResponse({ error: "Hevy service request failed" }, 502, cors);
+  }
 
+  try {
     let payload;
     try {
       const reader = response.body?.getReader();

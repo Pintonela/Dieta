@@ -91,6 +91,42 @@ test("does not call Hevy when the server secret is missing", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("logs upstream HTTP failures without exposing the response body", async () => {
+  const logs = [];
+  const originalError = console.error;
+  console.error = (...args) => logs.push(args);
+  globalThis.fetch = async () => new Response("private upstream body", { status: 503 });
+  try {
+    const response = await worker.fetch(request(), env, allowedContext);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "Hevy service request failed" });
+    assert.deepEqual(logs, [["hevy_upstream_http_error", 503]]);
+    assert.equal(JSON.stringify(logs).includes("private upstream body"), false);
+    assert.equal(JSON.stringify(logs).includes(env.HEVY_API_KEY), false);
+  } finally {
+    console.error = originalError;
+  }
+});
+
+test("logs fetch exceptions without exposing exception details", async () => {
+  const logs = [];
+  const originalError = console.error;
+  console.error = (...args) => logs.push(args);
+  globalThis.fetch = async () => {
+    throw new Error("private exception detail containing mock-secret");
+  };
+  try {
+    const response = await worker.fetch(request(), env, allowedContext);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "Hevy service is unavailable" });
+    assert.deepEqual(logs, [["hevy_upstream_fetch_exception"]]);
+    assert.equal(JSON.stringify(logs).includes("private exception detail"), false);
+    assert.equal(JSON.stringify(logs).includes(env.HEVY_API_KEY), false);
+  } finally {
+    console.error = originalError;
+  }
+});
+
 test("serves an authenticated top-level login navigation without CORS headers", async () => {
   const calls = mockHevy();
   const navigation = new Request("https://dieta-hevy-proxy.example.workers.dev/api/workouts");
