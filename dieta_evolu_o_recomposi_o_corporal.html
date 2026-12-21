@@ -3583,17 +3583,21 @@
           ? JSON.parse(JSON.stringify(state.priorityFoodsByDay[targetDay])) : null;
         const previousUndo = state.macroDietUndoByDay?.[targetDay]
           ? JSON.parse(JSON.stringify(state.macroDietUndoByDay[targetDay])) : null;
+        const previousBase = state.macroDietBaseByDay?.[targetDay] ? JSON.parse(JSON.stringify(state.macroDietBaseByDay[targetDay])) : null;
         const previousChecks = JSON.parse(JSON.stringify(state.checks || {}));
         const previousCheckDates = JSON.parse(JSON.stringify(state.checkDates || {}));
 
         state.mealsByDay[targetDay] = sourceMeals;
+        state.macroDietBaseByDay = { ...(state.macroDietBaseByDay || {}) };
+        delete state.macroDietBaseByDay[targetDay];
         state.macroDietUndoByDay = {
           ...(state.macroDietUndoByDay || {}),
           [targetDay]: {
             meals: previousMeals,
             macroSettings: previousSettings,
             macroTargets: previousLegacyTargets,
-            priorityFoods: previousPriorities
+            priorityFoods: previousPriorities,
+            macroDietBase: previousBase
           }
         };
         state.macroSettingsByDay = { ...(state.macroSettingsByDay || {}) };
@@ -3622,6 +3626,7 @@
           state.macroSettingsByDay[targetDay] = previousSettings;
           state.macroTargetsByDay[targetDay] = previousLegacyTargets;
           state.priorityFoodsByDay[targetDay] = previousPriorities;
+          if (previousBase) state.macroDietBaseByDay[targetDay] = previousBase; else delete state.macroDietBaseByDay[targetDay];
           if (previousUndo) state.macroDietUndoByDay[targetDay] = previousUndo;
           else delete state.macroDietUndoByDay[targetDay];
           state.checks = previousChecks;
