@@ -8,7 +8,7 @@ export function installNutritionEngine(deps) {
     'proteinAnimal','proteinPlant','carbsAvailable','fiber',
     'fatSaturated','fatMonounsaturated','fatPolyunsaturated','fatTrans',
     'sugarsTotal','sugarsAdded','sodium','cholesterol',
-    'calcium','iron','magnesium','phosphorus','potassium','zinc',
+    'calcium','iron','magnesium','manganese','phosphorus','potassium','copper','zinc','retinol',
     'vitaminA','vitaminC','vitaminD','vitaminE','thiamin','riboflavin',
     'niacin','vitaminB6','folate','vitaminB12'
   ];
