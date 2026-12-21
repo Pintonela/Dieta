@@ -331,8 +331,8 @@ export function installNutritionEngine(deps) {
         let localBest=current,localLoss=bestLoss;
         for(const direction of [-1,1]){
           const candidate=current+direction*step;
-          if(candidate<0||candidate>change.from*10)continue;
-          if(item.key==='mamao'&&candidate>160)continue;
+          if(candidate<0||candidate>change.maxGrams)continue;
+          if(isFruitItem(item)&&candidate>0&&candidate<100)continue;
           const isYogurt=item.key==='iogurte'||/iogurte/i.test(item.name||'');
           if(isYogurt){
             const yogurtTotal=changes.reduce((sum,other)=>{
@@ -347,7 +347,7 @@ export function installNutritionEngine(deps) {
         }
         change.to=localBest;
         if(localBest!==current){bestLoss=localLoss;improved=true;}
-        change.toDisplay=portion?formatFoodQuantity(item,change.to):null;
+        change.toDisplay=portion?formatFoodQuantity(item,change.to):Math.round(change.to)+' g';
       }
       if(!improved)break;
     }
@@ -356,7 +356,7 @@ export function installNutritionEngine(deps) {
     return {dayId,before,after,targets,changes,settings,deviations,
       optimization:{method:'balanceamento simultâneo por composição nutricional',metrics:['kcal','proteína','carboidratos','gorduras'],
         source:'TACO/TBCA/USDA/rótulos cadastrados; composição aplicada por alimento antes do ajuste',
-        proteinIncludesPlant:true,yogurtDailyLimitGrams:170,papayaDailyLimitGrams:160,
+        proteinIncludesPlant:true,yogurtDailyLimitGrams:170,fruitAdjustmentStepGrams:50,fruitMinimumPositivePortionGrams:100,
         fatSourcePreference:['oleaginosas e sementes','abacate','azeite'],
         note:'Cada alimento ajustável é calculado individualmente pela sua referência nutricional. O algoritmo ajusta somente quantidades já presentes e refina porções unitárias após o cálculo.'}};
   }
