@@ -40,7 +40,17 @@ export function installNutritionEngine(deps) {
     profile.source=ref?.source||'Sem fonte identificada';
     profile.sourceBasis='por 100 g de parte comestível';
     profile.verificationStatus=profile.sourceType==='PROXY'?'proxy':profile.sourceType==='UNVERIFIED'?'não verificado':'fonte identificada';
-    profile.proteinSplitStatus=PLANT_KEYS.has(key)?'classificação vegetal por alimento':ANIMAL_KEYS.has(key)?'classificação animal por alimento':'não disponível';
+    if(PLANT_KEYS.has(key)){
+      profile.proteinPlant=Number.isFinite(ref?.p)?ref.p*factor:null;
+      profile.proteinAnimal=null;
+    } else if(ANIMAL_KEYS.has(key)){
+      profile.proteinAnimal=Number.isFinite(ref?.p)?ref.p*factor:null;
+      profile.proteinPlant=null;
+    } else {
+      profile.proteinPlant=null;
+      profile.proteinAnimal=null;
+    }
+    profile.proteinSplitStatus=PLANT_KEYS.has(key)?'atribuída à fonte vegetal do alimento':ANIMAL_KEYS.has(key)?'atribuída à fonte animal do alimento':'não disponível';
     return profile;
   }
   function applyVerifiedFoodComposition(item) {
