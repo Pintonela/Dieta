@@ -1057,6 +1057,36 @@
       return sumMacros(meals.flatMap(m => m.items));
     }
 
+    // Distribuição energética calculada pelos macros (proteína e carboidrato: 4 kcal/g; gordura: 9 kcal/g).
+    function macroEnergyDistribution(macros) {
+      const proteinKcal = (Number(macros.p) || 0) * 4;
+      const carbsKcal = (Number(macros.c) || 0) * 4;
+      const fatKcal = (Number(macros.g) || 0) * 9;
+      const total = proteinKcal + carbsKcal + fatKcal;
+      return {
+        protein: total ? proteinKcal / total * 100 : 0,
+        carbs: total ? carbsKcal / total * 100 : 0,
+        fat: total ? fatKcal / total * 100 : 0
+      };
+    }
+
+    // Atualiza todos os nutrientes proporcionalmente à nova quantidade em gramas.
+    function updateFoodGrams(dayId, mealId, itemIdx, newGrams) {
+      const meals = getDayMeals(dayId);
+      const meal = meals.find(m => m.id === mealId);
+      const item = meal?.items?.[itemIdx];
+      const previousGrams = Number(item?.grams);
+      if (!item || !Number.isFinite(newGrams) || newGrams < 0 || !Number.isFinite(previousGrams) || previousGrams <= 0) return false;
+
+      const factor = newGrams / previousGrams;
+      ['kcal', 'p', 'c', 'f', 'cl', 'g'].forEach(key => {
+        item[key] = (Number(item[key]) || 0) * factor;
+      });
+      item.grams = newGrams;
+      item.qty = `${fmt(newGrams, Number.isInteger(newGrams) ? 0 : 1)} g`;
+      return true;
+    }
+
     function fmt(n, d = 2) {
       return Number(n).toFixed(d).replace('.', ',');
     }
@@ -1919,6 +1949,29 @@
             <p class="text-xs sm:text-sm font-bold text-amber-300">${fmt(total.g)}g</p>
           </div>
         </div>
+        <div class="border-t border-slate-700/70 pt-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-slate-200">Distribuição dos macros</p>
+            <p class="text-[10px] text-slate-500">Percentual das calorias de P, C e G</p>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-2">
+              <p class="text-[10px] text-emerald-300">Proteína</p>
+              <p class="text-xs font-bold text-white">${fmt(total.p)} g</p>
+              <p class="text-[11px] text-emerald-300">${fmt(macroEnergyDistribution(total).protein, 1)}%</p>
+            </div>
+            <div class="rounded-xl bg-sky-500/10 border border-sky-500/20 p-2">
+              <p class="text-[10px] text-sky-300">Carboidratos</p>
+              <p class="text-xs font-bold text-white">${fmt(total.c)} g</p>
+              <p class="text-[11px] text-sky-300">${fmt(macroEnergyDistribution(total).carbs, 1)}%</p>
+            </div>
+            <div class="rounded-xl bg-amber-500/10 border border-amber-500/20 p-2">
+              <p class="text-[10px] text-amber-300">Gorduras</p>
+              <p class="text-xs font-bold text-white">${fmt(total.g)} g</p>
+              <p class="text-[11px] text-amber-300">${fmt(macroEnergyDistribution(total).fat, 1)}%</p>
+            </div>
+          </div>
+        </div>
       `;
 
       // Badges de validação automática
@@ -2027,6 +2080,14 @@
                       </div>
                     </label>
                     <div class="flex items-center gap-1.5 shrink-0">
+                      <label class="flex flex-col items-center gap-0.5 text-[9px] text-slate-500">
+                        <span>Editar g</span>
+                        <input type="number" inputmode="decimal" min="0" step="1"
+                          aria-label="Quantidade de ${item.name} em gramas"
+                          data-food-grams data-meal-id="${meal.id}" data-item-idx="${idx}"
+                          value="${Number(item.grams) || 0}"
+                          class="w-[4.5rem] rounded-lg border border-slate-700 bg-surface px-2 py-1 text-xs text-white text-center focus:border-emerald-400 focus:outline-none" />
+                      </label>
                       ${hasSwap ? `
                         <button type="button" data-meal-id="${meal.id}" data-item-idx="${idx}" title="Substituir alimento (ou clique e segure)"
                           class="open-swap-btn w-7 h-7 rounded-lg bg-slate-800/90 hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 border border-slate-700/80 text-xs font-bold flex items-center justify-center transition">
@@ -2078,6 +2139,27 @@
         });
         row.addEventListener('mouseup', cancelPress);
         row.addEventListener('mouseleave', cancelPress);
+      });
+
+      container.querySelectorAll('[data-food-grams]').forEach(input => {
+        input.addEventListener('change', () => {
+          const newGrams = Number(input.value);
+          if (!Number.isFinite(newGrams) || newGrams < 0) {
+            showToast('Informe uma quantidade válida');
+            renderPlano();
+            return;
+          }
+          const changed = updateFoodGrams(day.id, input.dataset.mealId, Number(input.dataset.itemIdx), newGrams);
+          if (!changed) {
+            showToast('Não foi possível alterar este alimento');
+            renderPlano();
+            return;
+          }
+          saveState();
+          renderPlano();
+          renderResumo();
+          showToast('Quantidade e macros atualizados');
+        });
       });
 
       container.querySelectorAll('.item-check').forEach(input => {
