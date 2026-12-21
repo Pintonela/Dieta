@@ -1116,7 +1116,7 @@
       const portion = getFoodUnitConfig(item);
       if (!portion) return `${Math.round(amount)} g`;
       const units = Math.max(0, Math.round(amount / portion.grams));
-      return `${units} ${portion.label}${units === 1 ? '' : 's'} · ${units * portion.grams} g`;
+      return `${units} ${portion.label}${units === 1 ? '' : 's'}`;
     }
     function updateFoodUnits(dayId, mealId, itemIdx, units) {
       const meal = getDayMeals(dayId).find(m => m.id === mealId);
@@ -2119,7 +2119,10 @@
         name:entry.item.name,
         isRefeed:entry.item.key === 'refeed',
         from:Number(entry.item.grams) || 0,
-        to:(() => { const raw = Math.max(0,(Number(entry.item.grams) || 0) * scales[index]); const portion = getFoodUnitConfig(entry.item); return portion ? Math.max(0,Math.round(raw / portion.grams)) * portion.grams : raw; })()
+        to:(() => { const raw = Math.max(0,(Number(entry.item.grams) || 0) * scales[index]); const portion = getFoodUnitConfig(entry.item); return portion ? Math.max(0,Math.round(raw / portion.grams)) * portion.grams : raw; })(),
+        unitLabel:getFoodUnitConfig(entry.item)?.label || null,
+        fromDisplay:getFoodUnitConfig(entry.item) ? formatFoodQuantity(entry.item, entry.item.grams) : null,
+        toDisplay:getFoodUnitConfig(entry.item) ? formatFoodQuantity(entry.item, (() => { const raw = Math.max(0,(Number(entry.item.grams) || 0) * scales[index]); const portion = getFoodUnitConfig(entry.item); return Math.max(0,Math.round(raw / portion.grams)) * portion.grams; })()) : null
       }));
       const after = {kcal:0,p:0,c:0,f:0,cl:0,g:0};
       meals.forEach(meal => meal.items.forEach((item,itemIdx) => {
@@ -2137,7 +2140,7 @@
       const rows = names.map((change, index) => `
         <div class="diet-adjustment-row flex items-center justify-between gap-3 rounded-xl bg-slate-800/70 px-3 py-2" style="animation-delay:${index * 90}ms">
           <span class="min-w-0 truncate text-xs font-medium text-slate-200">${escapeHtml(change.name || 'Alimento')}</span>
-          <span class="shrink-0 text-xs font-bold text-emerald-300">${Math.round(Number(change.from)||0)} g <span class="text-slate-500">→</span> ${Math.round(Number(change.to)||0)} g</span>
+          <span class="shrink-0 text-xs font-bold text-emerald-300">${change.unitLabel ? escapeHtml(change.fromDisplay) : `${Math.round(Number(change.from)||0)} g`} <span class="text-slate-500">→</span> ${change.unitLabel ? escapeHtml(change.toDisplay) : `${Math.round(Number(change.to)||0)} g`}</span>
         </div>`).join('');
       const overlay = document.createElement('div');
       overlay.id = 'dietAdjustmentAnimation';
