@@ -1972,13 +1972,13 @@
       const selected = [];
       meals.forEach(meal => meal.items.forEach((item, itemIdx) => {
         // Refeição livre de refeed não é uma porção em gramas e permanece intacta.
-        if (Number(item.grams) > 0 && item.key !== 'refeed') {
+        if (Number(item.grams) > 0) {
           selected.push({mealId:meal.id,itemIdx,item,priority:priorityKeys.has(`${meal.id}:${itemIdx}`)});
         }
       }));
       const fixedEntries = meals.flatMap(meal => meal.items
         .map((item,itemIdx) => ({mealId:meal.id,itemIdx,item}))
-        .filter(entry => !(Number(entry.item.grams) > 0) || entry.item.key === 'refeed'));
+        .filter(entry => !(Number(entry.item.grams) > 0)));
       if (!selected.length) return {error:'Não há alimentos com quantidade em gramas para ajustar neste dia.'};
       if (selected.some(entry => !(Number(entry.item.grams) > 0))) {
         return {error:'Todos os alimentos prioritários precisam ter uma quantidade em gramas maior que zero.'};
@@ -1988,7 +1988,7 @@
       for (const macro of macroKeys) {
         const fixedAmount = fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[macro]) || 0),0);
         if (fixedAmount > targets[macro] + 0.05) {
-          return {error:`A meta de ${macro === 'p' ? 'proteína' : macro === 'c' ? 'carboidratos' : 'gorduras'} é menor que a quantidade já presente nos alimentos não prioritários. Marque mais alimentos como prioritários ou ajuste os percentuais.`};
+          return {error:`A meta de ${macro === 'p' ? 'proteína' : macro === 'c' ? 'carboidratos' : 'gorduras'} é menor que a quantidade fixa de um item sem porção em gramas. Ajuste os percentuais para que essa meta comporte os alimentos fixos.`};
         }
       }
 
@@ -2043,6 +2043,7 @@
         mealId:entry.mealId,
         itemIdx:entry.itemIdx,
         name:entry.item.name,
+        isRefeed:entry.item.key === 'refeed',
         from:Number(entry.item.grams) || 0,
         to:Math.max(0,(Number(entry.item.grams) || 0) * scales[index])
       }));
@@ -2139,8 +2140,10 @@
           ['kcal','p','c','f','cl','g'].forEach(key => {
             item[key] = (Number(item[key]) || 0) * factor;
           });
-          item.grams = change.to;
-          item.qty = `${fmt(change.to, Number.isInteger(change.to) ? 0 : 1)} g`;
+          if (!change.isRefeed) {
+            item.grams = change.to;
+            item.qty = `${fmt(change.to, Number.isInteger(change.to) ? 0 : 1)} g`;
+          }
         }
 
         state.mealsByDay[dayId] = nextMeals;
