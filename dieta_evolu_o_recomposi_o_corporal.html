@@ -2200,17 +2200,31 @@
         }
         const currentMeals = state.mealsByDay[dayId];
         const currentSettings = state.macroSettingsByDay?.[dayId];
+        const currentLegacyTargets = state.macroTargetsByDay?.[dayId];
+        const currentPriorities = state.priorityFoodsByDay?.[dayId];
         state.mealsByDay[dayId] = JSON.parse(JSON.stringify(undo.meals));
         if (undo.macroSettings) {
           state.macroSettingsByDay[dayId] = JSON.parse(JSON.stringify(undo.macroSettings));
         } else {
           delete state.macroSettingsByDay[dayId];
         }
+        if (Object.prototype.hasOwnProperty.call(undo, 'macroTargets')) {
+          if (undo.macroTargets) state.macroTargetsByDay[dayId] = JSON.parse(JSON.stringify(undo.macroTargets));
+          else delete state.macroTargetsByDay[dayId];
+        }
+        if (Object.prototype.hasOwnProperty.call(undo, 'priorityFoods')) {
+          if (undo.priorityFoods) state.priorityFoodsByDay[dayId] = JSON.parse(JSON.stringify(undo.priorityFoods));
+          else delete state.priorityFoodsByDay[dayId];
+        }
         delete state.macroDietUndoByDay[dayId];
         if (!saveState()) {
           state.mealsByDay[dayId] = currentMeals;
           if (currentSettings) state.macroSettingsByDay[dayId] = currentSettings;
           else delete state.macroSettingsByDay[dayId];
+          if (currentLegacyTargets) state.macroTargetsByDay[dayId] = currentLegacyTargets;
+          else delete state.macroTargetsByDay[dayId];
+          if (currentPriorities) state.priorityFoodsByDay[dayId] = currentPriorities;
+          else delete state.priorityFoodsByDay[dayId];
           state.macroDietUndoByDay[dayId] = undo;
           return;
         }
@@ -3470,7 +3484,12 @@
         state.mealsByDay[targetDay] = sourceMeals;
         state.macroDietUndoByDay = {
           ...(state.macroDietUndoByDay || {}),
-          [targetDay]: { meals: previousMeals, macroSettings: previousSettings }
+          [targetDay]: {
+            meals: previousMeals,
+            macroSettings: previousSettings,
+            macroTargets: previousLegacyTargets,
+            priorityFoods: previousPriorities
+          }
         };
         state.macroSettingsByDay = { ...(state.macroSettingsByDay || {}) };
         if (state.macroSettingsByDay[sourceDay]) {
