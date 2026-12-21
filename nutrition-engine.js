@@ -317,7 +317,7 @@ export function installNutritionEngine(deps) {
         from:Number(entry.originalGrams)||0,to:finalGrams,maxGrams,solverBaseGrams,
         nutritionSeeded:Number(entry.originalGrams)===0&&solverBaseGrams>0,
         adjustmentStep:step,unitLabel:isFruitItem(entry.item)?'porção de 50 g':(portion?.label||null),
-        fromDisplay:portion&&!isFruitItem(entry.item)?formatFoodQuantity(entry.item,from):Math.round(from)+' g',
+        fromDisplay:portion&&!isFruitItem(entry.item)?formatFoodQuantity(entry.item,Number(entry.originalGrams)||0):Math.round(Number(entry.originalGrams)||0)+' g',
         toDisplay:portion&&!isFruitItem(entry.item)?formatFoodQuantity(entry.item,finalGrams):Math.round(finalGrams)+' g'};
     });
     const changeByKey=new Map(changes.map(change=>[change.mealId+':'+change.itemIdx,change]));
