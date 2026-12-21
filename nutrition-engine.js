@@ -118,6 +118,7 @@ export function installNutritionEngine(deps) {
     });
     result.nutritionWarnings=(items||[]).filter(item=>Number(item?.grams)>0&&item?.key!=='refeed'&&!item?.nutritionVerified)
       .map(item=>({name:item.name||item.key||'Alimento sem nome',source:item.nutritionSource||'Fonte não identificada',status:item.nutritionSourceType||'UNVERIFIED'}));
+    result.nutritionSources=[...new Set((items||[]).filter(item=>Number(item?.grams)>0&&item?.nutritionSource).map(item=>item.nutritionSource))];
     return result;
   }
   function updateFoodGrams(dayId,mealId,itemIdx,newGrams) {
@@ -238,13 +239,15 @@ export function installNutritionEngine(deps) {
     const details=macros?.nutritionDetails||{},coverage=macros?.nutritionCoverage||{};
     const warnings=macros?.nutritionWarnings||[];
     const warningHtml=warnings.length?'<div class="rounded-lg border border-amber-700/60 bg-amber-950/20 p-2 mb-3"><p class="text-[11px] font-bold text-amber-300">Alimentos que precisam de conferência ('+warnings.length+')</p>'+warnings.map(item=>'<p class="text-[10px] text-amber-100 mt-1">'+item.name+' — '+item.status+': '+item.source+'</p>').join('')+'</div>':'';
+    const sources=macros?.nutritionSources||[];
+    const sourceHtml=sources.length?'<div class="mt-3 border-t border-slate-800 pt-2"><p class="text-[10px] font-bold text-slate-300 mb-1">Referências usadas nos alimentos deste dia</p>'+sources.map(source=>'<p class="text-[9px] text-slate-500 mt-1">'+source+'</p>').join('')+'</div>':'';
     const cells=rows.map(([label,key,unit])=>{
       const value=details[key],c=coverage[key]||{known:0,total:0};
       const display=Number.isFinite(value)?value.toFixed(1).replace('.',',')+' '+unit:'ND';
       const sourceCount=c.total?c.known+'/'+c.total+' alimentos':'sem dados';
       return '<div class="rounded-lg bg-surface border border-slate-800 px-2.5 py-2"><p class="text-[10px] text-slate-400">'+label+'</p><p class="text-xs font-bold text-white">'+display+'</p><p class="text-[9px] text-slate-500">'+sourceCount+'</p></div>';
     }).join('');
-    return '<details class="rounded-xl border border-slate-800 bg-surface p-3"><summary class="cursor-pointer text-xs font-bold text-sky-200">Detalhamento nutricional completo</summary><p class="text-[10px] text-slate-500 mt-2 mb-3">Totais dos nutrientes com dados disponíveis. ND significa não disponível; a contagem mostra quantos alimentos da dieta têm informação para cada nutriente. Proteína total continua incluindo todas as fontes.</p>'+warningHtml+'<div class="grid grid-cols-2 gap-2">'+cells+'</div></details>';
+    return '<details class="rounded-xl border border-slate-800 bg-surface p-3"><summary class="cursor-pointer text-xs font-bold text-sky-200">Detalhamento nutricional completo</summary><p class="text-[10px] text-slate-500 mt-2 mb-3">Totais dos nutrientes com dados disponíveis. ND significa não disponível; a contagem mostra quantos alimentos da dieta têm informação para cada nutriente. Proteína total continua incluindo todas as fontes.</p>'+warningHtml+'<div class="grid grid-cols-2 gap-2">'+cells+'</div>'+sourceHtml+'</details>';
   }
 
   // Enriquece os cardápios carregados; não altera quantidades nem metas.
