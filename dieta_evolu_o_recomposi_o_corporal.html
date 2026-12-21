@@ -2293,6 +2293,11 @@
           ['kcal','p','c','f','cl','g'].forEach(key => {
             item[key] = (Number(item[key]) || 0) * factor;
           });
+          if (item.nutritionProfile) {
+            Object.keys(item.nutritionProfile).forEach(key => {
+              if (Number.isFinite(item.nutritionProfile[key])) item.nutritionProfile[key] *= factor;
+            });
+          }
           if (!change.isRefeed) {
             item.grams = change.to;
             item.qty = formatFoodQuantity(item, change.to);
