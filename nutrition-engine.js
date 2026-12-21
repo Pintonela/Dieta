@@ -36,6 +36,8 @@ export function installNutritionEngine(deps) {
     const profile={};
     DETAIL_FIELDS.forEach(field=>{profile[field]=Number.isFinite(ref?.[field])?ref[field]*factor:null;});
     profile.carbsTotal=Number.isFinite(ref?.c)?ref.c*factor:null;
+    profile.carbsAvailable=Number.isFinite(ref?.availableCarbs)?ref.availableCarbs*factor:null;
+    profile.fiber=Number.isFinite(ref?.f)?ref.f*factor:null;
     profile.energySourceKcal=Number.isFinite(ref?.kcal)?ref.kcal*factor:null;
     profile.sourceType=sourceType(ref);
     profile.source=ref?.source||'Sem fonte identificada';
