@@ -35,7 +35,7 @@ export function installNutritionEngine(deps) {
     const direct=refs.TBCA_FOODS[key]||refs.TACO_FOODS[key]||refs.USDA_FOODS?.[key];
     if(direct)return direct;
     const aliases=[
-      [/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],
+      [/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],[/patinho.*mo[ií]do/i,'patinhoMoido'],
       [/batata[- ]doce/i,'batataDoce'],[/macarr[aã]o/i,'macarrao'],
       [/atum.*[aá]gua/i,'atumAgua'],[/pasta de amendoim/i,'pastaAmendoim'],
       [/p[aã]o integral/i,'paoIntegral'],[/leite desnatado/i,'leiteDesnatado'],
@@ -78,6 +78,8 @@ export function installNutritionEngine(deps) {
       item.nutritionSourceType='UNVERIFIED';
       item.nutritionSource='Sem correspondência em TACO, TBCA, USDA ou rótulo; revisar alimento/preparo';
       item.nutritionMissing=true;
+      item.nutritionProfile=scaleProfile(null,Number(item.grams)/100,item.key);
+      item.nutritionProfile.verificationStatus='sem referência';
       return item;
     }
     item.nutritionMissing=false;
@@ -110,6 +112,8 @@ export function installNutritionEngine(deps) {
       const known=(items||[]).filter(item=>Number(item?.grams)>0&&Number.isFinite(item?.nutritionProfile?.[field])).length;
       result.nutritionCoverage[field]={known,total};
     });
+    result.nutritionWarnings=(items||[]).filter(item=>Number(item?.grams)>0&&!item?.nutritionVerified)
+      .map(item=>({name:item.name||item.key||'Alimento sem nome',source:item.nutritionSource||'Fonte não identificada',status:item.nutritionSourceType||'UNVERIFIED'}));
     return result;
   }
   function updateFoodGrams(dayId,mealId,itemIdx,newGrams) {
@@ -225,13 +229,15 @@ export function installNutritionEngine(deps) {
       ['Vitamina E','vitaminE','mg'],['Folato','folate','µg'],['Vitamina B12','vitaminB12','µg']
     ];
     const details=macros?.nutritionDetails||{},coverage=macros?.nutritionCoverage||{};
+    const warnings=macros?.nutritionWarnings||[];
+    const warningHtml=warnings.length?'<div class="rounded-lg border border-amber-700/60 bg-amber-950/20 p-2 mb-3"><p class="text-[11px] font-bold text-amber-300">Alimentos que precisam de conferência ('+warnings.length+')</p>'+warnings.map(item=>'<p class="text-[10px] text-amber-100 mt-1">'+item.name+' — '+item.status+': '+item.source+'</p>').join('')+'</div>':'';
     const cells=rows.map(([label,key,unit])=>{
       const value=details[key],c=coverage[key]||{known:0,total:0};
       const display=Number.isFinite(value)?value.toFixed(1).replace('.',',')+' '+unit:'ND';
       const sourceCount=c.total?c.known+'/'+c.total+' alimentos':'sem dados';
       return '<div class="rounded-lg bg-surface border border-slate-800 px-2.5 py-2"><p class="text-[10px] text-slate-400">'+label+'</p><p class="text-xs font-bold text-white">'+display+'</p><p class="text-[9px] text-slate-500">'+sourceCount+'</p></div>';
     }).join('');
-    return '<details class="rounded-xl border border-slate-800 bg-surface p-3"><summary class="cursor-pointer text-xs font-bold text-sky-200">Detalhamento nutricional completo</summary><p class="text-[10px] text-slate-500 mt-2 mb-3">Totais dos nutrientes com dados disponíveis. ND significa não disponível; a contagem mostra quantos alimentos da dieta têm informação para cada nutriente. Proteína total continua incluindo todas as fontes.</p><div class="grid grid-cols-2 gap-2">'+cells+'</div></details>';
+    return '<details class="rounded-xl border border-slate-800 bg-surface p-3"><summary class="cursor-pointer text-xs font-bold text-sky-200">Detalhamento nutricional completo</summary><p class="text-[10px] text-slate-500 mt-2 mb-3">Totais dos nutrientes com dados disponíveis. ND significa não disponível; a contagem mostra quantos alimentos da dieta têm informação para cada nutriente. Proteína total continua incluindo todas as fontes.</p>'+warningHtml+'<div class="grid grid-cols-2 gap-2">'+cells+'</div></details>';
   }
 
   // Enriquece os cardápios carregados; não altera quantidades nem metas.
