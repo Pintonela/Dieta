@@ -2409,9 +2409,17 @@
         for (const change of result.changes) {
           const meal = nextMeals.find(entry => entry.id === change.mealId);
           const item = meal?.items?.[change.itemIdx];
-          if (!item || !(Number(item.grams) > 0)) {
+          if (!item || (!(Number(item.grams) > 0) && !change.nutritionSeeded)) {
             showToast('Não foi possível aplicar uma das quantidades calculadas. Nenhuma alteração foi salva.');
             return;
+          }
+          if (change.nutritionSeeded && !(Number(item.grams) > 0)) {
+            // A aveia já existe no dia, mas estava zerada: aplica a composição TACO
+            // diretamente na nova quantidade, em vez de multiplicar valores iguais a zero.
+            item.grams = change.to;
+            applyVerifiedFoodComposition(item);
+            item.qty = formatFoodQuantity(item, change.to);
+            continue;
           }
           const factor = change.to / Number(item.grams);
           ['kcal','p','c','f','cl','g'].forEach(key => {
