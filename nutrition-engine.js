@@ -335,6 +335,41 @@ export function installNutritionEngine(deps) {
         fromDisplay:portion&&!isFruitItem(entry.item)?formatFoodQuantity(entry.item,Number(entry.originalGrams)||0):Math.round(Number(entry.originalGrams)||0)+' g',
         toDisplay:portion&&!isFruitItem(entry.item)?formatFoodQuantity(entry.item,finalGrams):Math.round(finalGrams)+' g'};
     });
+    // Reaplica os limites após arredondamentos: frutas podem ter no máximo duas porções positivas por tipo.
+    const fruitGroups=new Map(),vegetableGroups=new Map();
+    changes.forEach(change=>{
+      const item=meals.find(meal=>meal.id===change.mealId)?.items?.[change.itemIdx];
+      if(!item)return;
+      const key=String(item.key||String(item.name||'').toLowerCase()).toLowerCase();
+      const groups=isFruitItem(item)?fruitGroups:isVegetableItem(item)?vegetableGroups:null;
+      if(groups){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(change);}
+    });
+    fruitGroups.forEach((group,key)=>{
+      const cap=key==='mamao'?160:200;
+      const active=group.filter(change=>change.to>0).sort((a,b)=>b.to-a.to||b.from-a.from);
+      active.slice(2).forEach(change=>{change.to=0;});
+      const kept=active.slice(0,2);
+      kept.forEach(change=>{if(change.to>0&&change.to<100)change.to=100;change.maxGrams=Math.max(change.maxGrams,change.to);});
+      let total=kept.reduce((sum,change)=>sum+change.to,0);
+      while(total>cap+1e-8){
+        const reducible=kept.filter(change=>change.to>=150).sort((a,b)=>b.to-a.to)[0];
+        if(reducible){reducible.to-=50;total-=50;}
+        else{const smallest=kept.filter(change=>change.to>0).sort((a,b)=>a.to-b.to)[0];if(!smallest)break;total-=smallest.to;smallest.to=0;}
+      }
+    });
+    vegetableGroups.forEach(group=>{
+      let total=group.reduce((sum,change)=>sum+change.to,0);
+      while(total>200+1e-8){
+        const largest=group.filter(change=>change.to>0).sort((a,b)=>b.to-a.to)[0];
+        if(!largest)break;
+        const reduction=Math.min(largest.to,total-200);
+        largest.to-=reduction;total-=reduction;
+      }
+    });
+    changes.forEach(change=>{
+      const item=meals.find(meal=>meal.id===change.mealId)?.items?.[change.itemIdx];
+      if(item){const portion=getFoodUnitConfig(item);change.toDisplay=portion&&!isFruitItem(item)?formatFoodQuantity(item,change.to):Math.round(change.to)+' g';}
+    });
     const changeByKey=new Map(changes.map(change=>[change.mealId+':'+change.itemIdx,change]));
     const calculateAfter=()=>{
       const totals={kcal:0,p:0,c:0,f:0,cl:0,g:0};[...mealMetricKeys,...mealCarbMetricKeys].forEach(key=>{totals[key]=0;});
