@@ -12,7 +12,10 @@ const TACO_FOODS = {
   arroz: { kcal: 128, p: 2.5, g: 0.2, c: 28.1, f: 1.6, source: 'TACO 4a ed., arroz tipo 1 cozido' },
   feijao: { kcal: 76, p: 4.8, g: 0.5, c: 13.6, f: 8.5, source: 'TACO 4a ed., feijão carioca cozido' },
   frango: { kcal: 159, p: 32, g: 2.5, c: 0, f: 0, source: 'TACO 4a ed., peito sem pele grelhado' },
-  azeite: { kcal: 884, p: 0, g: 100, c: 0, f: 0, source: 'TACO 4a ed., azeite de oliva extra virgem' }
+  azeite: { kcal: 884, p: 0, g: 100, c: 0, f: 0, source: 'TACO 4a ed., azeite de oliva extra virgem' },
+  pao_frances: { kcal: 300, p: 8, g: 3.1, c: 58.6, f: 2.3, source: 'TACO 4a ed., pão francês' },
+  morango: { kcal: 30, p: 0.9, g: 0.3, c: 6.8, f: 1.7, source: 'TACO 4a ed., morango cru' },
+  legumes: { kcal: 27.5, p: 1.45, g: 0.35, c: 5.55, f: 3, source: 'TACO 4a ed., referência composta de vegetais cozidos' }
 };
 
 function makeEngine(meals) {
@@ -99,4 +102,58 @@ test('existing oats at zero grams remain adjustable and use TACO composition', (
   assert.equal(oats.nutritionSeeded, true);
   assert.ok(oats.to > 0, 'oats should receive a positive portion when carbohydrate target needs it');
   assert.ok(oats.to <= 45 * 2.5 + 1e-8, 'oats must respect the existing 2.5x expansion cap');
+});
+
+
+test('distributes meal carbs and caps repeated fruit and vegetables', () => {
+  const meals = [
+    { id: 'cafe', title: 'Café da Manhã', items: [
+      { name: 'Aveia', key: 'aveia', grams: 45 },
+      { name: 'Morango', key: 'morango', grams: 100 },
+      { name: 'Legumes Cozidos', key: 'legumes', grams: 100 },
+      { name: 'Frango', key: 'frango', grams: 80 }
+    ]},
+    { id: 'almoco', title: 'Almoço', items: [
+      { name: 'Arroz', key: 'arroz', grams: 100 },
+      { name: 'Feijão', key: 'feijao', grams: 100 },
+      { name: 'Morango', key: 'morango', grams: 150 },
+      { name: 'Legumes Cozidos', key: 'legumes', grams: 150 },
+      { name: 'Frango', key: 'frango', grams: 80 }
+    ]},
+    { id: 'jantar', title: 'Jantar', items: [
+      { name: 'Morango', key: 'morango', grams: 100 },
+      { name: 'Legumes Cozidos', key: 'legumes', grams: 100 },
+      { name: 'Frango', key: 'frango', grams: 80 }
+    ]}
+  ];
+  const engine = makeEngine(meals);
+  const result = engine.buildMacroAdjustmentPreview('seg', { kcal: 1800, p: 130, c: 190, g: 50, valid: true });
+  assert.equal(result.error, undefined);
+  assert.deepEqual(result.optimization.mealCalorieDistribution, { cafe: 0.45, almoco: 0.40, jantar: 0.15 });
+  assert.deepEqual(result.optimization.mealCarbDistribution, { cafe: 0.45, almoco: 0.40, jantar: 0.15 });
+  assert.deepEqual(result.optimization.oatsBreakfastRangeGrams, [30, 80]);
+  assert.equal(result.changes.some(change => change.name === 'Pão francês'), false, 'bread should not be added when breakfast already has oats');
+  assert.ok(Number.isFinite(result.after['mealCarbs:cafe']));
+  assert.ok(Number.isFinite(result.after['mealCarbs:almoco']));
+  assert.ok(Number.isFinite(result.after['mealCarbs:jantar']));
+  const mealCarbSum = result.after['mealCarbs:cafe'] + result.after['mealCarbs:almoco'] + result.after['mealCarbs:jantar'];
+  assert.ok(Math.abs(mealCarbSum - result.after.c) < 1e-6, 'meal carbohydrate totals must add up to daily carbohydrates');
+  const fruitTotal = result.changes.filter(change => /morango/i.test(change.name)).reduce((sum, change) => sum + change.to, 0);
+  const vegetableTotal = result.changes.filter(change => /legumes/i.test(change.name)).reduce((sum, change) => sum + change.to, 0);
+  assert.ok(fruitTotal <= 200 + 1e-8);
+  assert.ok(result.changes.filter(change => /morango/i.test(change.name) && change.to > 0).length <= 2, 'same fruit may have at most two positive portions');
+  assert.ok(vegetableTotal <= 200 + 1e-8);
+});
+
+
+test('adds French bread only when breakfast has no carbohydrate source', () => {
+  const meals = [{ id: 'cafe', title: 'Café da Manhã', items: [
+    { name: 'Frango', key: 'frango', grams: 100 }
+  ]}];
+  const engine = makeEngine(meals);
+  const result = engine.buildMacroAdjustmentPreview('seg', { kcal: 600, p: 40, c: 60, g: 20, valid: true });
+  assert.equal(result.error, undefined);
+  const bread = result.changes.find(change => change.name === 'Pão francês');
+  assert.ok(bread?.isNewFood);
+  assert.equal(bread.newFood.nutritionSourceType, 'TACO');
 });
