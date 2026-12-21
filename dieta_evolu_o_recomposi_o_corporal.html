@@ -2135,8 +2135,10 @@
         fatPercent = Math.max(15,Math.min(30,fatPercent));
         carbsPercent = 100 - proteinPercent - fatPercent;
       } else if (changed === 'carbs') {
-        fatPercent = Math.max(15,Math.min(30,100-proteinPercent-carbsPercent));
-        carbsPercent = 100 - proteinPercent - fatPercent;
+        // Ao editar carboidratos, esse percentual é o valor fixo informado.
+        // Se a gordura residual sair da faixa permitida, sinaliza combinação inválida
+        // em vez de alterar silenciosamente o próprio campo editado.
+        fatPercent = 100 - proteinPercent - carbsPercent;
       } else {
         fatPercent = Math.max(15,Math.min(30,fatPercent));
         carbsPercent = 100 - proteinPercent - fatPercent;
