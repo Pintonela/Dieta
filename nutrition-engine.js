@@ -174,7 +174,8 @@ export function installNutritionEngine(deps) {
       keys.forEach(key=>{
         values[key]=variable.items.reduce((sum,entry)=>{
           const grams=Math.max(0,Number(entry.item.grams)||0);
-          const value=key.startsWith('mealKcal:')?(entry.mealId===key.slice(9)?Number(entry.item.kcal)||0:0):(Number(entry.item[key])||0);
+          const isK=key.startsWith('mealKcal:'),isC=key.startsWith('mealCarbs:'),mealId=isK?key.slice(9):isC?key.slice(10):null,nutrient=isK?'kcal':isC?'c':key;
+          const value=mealId?(entry.mealId===mealId?Number(entry.item[nutrient])||0:0):(Number(entry.item[key])||0);
           return sum+value;
         },0);
       });
@@ -227,7 +228,8 @@ export function installNutritionEngine(deps) {
     const state=getState();
     const meals=JSON.parse(JSON.stringify(sourceMeals||state.macroDietBaseByDay?.[dayId]||getDayMeals(dayId)));
     const breakfast=meals.find(meal=>meal.id==='cafe'||/café da manhã|cafe da manha/i.test(meal.title||''));
-    if(breakfast && !(breakfast.items||[]).some(item=>item.key==='pao_frances'||/pão francês|pao frances/i.test(item.name||''))) breakfast.items.push({name:'Pão francês',key:'pao_frances',qty:'1 pão francês',grams:50,kcal:0,p:0,c:0,g:0,f:0,cl:0,_macroAddedByOptimizer:true});
+    const breakfastHasCarbSource=(breakfast?.items||[]).some(item=>{const key=String(item.key||'').toLowerCase();return ['aveia','pao_frances','paoIntegral','arroz','feijao','lentilha','graoDeBico','batataDoce','macarrao','banana','abacaxi','morango','mamao','uva','maca','laranja','pera','melancia','melao','goiaba','manga','ameixa','kiwi','tangerina'].includes(key)&&(Number(item.grams)>0||key==='aveia');});
+    if(breakfast&&!breakfastHasCarbSource)breakfast.items.push({name:'Pão francês',key:'pao_frances',qty:'1 pão francês',grams:50,kcal:0,p:0,c:0,g:0,f:0,cl:0,_macroAddedByOptimizer:true});
     meals.forEach(meal=>(meal.items||[]).forEach(applyVerifiedFoodComposition));
     const missingFoods=meals.flatMap(meal=>(meal.items||[]).filter(item=>Number(item.grams)>0&&item.key!=='refeed'&&item.nutritionMissing).map(item=>item.name||item.key||'Alimento sem nome'));
     if(missingFoods.length)return {error:'Não é possível ajustar os macros com segurança: faltam referências nutricionais para '+missingFoods.join(', ')+'. Revise o alimento ou cadastre uma fonte antes de aplicar o ajuste.',unverifiedFoods:missingFoods};
@@ -257,11 +259,14 @@ export function installNutritionEngine(deps) {
     const mealWeights=new Map(meals.map((meal,index)=>[meal.id,meal.id==='cafe'?0.45:meal.id==='almoco'?0.40:(meal.id==='jantar'||/jantar|ceia/i.test(meal.title||''))?0.15:(meals.length===1?1:index===0?0.45:index===1?0.40:0.15)]));
     const activeMealIds=meals.filter(meal=>meal.items?.some(item=>Number(item.grams)>0&&item.key!=='refeed')).map(meal=>meal.id);
     const totalMealWeight=activeMealIds.reduce((sum,id)=>sum+(mealWeights.get(id)||0),0)||activeMealIds.length||1;
-    const mealMetricKeys=activeMealIds.map(id=>'mealKcal:'+id),keys=[...nutrientKeys,...mealMetricKeys],fixed={};
-    keys.forEach(key=>{fixed[key]=fixedEntries.reduce((sum,entry)=>{if(key.startsWith('mealKcal:')&&entry.mealId!==key.slice(9))return sum;return sum+(Number(entry.item[key.startsWith('mealKcal:')?'kcal':key])||0);},0);});
+    const mealMetricKeys=activeMealIds.map(id=>'mealKcal:'+id),mealCarbMetricKeys=activeMealIds.map(id=>'mealCarbs:'+id),keys=[...nutrientKeys,...mealMetricKeys,...mealCarbMetricKeys],fixed={};
+    keys.forEach(key=>{fixed[key]=fixedEntries.reduce((sum,entry)=>{const isK=key.startsWith('mealKcal:'),isC=key.startsWith('mealCarbs:'),mealId=isK?key.slice(9):isC?key.slice(10):null;if(mealId&&entry.mealId!==mealId)return sum;const nutrient=isK?'kcal':isC?'c':key;return sum+(Number(entry.item[nutrient])||0);},0);});
     const fixedKcalByMeal=new Map(activeMealIds.map(id=>[id,fixedEntries.filter(entry=>entry.mealId===id).reduce((sum,entry)=>sum+(Number(entry.item.kcal)||0),0)]));
-    const remainingMealKcal=Math.max(0,(Number(targets.kcal)||0)-[...fixedKcalByMeal.values()].reduce((sum,value)=>sum+value,0)),solverTargets={...targets};
-    activeMealIds.forEach(id=>{const weight=mealWeights.get(id)||0;const normalizedWeight=weight/(totalMealWeight||1);solverTargets['mealKcal:'+id]=(fixedKcalByMeal.get(id)||0)+remainingMealKcal*normalizedWeight;});
+    const fixedCarbsByMeal=new Map(activeMealIds.map(id=>[id,fixedEntries.filter(entry=>entry.mealId===id).reduce((sum,entry)=>sum+(Number(entry.item.c)||0),0)]));
+    const remainingMealKcal=Math.max(0,(Number(targets.kcal)||0)-[...fixedKcalByMeal.values()].reduce((sum,value)=>sum+value,0));
+    const remainingMealCarbs=Math.max(0,(Number(targets.c)||0)-[...fixedCarbsByMeal.values()].reduce((sum,value)=>sum+value,0));
+    const solverTargets={...targets};
+    activeMealIds.forEach(id=>{const normalizedWeight=(mealWeights.get(id)||0)/(totalMealWeight||1);solverTargets['mealKcal:'+id]=(fixedKcalByMeal.get(id)||0)+remainingMealKcal*normalizedWeight;solverTargets['mealCarbs:'+id]=(fixedCarbsByMeal.get(id)||0)+remainingMealCarbs*normalizedWeight;});
     for(const key of nutrientKeys)if(fixed[key]>(Number(targets[key])||0)+0.05){
       const label=key==='kcal'?'calorias':key==='p'?'proteína':key==='c'?'carboidratos':'gorduras';
       return {error:'A meta de '+label+' é menor que a quantidade fixa de um item sem porção ajustável. Revise a meta ou o alimento fixo.'};
@@ -292,7 +297,7 @@ export function installNutritionEngine(deps) {
       const mobility=entry.priority?2.5:isProteinSource?2.0:key==='aveia'?2.8:fruit?1.5:vegetable?1.2:isStapleCarb?0.65:carbKeys.has(key)?2.0:isFatSource?1.0:0.7;
       if(fruit||vegetable){const groupKey=(fruit?'fruit:':'vegetable:')+(key||String(entry.item.name||'').toLowerCase());if(!portionGroups.has(groupKey))portionGroups.set(groupKey,{items:[],priority:false,mobility, maxScale:1,portionCap:fruit?(key==='mamao'?160:200):200});const group=portionGroups.get(groupKey);group.items.push(entry);group.priority=group.priority||entry.priority;return;}
       const maxScale=isStapleCarb?1.5:key==='aveia'?Math.min(80/Math.max(1,entry.solverBaseGrams||entry.item.grams),2.5):isProteinSource?2.0:carbKeys.has(key)?2.0:isFatSource?1.5:2.0;
-      const oatsFloor=entry.mealId==='cafe'?60:45;
+      const oatsFloor=entry.mealId==='cafe'?30:0;
       const minScale=key==='aveia'?oatsFloor/Math.max(1,entry.solverBaseGrams||entry.item.grams):0;
       variables.push({items:[entry],priority:entry.priority,mobility,maxScale,minScale});
     });
@@ -332,12 +337,12 @@ export function installNutritionEngine(deps) {
     });
     const changeByKey=new Map(changes.map(change=>[change.mealId+':'+change.itemIdx,change]));
     const calculateAfter=()=>{
-      const totals={kcal:0,p:0,c:0,f:0,cl:0,g:0};mealMetricKeys.forEach(key=>{totals[key]=0;});
+      const totals={kcal:0,p:0,c:0,f:0,cl:0,g:0};[...mealMetricKeys,...mealCarbMetricKeys].forEach(key=>{totals[key]=0;});
       meals.forEach(meal=>meal.items.forEach((item,itemIdx)=>{
         const change=changeByKey.get(meal.id+':'+itemIdx);
         const base=Number(change?.solverBaseGrams)||Number(change?.from)||0;
         const scale=change&&base>0?change.to/base:1;
-        ['kcal','p','c','f','cl','g'].forEach(key=>{totals[key]+=(Number(item[key])||0)*scale;});const mealKey='mealKcal:'+meal.id;if(Object.prototype.hasOwnProperty.call(totals,mealKey))totals[mealKey]+=(Number(item.kcal)||0)*scale;
+        ['kcal','p','c','f','cl','g'].forEach(key=>{totals[key]+=(Number(item[key])||0)*scale;});const mealKcalKey='mealKcal:'+meal.id,mealCarbsKey='mealCarbs:'+meal.id;if(Object.prototype.hasOwnProperty.call(totals,mealKcalKey))totals[mealKcalKey]+=(Number(item.kcal)||0)*scale;if(Object.prototype.hasOwnProperty.call(totals,mealCarbsKey))totals[mealCarbsKey]+=(Number(item.c)||0)*scale;
       }));
       return totals;
     };
@@ -398,11 +403,11 @@ export function installNutritionEngine(deps) {
     after=calculateAfter();
     const deviations={kcal:after.kcal-targets.kcal,p:after.p-targets.p,c:after.c-targets.c,g:after.g-targets.g};
     return {dayId,before,after,targets,changes,settings,deviations,
-      optimization:{method:'balanceamento simultâneo por composição nutricional e distribuição por refeição',metrics:['kcal','proteína','carboidratos','gorduras'],mealCalorieDistribution:{cafe:0.45,almoco:0.40,jantar:0.15},
+      optimization:{method:'balanceamento simultâneo por composição nutricional e distribuição por refeição',metrics:['kcal','proteína','carboidratos','gorduras','calorias por refeição','carboidratos por refeição'],mealCalorieDistribution:{cafe:0.45,almoco:0.40,jantar:0.15},mealCarbDistribution:{cafe:0.45,almoco:0.40,jantar:0.15},
         source:'TACO/TBCA/USDA/rótulos cadastrados; composição aplicada por alimento antes do ajuste',
-        proteinIncludesPlant:true,yogurtDailyLimitGrams:170,fruitAdjustmentStepGrams:50,fruitMinimumPositivePortionGrams:100,fruitDailyLimitGrams:200,vegetableDailyLimitGrams:200,papayaDailyLimitGrams:160,oatsBreakfastRangeGrams:[45,80],breakfastBreadAddedWhenMissing:true,
+        proteinIncludesPlant:true,yogurtDailyLimitGrams:170,fruitAdjustmentStepGrams:50,fruitMinimumPositivePortionGrams:100,fruitDailyLimitGrams:200,vegetableDailyLimitGrams:200,papayaDailyLimitGrams:160,maxFruitPortionsPerType:2,oatsBreakfastRangeGrams:[30,80],breakfastBreadAddedOnlyWhenNoCarbSource:true,
         fatSourcePreference:['oleaginosas e sementes','abacate','azeite'],
-        note:'A meta diária é distribuída entre café da manhã (45%), almoço (40%) e jantar (15%), respeitando itens fixos. Aveia e pão francês entram como fontes de carboidrato matinal; frutas e vegetais têm limites diários por tipo.'}};
+        note:'Calorias e carboidratos ajustáveis são distribuídos entre café da manhã (45%), almoço (40%) e jantar (15%), respeitando itens fixos. A aveia pode variar de 30 a 80 g no café; pão francês só é incluído quando não há outra fonte de carboidrato na refeição. Frutas têm no máximo duas porções por tipo e teto diário; vegetais também respeitam o teto por tipo.'}};
   }
   function renderSummary(macros) {
     const rows=[
