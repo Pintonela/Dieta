@@ -1954,11 +1954,11 @@
       ];
       const card = document.getElementById('macroTargetsCard');
       const distribution = macroEnergyDistribution(total);
-      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Meta diária por calorias e porcentagem</p><h3 class="text-base font-bold text-white">Distribuição de macros</h3><p class="text-[11px] text-slate-400 mt-1">Defina calorias e percentuais. O ajuste considera simultaneamente proteína, carboidratos e gorduras, alterando as quantidades de todos os alimentos marcados como prioritários.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count} prioritário(s)</span></div>
+      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Meta diária por calorias e porcentagem</p><h3 class="text-base font-bold text-white">Distribuição de macros</h3><p class="text-[11px] text-slate-400 mt-1">Defina calorias e percentuais. Ao aplicar, a dieta inteira é recalculada: arroz, feijão, proteínas, carboidratos, frutas e vegetais. Os itens marcados como prioritários recebem preferência no ajuste, mas os demais alimentos em gramas também podem mudar.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count + ' prioritário(s)' : 'Ajuste global automático'}</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="500" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
-        <div class="grid grid-cols-3 gap-2">${fields.map(f => `<label><span class="block text-[10px] ${f.color} font-semibold mb-1">${f.label} (%)</span><input type="number" min="0" max="100" step="0.5" data-macro-percent="${f.key}" value="${Number(settings.percentages[f.key]).toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center" /><span class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets[f.key],1)} g</span></label>`).join('')}</div>
-        <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><div class="flex justify-between text-xs"><span class="text-slate-400">Soma da distribuição</span><strong class="text-white">${fmt(fields.reduce((sum,f)=>sum+settings.percentages[f.key],0),1)}%</strong></div><p class="text-[10px] text-slate-400">P ${fmt(settings.kcal*settings.percentages.p/100,0)} kcal · C ${fmt(settings.kcal*settings.percentages.c/100,0)} kcal · G ${fmt(settings.kcal*settings.percentages.g/100,0)} kcal</p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
-        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. Marque “Priorizar” nos alimentos que podem ter a quantidade alterada. Os alimentos não marcados permanecem iguais.</p>
+        <div class="grid grid-cols-3 gap-2">${fields.map(f => `<label><span class="block text-[10px] ${f.color} font-semibold mb-1">${f.label} (%)</span><input type="number" min="0" max="100" step="0.5" data-macro-percent="${f.key}" value="${Number(settings.percentages[f.key]).toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center" /><span data-target-grams="${f.key}" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets[f.key],1)} g</span></label>`).join('')}</div>
+        <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><div class="flex justify-between text-xs"><span class="text-slate-400">Soma da distribuição</span><strong data-percent-sum class="text-white">${fmt(fields.reduce((sum,f)=>sum+settings.percentages[f.key],0),1)}%</strong></div><p class="text-[10px] text-slate-400"><span data-energy-kcal="p">P ${fmt(settings.kcal*settings.percentages.p/100,0)} kcal</span> · <span data-energy-kcal="c">C ${fmt(settings.kcal*settings.percentages.c/100,0)} kcal</span> · <span data-energy-kcal="g">G ${fmt(settings.kcal*settings.percentages.g/100,0)} kcal</span></p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
+        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. A dieta inteira em gramas participa do recálculo. Marque “Priorizar” nos alimentos em que o ajuste deve ter preferência; arroz e feijão permanecem com a mesma quantidade e o mamão respeita o limite de 160 g.</p>
         <button type="button" id="applyMacroDietBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Aplicar alterações na dieta deste dia</button>
         <button type="button" id="revertMacroDietBtn" ${undo ? '' : 'disabled'} class="w-full py-2.5 rounded-xl border border-amber-500/30 ${undo ? 'bg-amber-500/10 text-amber-200 hover:bg-amber-500/20' : 'bg-slate-800 text-slate-500 opacity-50'} text-xs font-bold transition">↶ Reverter para a última dieta</button>
         ${undo ? '<p class="text-[10px] text-amber-200/80">Existe uma versão anterior salva. A reversão restaura as quantidades e as metas que estavam configuradas antes da última aplicação.</p>' : '<p class="text-[10px] text-slate-500">A opção de reversão ficará disponível depois que você aplicar uma alteração.</p>'}`;
@@ -1970,21 +1970,25 @@
       const targets = calculateMacroGramTargets(settings);
       const priorityKeys = new Set(state.priorityFoodsByDay?.[dayId] || []);
       const selected = [];
-      const fixed = [];
       meals.forEach(meal => meal.items.forEach((item, itemIdx) => {
-        const entry = {mealId:meal.id,itemIdx,item};
-        (priorityKeys.has(`${meal.id}:${itemIdx}`) ? selected : fixed).push(entry);
+        // Refeição livre de refeed não é uma porção em gramas e permanece intacta.
+        if (Number(item.grams) > 0) {
+          selected.push({mealId:meal.id,itemIdx,item,priority:priorityKeys.has(`${meal.id}:${itemIdx}`)});
+        }
       }));
-      if (!selected.length) return {error:'Marque como prioritário pelo menos um alimento nas refeições antes de aplicar.'};
+      const fixedEntries = meals.flatMap(meal => meal.items
+        .map((item,itemIdx) => ({mealId:meal.id,itemIdx,item}))
+        .filter(entry => !(Number(entry.item.grams) > 0)));
+      if (!selected.length) return {error:'Não há alimentos com quantidade em gramas para ajustar neste dia.'};
       if (selected.some(entry => !(Number(entry.item.grams) > 0))) {
         return {error:'Todos os alimentos prioritários precisam ter uma quantidade em gramas maior que zero.'};
       }
 
       const macroKeys = ['p','c','g'];
       for (const macro of macroKeys) {
-        const fixedAmount = fixed.reduce((sum,entry) => sum + (Number(entry.item[macro]) || 0),0);
+        const fixedAmount = fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[macro]) || 0),0);
         if (fixedAmount > targets[macro] + 0.05) {
-          return {error:`A meta de ${macro === 'p' ? 'proteína' : macro === 'c' ? 'carboidratos' : 'gorduras'} é menor que a quantidade já presente nos alimentos não prioritários. Marque mais alimentos como prioritários ou ajuste os percentuais.`};
+          return {error:`A meta de ${macro === 'p' ? 'proteína' : macro === 'c' ? 'carboidratos' : 'gorduras'} é menor que a quantidade fixa de um item sem porção em gramas. Ajuste os percentuais para que essa meta comporte os alimentos fixos.`};
         }
       }
 
@@ -1996,31 +2000,50 @@
         (Number(entry.item[key]) || 0) / denominators[macroIdx]
       ));
       const fixedRatios = macroKeys.map((key, macroIdx) =>
-        fixed.reduce((sum,entry) => sum + (Number(entry.item[key]) || 0),0) / denominators[macroIdx]
+        fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[key]) || 0),0) / denominators[macroIdx]
       );
-      const regularization = 0.0005;
-      for (let pass = 0; pass < 600; pass++) {
+      for (let pass = 0; pass < 1200; pass++) {
         let largestChange = 0;
         for (let i = 0; i < selected.length; i++) {
+          // Atualização coordenada correta para minimizar o erro dos três macros.
+          // Alimentos priorizados recebem menor penalidade para variar mais.
+          const regularization = selected[i].priority ? 0.0005 : 0.01;
           let numerator = regularization;
           let denominator = regularization;
           for (let m = 0; m < macroKeys.length; m++) {
-            let residual = fixedRatios[m] - 1;
-            for (let j = 0; j < selected.length; j++) residual += coefficients[m][j] * scales[j];
-            numerator += coefficients[m][i] * (residual - coefficients[m][i] * scales[i]);
+            let otherResidual = fixedRatios[m] - 1;
+            for (let j = 0; j < selected.length; j++) {
+              if (j !== i) otherResidual += coefficients[m][j] * scales[j];
+            }
+            numerator -= coefficients[m][i] * otherResidual;
             denominator += coefficients[m][i] * coefficients[m][i];
           }
-          const next = Math.max(0, Math.min(12, 1 - numerator / denominator));
+          const next = Math.max(0, Math.min(12, numerator / denominator));
           largestChange = Math.max(largestChange, Math.abs(next - scales[i]));
           scales[i] = next;
         }
-        if (largestChange < 0.00001) break;
+        if (largestChange < 0.000001) break;
       }
+      // Mantém a recomendação do plano: arroz e feijão na mesma quantidade.
+      const riceIndex = selected.findIndex(entry => entry.item.key === 'arroz');
+      const beanIndex = selected.findIndex(entry => entry.item.key === 'feijao');
+      if (riceIndex >= 0 && beanIndex >= 0) {
+        const pairedScale = (scales[riceIndex] + scales[beanIndex]) / 2;
+        scales[riceIndex] = pairedScale;
+        scales[beanIndex] = pairedScale;
+      }
+      // Mantém o limite de mamão definido no protocolo alimentar.
+      selected.forEach((entry,index) => {
+        if (entry.item.key === 'mamao' && Number(entry.item.grams) > 0) {
+          scales[index] = Math.min(scales[index], 160 / Number(entry.item.grams));
+        }
+      });
 
       const changes = selected.map((entry,index) => ({
         mealId:entry.mealId,
         itemIdx:entry.itemIdx,
         name:entry.item.name,
+        isRefeed:entry.item.key === 'refeed',
         from:Number(entry.item.grams) || 0,
         to:Math.max(0,(Number(entry.item.grams) || 0) * scales[index])
       }));
@@ -2051,6 +2074,46 @@
         return {kcal,percentages};
       };
 
+      // Ao editar um percentual, redistribui automaticamente os pontos restantes
+      // entre os outros dois macros, preservando a proporção anterior.
+      const refreshPercentDisplays = () => {
+        const kcal = Number(card.querySelector('[data-calorie-target]')?.value) || 0;
+        const values = {};
+        ['p','c','g'].forEach(key => {
+          values[key] = Number(card.querySelector(`[data-macro-percent="${key}"]`)?.value) || 0;
+          const grams = key === 'g' ? kcal * values[key] / 100 / 9 : kcal * values[key] / 100 / 4;
+          const display = card.querySelector(`[data-target-grams="${key}"]`);
+          if (display) display.textContent = `${fmt(grams,1)} g`;
+          const energyDisplay = card.querySelector(`[data-energy-kcal="${key}"]`);
+          if (energyDisplay) energyDisplay.textContent = `${key.toUpperCase()} ${fmt(kcal * values[key] / 100,0)} kcal`;
+        });
+        const sum = card.querySelector('[data-percent-sum]');
+        if (sum) sum.textContent = `${fmt(values.p + values.c + values.g,1)}%`;
+      };
+      ['p','c','g'].forEach(changedKey => {
+        const input = card.querySelector(`[data-macro-percent="${changedKey}"]`);
+        if (!input) return;
+        input.addEventListener('input', () => {
+          const raw = Number(input.value);
+          if (!Number.isFinite(raw)) return;
+          const chosen = Math.max(0, Math.min(100, raw));
+          const remaining = Math.max(0, 100 - chosen);
+          const others = ['p','c','g'].filter(key => key !== changedKey);
+          const otherInputs = others.map(key => card.querySelector(`[data-macro-percent="${key}"]`));
+          const oldA = Math.max(0, Number(otherInputs[0]?.value) || 0);
+          const oldB = Math.max(0, Number(otherInputs[1]?.value) || 0);
+          const oldSum = oldA + oldB;
+          const nextA = oldSum > 0 ? remaining * oldA / oldSum : remaining / 2;
+          const roundedA = Math.round(nextA * 10) / 10;
+          const roundedB = Math.round((remaining - roundedA) * 10) / 10;
+          otherInputs[0].value = roundedA.toFixed(1);
+          otherInputs[1].value = roundedB.toFixed(1);
+          refreshPercentDisplays();
+        });
+      });
+      const calorieInput = card.querySelector('[data-calorie-target]');
+      if (calorieInput) calorieInput.addEventListener('input', refreshPercentDisplays);
+
       const applyButton = document.getElementById('applyMacroDietBtn');
       if (applyButton) applyButton.addEventListener('click', () => {
         const settings = readSettings();
@@ -2077,8 +2140,10 @@
           ['kcal','p','c','f','cl','g'].forEach(key => {
             item[key] = (Number(item[key]) || 0) * factor;
           });
-          item.grams = change.to;
-          item.qty = `${fmt(change.to, Number.isInteger(change.to) ? 0 : 1)} g`;
+          if (!change.isRefeed) {
+            item.grams = change.to;
+            item.qty = `${fmt(change.to, Number.isInteger(change.to) ? 0 : 1)} g`;
+          }
         }
 
         state.mealsByDay[dayId] = nextMeals;
