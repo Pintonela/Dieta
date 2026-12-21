@@ -1951,6 +1951,7 @@
       if(!selected.length) return {error:'Marque ao menos um alimento como prioritário nas refeições.'};
       const selectedMacro=selected.reduce((a,e)=>a+(Number(e.item[macro])||0),0), fixedMacro=fixed.reduce((a,e)=>a+(Number(e.item[macro])||0),0);
       if(selectedMacro<=0) return {error:'Os alimentos selecionados não possuem esse macro.'};
+      if(selected.some(e => !(Number(e.item.grams) > 0))) return {error:'Todos os alimentos prioritários precisam ter uma quantidade em gramas maior que zero.'};
       if(target<fixedMacro-0.0001) return {error:'A meta é menor que o macro dos alimentos não prioritários. Eles não serão alterados.'};
       const factor=Math.max(0,(target-fixedMacro)/selectedMacro);
       const changes=selected.map(e=>({mealId:e.mealId,itemIdx:e.itemIdx,name:e.item.name,from:Number(e.item.grams)||0,to:(Number(e.item.grams)||0)*factor}));
@@ -2252,6 +2253,7 @@
           const selected = new Set(state.priorityFoodsByDay?.[day.id] || []);
           if (input.checked) selected.add(key); else selected.delete(key);
           state.priorityFoodsByDay = { ...(state.priorityFoodsByDay || {}), [day.id]: Array.from(selected) };
+          macroAdjustmentPreview = null;
           saveState(); renderPlano();
           showToast(input.checked ? 'Alimento priorizado' : 'Prioridade removida');
         });
@@ -2265,6 +2267,7 @@
             renderPlano();
             return;
           }
+          macroAdjustmentPreview = null;
           const changed = updateFoodGrams(day.id, input.dataset.mealId, Number(input.dataset.itemIdx), newGrams);
           if (!changed) {
             showToast('Não foi possível alterar este alimento');
