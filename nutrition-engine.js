@@ -180,7 +180,7 @@ export function installNutritionEngine(deps) {
     const missingFoods=meals.flatMap(meal=>(meal.items||[]).filter(item=>Number(item.grams)>0&&item.key!=='refeed'&&item.nutritionMissing).map(item=>item.name||item.key||'Alimento sem nome'));
     if(missingFoods.length)return {error:'Não é possível ajustar os macros com segurança: faltam referências nutricionais para '+missingFoods.join(', ')+'. Revise o alimento ou cadastre uma fonte antes de aplicar o ajuste.',unverifiedFoods:missingFoods};
     const before=calcDayMacros(meals),targets=calculateMacroGramTargets(settings);
-    if(!Number.isFinite(targets.g)||targets.g<0)return {error:'A meta de proteína e carboidratos ultrapassa as calorias disponíveis para este dia.'};
+    if(targets.valid===false||!Number.isFinite(targets.g)||targets.g<0)return {error:'A soma das metas de proteína, carboidratos e gorduras ultrapassa as calorias disponíveis para este dia.'};
     const priorityKeys=new Set(state.priorityFoodsByDay?.[dayId]||[]),selected=[],fixedEntries=[];
     meals.forEach(meal=>meal.items.forEach((item,itemIdx)=>{
       const entry={mealId:meal.id,itemIdx,item,priority:priorityKeys.has(meal.id+':'+itemIdx)};
@@ -238,12 +238,41 @@ export function installNutritionEngine(deps) {
         fromDisplay:portion?formatFoodQuantity(entry.item,entry.item.grams):null,
         toDisplay:portion?formatFoodQuantity(entry.item,finalGrams):null};
     });
-    const after={kcal:0,p:0,c:0,f:0,cl:0,g:0};
-    meals.forEach(meal=>meal.items.forEach((item,itemIdx)=>{
-      const change=changes.find(entry=>entry.mealId===meal.id&&entry.itemIdx===itemIdx);
-      const scale=change&&change.from>0?change.to/change.from:1;
-      ['kcal','p','c','f','cl','g'].forEach(key=>{after[key]+=(Number(item[key])||0)*scale;});
-    }));
+    // Correção final: se o arredondamento/solução deixar proteína acima da meta,
+    // reduz primeiro fontes proteicas animais; depois outras fontes proteicas ajustáveis.
+    const calculateAfter=()=>{
+      const totals={kcal:0,p:0,c:0,f:0,cl:0,g:0};
+      meals.forEach(meal=>meal.items.forEach((item,itemIdx)=>{
+        const change=changes.find(entry=>entry.mealId===meal.id&&entry.itemIdx===itemIdx);
+        const scale=change&&change.from>0?change.to/change.from:1;
+        ['kcal','p','c','f','cl','g'].forEach(key=>{totals[key]+=(Number(item[key])||0)*scale;});
+      }));
+      return totals;
+    };
+    let after=calculateAfter();
+    if(after.p>targets.p+0.25){
+      const animalKeys=new Set(['whey','ovo','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado']);
+      const proteinCandidates=changes.filter(change=>{
+        const item=meals.find(meal=>meal.id===change.mealId)?.items?.[change.itemIdx];
+        return item&&change.to>0&&(Number(item.p)||0)>0;
+      }).sort((a,b)=>{
+        const ia=meals.find(meal=>meal.id===a.mealId)?.items?.[a.itemIdx];
+        const ib=meals.find(meal=>meal.id===b.mealId)?.items?.[b.itemIdx];
+        return Number(animalKeys.has(ib?.key))-Number(animalKeys.has(ia?.key));
+      });
+      for(const change of proteinCandidates){
+        if(after.p<=targets.p+0.1)break;
+        const item=meals.find(meal=>meal.id===change.mealId)?.items?.[change.itemIdx];
+        const proteinPerGram=(Number(item?.p)||0)/Math.max(1,Number(change.from)||1);
+        if(proteinPerGram<=0)continue;
+        const reduction=Math.min(change.to,(after.p-targets.p)/proteinPerGram);
+        const portion=getFoodUnitConfig(item);
+        const proposed=Math.max(0,change.to-reduction);
+        change.to=portion?Math.max(0,Math.round(proposed/portion.grams))*portion.grams:proposed;
+        change.toDisplay=portion?formatFoodQuantity(item,change.to):null;
+        after=calculateAfter();
+      }
+    }
     const deviations={kcal:after.kcal-targets.kcal,p:after.p-targets.p,c:after.c-targets.c,g:after.g-targets.g};
     return {dayId,before,after,targets,changes,settings,deviations,
       optimization:{method:'sequencial',phaseOrder:['proteína','carboidratos','gorduras','energia'],
@@ -284,6 +313,6 @@ export function installNutritionEngine(deps) {
   const state=getState();
   Object.values(state.mealsByDay||{}).forEach(meals=>(meals||[]).forEach(meal=>(meal.items||[]).forEach(applyVerifiedFoodComposition)));
   return {applyVerifiedFoodComposition,sumMacros,updateFoodGrams,buildMacroAdjustmentPreview,renderSummary,
-    metadata:{version:'1.3.0',detailFields:DETAIL_FIELDS.slice(),sources:['TACO 4ª edição','TBCA/USP','USDA FoodData Central SR Legacy','rótulos oficiais'],
+    metadata:{version:'1.3.1',detailFields:DETAIL_FIELDS.slice(),sources:['TACO 4ª edição','TBCA/USP','USDA FoodData Central SR Legacy','rótulos oficiais'],
       missingValues:'null',proxyPolicy:'identificado como proxy; não tratado como análise laboratorial'}};
 }
