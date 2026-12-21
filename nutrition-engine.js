@@ -40,7 +40,7 @@ export function installNutritionEngine(deps) {
       [/atum.*[aá]gua/i,'atumAgua'],[/pasta de amendoim/i,'pastaAmendoim'],
       [/p[aã]o integral/i,'paoIntegral'],[/leite desnatado/i,'leiteDesnatado'],
       [/castanha de caju/i,'castanhaCaju'],[/am[eê]ndoas/i,'amendoas'],
-      [/castanha[- ]do[- ]par[aá]/i,'castanhaPara'],[/cookie.*chocolate|biscoito.*chocolate/i,'biscoitoChocolate'],[/biscoito recheado/i,'biscoitoRecheadoChocolate'],[/cracker.*queijo/i,'crackerQueijo'],[/chocolate ao leite/i,'chocolateAoLeite']
+      [/castanha[- ]do[- ]par[aá]/i,'castanhaPara'],[/cookie.*chocolate|biscoito.*chocolate/i,'biscoitoChocolate'],[/cracker.*queijo/i,'crackerQueijo'],[/chocolate ao leite/i,'chocolateAoLeite']
     ];
     const alias=aliases.find(([pattern])=>pattern.test(name));
     return alias?refs.USDA_FOODS?.[alias[1]]||null:null;
@@ -112,7 +112,7 @@ export function installNutritionEngine(deps) {
       const known=(items||[]).filter(item=>Number(item?.grams)>0&&Number.isFinite(item?.nutritionProfile?.[field])).length;
       result.nutritionCoverage[field]={known,total};
     });
-    result.nutritionWarnings=(items||[]).filter(item=>Number(item?.grams)>0&&!item?.nutritionVerified)
+    result.nutritionWarnings=(items||[]).filter(item=>Number(item?.grams)>0&&item?.key!=='refeed'&&!item?.nutritionVerified)
       .map(item=>({name:item.name||item.key||'Alimento sem nome',source:item.nutritionSource||'Fonte não identificada',status:item.nutritionSourceType||'UNVERIFIED'}));
     return result;
   }
@@ -244,6 +244,6 @@ export function installNutritionEngine(deps) {
   const state=getState();
   Object.values(state.mealsByDay||{}).forEach(meals=>(meals||[]).forEach(meal=>(meal.items||[]).forEach(applyVerifiedFoodComposition)));
   return {applyVerifiedFoodComposition,sumMacros,updateFoodGrams,buildMacroAdjustmentPreview,renderSummary,
-    metadata:{version:'1.0.0',detailFields:DETAIL_FIELDS.slice(),sources:['TACO 4ª edição','TBCA/USP','rótulos oficiais'],
+    metadata:{version:'1.1.0',detailFields:DETAIL_FIELDS.slice(),sources:['TACO 4ª edição','TBCA/USP','USDA FoodData Central SR Legacy','rótulos oficiais'],
       missingValues:'null',proxyPolicy:'identificado como proxy; não tratado como análise laboratorial'}};
 }
