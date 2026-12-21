@@ -109,6 +109,8 @@ test('preview prioritizes breakfast and lunch, caps repeated fruit and vegetable
   const meals = [
     { id: 'cafe', title: 'Café da Manhã', items: [
       { name: 'Aveia', key: 'aveia', grams: 45 },
+      { name: 'Morango', key: 'morango', grams: 100 },
+      { name: 'Legumes Cozidos', key: 'legumes', grams: 100 },
       { name: 'Frango', key: 'frango', grams: 80 }
     ]},
     { id: 'almoco', title: 'Almoço', items: [
@@ -128,11 +130,30 @@ test('preview prioritizes breakfast and lunch, caps repeated fruit and vegetable
   const result = engine.buildMacroAdjustmentPreview('seg', { kcal: 1800, p: 130, c: 190, g: 50, valid: true });
   assert.equal(result.error, undefined);
   assert.deepEqual(result.optimization.mealCalorieDistribution, { cafe: 0.45, almoco: 0.40, jantar: 0.15 });
-  const bread = result.changes.find(change => change.name === 'Pão francês');
-  assert.ok(bread?.isNewFood);
-  assert.equal(bread.newFood.nutritionSourceType, 'TACO');
+  assert.deepEqual(result.optimization.mealCarbDistribution, { cafe: 0.45, almoco: 0.40, jantar: 0.15 });
+  assert.deepEqual(result.optimization.oatsBreakfastRangeGrams, [30, 80]);
+  assert.equal(result.changes.some(change => change.name === 'Pão francês'), false, 'bread should not be added when breakfast already has oats');
+  assert.ok(Number.isFinite(result.after['mealCarbs:cafe']));
+  assert.ok(Number.isFinite(result.after['mealCarbs:almoco']));
+  assert.ok(Number.isFinite(result.after['mealCarbs:jantar']));
+  const mealCarbSum = result.after['mealCarbs:cafe'] + result.after['mealCarbs:almoco'] + result.after['mealCarbs:jantar'];
+  assert.ok(Math.abs(mealCarbSum - result.after.c) < 1e-6, 'meal carbohydrate totals must add up to daily carbohydrates');
   const fruitTotal = result.changes.filter(change => /morango/i.test(change.name)).reduce((sum, change) => sum + change.to, 0);
   const vegetableTotal = result.changes.filter(change => /legumes/i.test(change.name)).reduce((sum, change) => sum + change.to, 0);
   assert.ok(fruitTotal <= 200 + 1e-8);
+  assert.ok(result.changes.filter(change => /morango/i.test(change.name) && change.to > 0).length <= 2, 'same fruit may have at most two positive portions');
   assert.ok(vegetableTotal <= 200 + 1e-8);
+});
+
+
+test('adds French bread only when breakfast has no carbohydrate source', () => {
+  const meals = [{ id: 'cafe', title: 'Café da Manhã', items: [
+    { name: 'Frango', key: 'frango', grams: 100 }
+  ]}];
+  const engine = makeEngine(meals);
+  const result = engine.buildMacroAdjustmentPreview('seg', { kcal: 600, p: 40, c: 60, g: 20, valid: true });
+  assert.equal(result.error, undefined);
+  const bread = result.changes.find(change => change.name === 'Pão francês');
+  assert.ok(bread?.isNewFood);
+  assert.equal(bread.newFood.nutritionSourceType, 'TACO');
 });
