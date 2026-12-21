@@ -72,7 +72,7 @@ test('preview keeps every food inside its configured expansion limit', () => {
     assert.ok(change.to <= change.maxGrams + 1e-8);
   }
   for (const key of ['arroz', 'feijao']) {
-    const change = result.changes.find(entry => entry.name.toLowerCase().includes(key));
+    const change = result.changes.find(entry => (key === 'arroz' ? /arroz/i : /feij/i).test(entry.name));
     assert.ok(change);
     assert.ok(change.to <= change.from * 1.8 + 1e-8);
   }
