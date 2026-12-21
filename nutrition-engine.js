@@ -90,28 +90,39 @@ export function installNutritionEngine(deps) {
     if(state.macroDietBaseByDay)delete state.macroDietBaseByDay[dayId];
     return true;
   }
-  function runCoordinateStage(entries,quantities,fixed,targets,keys,currentKey) {
-    const activeKeys=keys.slice(0,keys.indexOf(currentKey)+1);
-    const weights=activeKeys.map(key=>key===currentKey?1:1000000);
-    const denominators=activeKeys.map(key=>Math.max(Number(targets[key])||0,1));
-    const a=activeKeys.map((key,m)=>entries.map(entry=>(Number(entry.item[key])||0)/denominators[m]));
-    const b=activeKeys.map((key,m)=>((Number(targets[key])||0)-(Number(fixed[key])||0))/denominators[m]);
-    const regularizers=entries.map(entry=>entry.priority?0.0008:0.006);
-    for(let pass=0;pass<1800;pass++){
-      let largest=0;
-      for(let i=0;i<entries.length;i++){
-        let numerator=regularizers[i],denominator=regularizers[i];
-        for(let m=0;m<activeKeys.length;m++){
-          let residualWithout=b[m];
-          for(let j=0;j<entries.length;j++)if(j!==i)residualWithout-=a[m][j]*quantities[j];
-          numerator+=weights[m]*a[m][i]*residualWithout;
-          denominator+=weights[m]*a[m][i]*a[m][i];
+  function runSequentialStages(variables,targets,keys,fixed) {
+    const mobility=variables.map(v=>Math.sqrt(v.priority?1:0.35));
+    // z is the weighted coordinate; the applied scale is sqrt(mobility) * z.
+    const z=mobility.map(value=>1/value);
+    const basis=[];
+    keys.forEach(key=>{
+      const denominator=Math.max(Number(targets[key])||0,1);
+      const row=variables.map((variable,i)=>
+        variable.items.reduce((sum,entry)=>sum+(Number(entry.item[key])||0),0)*mobility[i]/denominator
+      );
+      const target=(Number(targets[key])||0)-(Number(fixed[key])||0);
+      let projected=row.slice();
+      basis.forEach(vector=>{
+        const dot=projected.reduce((sum,value,i)=>sum+value*vector[i],0);
+        projected=projected.map((value,i)=>value-dot*vector[i]);
+      });
+      const normSquared=projected.reduce((sum,value)=>sum+value*value,0);
+      if(normSquared>1e-12){
+        const current=row.reduce((sum,value,i)=>sum+value*z[i],0);
+        const step=(target/denominator-current)/normSquared;
+        let fraction=1;
+        for(let i=0;i<z.length;i++){
+          const delta=step*projected[i];
+          if(delta>0)fraction=Math.min(fraction,(50/mobility[i]-z[i])/delta);
+          else if(delta<0)fraction=Math.min(fraction,(0-z[i])/delta);
         }
-        const next=Math.max(0,Math.min(50,numerator/Math.max(denominator,1e-12)));
-        largest=Math.max(largest,Math.abs(next-quantities[i])); quantities[i]=next;
+        fraction=Math.max(0,Math.min(1,fraction));
+        for(let i=0;i<z.length;i++)z[i]+=fraction*step*projected[i];
+        const length=Math.sqrt(normSquared);
+        basis.push(projected.map(value=>value/length));
       }
-      if(largest<0.000001)break;
-    }
+    });
+    return z.map((value,i)=>Math.max(0,Math.min(50,mobility[i]*value)));
   }
   function buildMacroAdjustmentPreview(dayId,settings,sourceMeals=null) {
     const state=getState();
@@ -130,12 +141,20 @@ export function installNutritionEngine(deps) {
       const label=key==='kcal'?'calorias':key==='p'?'proteína':key==='c'?'carboidratos':'gorduras';
       return {error:'A meta de '+label+' é menor que a quantidade fixa de um item sem porção ajustável. Revise a meta ou o alimento fixo.'};
     }
-    const quantities=selected.map(()=>1);
-    keys.forEach(key=>runCoordinateStage(selected,quantities,fixed,targets,keys,key));
-    const riceIndex=selected.findIndex(entry=>entry.item.key==='arroz'),beanIndex=selected.findIndex(entry=>entry.item.key==='feijao');
-    if(riceIndex>=0&&beanIndex>=0){const paired=(quantities[riceIndex]+quantities[beanIndex])/2;quantities[riceIndex]=paired;quantities[beanIndex]=paired;}
-    const changes=selected.map((entry,index)=>{
-      let raw=Math.max(0,(Number(entry.item.grams)||0)*quantities[index]);
+    const variables=[];
+    const riceBeanGroup={items:[],priority:false};
+    selected.forEach(entry=>{
+      if(entry.item.key==='arroz'||entry.item.key==='feijao'){
+        riceBeanGroup.items.push(entry); riceBeanGroup.priority=riceBeanGroup.priority||entry.priority;
+      } else variables.push({items:[entry],priority:entry.priority});
+    });
+    if(riceBeanGroup.items.length)variables.push(riceBeanGroup);
+    const variableScales=runSequentialStages(variables,targets,keys,fixed);
+    const scaleByEntry=new Map();
+    variables.forEach((variable,index)=>variable.items.forEach(entry=>scaleByEntry.set(entry,variableScales[index])));
+    const changes=selected.map(entry=>{
+      const quantityScale=scaleByEntry.get(entry) ?? 1;
+      let raw=Math.max(0,(Number(entry.item.grams)||0)*quantityScale);
       if(entry.item.key==='mamao')raw=Math.min(raw,160);
       const portion=getFoodUnitConfig(entry.item),finalGrams=portion?Math.max(0,Math.round(raw/portion.grams))*portion.grams:raw;
       return {mealId:entry.mealId,itemIdx:entry.itemIdx,name:entry.item.name,isRefeed:false,
