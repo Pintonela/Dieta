@@ -2114,11 +2114,18 @@
       const proteinPercent = kcal > 0 ? p*4/kcal*100 : 0;
       let carbsPercent = Number(settings.carbsPercent)||0;
       let fatPercent = Number(settings.fatPercent)||20;
-      if (changed === 'fat') carbsPercent = 100 - proteinPercent - fatPercent;
-      else if (changed === 'carbs') fatPercent = 100 - proteinPercent - carbsPercent;
-      else carbsPercent = 100 - proteinPercent - fatPercent;
+      if (changed === 'fat') {
+        fatPercent = Math.max(15,Math.min(30,fatPercent));
+        carbsPercent = 100 - proteinPercent - fatPercent;
+      } else if (changed === 'carbs') {
+        fatPercent = Math.max(15,Math.min(30,100-proteinPercent-carbsPercent));
+        carbsPercent = 100 - proteinPercent - fatPercent;
+      } else {
+        fatPercent = Math.max(15,Math.min(30,fatPercent));
+        carbsPercent = 100 - proteinPercent - fatPercent;
+      }
       return { ...settings, carbsPercent, fatPercent, proteinPercent,
-        valid: carbsPercent >= -0.01 && fatPercent >= 15 && fatPercent <= 30 && proteinPercent >= 0 && proteinPercent <= 100 };
+        valid: carbsPercent >= -0.01 && fatPercent >= 15 && fatPercent <= 30 && proteinPercent >= 0 && proteinPercent <= 85 };
     }
 
     function calculateMacroGramTargets(settings) {
