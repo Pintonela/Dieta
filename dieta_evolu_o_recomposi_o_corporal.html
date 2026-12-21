@@ -1104,6 +1104,20 @@
       };
     }
 
+    // Porções unitárias aproximadas para facilitar a contagem; os cálculos continuam usando gramas comestíveis.
+    const UNIT_PORTIONS = {
+      ovo:{label:'unidade',grams:60}, maca:{label:'unidade',grams:130}, banana:{label:'unidade',grams:80},
+      laranja:{label:'unidade',grams:130}, pera:{label:'unidade',grams:130}, pao_frances:{label:'unidade',grams:50}
+    };
+    function formatFoodQuantity(item, grams = item?.grams) {
+      const amount = Math.max(0, Number(grams) || 0);
+      const portion = UNIT_PORTIONS[item?.key];
+      if (!portion) return `${Math.round(amount)} g`;
+      const units = amount / portion.grams;
+      const unitText = Number.isInteger(units) ? String(units) : units.toFixed(1).replace('.', ',');
+      return `${unitText} ${portion.label}(s) · ${Math.round(amount)} g`;
+    }
+
     // Atualiza todos os nutrientes proporcionalmente à nova quantidade em gramas.
     function updateFoodGrams(dayId, mealId, itemIdx, newGrams) {
       const meals = getDayMeals(dayId);
@@ -1117,7 +1131,7 @@
         item[key] = (Number(item[key]) || 0) * factor;
       });
       item.grams = newGrams;
-      item.qty = `${Math.round(newGrams)} g`;
+      item.qty = formatFoodQuantity(item, newGrams);
       return true;
     }
 
@@ -2035,7 +2049,8 @@
         return {error:'Todos os alimentos prioritários precisam ter uma quantidade em gramas maior que zero.'};
       }
 
-      const macroKeys = ['p','c','g'];
+      const macroKeys = ['kcal','p','c','g'];
+      const macroWeights = {kcal:4,p:1,c:1,g:1};
       for (const macro of macroKeys) {
         const fixedAmount = fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[macro]) || 0),0);
         if (fixedAmount > targets[macro] + 0.05) {
@@ -2048,10 +2063,10 @@
       const scales = selected.map(() => 1);
       const denominators = macroKeys.map(key => Math.max(targets[key], 1));
       const coefficients = macroKeys.map((key, macroIdx) => selected.map(entry =>
-        (Number(entry.item[key]) || 0) / denominators[macroIdx]
+        (Number(entry.item[key]) || 0) / denominators[macroIdx] * Math.sqrt(macroWeights[key] || 1)
       ));
       const fixedRatios = macroKeys.map((key, macroIdx) =>
-        fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[key]) || 0),0) / denominators[macroIdx]
+        fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[key]) || 0),0) / denominators[macroIdx] * Math.sqrt(macroWeights[key] || 1)
       );
       for (let pass = 0; pass < 1200; pass++) {
         let largestChange = 0;
@@ -2221,7 +2236,7 @@
           });
           if (!change.isRefeed) {
             item.grams = change.to;
-            item.qty = `${Math.round(change.to)} g`;
+            item.qty = formatFoodQuantity(item, change.to);
           }
         }
 
@@ -2523,6 +2538,7 @@
                           data-food-grams data-meal-id="${meal.id}" data-item-idx="${idx}"
                           value="${Number(item.grams) || 0}"
                           class="w-[4.5rem] rounded-lg border border-slate-700 bg-surface px-2 py-1 text-xs text-white text-center focus:border-emerald-400 focus:outline-none" />
+                        <span class="text-[9px] text-emerald-300 whitespace-nowrap">${escapeHtml(formatFoodQuantity(item))}</span>
                       </label>
                       ${hasSwap ? `
                         <button type="button" data-meal-id="${meal.id}" data-item-idx="${idx}" title="Substituir alimento (ou clique e segure)"
