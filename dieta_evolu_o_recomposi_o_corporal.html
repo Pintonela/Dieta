@@ -1019,7 +1019,6 @@
       legumes:{kcal:27.5,p:1.45,g:0.35,c:5.55,f:3.0,source:'Referência composta: 50% brócolis cozido + 50% cenoura cozida, TACO 4a ed.'}
     };
     const BRAND_FOODS = {
-      quaker_aveia:{kcal:340,p:16.0,g:6.0,c:56.6667,f:10.0,source:'Rótulo oficial Quaker Brasil, aveia em flocos (30 g)'},
       darklab_whey:{kcal:350,p:70.0,g:1.0,c:16.0,f:0.0,source:'Dark Lab 100% Whey Chocolate, rótulo por 30 g: 105 kcal, P 21 g, C 4,8 g, G 0,3 g'},
       fazenda_iogurte:{kcal:42,p:3.7,g:0.0,c:6.9,f:0.0,source:'Fazenda Bela Vista, Iogurte Natural Desnatado, rótulo por 100 g; copinho de 170 g = 71,4 kcal, P 6,29 g, C 11,73 g, G 0 g'},
       lindt_70:{kcal:560,p:7.2,g:40.0,c:35.2,f:9.2,source:'Lindt Excellence 70% cacau, rótulo por 25 g: 140 kcal, P 1,8 g, C 8,8 g, G 10 g, fibra 2,3 g'}
@@ -1050,8 +1049,7 @@
     function applyVerifiedFoodComposition(item) {
       const key = item?.key;
       const name = item?.name || '';
-      const brandRef = key === 'aveia' && /quaker/i.test(name) ? BRAND_FOODS.quaker_aveia
-        : key === 'whey' ? BRAND_FOODS.darklab_whey
+      const brandRef = key === 'whey' ? BRAND_FOODS.darklab_whey
         : key === 'iogurte' ? BRAND_FOODS.fazenda_iogurte
         : key === 'chocolate' ? BRAND_FOODS.lindt_70 : null;
       const ref = brandRef || TBCA_FOODS[key] || TACO_FOODS[key];
