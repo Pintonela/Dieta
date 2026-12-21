@@ -2107,8 +2107,11 @@
       }));
       const fixedEntries = meals.flatMap(meal => meal.items.map((item,itemIdx) => ({mealId:meal.id,itemIdx,item})).filter(entry => !(Number(entry.item.grams) > 0) || entry.item.key === 'refeed'));
       if (!selected.length) return {error:'Não há alimentos com quantidade em gramas para ajustar neste dia.'};
-      const macroKeys = ['kcal','p','c','g'];
-      const macroWeights = {kcal:2,p:1.5,c:1.5,g:1.5};
+      // Otimizacao hierarquica: primeiro preserva proteina, depois carboidratos,
+      // gorduras e por ultimo energia. Os pesos representam prioridade lexicografica
+      // aproximada, evitando que o solver troque proteina por calorias faceis de ajustar.
+      const macroKeys = ['p','c','g','kcal'];
+      const macroWeights = {p:10000,c:1000,g:100,kcal:10};
       const denominators = macroKeys.map(key => Math.max(Number(targets[key]) || 0,1));
       const fixed = macroKeys.map(key => fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[key]) || 0),0));
       for (let m=0;m<macroKeys.length;m++) {
