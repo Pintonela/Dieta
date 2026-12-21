@@ -27,13 +27,14 @@ export function installNutritionEngine(deps) {
   function getReference(item) {
     const key=String(item?.key||''), name=String(item?.name||'');
     const refs=nutritionReferences, brands=refs.BRAND_FOODS;
-    const brandRef=/quaker/i.test(name)?brands.quaker_aveia
-      :/dark\s*lab/i.test(name)?brands.darklab_whey
+    // Aveia Quaker é normalizada para a entrada genérica "aveia" da TACO,
+    // conforme solicitado; não usar o perfil de rótulo da marca neste cálculo.
+    const brandRef=/dark\s*lab/i.test(name)?brands.darklab_whey
       :key==='whey'&&/whey protein/i.test(name)?{...brands.darklab_whey,source:brands.darklab_whey.source+' (proxy: marca e sabor não identificados no nome do alimento)'}
       :/fazenda\s*bela\s*vista/i.test(name)?brands.fazenda_iogurte
       :/lindt/i.test(name)?brands.lindt_70:null;
     if(brandRef){
-      item.nutritionResolvedKey=/aveia|quaker/i.test(name)?'aveia':/iogurte/i.test(name)?'iogurte':/lindt/i.test(name)?'chocolate':key;
+      item.nutritionResolvedKey=/iogurte/i.test(name)?'iogurte':/lindt/i.test(name)?'chocolate':key;
       return brandRef;
     }
     const direct=refs.TBCA_FOODS[key]||refs.TACO_FOODS[key]||refs.USDA_FOODS?.[key];
@@ -177,7 +178,9 @@ export function installNutritionEngine(deps) {
     const scales=nutrientMetricScales(targets,baseline);
     const weights={kcal:1,p:1,c:1,g:1};
     const mobility=variables.map(variable=>Math.max(0.05,Number(variable.mobility)||0.5));
-    const regularization=0.001;
+    // Penalização mais forte contra mudanças extremas em um único alimento:
+    // preserva a estrutura da dieta e favorece ajustes distribuídos entre fontes.
+    const regularization=0.035;
     const x=variables.map(()=>1);
     const totals={...baseline};
     // Minimiza simultaneamente kcal, proteína, carboidratos e gorduras.
@@ -246,19 +249,22 @@ export function installNutritionEngine(deps) {
       // Prioridades influenciam quais alimentos podem variar mais; os nutrientes
       // efetivos de cada alimento continuam determinando a direção e o tamanho do ajuste.
       const fruit=isFruitItem(entry.item);
-      const mobility=entry.priority?3.5
-        :proteinKeys.has(key)?2.8
-        :key==='aveia'?2.5
+      const isStapleCarb=key==='arroz'||key==='feijao';
+      const isFatSource=nutKeys.has(key)||key==='abacate'||key==='azeite';
+      const isProteinSource=proteinKeys.has(key);
+      // As prioridades agora favorecem ajustes moderados em proteínas, aveia e
+      // gorduras, sem deixar arroz/feijão absorverem a maior parte do aumento.
+      const mobility=entry.priority?2.5
+        :isProteinSource?2.0
+        :key==='aveia'?2.6
         :fruit?1.8
-        :key==='arroz'||key==='feijao'?1.6
-        :carbKeys.has(key)?2.0
-        :nutKeys.has(key)?1.8
-        :key==='abacate'?1.4
-        :key==='azeite'?1.0:0.5;
-      const grams=Math.max(1,Number(entry.item.grams)||1);
-      // Evita que arroz/feijão absorvam quase todo o ajuste; cada fonte já presente
-      // pode crescer, mas dentro de um limite relativo à sua própria porção inicial.
-      const maxScale=fruit?3.0:(key==='arroz'||key==='feijao'?2.5:carbKeys.has(key)?3.0:10);
+        :isStapleCarb?0.85
+        :carbKeys.has(key)?1.5
+        :isFatSource?1.35:0.7;
+      // Limite por alimento: a otimização não pode multiplicar uma única fonte
+      // várias vezes para fechar as metas. Fontes já presentes continuam elegíveis.
+      const maxScale=isStapleCarb?1.8:fruit?2.0:key==='aveia'?2.5
+        :isProteinSource?2.0:carbKeys.has(key)?2.0:isFatSource?2.0:2.0;
       variables.push({items:[entry],priority:entry.priority,mobility,maxScale});
     });
     if(yogurtGroup.items.length){
@@ -312,7 +318,7 @@ export function installNutritionEngine(deps) {
         const entry=selected.find(item=>item.mealId===change.mealId&&item.itemIdx===change.itemIdx);
         const mobility=Math.max(0.05,mobilityByEntry.get(entry)||0.5);
         const ratio=change.from>0?change.to/change.from:1;
-        loss+=(0.001/mobility)*(ratio-1)*(ratio-1);
+        loss+=(0.035/mobility)*(ratio-1)*(ratio-1);
       });
       return loss;
     };
