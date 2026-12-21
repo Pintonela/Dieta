@@ -290,7 +290,7 @@ export function installNutritionEngine(deps) {
       // As prioridades agora favorecem ajustes moderados em proteínas, aveia e
       // gorduras, sem deixar arroz/feijão absorverem a maior parte do aumento.
       const mobility=entry.priority?2.5:isProteinSource?2.0:key==='aveia'?2.8:fruit?1.5:vegetable?1.2:isStapleCarb?0.65:carbKeys.has(key)?2.0:isFatSource?1.0:0.7;
-      if(fruit||vegetable){const groupKey=(fruit?'fruit:':'vegetable:')+(key||String(entry.item.name||'').toLowerCase());if(!portionGroups.has(groupKey))portionGroups.set(groupKey,{items:[],priority:false,mobility, maxScale:1,portionCap:fruit?(key==='mamao'?160:200):200});const group=portionGroups.get(groupKey);group.items.push(entry);group.priority=group.priority||entry.priority;continue;}
+      if(fruit||vegetable){const groupKey=(fruit?'fruit:':'vegetable:')+(key||String(entry.item.name||'').toLowerCase());if(!portionGroups.has(groupKey))portionGroups.set(groupKey,{items:[],priority:false,mobility, maxScale:1,portionCap:fruit?(key==='mamao'?160:200):200});const group=portionGroups.get(groupKey);group.items.push(entry);group.priority=group.priority||entry.priority;return;}
       const maxScale=isStapleCarb?1.5:key==='aveia'?Math.min(80/Math.max(1,entry.solverBaseGrams||entry.item.grams),2.5):isProteinSource?2.0:carbKeys.has(key)?2.0:isFatSource?1.5:2.0;
       const oatsFloor=entry.mealId==='cafe'?60:45;
       const minScale=key==='aveia'?oatsFloor/Math.max(1,entry.solverBaseGrams||entry.item.grams):0;
