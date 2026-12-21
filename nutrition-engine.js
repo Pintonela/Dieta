@@ -226,9 +226,23 @@ export function installNutritionEngine(deps) {
     if(missingFoods.length)return {error:'Não é possível ajustar os macros com segurança: faltam referências nutricionais para '+missingFoods.join(', ')+'. Revise o alimento ou cadastre uma fonte antes de aplicar o ajuste.',unverifiedFoods:missingFoods};
     const before=calcDayMacros(meals),targets=calculateMacroGramTargets(settings);
     if(targets.valid===false||!Number.isFinite(targets.g)||targets.g<0)return {error:'A soma das metas de proteína, carboidratos e gorduras ultrapassa as calorias disponíveis para este dia.'};
+    // Aveia já existente na refeição continua elegível mesmo quando está em 0 g.
+    // Usa uma porção técnica de referência para calcular seus coeficientes TACO;
+    // a quantidade original permanece registrada como zero para a aplicação.
+    meals.forEach(meal=>(meal.items||[]).forEach(item=>{
+      const key=String(item?.key||'').toLowerCase(),name=String(item?.name||'');
+      const isOats=key==='aveia'||/aveia/i.test(name);
+      if(isOats&&Number(item.grams)===0&&item.key!=='refeed'){
+        item._macroOriginalGrams=0;
+        item.grams=45;
+        applyVerifiedFoodComposition(item);
+      }
+    }));
     const priorityKeys=new Set(state.priorityFoodsByDay?.[dayId]||[]),selected=[],fixedEntries=[];
     meals.forEach(meal=>meal.items.forEach((item,itemIdx)=>{
-      const entry={mealId:meal.id,itemIdx,item,priority:priorityKeys.has(meal.id+':'+itemIdx)};
+      const entry={mealId:meal.id,itemIdx,item,priority:priorityKeys.has(meal.id+':'+itemIdx),
+        originalGrams:Number.isFinite(Number(item._macroOriginalGrams))?Number(item._macroOriginalGrams):Number(item.grams)||0,
+        solverBaseGrams:Number(item.grams)||0};
       if(Number(item.grams)>0&&item.key!=='refeed')selected.push(entry);else fixedEntries.push(entry);
     }));
     if(!selected.length)return {error:'Não há alimentos com quantidade em gramas para ajustar neste dia.'};
@@ -291,15 +305,18 @@ export function installNutritionEngine(deps) {
       const quantityScale=scaleByEntry.get(entry)??1;
       const from=Number(entry.item.grams)||0;
       const variable=variables.find(candidate=>candidate.items.includes(entry));
-      const maxGrams=from*(Number(variable?.maxScale)||10);
-      const raw=Math.max(0,Math.min(maxGrams,from*quantityScale));
+      const solverBaseGrams=Number(entry.solverBaseGrams)||from;
+      const maxGrams=solverBaseGrams*(Number(variable?.maxScale)||10);
+      const raw=Math.max(0,Math.min(maxGrams,solverBaseGrams*quantityScale));
       const portion=getFoodUnitConfig(entry.item);
       const step=getAdjustmentStep(entry.item);
       let finalGrams=step>1?Math.max(0,Math.round(raw/step))*step:raw;
       if(isFruitItem(entry.item)&&finalGrams>0)finalGrams=Math.max(100,finalGrams);
       if(step>1&&finalGrams>maxGrams)finalGrams=Math.floor(maxGrams/step)*step;
       return {mealId:entry.mealId,itemIdx:entry.itemIdx,name:entry.item.name,isRefeed:false,
-        from,to:finalGrams,maxGrams,adjustmentStep:step,unitLabel:isFruitItem(entry.item)?'porção de 50 g':(portion?.label||null),
+        from:Number(entry.originalGrams)||0,to:finalGrams,maxGrams,solverBaseGrams,
+        nutritionSeeded:Number(entry.originalGrams)===0&&solverBaseGrams>0,
+        adjustmentStep:step,unitLabel:isFruitItem(entry.item)?'porção de 50 g':(portion?.label||null),
         fromDisplay:portion&&!isFruitItem(entry.item)?formatFoodQuantity(entry.item,from):Math.round(from)+' g',
         toDisplay:portion&&!isFruitItem(entry.item)?formatFoodQuantity(entry.item,finalGrams):Math.round(finalGrams)+' g'};
     });
@@ -308,7 +325,8 @@ export function installNutritionEngine(deps) {
       const totals={kcal:0,p:0,c:0,f:0,cl:0,g:0};
       meals.forEach(meal=>meal.items.forEach((item,itemIdx)=>{
         const change=changeByKey.get(meal.id+':'+itemIdx);
-        const scale=change&&change.from>0?change.to/change.from:1;
+        const base=Number(change?.solverBaseGrams)||Number(change?.from)||0;
+        const scale=change&&base>0?change.to/base:1;
         ['kcal','p','c','f','cl','g'].forEach(key=>{totals[key]+=(Number(item[key])||0)*scale;});
       }));
       return totals;
@@ -323,7 +341,8 @@ export function installNutritionEngine(deps) {
       changes.forEach(change=>{
         const entry=selected.find(item=>item.mealId===change.mealId&&item.itemIdx===change.itemIdx);
         const mobility=Math.max(0.05,mobilityByEntry.get(entry)||0.5);
-        const ratio=change.from>0?change.to/change.from:1;
+        const base=Number(change.solverBaseGrams)||Number(change.from)||0;
+        const ratio=base>0?change.to/base:1;
         loss+=(0.035/mobility)*(ratio-1)*(ratio-1);
       });
       return loss;
@@ -337,7 +356,7 @@ export function installNutritionEngine(deps) {
       let improved=false;
       for(const change of changes){
         const item=meals.find(meal=>meal.id===change.mealId)?.items?.[change.itemIdx];
-        if(!item||change.from<=0)continue;
+        if(!item||(Number(change.solverBaseGrams)||change.from)<=0)continue;
         const portion=getFoodUnitConfig(item);
         const step=getAdjustmentStep(item);
         const current=change.to;
