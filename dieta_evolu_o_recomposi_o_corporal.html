@@ -1969,7 +1969,8 @@
       const saved = state.macroSettingsByDay?.[dayId];
       const assessment = getLatestAssessmentWeight();
       const weight = assessment?.weight || 0;
-      const kcal = Number(saved?.kcal) > 0 ? Number(saved.kcal) : Math.round((Number(total.p)||0)*4+(Number(total.c)||0)*4+(Number(total.g)||0)*9 || total.kcal || 2000);
+      const hasSavedKcal = saved && Object.prototype.hasOwnProperty.call(saved, 'kcal') && Number.isFinite(Number(saved.kcal));
+      const kcal = hasSavedKcal ? Math.max(0, Number(saved.kcal)) : Math.round((Number(total.p)||0)*4+(Number(total.c)||0)*4+(Number(total.g)||0)*9 || total.kcal || 2000);
       let proteinPerKg = Number(saved?.proteinPerKg);
       let carbsPercent = Number(saved?.carbsPercent);
       if (!Number.isFinite(proteinPerKg) || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
@@ -1984,8 +1985,8 @@
 
     function calculateMacroGramTargets(settings) {
       const kcal = Number(settings.kcal)||0;
-      const p = Number(settings.assessmentWeight||getLatestAssessmentWeight()?.weight||0) * Number(settings.proteinPerKg||0);
-      const c = kcal * Number(settings.carbsPercent||0) / 100 / 4;
+      const p = kcal > 0 ? Number(settings.assessmentWeight||getLatestAssessmentWeight()?.weight||0) * Number(settings.proteinPerKg||0) : 0;
+      const c = kcal > 0 ? kcal * Number(settings.carbsPercent||0) / 100 / 4 : 0;
       const remainingKcal = kcal - p*4 - c*4;
       return {p,c,g:remainingKcal >= 0 ? remainingKcal/9 : -1};
     }
@@ -2001,7 +2002,7 @@
       const weightLabel = assessment ? `${fmt(assessment.weight,1)} kg · avaliação de ${new Date(assessment.date+'T00:00:00').toLocaleDateString('pt-BR')}` : 'Nenhuma avaliação com peso encontrada';
       const fatPct = settings.kcal > 0 && targets.g >= 0 ? targets.g*9/settings.kcal*100 : 0;
       card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Metas de macros</p><h3 class="text-base font-bold text-white">Proteína por peso e carboidratos por percentual</h3><p class="text-[11px] text-slate-400 mt-1">A proteína usa o peso da avaliação mais recente. Carboidratos são definidos em percentual das calorias; gorduras recebem automaticamente as calorias restantes. A dieta inteira será recalculada, com preferência para alimentos prioritários.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count+' prioritário(s)' : 'Ajuste global automático'}</span></div>
-        <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="500" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
+        <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="0" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
         <div class="grid grid-cols-2 gap-2">
           <label><span class="block text-[10px] text-emerald-300 font-semibold mb-1">Proteína (g/kg)</span><input type="number" min="0.8" max="2.2" step="0.1" data-protein-per-kg value="${settings.proteinPerKg.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="p" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.p,1)} g/dia</span></label>
           <label><span class="block text-[10px] text-sky-300 font-semibold mb-1">Carboidratos (%)</span><input type="number" min="0" max="100" step="0.5" data-carbs-percent value="${settings.carbsPercent.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="c" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.c,1)} g/dia</span></label>
@@ -2143,15 +2144,15 @@
         const kcal=Number(card.querySelector('[data-calorie-target]')?.value);
         const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value);
         const carbsPercent=Number(card.querySelector('[data-carbs-percent]')?.value);
-        if (!assessment || !(assessment.weight>0)) {
+        if (!Number.isFinite(kcal)||kcal<0||kcal>10000||!Number.isFinite(proteinPerKg)||proteinPerKg<0.8||proteinPerKg>2.2||!Number.isFinite(carbsPercent)||carbsPercent<0||carbsPercent>100) {
+          showToast('Confira: 0–10.000 kcal, proteína entre 0,8 e 2,2 g/kg e carboidratos entre 0 e 100%.');
+          return null;
+        }
+        if (kcal > 0 && (!assessment || !(assessment.weight>0))) {
           showToast('Cadastre uma avaliação corporal com peso antes de definir a meta de proteína.');
           return null;
         }
-        if (!Number.isFinite(kcal)||kcal<500||kcal>10000||!Number.isFinite(proteinPerKg)||proteinPerKg<0.8||proteinPerKg>2.2||!Number.isFinite(carbsPercent)||carbsPercent<0||carbsPercent>100) {
-          showToast('Confira: 500–10.000 kcal, proteína entre 0,8 e 2,2 g/kg e carboidratos entre 0 e 100%.');
-          return null;
-        }
-        const settings={kcal,proteinPerKg,carbsPercent,assessmentWeight:assessment.weight,assessmentDate:assessment.date};
+        const settings={kcal,proteinPerKg,carbsPercent,assessmentWeight:assessment?.weight||0,assessmentDate:assessment?.date||null};
         const targets=calculateMacroGramTargets(settings);
         if (targets.g<0) {
           showToast('Proteína e carboidratos ultrapassam as calorias disponíveis. Reduza o percentual de carboidratos ou a meta de proteína.');
@@ -2164,8 +2165,8 @@
         const kcal=Number(card.querySelector('[data-calorie-target]')?.value)||0;
         const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value)||0;
         const carbsPercent=Number(card.querySelector('[data-carbs-percent]')?.value)||0;
-        const p=(assessment?.weight||0)*proteinPerKg;
-        const c=kcal*carbsPercent/100/4;
+        const p=kcal>0?(assessment?.weight||0)*proteinPerKg:0;
+        const c=kcal>0?kcal*carbsPercent/100/4:0;
         const remaining=kcal-p*4-c*4;
         const grams=card.querySelectorAll('[data-target-grams]');
         if(grams[0]) grams[0].textContent=`${fmt(p,1)} g/dia`;
@@ -2184,6 +2185,18 @@
       if (applyButton) applyButton.addEventListener('click', () => {
         const settings = readSettings();
         if (!settings) return;
+        if (settings.kcal === 0) {
+          const previousSettings = state.macroSettingsByDay?.[dayId] ? JSON.parse(JSON.stringify(state.macroSettingsByDay[dayId])) : null;
+          state.macroSettingsByDay = { ...(state.macroSettingsByDay || {}), [dayId]: settings };
+          if (!saveState()) {
+            if (previousSettings) state.macroSettingsByDay[dayId] = previousSettings;
+            else delete state.macroSettingsByDay[dayId];
+            return;
+          }
+          renderPlanning();
+          showToast('Metas zeradas para este dia. Informe as kcal para recalcular a dieta.');
+          return;
+        }
         const result = buildMacroAdjustmentPreview(dayId, settings);
         if (result.error) {
           showToast(result.error);
@@ -2303,6 +2316,7 @@
       }
       const meals = getDayMeals(selected.id);
       renderMacroTargets(selected.id, meals, calcDayMacros(meals));
+      bindMacroTargetControls(selected.id);
     }
 
     function renderPlano() {
@@ -2544,8 +2558,6 @@
           renderPlano();
         });
       });
-
-      bindMacroTargetControls(day.id);
 
       // Botão rápido de substituição (⇄)
       container.querySelectorAll('.open-swap-btn').forEach(btn => {
