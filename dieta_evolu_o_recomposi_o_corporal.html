@@ -2295,6 +2295,10 @@
     function bindMacroTargetControls(dayId) {
       const card = document.getElementById('macroTargetsCard');
       const assessment = getLatestAssessmentWeight();
+      // Mantém a variável que a pessoa realmente editou até o momento de aplicar.
+      // Sem isso, readSettings podia trocar carboidratos por gordura como âncora
+      // e enviar ao otimizador metas diferentes das exibidas na tela.
+      let lastEditedMacroField = 'fat';
       const readSettings = () => {
         const kcal=Number(card.querySelector('[data-calorie-target]')?.value);
         const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value);
@@ -2313,7 +2317,10 @@
           showToast('Cadastre uma avaliação corporal com peso antes de definir a meta de proteína.');
           return null;
         }
-        const settings=balanceMacroPercentages({kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:assessment?.weight||0,assessmentDate:assessment?.date||null},'fat');
+        const settings=balanceMacroPercentages(
+          {kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:assessment?.weight||0,assessmentDate:assessment?.date||null},
+          lastEditedMacroField
+        );
         if (!settings.valid) {
           showToast('Não foi possível fechar as calorias: mantenha a gordura entre 15% e 30% e confira a meta de proteína.');
           return null;
@@ -2373,8 +2380,14 @@
       ].forEach(([selector,changed])=>{
         const input=card.querySelector(selector);
         if(input){
-          input.addEventListener('input',()=>refreshTargetDisplays(changed));
-          input.addEventListener('change',()=>refreshTargetDisplays(changed,true));
+          input.addEventListener('input',()=>{
+            lastEditedMacroField = changed;
+            refreshTargetDisplays(changed);
+          });
+          input.addEventListener('change',()=>{
+            lastEditedMacroField = changed;
+            refreshTargetDisplays(changed,true);
+          });
         }
       });
       refreshTargetDisplays('fat',true);
