@@ -20,17 +20,30 @@ export function installNutritionEngine(deps) {
     if (/proxy|referência composta|referencia composta/i.test(source)) return 'PROXY';
     if (/TBCA/i.test(source)) return 'TBCA';
     if (/TACO/i.test(source)) return 'TACO';
+    if (/USDA|FoodData Central|FDC/i.test(source)) return 'USDA';
     if (/rótulo|rotulo/i.test(source)) return 'LABEL';
     return 'UNVERIFIED';
   }
   function getReference(item) {
-    const key=item?.key, name=item?.name||'';
-    const brands=nutritionReferences.BRAND_FOODS;
+    const key=String(item?.key||''), name=String(item?.name||'');
+    const refs=nutritionReferences, brands=refs.BRAND_FOODS;
     const brandRef=key==='aveia'&&/quaker/i.test(name)?brands.quaker_aveia
       :key==='whey'?brands.darklab_whey
       :key==='iogurte'?brands.fazenda_iogurte
       :key==='chocolate'?brands.lindt_70:null;
-    return brandRef||nutritionReferences.TBCA_FOODS[key]||nutritionReferences.TACO_FOODS[key]||null;
+    if(brandRef)return brandRef;
+    const direct=refs.TBCA_FOODS[key]||refs.TACO_FOODS[key]||refs.USDA_FOODS?.[key];
+    if(direct)return direct;
+    const aliases=[
+      [/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],
+      [/batata[- ]doce/i,'batataDoce'],[/macarr[aã]o/i,'macarrao'],
+      [/atum.*[aá]gua/i,'atumAgua'],[/pasta de amendoim/i,'pastaAmendoim'],
+      [/p[aã]o integral/i,'paoIntegral'],[/leite desnatado/i,'leiteDesnatado'],
+      [/castanha de caju/i,'castanhaCaju'],[/am[eê]ndoas/i,'amendoas'],
+      [/castanha[- ]do[- ]par[aá]/i,'castanhaPara']
+    ];
+    const alias=aliases.find(([pattern])=>pattern.test(name));
+    return alias?refs.USDA_FOODS?.[alias[1]]||null:null;
   }
   function scaleProfile(ref,factor,key) {
     const profile={};
@@ -59,7 +72,15 @@ export function installNutritionEngine(deps) {
   }
   function applyVerifiedFoodComposition(item) {
     const ref=getReference(item);
-    if(!ref||!Number.isFinite(Number(item?.grams))||Number(item.grams)<0)return item;
+    if(!Number.isFinite(Number(item?.grams))||Number(item.grams)<0)return item;
+    if(!ref){
+      item.nutritionVerified=false;
+      item.nutritionSourceType='UNVERIFIED';
+      item.nutritionSource='Sem correspondência em TACO, TBCA, USDA ou rótulo; revisar alimento/preparo';
+      item.nutritionMissing=true;
+      return item;
+    }
+    item.nutritionMissing=false;
     const factor=Number(item.grams)/100;
     item.p=Number(ref.p||0)*factor; // proteína total: vegetal + animal
     item.g=Number(ref.g||0)*factor;
@@ -73,7 +94,7 @@ export function installNutritionEngine(deps) {
     item.nutritionProfile=scaleProfile(ref,factor,item.key);
     item.nutritionSource=ref.source||'Sem fonte identificada';
     item.nutritionSourceType=sourceType(ref);
-    item.nutritionVerified=['TACO','TBCA','LABEL'].includes(item.nutritionSourceType);
+    item.nutritionVerified=['TACO','TBCA','USDA','LABEL'].includes(item.nutritionSourceType) && !/proxy|aproximação|aproximacao/i.test(ref.source||'');
     return item;
   }
   function sumMacros(items) {
