@@ -2089,22 +2089,31 @@
       const kcal = hasSavedKcal ? Math.max(0, Number(saved.kcal)) : Math.round((Number(total.p)||0)*4+(Number(total.c)||0)*4+(Number(total.g)||0)*9 || total.kcal || 2000);
       let proteinPerKg = Number(saved?.proteinPerKg);
       let carbsPercent = Number(saved?.carbsPercent);
+      let fatPercent = Number(saved?.fatPercent);
+      if (!Number.isFinite(fatPercent) || fatPercent < 15 || fatPercent > 30) fatPercent = 25;
       if (!Number.isFinite(proteinPerKg) || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
         const oldProtein = saved?.percentages ? kcal * (Number(saved.percentages.p)||0) / 100 / 4 : Number(total.p)||0;
         proteinPerKg = weight > 0 ? Math.max(0.8,Math.min(2.2,oldProtein/weight)) : 1.6;
       }
-      if (!Number.isFinite(carbsPercent) || carbsPercent < 0 || carbsPercent > 100) {
-        carbsPercent = saved?.percentages ? Number(saved.percentages.c)||0 : 40;
+      if (!Number.isFinite(carbsPercent) || carbsPercent < 0 || carbsPercent > 100) carbsPercent = 40;
+      // Migração: quando ainda não havia meta de gordura salva, completa os macros
+      // para que P + C + G fechem a meta calórica sem uma quarta fonte indefinida.
+      const proteinKcalPercent = kcal > 0 && weight > 0 ? weight * proteinPerKg * 4 / kcal * 100 : 0;
+      if (!Number.isFinite(Number(saved?.fatPercent)) || Number(saved.fatPercent) < 15 || Number(saved.fatPercent) > 30) {
+        const impliedFat = 100 - proteinKcalPercent - carbsPercent;
+        if (impliedFat >= 15 && impliedFat <= 30) fatPercent = impliedFat;
+        else { fatPercent = 25; carbsPercent = Math.max(0,100-proteinKcalPercent-fatPercent); }
       }
-      return {kcal,proteinPerKg,carbsPercent,assessmentWeight:weight,assessmentDate:assessment?.date || null};
+      return {kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:weight,assessmentDate:assessment?.date || null};
     }
 
     function calculateMacroGramTargets(settings) {
       const kcal = Number(settings.kcal)||0;
       const p = kcal > 0 ? Number(settings.assessmentWeight||getLatestAssessmentWeight()?.weight||0) * Number(settings.proteinPerKg||0) : 0;
       const c = kcal > 0 ? kcal * Number(settings.carbsPercent||0) / 100 / 4 : 0;
-      const remainingKcal = kcal - p*4 - c*4;
-      return {kcal,p,c,g:remainingKcal >= 0 ? remainingKcal/9 : -1};
+      const g = kcal > 0 ? kcal * Number(settings.fatPercent ?? 25) / 100 / 9 : 0;
+      const remainingKcal = kcal - p*4 - c*4 - g*9;
+      return {kcal,p,c,g,remainingKcal,valid:Math.abs(remainingKcal) <= 1};
     }
 
     function renderMacroTargets(dayId, meals, total) {
@@ -2117,15 +2126,16 @@
       const distribution = macroEnergyDistribution(total);
       const weightLabel = assessment ? `${fmt(assessment.weight,1)} kg · avaliação de ${new Date(assessment.date+'T00:00:00').toLocaleDateString('pt-BR')}` : 'Nenhuma avaliação com peso encontrada';
       const fatPct = settings.kcal > 0 && targets.g >= 0 ? targets.g*9/settings.kcal*100 : 0;
-      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Metas de macros</p><h3 class="text-base font-bold text-white">Proteína por peso e carboidratos por percentual</h3><p class="text-[11px] text-slate-400 mt-1">A proteína usa o peso da avaliação mais recente. Carboidratos são definidos em percentual das calorias; gorduras recebem automaticamente as calorias restantes. A dieta inteira será recalculada, com preferência para alimentos prioritários.</p><p class="text-[10px] text-amber-200 mt-2">Base TACO/NEPA aplicada a alimentos genéricos com preparo identificado. Produtos de marca: aveia Quaker pelo rótulo da marca; Dark Lab 100% Whey chocolate; iogurte Natural Desnatado Fazenda Bela Vista (copinho 170 g); Lindt Excellence 70% cacau. Amendoim usa a referência TACO torrado salgado; uva preta usa uva Rubi; maçã usa Fuji com casca; nozes usa noz crua. Chia usa TBCA (não consta na TACO). Ovo grelhado sem óleo usa ovo cozido TACO como aproximação, pois a TACO não tem entrada específica para grelhado sem óleo. Legumes mistos usam referência calculada 50% brócolis cozido + 50% cenoura cozida.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count+' prioritário(s)' : 'Ajuste global automático'}</span></div>
+      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Metas de macros</p><h3 class="text-base font-bold text-white">Metas de proteína, carboidratos e gorduras</h3><p class="text-[11px] text-slate-400 mt-1">A proteína usa o peso da avaliação mais recente. Carboidratos e gorduras são definidos por percentual das calorias e recalculados automaticamente quando a meta calórica muda. O ajuste prioriza proteínas, depois carboidratos, gorduras e extras.</p><p class="text-[10px] text-amber-200 mt-2">Base TACO/NEPA aplicada a alimentos genéricos com preparo identificado. Produtos de marca: aveia Quaker pelo rótulo da marca; Dark Lab 100% Whey chocolate; iogurte Natural Desnatado Fazenda Bela Vista (copinho 170 g); Lindt Excellence 70% cacau. Amendoim usa a referência TACO torrado salgado; uva preta usa uva Rubi; maçã usa Fuji com casca; nozes usa noz crua. Chia usa TBCA (não consta na TACO). Ovo grelhado sem óleo usa ovo cozido TACO como aproximação, pois a TACO não tem entrada específica para grelhado sem óleo. Legumes mistos usam referência calculada 50% brócolis cozido + 50% cenoura cozida.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count+' prioritário(s)' : 'Ajuste global automático'}</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="0" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-3 gap-2">
           <label><span class="block text-[10px] text-emerald-300 font-semibold mb-1">Proteína (g/kg)</span><input type="number" min="0.8" max="2.2" step="0.1" data-protein-per-kg value="${settings.proteinPerKg.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="p" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.p,1)} g/dia</span></label>
           <label><span class="block text-[10px] text-sky-300 font-semibold mb-1">Carboidratos (%)</span><input type="number" min="0" max="100" step="0.5" data-carbs-percent value="${settings.carbsPercent.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="c" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.c,1)} g/dia</span></label>
+          <label><span class="block text-[10px] text-amber-300 font-semibold mb-1">Gorduras (%)</span><input type="number" min="15" max="30" step="0.5" data-fat-percent value="${settings.fatPercent.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="g" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.g,1)} g/dia</span></label>
         </div>
         <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><p class="text-[10px] text-slate-400">Peso de referência: <strong class="text-white">${weightLabel}</strong></p><p class="text-xs text-slate-300">Meta calculada: <strong class="text-emerald-300">P ${fmt(targets.p,1)} g</strong> · <strong class="text-sky-300">C ${fmt(targets.c,1)} g</strong> · <strong class="text-amber-300">G ${fmt(targets.g,1)} g</strong></p><p data-macro-live-summary class="text-[10px] text-amber-300">Gordura: ${fmt(targets.g,1)} g (${fmt(fatPct,1)}% das calorias)</p><p class="text-[10px] text-slate-400">Energia: P ${fmt(targets.p*4,0)} kcal · C ${fmt(targets.c*4,0)} kcal · G ${fmt(Math.max(0,targets.g)*9,0)} kcal (${fmt(fatPct,1)}%)</p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
         ${nutritionEngine.renderSummary(total)}
-        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. A proteína pode variar de 0,8 a 2,2 g/kg. Arroz e feijão permanecem com a mesma quantidade e o mamão respeita o limite de 160 g.</p>
+        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. A proteína pode variar de 0,8 a 2,2 g/kg; gordura entre 15% e 30% das calorias. O ajuste prioriza proteínas, carboidratos, gorduras e extras nessa ordem; frutas ficam com baixa prioridade de alteração. Arroz e feijão são ajustados em conjunto e o mamão respeita o limite de 160 g.</p>
         <button type="button" id="applyMacroDietBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Aplicar alterações na dieta deste dia</button>
         <button type="button" id="revertMacroDietBtn" ${undo?'':'disabled'} class="w-full py-2.5 rounded-xl border border-amber-500/30 ${undo?'bg-amber-500/10 text-amber-200 hover:bg-amber-500/20':'bg-slate-800 text-slate-500 opacity-50'} text-xs font-bold transition">↶ Reverter para a última dieta</button>
         ${undo?'<p class="text-[10px] text-amber-200/80">Existe uma versão anterior salva para restauração.</p>':'<p class="text-[10px] text-slate-500">A reversão ficará disponível depois de aplicar uma alteração.</p>'}`;
@@ -2249,18 +2259,19 @@
         const kcal=Number(card.querySelector('[data-calorie-target]')?.value);
         const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value);
         const carbsPercent=Number(card.querySelector('[data-carbs-percent]')?.value);
-        if (!Number.isFinite(kcal)||kcal<0||kcal>10000||!Number.isFinite(proteinPerKg)||proteinPerKg<0.8||proteinPerKg>2.2||!Number.isFinite(carbsPercent)||carbsPercent<0||carbsPercent>100) {
-          showToast('Confira: 0–10.000 kcal, proteína entre 0,8 e 2,2 g/kg e carboidratos entre 0 e 100%.');
+        const fatPercent=Number(card.querySelector('[data-fat-percent]')?.value);
+        if (!Number.isFinite(kcal)||kcal<0||kcal>10000||!Number.isFinite(proteinPerKg)||proteinPerKg<0.8||proteinPerKg>2.2||!Number.isFinite(carbsPercent)||carbsPercent<0||carbsPercent>100||!Number.isFinite(fatPercent)||fatPercent<15||fatPercent>30) {
+          showToast('Confira: 0–10.000 kcal, proteína entre 0,8 e 2,2 g/kg, carboidratos entre 0 e 100% e gorduras entre 15 e 30%.');
           return null;
         }
         if (kcal > 0 && (!assessment || !(assessment.weight>0))) {
           showToast('Cadastre uma avaliação corporal com peso antes de definir a meta de proteína.');
           return null;
         }
-        const settings={kcal,proteinPerKg,carbsPercent,assessmentWeight:assessment?.weight||0,assessmentDate:assessment?.date||null};
+        const settings={kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:assessment?.weight||0,assessmentDate:assessment?.date||null};
         const targets=calculateMacroGramTargets(settings);
-        if (targets.g<0) {
-          showToast('Proteína e carboidratos ultrapassam as calorias disponíveis. Reduza o percentual de carboidratos ou a meta de proteína.');
+        if (!targets.valid) {
+          showToast('A soma das metas de proteína, carboidratos e gorduras ultrapassa as calorias. Reduza carboidratos ou proteína.');
           return null;
         }
         return settings;
@@ -2270,18 +2281,21 @@
         const kcal=Number(card.querySelector('[data-calorie-target]')?.value)||0;
         const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value)||0;
         const carbsPercent=Number(card.querySelector('[data-carbs-percent]')?.value)||0;
+        const fatPercent=Number(card.querySelector('[data-fat-percent]')?.value)||25;
         const p=kcal>0?(assessment?.weight||0)*proteinPerKg:0;
         const c=kcal>0?kcal*carbsPercent/100/4:0;
-        const remaining=kcal-p*4-c*4;
+        const g=kcal>0?kcal*fatPercent/100/9:0;
+        const remaining=kcal-p*4-c*4-g*9;
         const grams=card.querySelectorAll('[data-target-grams]');
         if(grams[0]) grams[0].textContent=`${fmt(p,1)} g/dia`;
         if(grams[1]) grams[1].textContent=`${fmt(c,1)} g/dia`;
+        if(grams[2]) grams[2].textContent=`${fmt(g,1)} g/dia`;
         const summary=card.querySelector('[data-macro-live-summary]');
-        if(summary) summary.textContent=remaining>=0?`Gordura: ${fmt(remaining/9,1)} g (${fmt(kcal>0?remaining/kcal*100:0,1)}% das calorias)`:'Combinação inválida: faltam calorias para gordura.';
+        if(summary) summary.textContent=remaining>=0?`Gordura: ${fmt(g,1)} g (${fmt(fatPercent,1)}% das calorias)`:'Combinação inválida: as metas ultrapassam as calorias.';
         const fatValue=card.querySelector('[data-macro-fat-kcal]');
         if(fatValue) fatValue.textContent=remaining>=0?`Gordura: ${fmt(remaining,0)} kcal`:'Gordura: calorias insuficientes';
       };
-      ['[data-calorie-target]','[data-protein-per-kg]','[data-carbs-percent]'].forEach(selector=>{
+      ['[data-calorie-target]','[data-protein-per-kg]','[data-carbs-percent]','[data-fat-percent]'].forEach(selector=>{
         const input=card.querySelector(selector);
         if(input) input.addEventListener('input',refreshTargetDisplays);
       });
