@@ -145,8 +145,9 @@ export function installNutritionEngine(deps) {
     return FRUIT_KEYS.has(key)||/abacaxi|morango|mam[aã]o|uva|ma[cç][aã]|banana|laranja|pera|melancia|mel[aã]o|goiaba|manga|ameixa|kiwi|tangerina/.test(name);
   }
   function getAdjustmentStep(item) {
+    if(isFruitItem(item))return 50;
     const portion=getFoodUnitConfig(item);
-    return portion?.grams|| (isFruitItem(item)?50:1);
+    return portion?.grams||1;
   }
   function nutrientMetricScales(targets,before) {
     return {
@@ -286,9 +287,9 @@ export function installNutritionEngine(deps) {
       if(isFruitItem(entry.item)&&finalGrams>0)finalGrams=Math.max(100,finalGrams);
       if(step>1&&finalGrams>maxGrams)finalGrams=Math.floor(maxGrams/step)*step;
       return {mealId:entry.mealId,itemIdx:entry.itemIdx,name:entry.item.name,isRefeed:false,
-        from,to:finalGrams,maxGrams,adjustmentStep:step,unitLabel:portion?.label||(isFruitItem(entry.item)?'porção de 50 g':null),
-        fromDisplay:portion?formatFoodQuantity(entry.item,from):null,
-        toDisplay:portion?formatFoodQuantity(entry.item,finalGrams):null};
+        from,to:finalGrams,maxGrams,adjustmentStep:step,unitLabel:isFruitItem(entry.item)?'porção de 50 g':(portion?.label||null),
+        fromDisplay:portion&&!isFruitItem(entry.item)?formatFoodQuantity(entry.item,from):Math.round(from)+' g',
+        toDisplay:portion&&!isFruitItem(entry.item)?formatFoodQuantity(entry.item,finalGrams):Math.round(finalGrams)+' g'};
     });
     const changeByKey=new Map(changes.map(change=>[change.mealId+':'+change.itemIdx,change]));
     const calculateAfter=()=>{
@@ -347,7 +348,7 @@ export function installNutritionEngine(deps) {
         }
         change.to=localBest;
         if(localBest!==current){bestLoss=localLoss;improved=true;}
-        change.toDisplay=portion?formatFoodQuantity(item,change.to):Math.round(change.to)+' g';
+        change.toDisplay=portion&&!isFruitItem(item)?formatFoodQuantity(item,change.to):Math.round(change.to)+' g';
       }
       if(!improved)break;
     }
