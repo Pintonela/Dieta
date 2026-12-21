@@ -187,10 +187,36 @@ export function installNutritionEngine(deps) {
       optimization:{method:'sequencial',phaseOrder:['proteína','carboidratos','gorduras','energia'],
         proteinIncludesPlant:true,note:'As fases preservam numericamente as metas anteriores; a precisão depende dos alimentos e limites disponíveis.'}};
   }
+  function renderSummary(macros) {
+    const rows=[
+      ['Proteína vegetal','proteinPlant','g'],['Proteína animal','proteinAnimal','g'],
+      ['Carboidratos disponíveis','carbsAvailable','g'],['Fibras','fiber','g'],
+      ['Gordura saturada','fatSaturated','g'],['Gordura monoinsaturada','fatMonounsaturated','g'],
+      ['Gordura poli-insaturada','fatPolyunsaturated','g'],['Gordura trans','fatTrans','g'],
+      ['Açúcares totais','sugarsTotal','g'],['Açúcares adicionados','sugarsAdded','g'],
+      ['Sódio','sodium','mg'],['Colesterol','cholesterol','mg'],
+      ['Cálcio','calcium','mg'],['Ferro','iron','mg'],['Magnésio','magnesium','mg'],
+      ['Manganês','manganese','mg'],['Fósforo','phosphorus','mg'],['Potássio','potassium','mg'],
+      ['Cobre','copper','mg'],['Zinco','zinc','mg'],['Retinol','retinol','µg'],
+      ['Tiamina (B1)','thiamin','mg'],['Riboflavina (B2)','riboflavin','mg'],
+      ['Niacina (B3)','niacin','mg'],['Vitamina B6','vitaminB6','mg'],
+      ['Vitamina C','vitaminC','mg'],['Vitamina D','vitaminD','µg'],
+      ['Vitamina E','vitaminE','mg'],['Folato','folate','µg'],['Vitamina B12','vitaminB12','µg']
+    ];
+    const details=macros?.nutritionDetails||{},coverage=macros?.nutritionCoverage||{};
+    const cells=rows.map(([label,key,unit])=>{
+      const value=details[key],c=coverage[key]||{known:0,total:0};
+      const display=Number.isFinite(value)?value.toFixed(1).replace('.',',')+' '+unit:'ND';
+      const sourceCount=c.total?c.known+'/'+c.total+' alimentos':'sem dados';
+      return '<div class="rounded-lg bg-surface border border-slate-800 px-2.5 py-2"><p class="text-[10px] text-slate-400">'+label+'</p><p class="text-xs font-bold text-white">'+display+'</p><p class="text-[9px] text-slate-500">'+sourceCount+'</p></div>';
+    }).join('');
+    return '<details class="rounded-xl border border-slate-800 bg-surface p-3"><summary class="cursor-pointer text-xs font-bold text-sky-200">Detalhamento nutricional completo</summary><p class="text-[10px] text-slate-500 mt-2 mb-3">Totais dos nutrientes com dados disponíveis. ND significa não disponível; a contagem mostra quantos alimentos da dieta têm informação para cada nutriente. Proteína total continua incluindo todas as fontes.</p><div class="grid grid-cols-2 gap-2">'+cells+'</div></details>';
+  }
+
   // Enriquece os cardápios carregados; não altera quantidades nem metas.
   const state=getState();
   Object.values(state.mealsByDay||{}).forEach(meals=>(meals||[]).forEach(meal=>(meal.items||[]).forEach(applyVerifiedFoodComposition)));
-  return {applyVerifiedFoodComposition,sumMacros,updateFoodGrams,buildMacroAdjustmentPreview,
+  return {applyVerifiedFoodComposition,sumMacros,updateFoodGrams,buildMacroAdjustmentPreview,renderSummary,
     metadata:{version:'1.0.0',detailFields:DETAIL_FIELDS.slice(),sources:['TACO 4ª edição','TBCA/USP','rótulos oficiais'],
       missingValues:'null',proxyPolicy:'identificado como proxy; não tratado como análise laboratorial'}};
 }
