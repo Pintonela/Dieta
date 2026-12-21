@@ -31,9 +31,9 @@ export function installNutritionEngine(deps) {
       :key==='whey'?brands.darklab_whey
       :key==='iogurte'?brands.fazenda_iogurte
       :key==='chocolate'?brands.lindt_70:null;
-    if(brandRef)return brandRef;
+    if(brandRef){item.nutritionResolvedKey=key;return brandRef;}
     const direct=refs.TBCA_FOODS[key]||refs.TACO_FOODS[key]||refs.USDA_FOODS?.[key];
-    if(direct)return direct;
+    if(direct){item.nutritionResolvedKey=key;return direct;}
     const aliases=[
       [/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],[/patinho.*mo[ií]do/i,'patinhoMoido'],
       [/batata[- ]doce/i,'batataDoce'],[/macarr[aã]o/i,'macarrao'],
@@ -43,7 +43,10 @@ export function installNutritionEngine(deps) {
       [/castanha[- ]do[- ]par[aá]/i,'castanhaPara'],[/cookie.*chocolate|biscoito.*chocolate/i,'biscoitoChocolate'],[/cracker.*queijo/i,'crackerQueijo'],[/chocolate ao leite/i,'chocolateAoLeite']
     ];
     const alias=aliases.find(([pattern])=>pattern.test(name));
-    return alias?refs.USDA_FOODS?.[alias[1]]||null:null;
+    if(!alias)return null;
+    const resolved=refs.USDA_FOODS?.[alias[1]]||null;
+    if(resolved)item.nutritionResolvedKey=alias[1];
+    return resolved;
   }
   function scaleProfile(ref,factor,key) {
     const profile={};
@@ -93,7 +96,7 @@ export function installNutritionEngine(deps) {
     item.kcal=sourceType(ref)==='TBCA'&&Number.isFinite(ref.availableCarbs)&&Number.isFinite(ref.f)
       ?(Number(ref.p||0)*4+ref.availableCarbs*4+Number(ref.g||0)*9+ref.f*2)*factor
       :Number(ref.kcal||0)*factor;
-    item.nutritionProfile=scaleProfile(ref,factor,item.key);
+    item.nutritionProfile=scaleProfile(ref,factor,item.nutritionResolvedKey||item.key);
     item.nutritionSource=ref.source||'Sem fonte identificada';
     item.nutritionSourceType=sourceType(ref);
     item.nutritionVerified=['TACO','TBCA','USDA','LABEL'].includes(item.nutritionSourceType) && !/proxy|aproximação|aproximacao/i.test(ref.source||'');
@@ -166,6 +169,9 @@ export function installNutritionEngine(deps) {
   function buildMacroAdjustmentPreview(dayId,settings,sourceMeals=null) {
     const state=getState();
     const meals=JSON.parse(JSON.stringify(sourceMeals||state.macroDietBaseByDay?.[dayId]||getDayMeals(dayId)));
+    meals.forEach(meal=>(meal.items||[]).forEach(applyVerifiedFoodComposition));
+    const missingFoods=meals.flatMap(meal=>(meal.items||[]).filter(item=>Number(item.grams)>0&&item.key!=='refeed'&&item.nutritionMissing).map(item=>item.name||item.key||'Alimento sem nome'));
+    if(missingFoods.length)return {error:'Não é possível ajustar os macros com segurança: faltam referências nutricionais para '+missingFoods.join(', ')+'. Revise o alimento ou cadastre uma fonte antes de aplicar o ajuste.',unverifiedFoods:missingFoods};
     const before=calcDayMacros(meals),targets=calculateMacroGramTargets(settings);
     if(!Number.isFinite(targets.g)||targets.g<0)return {error:'A meta de proteína e carboidratos ultrapassa as calorias disponíveis para este dia.'};
     const priorityKeys=new Set(state.priorityFoodsByDay?.[dayId]||[]),selected=[],fixedEntries=[];
