@@ -203,6 +203,19 @@
         <div id="planningDayDescription" class="text-xs text-slate-400"></div>
       </section>
       <section id="macroTargetsCard" class="bg-card border border-slate-800 rounded-2xl p-4 space-y-3"></section>
+      <section class="bg-card border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-emerald-300 font-bold">Reutilizar planejamento</p>
+          <h3 class="text-base font-bold text-white">Aplicar esta dieta em outro dia</h3>
+          <p class="text-xs text-slate-400 mt-1">Copia as refeições, alimentos, quantidades, macros e configurações do dia selecionado acima para outro dia da semana. O dia de destino será substituído.</p>
+        </div>
+        <label class="block">
+          <span class="block text-[11px] text-slate-300 font-semibold mb-1">Dia que receberá esta dieta</span>
+          <select id="copyDietTargetDay" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-3 text-sm font-semibold text-white"></select>
+        </label>
+        <button type="button" id="copyDietToDayBtn" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-extrabold transition">Copiar dieta para o dia escolhido</button>
+        <p class="text-[10px] text-slate-500">O histórico de consumo, água e cardio do dia de destino não será copiado. A dieta atual do destino ficará disponível para reversão.</p>
+      </section>
     </section>
 
     <!-- ABA 3: PROGRESSO -->
@@ -2224,6 +2237,13 @@
         });
       });
       document.getElementById('planningDayDescription').textContent = `${selected.name} · ${selected.workout} · ${selected.carbType}. As alterações serão aplicadas somente neste dia.`;
+      const copySelect = document.getElementById('copyDietTargetDay');
+      if (copySelect) {
+        const previousTarget = copySelect.value;
+        const availableDays = DAYS_META.filter(day => day.id !== selected.id);
+        copySelect.innerHTML = availableDays.map(day => `<option value="${day.id}">${day.name}</option>`).join('');
+        copySelect.value = availableDays.some(day => day.id === previousTarget) ? previousTarget : availableDays[0].id;
+      }
       const meals = getDayMeals(selected.id);
       renderMacroTargets(selected.id, meals, calcDayMacros(meals));
     }
@@ -3426,6 +3446,71 @@
     }
 
     function bindEvents() {
+      const copyDietButton = document.getElementById('copyDietToDayBtn');
+      if (copyDietButton) copyDietButton.addEventListener('click', () => {
+        const sourceDay = getDayMeta(state.planningDay || state.selectedDay || 'seg').id;
+        const targetDay = document.getElementById('copyDietTargetDay')?.value;
+        if (!targetDay || targetDay === sourceDay || !DAYS_META.some(day => day.id === targetDay)) {
+          showToast('Escolha um dia de destino diferente do dia de origem.');
+          return;
+        }
+        const sourceMeals = JSON.parse(JSON.stringify(getDayMeals(sourceDay)));
+        const previousMeals = JSON.parse(JSON.stringify(getDayMeals(targetDay)));
+        const previousSettings = state.macroSettingsByDay?.[targetDay]
+          ? JSON.parse(JSON.stringify(state.macroSettingsByDay[targetDay])) : null;
+        const previousLegacyTargets = state.macroTargetsByDay?.[targetDay]
+          ? JSON.parse(JSON.stringify(state.macroTargetsByDay[targetDay])) : null;
+        const previousPriorities = state.priorityFoodsByDay?.[targetDay]
+          ? JSON.parse(JSON.stringify(state.priorityFoodsByDay[targetDay])) : null;
+        const previousUndo = state.macroDietUndoByDay?.[targetDay]
+          ? JSON.parse(JSON.stringify(state.macroDietUndoByDay[targetDay])) : null;
+        const previousChecks = JSON.parse(JSON.stringify(state.checks || {}));
+        const previousCheckDates = JSON.parse(JSON.stringify(state.checkDates || {}));
+
+        state.mealsByDay[targetDay] = sourceMeals;
+        state.macroDietUndoByDay = {
+          ...(state.macroDietUndoByDay || {}),
+          [targetDay]: { meals: previousMeals, macroSettings: previousSettings }
+        };
+        state.macroSettingsByDay = { ...(state.macroSettingsByDay || {}) };
+        if (state.macroSettingsByDay[sourceDay]) {
+          state.macroSettingsByDay[targetDay] = JSON.parse(JSON.stringify(state.macroSettingsByDay[sourceDay]));
+        } else {
+          delete state.macroSettingsByDay[targetDay];
+        }
+        state.macroTargetsByDay = { ...(state.macroTargetsByDay || {}) };
+        if (state.macroTargetsByDay[sourceDay]) {
+          state.macroTargetsByDay[targetDay] = JSON.parse(JSON.stringify(state.macroTargetsByDay[sourceDay]));
+        } else {
+          delete state.macroTargetsByDay[targetDay];
+        }
+        state.priorityFoodsByDay = { ...(state.priorityFoodsByDay || {}) };
+        if (state.priorityFoodsByDay[sourceDay]) {
+          state.priorityFoodsByDay[targetDay] = JSON.parse(JSON.stringify(state.priorityFoodsByDay[sourceDay]));
+        } else {
+          delete state.priorityFoodsByDay[targetDay];
+        }
+        Object.keys(state.checks || {}).forEach(key => { if (key.startsWith(targetDay + ':')) delete state.checks[key]; });
+        Object.keys(state.checkDates || {}).forEach(key => { if (key.startsWith(targetDay + ':')) delete state.checkDates[key]; });
+
+        if (!saveState()) {
+          state.mealsByDay[targetDay] = previousMeals;
+          state.macroSettingsByDay[targetDay] = previousSettings;
+          state.macroTargetsByDay[targetDay] = previousLegacyTargets;
+          state.priorityFoodsByDay[targetDay] = previousPriorities;
+          if (previousUndo) state.macroDietUndoByDay[targetDay] = previousUndo;
+          else delete state.macroDietUndoByDay[targetDay];
+          state.checks = previousChecks;
+          state.checkDates = previousCheckDates;
+          return;
+        }
+        macroAdjustmentPreview = null;
+        renderPlanning();
+        renderPlano();
+        renderResumo();
+        showToast(`Dieta de ${getDayMeta(sourceDay).name} copiada para ${getDayMeta(targetDay).name}.`);
+      });
+
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
       document.querySelectorAll('.meal-mode-btn').forEach(btn => {
