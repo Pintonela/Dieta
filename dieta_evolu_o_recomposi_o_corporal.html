@@ -2002,7 +2002,7 @@
       const p = kcal > 0 ? Number(settings.assessmentWeight||getLatestAssessmentWeight()?.weight||0) * Number(settings.proteinPerKg||0) : 0;
       const c = kcal > 0 ? kcal * Number(settings.carbsPercent||0) / 100 / 4 : 0;
       const remainingKcal = kcal - p*4 - c*4;
-      return {p,c,g:remainingKcal >= 0 ? remainingKcal/9 : -1};
+      return {kcal,p,c,g:remainingKcal >= 0 ? remainingKcal/9 : -1};
     }
 
     function renderMacroTargets(dayId, meals, total) {
@@ -2054,7 +2054,7 @@
       for (const macro of macroKeys) {
         const fixedAmount = fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[macro]) || 0),0);
         if (fixedAmount > targets[macro] + 0.05) {
-          return {error:`A meta de ${macro === 'p' ? 'proteína' : macro === 'c' ? 'carboidratos' : 'gorduras'} é menor que a quantidade fixa de um item sem porção em gramas. Ajuste os percentuais para que essa meta comporte os alimentos fixos.`};
+          return {error:`A meta de ${macro === 'kcal' ? 'calorias' : macro === 'p' ? 'proteína' : macro === 'c' ? 'carboidratos' : 'gorduras'} é menor que a quantidade fixa de um item sem porção em gramas. Ajuste os percentuais ou revise o alimento fixo.`};
         }
       }
 
