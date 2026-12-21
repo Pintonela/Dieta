@@ -28,14 +28,14 @@ export function installNutritionEngine(deps) {
     const key=String(item?.key||''), name=String(item?.name||'');
     const refs=nutritionReferences, brands=refs.BRAND_FOODS;
     const brandRef=key==='aveia'&&/quaker/i.test(name)?brands.quaker_aveia
-      :key==='whey'?brands.darklab_whey
-      :key==='iogurte'?brands.fazenda_iogurte
-      :key==='chocolate'?brands.lindt_70:null;
+      :key==='whey'&&/dark\s*lab/i.test(name)?brands.darklab_whey
+      :key==='iogurte'&&/fazenda\s*bela\s*vista/i.test(name)?brands.fazenda_iogurte
+      :key==='chocolate'&&/lindt/i.test(name)?brands.lindt_70:null;
     if(brandRef){item.nutritionResolvedKey=key;return brandRef;}
     const direct=refs.TBCA_FOODS[key]||refs.TACO_FOODS[key]||refs.USDA_FOODS?.[key];
     if(direct){item.nutritionResolvedKey=key;return direct;}
     const aliases=[
-      [/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],[/patinho.*mo[ií]do/i,'patinhoMoido'],
+      [/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],[/til[aá]pia(?!.*pescada)/i,'tilapia'],[/patinho.*mo[ií]do/i,'patinhoMoido'],
       [/batata[- ]doce/i,'batataDoce'],[/macarr[aã]o/i,'macarrao'],
       [/atum.*[aá]gua/i,'atumAgua'],[/pasta de amendoim/i,'pastaAmendoim'],
       [/p[aã]o integral/i,'paoIntegral'],[/leite desnatado/i,'leiteDesnatado'],
