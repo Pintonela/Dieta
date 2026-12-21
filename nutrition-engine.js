@@ -228,7 +228,7 @@ export function installNutritionEngine(deps) {
     const state=getState();
     const meals=JSON.parse(JSON.stringify(sourceMeals||state.macroDietBaseByDay?.[dayId]||getDayMeals(dayId)));
     const breakfast=meals.find(meal=>meal.id==='cafe'||/café da manhã|cafe da manha/i.test(meal.title||''));
-    const breakfastHasCarbSource=(breakfast?.items||[]).some(item=>{const key=String(item.key||'').toLowerCase();return ['aveia','pao_frances','paoIntegral','arroz','feijao','lentilha','graoDeBico','batataDoce','macarrao','banana','abacaxi','morango','mamao','uva','maca','laranja','pera','melancia','melao','goiaba','manga','ameixa','kiwi','tangerina'].includes(key)&&(Number(item.grams)>0||key==='aveia');});
+    const breakfastHasCarbSource=(breakfast?.items||[]).some(item=>{const key=String(item.key||'').toLowerCase();return ['aveia','pao_frances','paointegral','arroz','feijao','lentilha','graodebico','batatadoce','macarrao','banana','abacaxi','morango','mamao','uva','maca','laranja','pera','melancia','melao','goiaba','manga','ameixa','kiwi','tangerina'].includes(key)&&(Number(item.grams)>0||key==='aveia');});
     if(breakfast&&!breakfastHasCarbSource)breakfast.items.push({name:'Pão francês',key:'pao_frances',qty:'1 pão francês',grams:50,kcal:0,p:0,c:0,g:0,f:0,cl:0,_macroAddedByOptimizer:true});
     meals.forEach(meal=>(meal.items||[]).forEach(applyVerifiedFoodComposition));
     const missingFoods=meals.flatMap(meal=>(meal.items||[]).filter(item=>Number(item.grams)>0&&item.key!=='refeed'&&item.nutritionMissing).map(item=>item.name||item.key||'Alimento sem nome'));
