@@ -980,6 +980,39 @@
       return { group: null, sub: null, options: [] };
     }
 
+    // Base auditada TACO 4a ed. (NEPA/UNICAMP), por 100 g de parte comestível.
+    // c = carboidrato total informado pela TACO; cl = carboidrato disponível estimado (c - fibra).
+    // A energia operacional do planejador segue a regra solicitada: 4P + 4 carboidrato disponível + 9G.
+    const TACO_FOODS = {
+      abacate:{kcal:96,p:1.2,g:8.4,c:6.0,f:6.3,source:'TACO 4a ed., abacate cru'},
+      abacaxi:{kcal:48,p:0.9,g:0.1,c:12.3,f:1.0,source:'TACO 4a ed., abacaxi cru'},
+      tomate:{kcal:21,p:0.8,g:0.0,c:5.1,f:2.3,source:'TACO 4a ed., tomate salada'},
+      frango:{kcal:159,p:32.0,g:2.5,c:0.0,f:0.0,source:'TACO 4a ed., peito sem pele grelhado'},
+      arroz:{kcal:128,p:2.5,g:0.2,c:28.1,f:1.6,source:'TACO 4a ed., arroz tipo 1 cozido'},
+      feijao:{kcal:76,p:4.8,g:0.5,c:13.6,f:8.5,source:'TACO 4a ed., feijão carioca cozido'},
+      aveia:{kcal:394,p:13.9,g:8.5,c:66.6,f:9.1,source:'TACO 4a ed., aveia em flocos crua'},
+      ovo:{kcal:146,p:13.3,g:9.5,c:0.6,f:0.0,source:'TACO 4a ed., ovo inteiro cozido (10 min)'},
+      azeite:{kcal:884,p:0.0,g:100.0,c:0.0,f:0.0,source:'TACO 4a ed., azeite de oliva extra virgem'}
+    };
+    function applyVerifiedFoodComposition(item) {
+      const ref = TACO_FOODS[item?.key];
+      if (!ref || !(Number(item.grams) >= 0)) return item;
+      const factor = Number(item.grams) / 100;
+      item.p = ref.p * factor;
+      item.g = ref.g * factor;
+      item.c = ref.c * factor;
+      item.f = ref.f * factor;
+      item.cl = Math.max(0, ref.c - ref.f) * factor;
+      item.kcal = (item.p * 4) + (item.cl * 4) + (item.g * 9);
+      item.nutritionSource = ref.source;
+      item.nutritionVerified = true;
+      return item;
+    }
+    function auditMealComposition(meals) {
+      (meals || []).forEach(meal => (meal.items || []).forEach(applyVerifiedFoodComposition));
+      return meals;
+    }
+
     function buildModerateExactMeals() {
       return [
         {
@@ -1917,6 +1950,7 @@
 
     function getDayMeals(dayId) {
       if (!state.mealsByDay[dayId]) state.mealsByDay[dayId] = buildMealsForDay(dayId);
+      auditMealComposition(state.mealsByDay[dayId]);
       return state.mealsByDay[dayId];
     }
 
@@ -2044,6 +2078,7 @@
       const meals = JSON.parse(JSON.stringify(sourceMeals || state.macroDietBaseByDay?.[dayId] || getDayMeals(dayId)));
       const before = calcDayMacros(meals);
       const targets = calculateMacroGramTargets(settings);
+      targets.cl = targets.c;
       if (!Number.isFinite(targets.g) || targets.g < 0) return {error:'A meta de proteína e carboidratos ultrapassa as calorias disponíveis para este dia.'};
       const priorityKeys = new Set(state.priorityFoodsByDay?.[dayId] || []);
       const selected = [];
@@ -2061,7 +2096,7 @@
         return {error:'Todos os alimentos prioritários precisam ter uma quantidade em gramas maior que zero.'};
       }
 
-      const macroKeys = ['kcal','p','c','g'];
+      const macroKeys = ['kcal','p','cl','g'];
       const macroWeights = {kcal:4,p:1,c:1,g:1};
       for (const macro of macroKeys) {
         const fixedAmount = fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[macro]) || 0),0);
@@ -2096,7 +2131,7 @@
             numerator -= coefficients[m][i] * otherResidual;
             denominator += coefficients[m][i] * coefficients[m][i];
           }
-          const next = Math.max(0, Math.min(12, numerator / denominator));
+          const next = Math.max(0, Math.min(50, numerator / denominator));
           largestChange = Math.max(largestChange, Math.abs(next - scales[i]));
           scales[i] = next;
         }
