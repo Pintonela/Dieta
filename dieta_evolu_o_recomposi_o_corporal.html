@@ -2556,10 +2556,10 @@
                       </label>
                       <label class="flex flex-col items-center gap-0.5 text-[9px] text-slate-500">
                         <span>${getFoodUnitConfig(item) ? 'Editar unidades' : 'Editar g'}</span>
-                        <input type="number" inputmode="numeric" min="0" step="1"
+                        <input type="number" inputmode="decimal" min="0" step="0.001"
                           aria-label="Quantidade de ${item.name} em ${getFoodUnitConfig(item) ? 'unidades' : 'gramas'}"
                           ${getFoodUnitConfig(item) ? 'data-food-units' : 'data-food-grams'} data-meal-id="${meal.id}" data-item-idx="${idx}"
-                          value="${getFoodUnitConfig(item) ? Math.round((Number(item.grams) || 0) / getFoodUnitConfig(item).grams) : (Number(item.grams) || 0)}"
+                          value="${getFoodUnitConfig(item) ? Math.round((Number(item.grams) || 0) / getFoodUnitConfig(item).grams) : Number((Number(item.grams) || 0).toFixed(3))}"
                           class="w-[4.5rem] rounded-lg border border-slate-700 bg-surface px-2 py-1 text-xs text-white text-center focus:border-emerald-400 focus:outline-none" />
                         <span class="text-[9px] text-emerald-300 whitespace-nowrap">${getFoodUnitConfig(item) ? escapeHtml(formatFoodQuantity(item).split(' · ')[0]) : 'gramas'}</span>
                       </label>
