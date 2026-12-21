@@ -1011,6 +1011,22 @@
     const TBCA_FOODS = {
       chia:{kcal:443,p:16.5,g:30.7,c:42.1,f:34.4,availableCarbs:7.72,source:'TBCA USP, chia semente seca (BRC0402A; dado importado)'}
     };
+    // Referências internacionais USDA FoodData Central SR Legacy (por 100 g).
+    // Itens marcados como proxy não são equivalentes exatos a marcas/cortes brasileiros.
+    const USDA_FOODS = {
+      lentilha:{kcal:116,p:9.02,g:0.38,c:20.13,f:7.9,availableCarbs:12.23,sugarsTotal:1.8,calcium:19,iron:3.33,magnesium:36,phosphorus:180,potassium:369,sodium:2,zinc:1.27,copper:0.251,manganese:0.494,vitaminC:1.5,thiamin:0.169,riboflavin:0.073,niacin:1.06,vitaminB6:0.178,folate:181,source:'USDA FoodData Central SR Legacy, FDC 172421; lentilhas cozidas sem sal'},
+      graoDeBico:{kcal:164,p:8.86,g:2.59,c:27.42,f:7.6,availableCarbs:19.82,source:'USDA FoodData Central SR Legacy, FDC 173757; grão-de-bico cozido sem sal'},
+      batataDoce:{kcal:76,p:1.37,g:0.14,c:17.72,f:2.5,availableCarbs:15.22,sugarsTotal:5.74,iron:0.72,source:'USDA FoodData Central SR Legacy, FDC 168484; batata-doce cozida sem casca'},
+      macarrao:{kcal:158,p:5.8,g:0.93,c:30.9,f:1.8,availableCarbs:29.1,sugarsTotal:0.56,iron:0.5,source:'USDA FoodData Central SR Legacy, FDC 168928; macarrão cozido sem sal'},
+      tilapia:{kcal:128,p:26.15,g:2.65,c:0,f:0,availableCarbs:0,cholesterol:57,iron:0.69,source:'USDA FoodData Central SR Legacy, FDC 175177; tilápia cozida por calor seco'},
+      atumAgua:{kcal:86,p:19.4,g:0.96,c:0,f:0,availableCarbs:0,source:'USDA FoodData Central SR Legacy, FDC 173709; atum light enlatado em água, drenado'},
+      pastaAmendoim:{kcal:598,p:22.2,g:51.4,c:22.3,f:5.0,availableCarbs:17.3,source:'USDA FoodData Central SR Legacy, FDC 172470; pasta de amendoim cremosa sem sal (proxy para produto sem marca)'},
+      paoIntegral:{kcal:252,p:12.4,g:3.5,c:42.7,f:6.0,availableCarbs:36.7,sugarsTotal:4.34,calcium:161,potassium:254,zinc:1.77,source:'USDA FoodData Central SR Legacy, FDC 172688; pão integral comercial (proxy para pão brasileiro)'},
+      leiteDesnatado:{kcal:34,p:3.37,g:0.08,c:4.96,f:0,availableCarbs:4.96,sugarsTotal:5.09,calcium:122,magnesium:11,phosphorus:101,potassium:156,sodium:42,zinc:0.42,vitaminA:61,vitaminD:1,vitaminB12:0.5,source:'USDA FoodData Central SR Legacy, NDB 01085; leite desnatado fortificado (proxy para leite brasileiro)'},
+      castanhaCaju:{kcal:574,p:15.3,g:46.4,c:32.7,f:3.0,availableCarbs:29.7,iron:6,magnesium:260,phosphorus:490,sodium:640,source:'USDA FoodData Central SR Legacy, FDC 169421; castanha de caju torrada seca com sal (proxy se produto sem sal)'},
+      amendoas:{kcal:598,p:20.96,g:52.54,c:21.01,f:10.9,availableCarbs:10.11,sugarsTotal:4.86,calcium:268,iron:3.73,magnesium:279,phosphorus:471,potassium:713,sodium:234,source:'USDA FoodData Central SR Legacy, FDC 168596; amêndoas torradas com sal (proxy se produto sem sal)'},
+      castanhaPara:{kcal:659,p:14.3,g:67.1,c:11.7,f:7.5,availableCarbs:4.2,sugarsTotal:2.3,source:'USDA FoodData Central SR Legacy, FDC 170569; castanha-do-pará seca'}
+    };
     function applyVerifiedFoodComposition(item) {
       const key = item?.key;
       const name = item?.name || '';
@@ -1285,7 +1301,7 @@
       getFoodUnitConfig,
       formatFoodQuantity,
       originalSumMacros: sumMacros,
-      nutritionReferences: {TACO_FOODS, BRAND_FOODS, TBCA_FOODS}
+      nutritionReferences: {TACO_FOODS, BRAND_FOODS, TBCA_FOODS, USDA_FOODS}
     });
     applyVerifiedFoodComposition = nutritionEngine.applyVerifiedFoodComposition;
     sumMacros = nutritionEngine.sumMacros;
