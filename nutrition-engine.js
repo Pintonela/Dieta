@@ -41,7 +41,8 @@ export function installNutritionEngine(deps) {
     profile.energySourceKcal=Number.isFinite(ref?.kcal)?ref.kcal*factor:null;
     profile.sourceType=sourceType(ref);
     profile.source=ref?.source||'Sem fonte identificada';
-    profile.sourceBasis='por 100 g de parte comestível';
+    profile.referenceBasis='por 100 g de parte comestível';
+    profile.amountBasis='quantidade consumida';
     profile.verificationStatus=profile.sourceType==='PROXY'?'proxy':profile.sourceType==='UNVERIFIED'?'não verificado':'fonte identificada';
     if(PLANT_KEYS.has(key)){
       profile.proteinPlant=Number.isFinite(ref?.p)?ref.p*factor:null;
