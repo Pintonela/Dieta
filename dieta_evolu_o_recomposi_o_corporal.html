@@ -818,6 +818,7 @@
       getLocalDateKey,
       getWeekdayId
     } from './scoring.mjs';
+    import { installNutritionEngine } from './nutrition-engine.js';
 
     /**
      * Aplicativo de Dieta, Ciclagem de Carboidratos e Evolução Corporal.
@@ -1276,6 +1277,19 @@
     }
 
     let state = loadState();
+    const nutritionEngine = installNutritionEngine({
+      getState: () => state,
+      getDayMeals,
+      calcDayMacros,
+      calculateMacroGramTargets,
+      getFoodUnitConfig,
+      formatFoodQuantity,
+      originalSumMacros: sumMacros
+    });
+    applyVerifiedFoodComposition = nutritionEngine.applyVerifiedFoodComposition;
+    sumMacros = nutritionEngine.sumMacros;
+    updateFoodGrams = nutritionEngine.updateFoodGrams;
+    buildMacroAdjustmentPreview = nutritionEngine.buildMacroAdjustmentPreview;
     let resetConfirmTimer = null;
     let toastTimer = null;
     let activeSwapCtx = null; // { dayId, mealId, itemIdx }
@@ -4058,6 +4072,5 @@
       });
     });
   </script>
-  <script src="./nutrition-engine.js"></script>
 </body>
 </html>
