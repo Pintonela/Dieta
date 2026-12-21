@@ -3,7 +3,7 @@
  * Valores ausentes permanecem null; proxies são identificados explicitamente.
  */
 export function installNutritionEngine(deps) {
-  const {getState,getDayMeals,calcDayMacros,calculateMacroGramTargets,getFoodUnitConfig,formatFoodQuantity,originalSumMacros} = deps;
+  const {getState,getDayMeals,calcDayMacros,calculateMacroGramTargets,getFoodUnitConfig,formatFoodQuantity,originalSumMacros,nutritionReferences} = deps;
   const DETAIL_FIELDS = [
     'proteinAnimal','proteinPlant','carbsAvailable','fiber',
     'fatSaturated','fatMonounsaturated','fatPolyunsaturated','fatTrans',
@@ -25,11 +25,12 @@ export function installNutritionEngine(deps) {
   }
   function getReference(item) {
     const key=item?.key, name=item?.name||'';
-    const brandRef=key==='aveia'&&/quaker/i.test(name)?BRAND_FOODS.quaker_aveia
-      :key==='whey'?BRAND_FOODS.darklab_whey
-      :key==='iogurte'?BRAND_FOODS.fazenda_iogurte
-      :key==='chocolate'?BRAND_FOODS.lindt_70:null;
-    return brandRef||TBCA_FOODS[key]||TACO_FOODS[key]||null;
+    const brands=nutritionReferences.BRAND_FOODS;
+    const brandRef=key==='aveia'&&/quaker/i.test(name)?brands.quaker_aveia
+      :key==='whey'?brands.darklab_whey
+      :key==='iogurte'?brands.fazenda_iogurte
+      :key==='chocolate'?brands.lindt_70:null;
+    return brandRef||nutritionReferences.TBCA_FOODS[key]||nutritionReferences.TACO_FOODS[key]||null;
   }
   function scaleProfile(ref,factor,key) {
     const profile={};
