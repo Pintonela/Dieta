@@ -105,7 +105,7 @@ test('existing oats at zero grams remain adjustable and use TACO composition', (
 });
 
 
-test('preview prioritizes breakfast and lunch, caps repeated fruit and vegetables, and adds TACO French bread', () => {
+test('distributes meal carbs and caps repeated fruit and vegetables', () => {
   const meals = [
     { id: 'cafe', title: 'Café da Manhã', items: [
       { name: 'Aveia', key: 'aveia', grams: 45 },
