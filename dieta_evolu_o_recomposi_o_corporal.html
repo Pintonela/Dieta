@@ -2095,8 +2095,14 @@
         const oldProtein = saved?.percentages ? kcal * (Number(saved.percentages.p)||0) / 100 / 4 : Number(total.p)||0;
         proteinPerKg = weight > 0 ? Math.max(0.8,Math.min(2.2,oldProtein/weight)) : 1.6;
       }
-      if (!Number.isFinite(carbsPercent) || carbsPercent < 0 || carbsPercent > 100) {
-        carbsPercent = saved?.percentages ? Number(saved.percentages.c)||0 : 40;
+      if (!Number.isFinite(carbsPercent) || carbsPercent < 0 || carbsPercent > 100) carbsPercent = 40;
+      // Migração: quando ainda não havia meta de gordura salva, completa os macros
+      // para que P + C + G fechem a meta calórica sem uma quarta fonte indefinida.
+      const proteinKcalPercent = kcal > 0 && weight > 0 ? weight * proteinPerKg * 4 / kcal * 100 : 0;
+      if (!Number.isFinite(Number(saved?.fatPercent)) || Number(saved.fatPercent) < 15 || Number(saved.fatPercent) > 30) {
+        const impliedFat = 100 - proteinKcalPercent - carbsPercent;
+        if (impliedFat >= 15 && impliedFat <= 30) fatPercent = impliedFat;
+        else { fatPercent = 25; carbsPercent = Math.max(0,100-proteinKcalPercent-fatPercent); }
       }
       return {kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:weight,assessmentDate:assessment?.date || null};
     }
@@ -2107,7 +2113,7 @@
       const c = kcal > 0 ? kcal * Number(settings.carbsPercent||0) / 100 / 4 : 0;
       const g = kcal > 0 ? kcal * Number(settings.fatPercent ?? 25) / 100 / 9 : 0;
       const remainingKcal = kcal - p*4 - c*4 - g*9;
-      return {kcal,p,c,g,remainingKcal,valid:remainingKcal >= -0.01};
+      return {kcal,p,c,g,remainingKcal,valid:Math.abs(remainingKcal) <= 1};
     }
 
     function renderMacroTargets(dayId, meals, total) {
