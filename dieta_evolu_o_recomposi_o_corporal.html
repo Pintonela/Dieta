@@ -1105,17 +1105,25 @@
     }
 
     // Porções unitárias aproximadas para facilitar a contagem; os cálculos continuam usando gramas comestíveis.
+    // Alimentos com porção naturalmente contada. Gramas equivalentes ficam internos para cálculo nutricional.
     const UNIT_PORTIONS = {
-      ovo:{label:'unidade',grams:60}, maca:{label:'unidade',grams:130}, banana:{label:'unidade',grams:80},
-      laranja:{label:'unidade',grams:130}, pera:{label:'unidade',grams:130}, pao_frances:{label:'unidade',grams:50}
+      ovo:{label:'ovo',grams:60}, maca:{label:'maçã',grams:130}, banana:{label:'banana',grams:80},
+      laranja:{label:'laranja',grams:130}, pera:{label:'pera',grams:130}, pao_frances:{label:'pão francês',grams:50}
     };
+    function getFoodUnitConfig(item) { return UNIT_PORTIONS[item?.key] || null; }
     function formatFoodQuantity(item, grams = item?.grams) {
       const amount = Math.max(0, Number(grams) || 0);
-      const portion = UNIT_PORTIONS[item?.key];
+      const portion = getFoodUnitConfig(item);
       if (!portion) return `${Math.round(amount)} g`;
-      const units = amount / portion.grams;
-      const unitText = Number.isInteger(units) ? String(units) : units.toFixed(1).replace('.', ',');
-      return `${unitText} ${portion.label}(s) · ${Math.round(amount)} g`;
+      const units = Math.max(0, Math.round(amount / portion.grams));
+      return `${units} ${portion.label}${units === 1 ? '' : 's'}`;
+    }
+    function updateFoodUnits(dayId, mealId, itemIdx, units) {
+      const meal = getDayMeals(dayId).find(m => m.id === mealId);
+      const item = meal?.items?.[itemIdx];
+      const portion = getFoodUnitConfig(item);
+      if (!portion || !Number.isFinite(units) || units < 0 || !Number.isInteger(units)) return false;
+      return updateFoodGrams(dayId, mealId, itemIdx, units * portion.grams);
     }
 
     // Atualiza todos os nutrientes proporcionalmente à nova quantidade em gramas.
@@ -2111,7 +2119,10 @@
         name:entry.item.name,
         isRefeed:entry.item.key === 'refeed',
         from:Number(entry.item.grams) || 0,
-        to:Math.max(0,(Number(entry.item.grams) || 0) * scales[index])
+        to:(() => { const raw = Math.max(0,(Number(entry.item.grams) || 0) * scales[index]); const portion = getFoodUnitConfig(entry.item); return portion ? Math.max(0,Math.round(raw / portion.grams)) * portion.grams : raw; })(),
+        unitLabel:getFoodUnitConfig(entry.item)?.label || null,
+        fromDisplay:getFoodUnitConfig(entry.item) ? formatFoodQuantity(entry.item, entry.item.grams) : null,
+        toDisplay:getFoodUnitConfig(entry.item) ? formatFoodQuantity(entry.item, (() => { const raw = Math.max(0,(Number(entry.item.grams) || 0) * scales[index]); const portion = getFoodUnitConfig(entry.item); return Math.max(0,Math.round(raw / portion.grams)) * portion.grams; })()) : null
       }));
       const after = {kcal:0,p:0,c:0,f:0,cl:0,g:0};
       meals.forEach(meal => meal.items.forEach((item,itemIdx) => {
@@ -2129,7 +2140,7 @@
       const rows = names.map((change, index) => `
         <div class="diet-adjustment-row flex items-center justify-between gap-3 rounded-xl bg-slate-800/70 px-3 py-2" style="animation-delay:${index * 90}ms">
           <span class="min-w-0 truncate text-xs font-medium text-slate-200">${escapeHtml(change.name || 'Alimento')}</span>
-          <span class="shrink-0 text-xs font-bold text-emerald-300">${Math.round(Number(change.from)||0)} g <span class="text-slate-500">→</span> ${Math.round(Number(change.to)||0)} g</span>
+          <span class="shrink-0 text-xs font-bold text-emerald-300">${change.unitLabel ? escapeHtml(change.fromDisplay) : `${Math.round(Number(change.from)||0)} g`} <span class="text-slate-500">→</span> ${change.unitLabel ? escapeHtml(change.toDisplay) : `${Math.round(Number(change.to)||0)} g`}</span>
         </div>`).join('');
       const overlay = document.createElement('div');
       overlay.id = 'dietAdjustmentAnimation';
@@ -2523,7 +2534,7 @@
                           <p class="text-sm font-medium ${checked ? 'line-through text-slate-500' : 'text-slate-100'}">${item.name}</p>
                           ${isReplaced ? '<span class="text-[9px] px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">⇄ Trocado</span>' : ''}
                         </div>
-                        <p class="text-[11px] text-slate-400">${item.qty} · G ${fmt(item.g)} · C ${fmt(item.c)} · F ${fmt(item.f, 1)} · CL ${fmt(item.cl)} · P ${fmt(item.p)}</p>
+                        <p class="text-[11px] text-slate-400">${formatFoodQuantity(item)} · G ${fmt(item.g)} · C ${fmt(item.c)} · F ${fmt(item.f, 1)} · CL ${fmt(item.cl)} · P ${fmt(item.p)}</p>
                         ${isReplaced ? `<p class="text-[10px] text-slate-500">Original: ${item.originalName} (${item.originalQty || ''})</p>` : ''}
                       </div>
                     </label>
@@ -2532,13 +2543,13 @@
                         <span>Priorizar</span><input type="checkbox" data-priority-food data-meal-id="${meal.id}" data-item-idx="${idx}" ${isPriority ? 'checked' : ''} class="w-4 h-4 accent-amber-400" />
                       </label>
                       <label class="flex flex-col items-center gap-0.5 text-[9px] text-slate-500">
-                        <span>Editar g</span>
-                        <input type="number" inputmode="decimal" min="0" step="1"
-                          aria-label="Quantidade de ${item.name} em gramas"
-                          data-food-grams data-meal-id="${meal.id}" data-item-idx="${idx}"
-                          value="${Number(item.grams) || 0}"
+                        <span>${getFoodUnitConfig(item) ? 'Editar unidades' : 'Editar g'}</span>
+                        <input type="number" inputmode="numeric" min="0" step="1"
+                          aria-label="Quantidade de ${item.name} em ${getFoodUnitConfig(item) ? 'unidades' : 'gramas'}"
+                          ${getFoodUnitConfig(item) ? 'data-food-units' : 'data-food-grams'} data-meal-id="${meal.id}" data-item-idx="${idx}"
+                          value="${getFoodUnitConfig(item) ? Math.round((Number(item.grams) || 0) / getFoodUnitConfig(item).grams) : (Number(item.grams) || 0)}"
                           class="w-[4.5rem] rounded-lg border border-slate-700 bg-surface px-2 py-1 text-xs text-white text-center focus:border-emerald-400 focus:outline-none" />
-                        <span class="text-[9px] text-emerald-300 whitespace-nowrap">${escapeHtml(formatFoodQuantity(item))}</span>
+                        <span class="text-[9px] text-emerald-300 whitespace-nowrap">${getFoodUnitConfig(item) ? escapeHtml(formatFoodQuantity(item).split(' · ')[0]) : 'gramas'}</span>
                       </label>
                       ${hasSwap ? `
                         <button type="button" data-meal-id="${meal.id}" data-item-idx="${idx}" title="Substituir alimento (ou clique e segure)"
@@ -2621,6 +2632,17 @@
           macroAdjustmentPreview = null;
           saveState(); renderPlano();
           showToast(input.checked ? 'Alimento priorizado' : 'Prioridade removida');
+        });
+      });
+
+      container.querySelectorAll('[data-food-units]').forEach(input => {
+        input.addEventListener('change', () => {
+          const units = Number(input.value);
+          const changed = updateFoodUnits(day.id, input.dataset.mealId, Number(input.dataset.itemIdx), units);
+          if (!changed) { showToast('Informe uma quantidade inteira de unidades'); renderPlano(); return; }
+          macroAdjustmentPreview = null;
+          saveState(); renderPlano(); renderResumo();
+          showToast('Unidades e macros atualizados');
         });
       });
 
@@ -3407,7 +3429,7 @@
       }
 
       activeSwapCtx = { dayId, mealId, itemIdx };
-      document.getElementById('swapModalTitle').textContent = `${item.name} (${item.qty})`;
+      document.getElementById('swapModalTitle').textContent = `${item.name} (${formatFoodQuantity(item)})`;
       document.getElementById('swapModalSubtitle').textContent = `${group ? group.title : 'Equivalentes'} · Atual: ${Math.round(item.kcal)} kcal (P ${fmt(item.p,1)} · C ${fmt(item.c,1)} · G ${fmt(item.g,1)})`;
 
       const restoreWrap = document.getElementById('swapRestoreWrap');
