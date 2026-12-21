@@ -29,6 +29,7 @@ export function installNutritionEngine(deps) {
     const refs=nutritionReferences, brands=refs.BRAND_FOODS;
     const brandRef=key==='aveia'&&/quaker/i.test(name)?brands.quaker_aveia
       :key==='whey'&&/dark\s*lab/i.test(name)?brands.darklab_whey
+      :key==='whey'&&/whey protein/i.test(name)?{...brands.darklab_whey,source:brands.darklab_whey.source+' (proxy: marca e sabor não identificados no nome do alimento)'}
       :key==='iogurte'&&/fazenda\s*bela\s*vista/i.test(name)?brands.fazenda_iogurte
       :key==='chocolate'&&/lindt/i.test(name)?brands.lindt_70:null;
     if(brandRef){item.nutritionResolvedKey=key;return brandRef;}
