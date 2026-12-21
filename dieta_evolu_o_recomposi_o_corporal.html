@@ -2534,7 +2534,7 @@
                           <p class="text-sm font-medium ${checked ? 'line-through text-slate-500' : 'text-slate-100'}">${item.name}</p>
                           ${isReplaced ? '<span class="text-[9px] px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">⇄ Trocado</span>' : ''}
                         </div>
-                        <p class="text-[11px] text-slate-400">${item.qty} · G ${fmt(item.g)} · C ${fmt(item.c)} · F ${fmt(item.f, 1)} · CL ${fmt(item.cl)} · P ${fmt(item.p)}</p>
+                        <p class="text-[11px] text-slate-400">${formatFoodQuantity(item)} · G ${fmt(item.g)} · C ${fmt(item.c)} · F ${fmt(item.f, 1)} · CL ${fmt(item.cl)} · P ${fmt(item.p)}</p>
                         ${isReplaced ? `<p class="text-[10px] text-slate-500">Original: ${item.originalName} (${item.originalQty || ''})</p>` : ''}
                       </div>
                     </label>
@@ -3429,7 +3429,7 @@
       }
 
       activeSwapCtx = { dayId, mealId, itemIdx };
-      document.getElementById('swapModalTitle').textContent = `${item.name} (${item.qty})`;
+      document.getElementById('swapModalTitle').textContent = `${item.name} (${formatFoodQuantity(item)})`;
       document.getElementById('swapModalSubtitle').textContent = `${group ? group.title : 'Equivalentes'} · Atual: ${Math.round(item.kcal)} kcal (P ${fmt(item.p,1)} · C ${fmt(item.c,1)} · G ${fmt(item.g,1)})`;
 
       const restoreWrap = document.getElementById('swapRestoreWrap');
