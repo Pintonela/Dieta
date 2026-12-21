@@ -73,6 +73,16 @@
     return item;
   };
 
+  // Migra os alimentos já carregados para o perfil detalhado sem alterar suas quantidades.
+  try {
+    Object.values(state.mealsByDay || {}).forEach(meals =>
+      (meals || []).forEach(meal => (meal.items || []).forEach(item => window.applyVerifiedFoodComposition(item)))
+    );
+    if (typeof saveState === 'function') saveState();
+  } catch (error) {
+    console.warn('Não foi possível enriquecer os perfis nutricionais iniciais:', error);
+  }
+
   const originalSumMacros = window.sumMacros;
   window.sumMacros = function (items) {
     const result = originalSumMacros(items);
