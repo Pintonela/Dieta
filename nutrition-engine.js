@@ -174,7 +174,8 @@ export function installNutritionEngine(deps) {
       keys.forEach(key=>{
         values[key]=variable.items.reduce((sum,entry)=>{
           const grams=Math.max(0,Number(entry.item.grams)||0);
-          return sum+(Number(entry.item[key])||0);
+          const value=key.startsWith('mealKcal:')?(entry.mealId===key.slice(9)?Number(entry.item.kcal)||0:0):(Number(entry.item[key])||0);
+          return sum+value;
         },0);
       });
       return values;
@@ -291,7 +292,8 @@ export function installNutritionEngine(deps) {
       const mobility=entry.priority?2.5:isProteinSource?2.0:key==='aveia'?2.8:fruit?1.5:vegetable?1.2:isStapleCarb?0.65:carbKeys.has(key)?2.0:isFatSource?1.0:0.7;
       if(fruit||vegetable){const groupKey=(fruit?'fruit:':'vegetable:')+(key||String(entry.item.name||'').toLowerCase());if(!portionGroups.has(groupKey))portionGroups.set(groupKey,{items:[],priority:false,mobility, maxScale:1,portionCap:fruit?(key==='mamao'?160:200):200});const group=portionGroups.get(groupKey);group.items.push(entry);group.priority=group.priority||entry.priority;continue;}
       const maxScale=isStapleCarb?1.5:key==='aveia'?Math.min(80/Math.max(1,entry.solverBaseGrams||entry.item.grams),2.5):isProteinSource?2.0:carbKeys.has(key)?2.0:isFatSource?1.5:2.0;
-      const minScale=key==='aveia'?45/Math.max(1,entry.solverBaseGrams||entry.item.grams):0;
+      const oatsFloor=entry.mealId==='cafe'?60:45;
+      const minScale=key==='aveia'?oatsFloor/Math.max(1,entry.solverBaseGrams||entry.item.grams):0;
       variables.push({items:[entry],priority:entry.priority,mobility,maxScale,minScale});
     });
     portionGroups.forEach(group=>{const totalGrams=group.items.reduce((sum,entry)=>sum+(Number(entry.solverBaseGrams)||Number(entry.item.grams)||0),0);group.maxScale=totalGrams>0?group.portionCap/totalGrams:1;variables.push(group);});
