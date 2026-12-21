@@ -27,16 +27,19 @@ export function installNutritionEngine(deps) {
   function getReference(item) {
     const key=String(item?.key||''), name=String(item?.name||'');
     const refs=nutritionReferences, brands=refs.BRAND_FOODS;
-    const brandRef=key==='aveia'&&/quaker/i.test(name)?brands.quaker_aveia
-      :key==='whey'&&/dark\s*lab/i.test(name)?brands.darklab_whey
+    const brandRef=/quaker/i.test(name)?brands.quaker_aveia
+      :/dark\s*lab/i.test(name)?brands.darklab_whey
       :key==='whey'&&/whey protein/i.test(name)?{...brands.darklab_whey,source:brands.darklab_whey.source+' (proxy: marca e sabor não identificados no nome do alimento)'}
-      :key==='iogurte'&&/fazenda\s*bela\s*vista/i.test(name)?brands.fazenda_iogurte
-      :key==='chocolate'&&/lindt/i.test(name)?brands.lindt_70:null;
-    if(brandRef){item.nutritionResolvedKey=key;return brandRef;}
+      :/fazenda\s*bela\s*vista/i.test(name)?brands.fazenda_iogurte
+      :/lindt/i.test(name)?brands.lindt_70:null;
+    if(brandRef){
+      item.nutritionResolvedKey=/aveia|quaker/i.test(name)?'aveia':/iogurte/i.test(name)?'iogurte':/lindt/i.test(name)?'chocolate':key;
+      return brandRef;
+    }
     const direct=refs.TBCA_FOODS[key]||refs.TACO_FOODS[key]||refs.USDA_FOODS?.[key];
     if(direct){item.nutritionResolvedKey=key;return direct;}
     const aliases=[
-      [/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],[/til[aá]pia(?!.*pescada)/i,'tilapia'],[/patinho.*mo[ií]do/i,'patinhoMoido'],
+      [/aveia/i,'aveia'],[/iogurte/i,'iogurte'],[/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],[/til[aá]pia(?!.*pescada)/i,'tilapia'],[/patinho.*mo[ií]do/i,'patinhoMoido'],
       [/batata[- ]doce/i,'batataDoce'],[/macarr[aã]o/i,'macarrao'],
       [/atum.*[aá]gua/i,'atumAgua'],[/pasta de amendoim/i,'pastaAmendoim'],
       [/p[aã]o integral/i,'paoIntegral'],[/leite desnatado/i,'leiteDesnatado'],
@@ -45,7 +48,9 @@ export function installNutritionEngine(deps) {
     ];
     const alias=aliases.find(([pattern])=>pattern.test(name));
     if(!alias)return null;
-    const resolved=refs.USDA_FOODS?.[alias[1]]||null;
+    const resolved=alias[1]==='aveia'?refs.TACO_FOODS?.aveia
+      :alias[1]==='iogurte'?brands.fazenda_iogurte
+      :refs.USDA_FOODS?.[alias[1]]||null;
     if(resolved)item.nutritionResolvedKey=alias[1];
     return resolved;
   }
@@ -135,7 +140,7 @@ export function installNutritionEngine(deps) {
     return true;
   }
   function runSequentialStages(variables,targets,keys,fixed) {
-    const mobility=variables.map(v=>Math.sqrt(v.priority?1:0.35));
+    const mobility=variables.map(v=>Number.isFinite(v.mobility)?v.mobility:Math.sqrt(v.priority?1:0.35));
     // z is the weighted coordinate; the applied scale is sqrt(mobility) * z.
     const z=mobility.map(value=>1/value);
     const basis=[];
@@ -157,7 +162,7 @@ export function installNutritionEngine(deps) {
         let fraction=1;
         for(let i=0;i<z.length;i++){
           const delta=step*projected[i];
-          if(delta>0)fraction=Math.min(fraction,(50/mobility[i]-z[i])/delta);
+          if(delta>0)fraction=Math.min(fraction,((variables[i].maxScale??50)/mobility[i]-z[i])/delta);
           else if(delta<0)fraction=Math.min(fraction,(0-z[i])/delta);
         }
         fraction=Math.max(0,Math.min(1,fraction));
@@ -166,7 +171,7 @@ export function installNutritionEngine(deps) {
         basis.push(projected.map(value=>value/length));
       }
     });
-    return z.map((value,i)=>Math.max(0,Math.min(50,mobility[i]*value)));
+    return z.map((value,i)=>Math.max(0,Math.min(variables[i].maxScale??50,mobility[i]*value)));
   }
   function buildMacroAdjustmentPreview(dayId,settings,sourceMeals=null) {
     const state=getState();
@@ -189,13 +194,28 @@ export function installNutritionEngine(deps) {
       return {error:'A meta de '+label+' é menor que a quantidade fixa de um item sem porção ajustável. Revise a meta ou o alimento fixo.'};
     }
     const variables=[];
-    const riceBeanGroup={items:[],priority:false};
+    const riceBeanGroup={items:[],priority:false,mobility:0.55,maxScale:50};
+    const yogurtGroup={items:[],priority:false,mobility:0.2,maxScale:50};
+    const nutKeys=new Set(['amendoim','nozes','pastaAmendoim','castanhaCaju','amendoas','castanhaPara','chia']);
     selected.forEach(entry=>{
-      if(entry.item.key==='arroz'||entry.item.key==='feijao'){
+      const key=String(entry.item.key||'');
+      if(key==='arroz'||key==='feijao'){
         riceBeanGroup.items.push(entry); riceBeanGroup.priority=riceBeanGroup.priority||entry.priority;
-      } else variables.push({items:[entry],priority:entry.priority});
+      } else if(key==='iogurte'||/iogurte/i.test(entry.item.name||'')){
+        yogurtGroup.items.push(entry);
+      } else {
+        // Aumentos de gordura devem recair primeiro em oleaginosas/sementes,
+        // depois em abacate e, por último, azeite. Prioridades manuais continuam valendo.
+        const mobility=entry.priority?1.8:nutKeys.has(key)?1.55:key==='abacate'?1.15:key==='azeite'?0.85:0.45;
+        variables.push({items:[entry],priority:entry.priority,mobility,maxScale:50});
+      }
     });
     if(riceBeanGroup.items.length)variables.push(riceBeanGroup);
+    if(yogurtGroup.items.length){
+      const totalYogurtGrams=yogurtGroup.items.reduce((sum,entry)=>sum+(Number(entry.item.grams)||0),0);
+      yogurtGroup.maxScale=totalYogurtGrams>0?170/totalYogurtGrams:1;
+      variables.push(yogurtGroup);
+    }
     const variableScales=runSequentialStages(variables,targets,keys,fixed);
     const scaleByEntry=new Map();
     variables.forEach((variable,index)=>variable.items.forEach(entry=>scaleByEntry.set(entry,variableScales[index])));
@@ -218,7 +238,8 @@ export function installNutritionEngine(deps) {
     const deviations={kcal:after.kcal-targets.kcal,p:after.p-targets.p,c:after.c-targets.c,g:after.g-targets.g};
     return {dayId,before,after,targets,changes,settings,deviations,
       optimization:{method:'sequencial',phaseOrder:['proteína','carboidratos','gorduras','energia'],
-        proteinIncludesPlant:true,note:'As fases preservam numericamente as metas anteriores; a precisão depende dos alimentos e limites disponíveis.'}};
+        proteinIncludesPlant:true,yogurtDailyLimitGrams:170,fatSourcePreference:['oleaginosas e sementes','abacate','azeite'],
+        note:'Iogurte limitado a 170 g no total do dia; aumentos de gordura priorizam oleaginosas e sementes, depois abacate e azeite. A precisão depende dos alimentos e limites disponíveis.'}};
   }
   function renderSummary(macros) {
     const rows=[
