@@ -2101,7 +2101,9 @@
         if(grams[0]) grams[0].textContent=`${fmt(p,1)} g/dia`;
         if(grams[1]) grams[1].textContent=`${fmt(c,1)} g/dia`;
         const summary=card.querySelector('[data-macro-live-summary]');
-        if(summary) summary.textContent=remaining>=0?`Gordura: ${fmt(remaining/9,1)} g (${fmt(remaining/kcal*100,1)}% das calorias)`:'Combinação inválida: faltam calorias para gordura.';
+        if(summary) summary.textContent=remaining>=0?`Gordura: ${fmt(remaining/9,1)} g (${fmt(kcal>0?remaining/kcal*100:0,1)}% das calorias)`:'Combinação inválida: faltam calorias para gordura.';
+        const fatValue=card.querySelector('[data-macro-fat-kcal]');
+        if(fatValue) fatValue.textContent=remaining>=0?`Gordura: ${fmt(remaining,0)} kcal`:'Gordura: calorias insuficientes';
       };
       ['[data-calorie-target]','[data-protein-per-kg]','[data-carbs-percent]'].forEach(selector=>{
         const input=card.querySelector(selector);
