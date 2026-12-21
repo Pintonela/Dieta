@@ -12,8 +12,8 @@ export function installNutritionEngine(deps) {
     'vitaminA','vitaminC','vitaminD','vitaminE','thiamin','riboflavin',
     'niacin','vitaminB6','folate','vitaminB12'
   ];
-  const PLANT_KEYS = new Set(['abacate','abacaxi','tomate','morango','mamao','arroz','feijao','aveia','amendoim','uva','maca','nozes','legumes','chia']);
-  const ANIMAL_KEYS = new Set(['frango','ovo','iogurte','whey']);
+  const PLANT_KEYS = new Set(['abacate','abacaxi','tomate','morango','mamao','arroz','feijao','aveia','amendoim','uva','maca','nozes','legumes','chia','lentilha','graoDeBico','batataDoce','macarrao','pastaAmendoim','paoIntegral','castanhaCaju','amendoas','castanhaPara','biscoitoChocolate','biscoitoRecheadoChocolate','crackerQueijo','chocolateAoLeite']);
+  const ANIMAL_KEYS = new Set(['frango','ovo','iogurte','whey','tilapia','atumAgua','patinhoMoido']);
 
   function sourceType(ref) {
     const source = String(ref?.source || '');
@@ -40,7 +40,7 @@ export function installNutritionEngine(deps) {
       [/atum.*[aá]gua/i,'atumAgua'],[/pasta de amendoim/i,'pastaAmendoim'],
       [/p[aã]o integral/i,'paoIntegral'],[/leite desnatado/i,'leiteDesnatado'],
       [/castanha de caju/i,'castanhaCaju'],[/am[eê]ndoas/i,'amendoas'],
-      [/castanha[- ]do[- ]par[aá]/i,'castanhaPara']
+      [/castanha[- ]do[- ]par[aá]/i,'castanhaPara'],[/cookie.*chocolate|biscoito.*chocolate/i,'biscoitoChocolate'],[/biscoito recheado/i,'biscoitoRecheadoChocolate'],[/cracker.*queijo/i,'crackerQueijo'],[/chocolate ao leite/i,'chocolateAoLeite']
     ];
     const alias=aliases.find(([pattern])=>pattern.test(name));
     return alias?refs.USDA_FOODS?.[alias[1]]||null:null;
