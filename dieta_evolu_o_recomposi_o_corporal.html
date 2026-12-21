@@ -2107,11 +2107,25 @@
       return {kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:weight,assessmentDate:assessment?.date || null};
     }
 
+    function balanceMacroPercentages(settings, changed = 'fat') {
+      const kcal = Math.max(0, Number(settings.kcal)||0);
+      const weight = Number(settings.assessmentWeight||getLatestAssessmentWeight()?.weight||0);
+      const p = kcal > 0 ? weight * (Number(settings.proteinPerKg)||0) : 0;
+      const proteinPercent = kcal > 0 ? p*4/kcal*100 : 0;
+      let carbsPercent = Number(settings.carbsPercent)||0;
+      let fatPercent = Number(settings.fatPercent)||20;
+      if (changed === 'fat') carbsPercent = 100 - proteinPercent - fatPercent;
+      else if (changed === 'carbs') fatPercent = 100 - proteinPercent - carbsPercent;
+      else carbsPercent = 100 - proteinPercent - fatPercent;
+      return { ...settings, carbsPercent, fatPercent, proteinPercent,
+        valid: carbsPercent >= -0.01 && fatPercent >= 15 && fatPercent <= 30 && proteinPercent >= 0 && proteinPercent <= 100 };
+    }
+
     function calculateMacroGramTargets(settings) {
       const kcal = Number(settings.kcal)||0;
       const p = kcal > 0 ? Number(settings.assessmentWeight||getLatestAssessmentWeight()?.weight||0) * Number(settings.proteinPerKg||0) : 0;
       const c = kcal > 0 ? kcal * Number(settings.carbsPercent||0) / 100 / 4 : 0;
-      const g = kcal > 0 ? kcal * Number(settings.fatPercent ?? 25) / 100 / 9 : 0;
+      const g = kcal > 0 ? kcal * Number(settings.fatPercent ?? 20) / 100 / 9 : 0;
       const remainingKcal = kcal - p*4 - c*4 - g*9;
       return {kcal,p,c,g,remainingKcal,valid:Math.abs(remainingKcal) <= 1};
     }
@@ -2268,37 +2282,51 @@
           showToast('Cadastre uma avaliação corporal com peso antes de definir a meta de proteína.');
           return null;
         }
-        const settings={kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:assessment?.weight||0,assessmentDate:assessment?.date||null};
-        const targets=calculateMacroGramTargets(settings);
-        if (!targets.valid) {
-          showToast('A soma das metas de proteína, carboidratos e gorduras ultrapassa as calorias. Reduza carboidratos ou proteína.');
+        const settings=balanceMacroPercentages({kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:assessment?.weight||0,assessmentDate:assessment?.date||null},'fat');
+        if (!settings.valid) {
+          showToast('Não foi possível fechar as calorias: mantenha a gordura entre 15% e 30% e confira a meta de proteína.');
           return null;
         }
         return settings;
       };
 
-      const refreshTargetDisplays=()=>{
+      const refreshTargetDisplays=(changed='fat')=>{
         const kcal=Number(card.querySelector('[data-calorie-target]')?.value)||0;
         const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value)||0;
-        const carbsPercent=Number(card.querySelector('[data-carbs-percent]')?.value)||0;
-        const fatPercent=Number(card.querySelector('[data-fat-percent]')?.value)||25;
-        const p=kcal>0?(assessment?.weight||0)*proteinPerKg:0;
-        const c=kcal>0?kcal*carbsPercent/100/4:0;
-        const g=kcal>0?kcal*fatPercent/100/9:0;
-        const remaining=kcal-p*4-c*4-g*9;
+        const carbsInput=card.querySelector('[data-carbs-percent]');
+        const fatInput=card.querySelector('[data-fat-percent]');
+        const balanced=balanceMacroPercentages({
+          kcal,proteinPerKg,carbsPercent:Number(carbsInput?.value)||0,
+          fatPercent:Number(fatInput?.value)||20,
+          assessmentWeight:assessment?.weight||0
+        },changed);
+        if(!balanced.valid){
+          const summary=card.querySelector('[data-macro-live-summary]');
+          if(summary) summary.textContent='Combinação inválida: proteína fixa + gordura (15%–30%) não deixa um percentual válido para carboidratos.';
+          return;
+        }
+        if(carbsInput) carbsInput.value=balanced.carbsPercent.toFixed(1);
+        if(fatInput) fatInput.value=balanced.fatPercent.toFixed(1);
+        const targets=calculateMacroGramTargets(balanced);
         const grams=card.querySelectorAll('[data-target-grams]');
-        if(grams[0]) grams[0].textContent=`${fmt(p,1)} g/dia`;
-        if(grams[1]) grams[1].textContent=`${fmt(c,1)} g/dia`;
-        if(grams[2]) grams[2].textContent=`${fmt(g,1)} g/dia`;
+        if(grams[0]) grams[0].textContent=`${fmt(targets.p,1)} g/dia`;
+        if(grams[1]) grams[1].textContent=`${fmt(targets.c,1)} g/dia`;
+        if(grams[2]) grams[2].textContent=`${fmt(targets.g,1)} g/dia`;
         const summary=card.querySelector('[data-macro-live-summary]');
-        if(summary) summary.textContent=remaining>=0?`Gordura: ${fmt(g,1)} g (${fmt(fatPercent,1)}% das calorias)`:'Combinação inválida: as metas ultrapassam as calorias.';
+        if(summary) summary.textContent=`Distribuição fechada: proteína ${fmt(balanced.proteinPercent,1)}%, carboidratos ${fmt(balanced.carbsPercent,1)}%, gorduras ${fmt(balanced.fatPercent,1)}% — ${fmt(kcal,0)} kcal.`;
         const fatValue=card.querySelector('[data-macro-fat-kcal]');
-        if(fatValue) fatValue.textContent=remaining>=0?`Gordura: ${fmt(remaining,0)} kcal`:'Gordura: calorias insuficientes';
+        if(fatValue) fatValue.textContent=`Gordura: ${fmt(targets.g*9,0)} kcal`;
       };
-      ['[data-calorie-target]','[data-protein-per-kg]','[data-carbs-percent]','[data-fat-percent]'].forEach(selector=>{
+      [
+        ['[data-calorie-target]','fat'],
+        ['[data-protein-per-kg]','fat'],
+        ['[data-carbs-percent]','carbs'],
+        ['[data-fat-percent]','fat']
+      ].forEach(([selector,changed])=>{
         const input=card.querySelector(selector);
-        if(input) input.addEventListener('input',refreshTargetDisplays);
+        if(input) input.addEventListener('input',()=>refreshTargetDisplays(changed));
       });
+      refreshTargetDisplays('fat');
 
       const applyButton = document.getElementById('applyMacroDietBtn');
       if (applyButton) applyButton.addEventListener('click', () => {
