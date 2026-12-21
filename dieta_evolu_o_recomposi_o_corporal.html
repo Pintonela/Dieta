@@ -60,6 +60,11 @@
     .diet-adjustment-progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#10b981,#38bdf8); animation: diet-adjustment-progress 1500ms ease-out both; }
     .diet-adjustment-row { animation: diet-adjustment-row 260ms ease both; }
     @media (prefers-reduced-motion: reduce) { .diet-adjustment-backdrop,.diet-adjustment-card,.diet-adjustment-spinner,.diet-adjustment-progress > span,.diet-adjustment-row { animation: none !important; } }
+    .compact-panel-toggle { width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; margin-bottom:8px; border:1px solid rgba(100,116,139,.28); border-radius:12px; background:rgba(15,23,42,.55); color:#e2e8f0; text-align:left; font-size:12px; font-weight:700; cursor:pointer; }
+    .compact-panel-toggle:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }
+    .compact-panel-toggle-icon { display:inline-flex; align-items:center; justify-content:center; width:25px; height:25px; flex:0 0 25px; border-radius:8px; background:rgba(51,65,85,.8); color:#7dd3fc; font-size:17px; }
+    .compact-panel-content { min-width:0; }
+    .compact-panel-content[hidden] { display:none !important; }
   </style>
 </head>
 <body class="min-h-screen pb-28">
@@ -1410,6 +1415,7 @@
       renderPlano();
       renderProgresso();
       renderResumo();
+      initializeCompactPanels();
       switchTab(state.activeTab || 'plano');
     }
 
@@ -2107,11 +2113,32 @@
       return {kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:weight,assessmentDate:assessment?.date || null};
     }
 
+    function balanceMacroPercentages(settings, changed = 'fat') {
+      const kcal = Math.max(0, Number(settings.kcal)||0);
+      const weight = Number(settings.assessmentWeight||getLatestAssessmentWeight()?.weight||0);
+      const p = kcal > 0 ? weight * (Number(settings.proteinPerKg)||0) : 0;
+      const proteinPercent = kcal > 0 ? p*4/kcal*100 : 0;
+      let carbsPercent = Number(settings.carbsPercent)||0;
+      let fatPercent = Number(settings.fatPercent)||20;
+      if (changed === 'fat') {
+        fatPercent = Math.max(15,Math.min(30,fatPercent));
+        carbsPercent = 100 - proteinPercent - fatPercent;
+      } else if (changed === 'carbs') {
+        fatPercent = Math.max(15,Math.min(30,100-proteinPercent-carbsPercent));
+        carbsPercent = 100 - proteinPercent - fatPercent;
+      } else {
+        fatPercent = Math.max(15,Math.min(30,fatPercent));
+        carbsPercent = 100 - proteinPercent - fatPercent;
+      }
+      return { ...settings, carbsPercent, fatPercent, proteinPercent,
+        valid: carbsPercent >= -0.01 && fatPercent >= 15 && fatPercent <= 30 && proteinPercent >= 0 && proteinPercent <= 85 };
+    }
+
     function calculateMacroGramTargets(settings) {
       const kcal = Number(settings.kcal)||0;
       const p = kcal > 0 ? Number(settings.assessmentWeight||getLatestAssessmentWeight()?.weight||0) * Number(settings.proteinPerKg||0) : 0;
       const c = kcal > 0 ? kcal * Number(settings.carbsPercent||0) / 100 / 4 : 0;
-      const g = kcal > 0 ? kcal * Number(settings.fatPercent ?? 25) / 100 / 9 : 0;
+      const g = kcal > 0 ? kcal * Number(settings.fatPercent ?? 20) / 100 / 9 : 0;
       const remainingKcal = kcal - p*4 - c*4 - g*9;
       return {kcal,p,c,g,remainingKcal,valid:Math.abs(remainingKcal) <= 1};
     }
@@ -2268,37 +2295,51 @@
           showToast('Cadastre uma avaliação corporal com peso antes de definir a meta de proteína.');
           return null;
         }
-        const settings={kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:assessment?.weight||0,assessmentDate:assessment?.date||null};
-        const targets=calculateMacroGramTargets(settings);
-        if (!targets.valid) {
-          showToast('A soma das metas de proteína, carboidratos e gorduras ultrapassa as calorias. Reduza carboidratos ou proteína.');
+        const settings=balanceMacroPercentages({kcal,proteinPerKg,carbsPercent,fatPercent,assessmentWeight:assessment?.weight||0,assessmentDate:assessment?.date||null},'fat');
+        if (!settings.valid) {
+          showToast('Não foi possível fechar as calorias: mantenha a gordura entre 15% e 30% e confira a meta de proteína.');
           return null;
         }
         return settings;
       };
 
-      const refreshTargetDisplays=()=>{
+      const refreshTargetDisplays=(changed='fat')=>{
         const kcal=Number(card.querySelector('[data-calorie-target]')?.value)||0;
         const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value)||0;
-        const carbsPercent=Number(card.querySelector('[data-carbs-percent]')?.value)||0;
-        const fatPercent=Number(card.querySelector('[data-fat-percent]')?.value)||25;
-        const p=kcal>0?(assessment?.weight||0)*proteinPerKg:0;
-        const c=kcal>0?kcal*carbsPercent/100/4:0;
-        const g=kcal>0?kcal*fatPercent/100/9:0;
-        const remaining=kcal-p*4-c*4-g*9;
+        const carbsInput=card.querySelector('[data-carbs-percent]');
+        const fatInput=card.querySelector('[data-fat-percent]');
+        const balanced=balanceMacroPercentages({
+          kcal,proteinPerKg,carbsPercent:Number(carbsInput?.value)||0,
+          fatPercent:Number(fatInput?.value)||20,
+          assessmentWeight:assessment?.weight||0
+        },changed);
+        if(!balanced.valid){
+          const summary=card.querySelector('[data-macro-live-summary]');
+          if(summary) summary.textContent='Combinação inválida: proteína fixa + gordura (15%–30%) não deixa um percentual válido para carboidratos.';
+          return;
+        }
+        if(carbsInput) carbsInput.value=balanced.carbsPercent.toFixed(1);
+        if(fatInput) fatInput.value=balanced.fatPercent.toFixed(1);
+        const targets=calculateMacroGramTargets(balanced);
         const grams=card.querySelectorAll('[data-target-grams]');
-        if(grams[0]) grams[0].textContent=`${fmt(p,1)} g/dia`;
-        if(grams[1]) grams[1].textContent=`${fmt(c,1)} g/dia`;
-        if(grams[2]) grams[2].textContent=`${fmt(g,1)} g/dia`;
+        if(grams[0]) grams[0].textContent=`${fmt(targets.p,1)} g/dia`;
+        if(grams[1]) grams[1].textContent=`${fmt(targets.c,1)} g/dia`;
+        if(grams[2]) grams[2].textContent=`${fmt(targets.g,1)} g/dia`;
         const summary=card.querySelector('[data-macro-live-summary]');
-        if(summary) summary.textContent=remaining>=0?`Gordura: ${fmt(g,1)} g (${fmt(fatPercent,1)}% das calorias)`:'Combinação inválida: as metas ultrapassam as calorias.';
+        if(summary) summary.textContent=`Distribuição fechada: proteína ${fmt(balanced.proteinPercent,1)}%, carboidratos ${fmt(balanced.carbsPercent,1)}%, gorduras ${fmt(balanced.fatPercent,1)}% — ${fmt(kcal,0)} kcal.`;
         const fatValue=card.querySelector('[data-macro-fat-kcal]');
-        if(fatValue) fatValue.textContent=remaining>=0?`Gordura: ${fmt(remaining,0)} kcal`:'Gordura: calorias insuficientes';
+        if(fatValue) fatValue.textContent=`Gordura: ${fmt(targets.g*9,0)} kcal`;
       };
-      ['[data-calorie-target]','[data-protein-per-kg]','[data-carbs-percent]','[data-fat-percent]'].forEach(selector=>{
+      [
+        ['[data-calorie-target]','fat'],
+        ['[data-protein-per-kg]','fat'],
+        ['[data-carbs-percent]','carbs'],
+        ['[data-fat-percent]','fat']
+      ].forEach(([selector,changed])=>{
         const input=card.querySelector(selector);
-        if(input) input.addEventListener('input',refreshTargetDisplays);
+        if(input) input.addEventListener('input',()=>refreshTargetDisplays(changed));
       });
+      refreshTargetDisplays('fat');
 
       const applyButton = document.getElementById('applyMacroDietBtn');
       if (applyButton) applyButton.addEventListener('click', () => {
@@ -4083,8 +4124,60 @@
       }
     }
 
+    function initializeCompactPanels() {
+      const selectors = [
+        '#tab-plano > #daySummaryCard',
+        '#tab-plano > #complianceCard',
+        '#tab-plano > #saturdaySpecialCard',
+        '#tab-planejamento > section',
+        '#tab-progresso #progressoOverview > section',
+        '#tab-resumo > section'
+      ];
+      const panels = document.querySelectorAll(selectors.join(','));
+      panels.forEach((panel, index) => {
+        if (panel.querySelector(':scope > .compact-panel-toggle') || panel.classList.contains('hidden')) return;
+        const content = document.createElement('div');
+        content.className = 'compact-panel-content';
+        const heading = panel.querySelector('h2, h3, [aria-label]');
+        const label = (heading && (heading.textContent || heading.getAttribute('aria-label')) || panel.getAttribute('aria-label') || 'Conteúdo desta seção').trim().replace(/\\s+/g, ' ').slice(0, 72);
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'compact-panel-toggle';
+        toggle.setAttribute('aria-expanded', 'true');
+        const title = document.createElement('span');
+        title.textContent = label;
+        const icon = document.createElement('span');
+        icon.className = 'compact-panel-toggle-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = '−';
+        toggle.append(title, icon);
+        while (panel.firstChild) content.appendChild(panel.firstChild);
+        panel.append(toggle, content);
+        panel.dataset.compactReady = 'true';
+        toggle.addEventListener('click', () => {
+          const expanded = toggle.getAttribute('aria-expanded') === 'true';
+          toggle.setAttribute('aria-expanded', String(!expanded));
+          content.hidden = expanded;
+          icon.textContent = expanded ? '+' : '−';
+          toggle.setAttribute('aria-label', (expanded ? 'Expandir ' : 'Recolher ') + label);
+        });
+        toggle.setAttribute('aria-label', 'Recolher ' + label);
+      });
+      if (!window.compactPanelsObserver) {
+        window.compactPanelsObserver = new MutationObserver(() => {
+          const needsRefresh = Array.from(document.querySelectorAll(selectors.join(',')))
+            .some(panel => !panel.classList.contains('hidden') && !panel.querySelector(':scope > .compact-panel-toggle'));
+          if (needsRefresh) initializeCompactPanels();
+        });
+        document.querySelectorAll(selectors.join(',')).forEach(panel => {
+          window.compactPanelsObserver.observe(panel, { childList: true });
+        });
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       bindEvents();
+      initializeCompactPanels();
       renderPlano();
       renderProgresso();
       renderResumo();
