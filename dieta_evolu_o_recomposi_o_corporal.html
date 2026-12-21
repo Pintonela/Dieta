@@ -63,8 +63,19 @@
     .compact-panel-toggle { width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; margin-bottom:8px; border:1px solid rgba(100,116,139,.28); border-radius:12px; background:rgba(15,23,42,.55); color:#e2e8f0; text-align:left; font-size:12px; font-weight:700; cursor:pointer; }
     .compact-panel-toggle:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }
     .compact-panel-toggle-icon { display:inline-flex; align-items:center; justify-content:center; width:25px; height:25px; flex:0 0 25px; border-radius:8px; background:rgba(51,65,85,.8); color:#7dd3fc; font-size:17px; }
-    .compact-panel-content { min-width:0; }
+    .compact-panel-content { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+    .compact-panel-content > * { min-width:0; margin-top:0 !important; }
     .compact-panel-content[hidden] { display:none !important; }
+    .compact-panel-toggle { min-height:44px; margin:0 0 12px; padding:11px 14px; line-height:1.35; }
+    .compact-panel-toggle > span:first-child { min-width:0; overflow-wrap:anywhere; }
+    .compact-panel-toggle-icon { width:28px; height:28px; flex-basis:28px; }
+    #tab-planejamento .compact-panel-content > section,
+    #tab-progresso .compact-panel-content > section,
+    #tab-resumo .compact-panel-content > section { width:100%; max-width:100%; box-sizing:border-box; }
+    @media (max-width: 420px) {
+      .compact-panel-toggle { font-size:11px; padding:10px 11px; }
+      .compact-panel-content { gap:12px; }
+    }
   </style>
 </head>
 <body class="min-h-screen pb-28">
@@ -2155,10 +2166,10 @@
       const fatPct = settings.kcal > 0 && targets.g >= 0 ? targets.g*9/settings.kcal*100 : 0;
       card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Metas de macros</p><h3 class="text-base font-bold text-white">Metas de proteína, carboidratos e gorduras</h3><p class="text-[11px] text-slate-400 mt-1">A proteína usa o peso da avaliação mais recente. Carboidratos e gorduras são definidos por percentual das calorias e recalculados automaticamente quando a meta calórica muda. O ajuste prioriza proteínas, depois carboidratos, gorduras e extras.</p><p class="text-[10px] text-amber-200 mt-2">Base TACO/NEPA aplicada a alimentos genéricos com preparo identificado. Produtos de marca: aveia Quaker pelo rótulo da marca; Dark Lab 100% Whey chocolate; iogurte Natural Desnatado Fazenda Bela Vista (copinho 170 g); Lindt Excellence 70% cacau. Amendoim usa a referência TACO torrado salgado; uva preta usa uva Rubi; maçã usa Fuji com casca; nozes usa noz crua. Chia usa TBCA (não consta na TACO). Ovo grelhado sem óleo usa ovo cozido TACO como aproximação, pois a TACO não tem entrada específica para grelhado sem óleo. Legumes mistos usam referência calculada 50% brócolis cozido + 50% cenoura cozida.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count+' prioritário(s)' : 'Ajuste global automático'}</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="0" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
-        <div class="grid grid-cols-3 gap-2">
-          <label><span class="block text-[10px] text-emerald-300 font-semibold mb-1">Proteína (g/kg)</span><input type="number" min="0.8" max="2.2" step="0.1" data-protein-per-kg value="${settings.proteinPerKg.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="p" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.p,1)} g/dia</span></label>
-          <label><span class="block text-[10px] text-sky-300 font-semibold mb-1">Carboidratos (%)</span><input type="number" min="0" max="100" step="0.5" data-carbs-percent value="${settings.carbsPercent.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="c" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.c,1)} g/dia</span></label>
-          <label><span class="block text-[10px] text-amber-300 font-semibold mb-1">Gorduras (%)</span><input type="number" min="15" max="30" step="0.5" data-fat-percent value="${settings.fatPercent.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="g" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.g,1)} g/dia</span></label>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label class="min-w-0 rounded-xl border border-slate-800 bg-surface/60 p-3"><span class="block text-[11px] text-emerald-300 font-semibold mb-1.5">Proteína (g/kg)</span><input type="number" inputmode="decimal" min="0.8" max="2.2" step="0.1" data-protein-per-kg value="${settings.proteinPerKg.toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-base font-bold text-white text-center"/><span data-target-grams="p" class="block text-[11px] text-slate-400 text-center mt-2">${fmt(targets.p,1)} g/dia</span></label>
+          <label class="min-w-0 rounded-xl border border-slate-800 bg-surface/60 p-3"><span class="block text-[11px] text-sky-300 font-semibold mb-1.5">Carboidratos (%)</span><input type="number" inputmode="decimal" min="0" max="100" step="0.5" data-carbs-percent value="${settings.carbsPercent.toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-base font-bold text-white text-center"/><span data-target-grams="c" class="block text-[11px] text-slate-400 text-center mt-2">${fmt(targets.c,1)} g/dia</span></label>
+          <label class="min-w-0 rounded-xl border border-slate-800 bg-surface/60 p-3"><span class="block text-[11px] text-amber-300 font-semibold mb-1.5">Gorduras (%)</span><input type="number" inputmode="decimal" min="15" max="30" step="0.5" data-fat-percent value="${settings.fatPercent.toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-base font-bold text-white text-center"/><span data-target-grams="g" class="block text-[11px] text-slate-400 text-center mt-2">${fmt(targets.g,1)} g/dia</span></label>
         </div>
         <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><p class="text-[10px] text-slate-400">Peso de referência: <strong class="text-white">${weightLabel}</strong></p><p class="text-xs text-slate-300">Meta calculada: <strong class="text-emerald-300">P ${fmt(targets.p,1)} g</strong> · <strong class="text-sky-300">C ${fmt(targets.c,1)} g</strong> · <strong class="text-amber-300">G ${fmt(targets.g,1)} g</strong></p><p data-macro-live-summary class="text-[10px] text-amber-300">Gordura: ${fmt(targets.g,1)} g (${fmt(fatPct,1)}% das calorias)</p><p class="text-[10px] text-slate-400">Energia: P ${fmt(targets.p*4,0)} kcal · C ${fmt(targets.c*4,0)} kcal · G ${fmt(Math.max(0,targets.g)*9,0)} kcal (${fmt(fatPct,1)}%)</p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
         ${nutritionEngine.renderSummary(total)}
@@ -2303,30 +2314,47 @@
         return settings;
       };
 
-      const refreshTargetDisplays=(changed='fat')=>{
-        const kcal=Number(card.querySelector('[data-calorie-target]')?.value)||0;
-        const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value)||0;
-        const carbsInput=card.querySelector('[data-carbs-percent]');
-        const fatInput=card.querySelector('[data-fat-percent]');
+      const refreshTargetDisplays=(changed='fat', forceFormat=false)=>{
+        const fields={
+          kcal:card.querySelector('[data-calorie-target]'),
+          protein:card.querySelector('[data-protein-per-kg]'),
+          carbs:card.querySelector('[data-carbs-percent]'),
+          fat:card.querySelector('[data-fat-percent]')
+        };
+        const edited=fields[changed==='carbs'?'carbs':changed==='fat'?'fat':changed==='protein'?'protein':'kcal'];
+        // Um campo vazio é um estado válido durante a edição: não o transforme em zero
+        // nem recoloque o valor anterior enquanto a pessoa está digitando.
+        if(edited && edited.value.trim()==='') return;
+        const values={};
+        for(const [key,input] of Object.entries(fields)){
+          if(!input || input.value.trim()==='') return;
+          values[key]=Number(input.value);
+          if(!Number.isFinite(values[key])) return;
+        }
         const balanced=balanceMacroPercentages({
-          kcal,proteinPerKg,carbsPercent:Number(carbsInput?.value)||0,
-          fatPercent:Number(fatInput?.value)||20,
+          kcal:values.kcal,proteinPerKg:values.protein,
+          carbsPercent:values.carbs,fatPercent:values.fat,
           assessmentWeight:assessment?.weight||0
-        },changed);
+        },changed==='carbs'?'carbs':'fat');
+        const summary=card.querySelector('[data-macro-live-summary]');
         if(!balanced.valid){
-          const summary=card.querySelector('[data-macro-live-summary]');
-          if(summary) summary.textContent='Combinação inválida: proteína fixa + gordura (15%–30%) não deixa um percentual válido para carboidratos.';
+          if(summary) summary.textContent='Combinação inválida: ajuste a proteína ou mantenha a gordura entre 15% e 30% para fechar as calorias.';
           return;
         }
-        if(carbsInput) carbsInput.value=balanced.carbsPercent.toFixed(1);
-        if(fatInput) fatInput.value=balanced.fatPercent.toFixed(1);
+        // Não sobrescreve o próprio campo que está sendo editado. Isso permite
+        // selecionar tudo, apagar e digitar um valor novo sem a tela "brigar" com o teclado.
+        if(fields.carbs && changed!=='carbs') fields.carbs.value=balanced.carbsPercent.toFixed(1);
+        if(fields.fat && changed!=='fat') fields.fat.value=balanced.fatPercent.toFixed(1);
+        if(forceFormat){
+          if(fields.carbs) fields.carbs.value=balanced.carbsPercent.toFixed(1);
+          if(fields.fat) fields.fat.value=balanced.fatPercent.toFixed(1);
+        }
         const targets=calculateMacroGramTargets(balanced);
         const grams=card.querySelectorAll('[data-target-grams]');
         if(grams[0]) grams[0].textContent=`${fmt(targets.p,1)} g/dia`;
         if(grams[1]) grams[1].textContent=`${fmt(targets.c,1)} g/dia`;
         if(grams[2]) grams[2].textContent=`${fmt(targets.g,1)} g/dia`;
-        const summary=card.querySelector('[data-macro-live-summary]');
-        if(summary) summary.textContent=`Distribuição fechada: proteína ${fmt(balanced.proteinPercent,1)}%, carboidratos ${fmt(balanced.carbsPercent,1)}%, gorduras ${fmt(balanced.fatPercent,1)}% — ${fmt(kcal,0)} kcal.`;
+        if(summary) summary.textContent=`Distribuição fechada: proteína ${fmt(balanced.proteinPercent,1)}%, carboidratos ${fmt(balanced.carbsPercent,1)}%, gorduras ${fmt(balanced.fatPercent,1)}% — ${fmt(values.kcal,0)} kcal.`;
         const fatValue=card.querySelector('[data-macro-fat-kcal]');
         if(fatValue) fatValue.textContent=`Gordura: ${fmt(targets.g*9,0)} kcal`;
       };
@@ -2337,9 +2365,12 @@
         ['[data-fat-percent]','fat']
       ].forEach(([selector,changed])=>{
         const input=card.querySelector(selector);
-        if(input) input.addEventListener('input',()=>refreshTargetDisplays(changed));
+        if(input){
+          input.addEventListener('input',()=>refreshTargetDisplays(changed));
+          input.addEventListener('change',()=>refreshTargetDisplays(changed,true));
+        }
       });
-      refreshTargetDisplays('fat');
+      refreshTargetDisplays('fat',true);
 
       const applyButton = document.getElementById('applyMacroDietBtn');
       if (applyButton) applyButton.addEventListener('click', () => {
@@ -4154,14 +4185,17 @@
         while (panel.firstChild) content.appendChild(panel.firstChild);
         panel.append(toggle, content);
         panel.dataset.compactReady = 'true';
+        panel.classList.add('compact-panel-initialized');
         toggle.addEventListener('click', () => {
           const expanded = toggle.getAttribute('aria-expanded') === 'true';
           toggle.setAttribute('aria-expanded', String(!expanded));
           content.hidden = expanded;
+          panel.classList.toggle('compact-panel-collapsed', expanded);
           icon.textContent = expanded ? '+' : '−';
           toggle.setAttribute('aria-label', (expanded ? 'Expandir ' : 'Recolher ') + label);
         });
         toggle.setAttribute('aria-label', 'Recolher ' + label);
+        panel.classList.remove('compact-panel-collapsed');
       });
       if (!window.compactPanelsObserver) {
         window.compactPanelsObserver = new MutationObserver(() => {
