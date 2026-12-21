@@ -980,6 +980,61 @@
       return { group: null, sub: null, options: [] };
     }
 
+    // Base auditada TACO 4a ed. (NEPA/UNICAMP), por 100 g de parte comestível.
+    // c = carboidrato total informado pela TACO; cl = carboidrato disponível estimado (c - fibra).
+    // A energia operacional do planejador segue a regra solicitada: 4P + 4 carboidrato total + 9G.
+    const TACO_FOODS = {
+      abacate:{kcal:96,p:1.2,g:8.4,c:6.0,f:6.3,source:'TACO 4a ed., abacate cru'},
+      abacaxi:{kcal:48,p:0.9,g:0.1,c:12.3,f:1.0,source:'TACO 4a ed., abacaxi cru'},
+      tomate:{kcal:21,p:0.8,g:0.0,c:5.1,f:2.3,source:'TACO 4a ed., tomate para salada'},
+      morango:{kcal:30,p:0.9,g:0.3,c:6.8,f:1.7,source:'TACO 4a ed., morango cru'},
+      mamao:{kcal:45,p:0.8,g:0.1,c:11.6,f:1.8,source:'TACO 4a ed., mamão Formosa cru'},
+      frango:{kcal:159,p:32.0,g:2.5,c:0.0,f:0.0,source:'TACO 4a ed., peito sem pele grelhado'},
+      arroz:{kcal:128,p:2.5,g:0.2,c:28.1,f:1.6,source:'TACO 4a ed., arroz tipo 1 cozido'},
+      feijao:{kcal:76,p:4.8,g:0.5,c:13.6,f:8.5,source:'TACO 4a ed., feijão carioca cozido'},
+      aveia:{kcal:394,p:13.9,g:8.5,c:66.6,f:9.1,source:'TACO 4a ed., aveia em flocos crua'},
+      azeite:{kcal:884,p:0.0,g:100.0,c:0.0,f:0.0,source:'TACO 4a ed., azeite de oliva extra virgem'},
+      amendoim:{kcal:606,p:22.5,g:54.0,c:18.7,f:7.8,source:'TACO 4a ed., amendoim torrado salgado (referência para torrado)'},
+      uva:{kcal:49,p:0.6,g:0.2,c:12.7,f:0.9,source:'TACO 4a ed., uva Rubi crua (referência para uva preta)'},
+      maca:{kcal:56,p:0.3,g:0.0,c:15.2,f:1.3,source:'TACO 4a ed., maçã Fuji com casca crua'},
+      nozes:{kcal:620,p:14.0,g:59.4,c:18.4,f:7.2,source:'TACO 4a ed., noz crua'},
+      ovo:{kcal:146,p:13.3,g:9.5,c:0.6,f:0.0,source:'TACO 4a ed., ovo inteiro cozido/10 min (proxy sem óleo para ovo grelhado)'},
+      legumes:{kcal:27.5,p:1.45,g:0.35,c:5.55,f:3.0,source:'Referência composta: 50% brócolis cozido + 50% cenoura cozida, TACO 4a ed.'}
+    };
+    const BRAND_FOODS = {
+      quaker_aveia:{kcal:340,p:16.0,g:6.0,c:56.6667,f:10.0,source:'Rótulo oficial Quaker Brasil, aveia em flocos (30 g)'},
+      darklab_whey:{kcal:350,p:70.0,g:1.0,c:16.0,f:0.0,source:'Dark Lab 100% Whey Chocolate, rótulo por 30 g: 105 kcal, P 21 g, C 4,8 g, G 0,3 g'},
+      fazenda_iogurte:{kcal:42,p:3.7,g:0.0,c:6.9,f:0.0,source:'Fazenda Bela Vista, Iogurte Natural Desnatado, rótulo por 100 g; copinho de 170 g = 71,4 kcal, P 6,29 g, C 11,73 g, G 0 g'},
+      lindt_70:{kcal:560,p:7.2,g:40.0,c:35.2,f:9.2,source:'Lindt Excellence 70% cacau, rótulo por 25 g: 140 kcal, P 1,8 g, C 8,8 g, G 10 g, fibra 2,3 g'}
+    };
+    const TBCA_FOODS = {
+      chia:{kcal:443,p:16.5,g:30.7,c:42.1,f:34.4,availableCarbs:7.72,source:'TBCA USP, chia semente seca (BRC0402A; dado importado)'}
+    };
+    function applyVerifiedFoodComposition(item) {
+      const key = item?.key;
+      const name = item?.name || '';
+      const brandRef = key === 'aveia' && /quaker/i.test(name) ? BRAND_FOODS.quaker_aveia
+        : key === 'whey' ? BRAND_FOODS.darklab_whey
+        : key === 'iogurte' ? BRAND_FOODS.fazenda_iogurte
+        : key === 'chocolate' ? BRAND_FOODS.lindt_70 : null;
+      const ref = brandRef || TBCA_FOODS[key] || TACO_FOODS[key];
+      if (!ref || !(Number(item.grams) >= 0)) return item;
+      const factor = Number(item.grams) / 100;
+      item.p = ref.p * factor;
+      item.g = ref.g * factor;
+      item.c = ref.c * factor;
+      item.f = ref.f * factor;
+      item.cl = Math.max(0, (ref.availableCarbs ?? (ref.c - ref.f))) * factor;
+      item.kcal = (item.p * 4) + (item.c * 4) + (item.g * 9);
+      item.nutritionSource = ref.source;
+      item.nutritionVerified = true;
+      return item;
+    }
+    function auditMealComposition(meals) {
+      (meals || []).forEach(meal => (meal.items || []).forEach(applyVerifiedFoodComposition));
+      return meals;
+    }
+
     function buildModerateExactMeals() {
       return [
         {
@@ -1917,6 +1972,7 @@
 
     function getDayMeals(dayId) {
       if (!state.mealsByDay[dayId]) state.mealsByDay[dayId] = buildMealsForDay(dayId);
+      auditMealComposition(state.mealsByDay[dayId]);
       return state.mealsByDay[dayId];
     }
 
@@ -2026,7 +2082,7 @@
       const distribution = macroEnergyDistribution(total);
       const weightLabel = assessment ? `${fmt(assessment.weight,1)} kg · avaliação de ${new Date(assessment.date+'T00:00:00').toLocaleDateString('pt-BR')}` : 'Nenhuma avaliação com peso encontrada';
       const fatPct = settings.kcal > 0 && targets.g >= 0 ? targets.g*9/settings.kcal*100 : 0;
-      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Metas de macros</p><h3 class="text-base font-bold text-white">Proteína por peso e carboidratos por percentual</h3><p class="text-[11px] text-slate-400 mt-1">A proteína usa o peso da avaliação mais recente. Carboidratos são definidos em percentual das calorias; gorduras recebem automaticamente as calorias restantes. A dieta inteira será recalculada, com preferência para alimentos prioritários.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count+' prioritário(s)' : 'Ajuste global automático'}</span></div>
+      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Metas de macros</p><h3 class="text-base font-bold text-white">Proteína por peso e carboidratos por percentual</h3><p class="text-[11px] text-slate-400 mt-1">A proteína usa o peso da avaliação mais recente. Carboidratos são definidos em percentual das calorias; gorduras recebem automaticamente as calorias restantes. A dieta inteira será recalculada, com preferência para alimentos prioritários.</p><p class="text-[10px] text-amber-200 mt-2">Base TACO/NEPA aplicada a alimentos genéricos com preparo identificado. Produtos de marca: aveia Quaker pelo rótulo da marca; Dark Lab 100% Whey chocolate; iogurte Natural Desnatado Fazenda Bela Vista (copinho 170 g); Lindt Excellence 70% cacau. Amendoim usa a referência TACO torrado salgado; uva preta usa uva Rubi; maçã usa Fuji com casca; nozes usa noz crua. Chia usa TBCA (não consta na TACO). Ovo grelhado sem óleo usa ovo cozido TACO como aproximação, pois a TACO não tem entrada específica para grelhado sem óleo. Legumes mistos usam referência calculada 50% brócolis cozido + 50% cenoura cozida.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count+' prioritário(s)' : 'Ajuste global automático'}</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="0" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
         <div class="grid grid-cols-2 gap-2">
           <label><span class="block text-[10px] text-emerald-300 font-semibold mb-1">Proteína (g/kg)</span><input type="number" min="0.8" max="2.2" step="0.1" data-protein-per-kg value="${settings.proteinPerKg.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="p" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.p,1)} g/dia</span></label>
@@ -2096,7 +2152,7 @@
             numerator -= coefficients[m][i] * otherResidual;
             denominator += coefficients[m][i] * coefficients[m][i];
           }
-          const next = Math.max(0, Math.min(12, numerator / denominator));
+          const next = Math.max(0, Math.min(50, numerator / denominator));
           largestChange = Math.max(largestChange, Math.abs(next - scales[i]));
           scales[i] = next;
         }
