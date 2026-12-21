@@ -39,7 +39,7 @@ export function installNutritionEngine(deps) {
     const direct=refs.TBCA_FOODS[key]||refs.TACO_FOODS[key]||refs.USDA_FOODS?.[key];
     if(direct){item.nutritionResolvedKey=key;return direct;}
     const aliases=[
-      [/aveia/i,'aveia'],[/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],[/til[aá]pia(?!.*pescada)/i,'tilapia'],[/patinho.*mo[ií]do/i,'patinhoMoido'],
+      [/whey|prote[ií]na em p[oó]|suplemento proteico/i,'whey'],[/aveia/i,'aveia'],[/lentilha/i,'lentilha'],[/gr[aã]o[- ]de[- ]bico/i,'graoDeBico'],[/til[aá]pia(?!.*pescada)/i,'tilapia'],[/patinho.*mo[ií]do/i,'patinhoMoido'],
       [/batata[- ]doce/i,'batataDoce'],[/macarr[aã]o/i,'macarrao'],
       [/atum.*[aá]gua/i,'atumAgua'],[/pasta de amendoim/i,'pastaAmendoim'],
       [/p[aã]o integral/i,'paoIntegral'],[/leite desnatado/i,'leiteDesnatado'],
@@ -49,6 +49,7 @@ export function installNutritionEngine(deps) {
     const alias=aliases.find(([pattern])=>pattern.test(name));
     if(!alias)return null;
     const resolved=alias[1]==='aveia'?refs.TACO_FOODS?.aveia
+      :alias[1]==='whey'?{...brands.darklab_whey,source:brands.darklab_whey.source+' (proxy: nome sem marca/sabor; confirmar rótulo)'}
       :refs.USDA_FOODS?.[alias[1]]||null;
     if(resolved)item.nutritionResolvedKey=alias[1];
     return resolved;
@@ -205,7 +206,16 @@ export function installNutritionEngine(deps) {
       } else {
         // Aumentos de gordura devem recair primeiro em oleaginosas/sementes,
         // depois em abacate e, por último, azeite. Prioridades manuais continuam valendo.
-        const mobility=entry.priority?1.8:nutKeys.has(key)?1.55:key==='abacate'?1.15:key==='azeite'?0.85:0.45;
+        const proteinKeys=new Set(['whey','ovo','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado']);
+        const carbKeys=new Set(['arroz','feijao','aveia','lentilha','graoDeBico','batataDoce','macarrao','paoIntegral']);
+        const fruitKeys=new Set(['abacaxi','morango','mamao','uva','maca']);
+        const mobility=entry.priority?2.8
+          :proteinKeys.has(key)?2.5
+          :carbKeys.has(key)?2.1
+          :nutKeys.has(key)?1.9
+          :key==='abacate'?1.35
+          :key==='azeite'?1.0
+          :fruitKeys.has(key)?0.18:0.35;
         variables.push({items:[entry],priority:entry.priority,mobility,maxScale:50});
       }
     });
@@ -274,6 +284,6 @@ export function installNutritionEngine(deps) {
   const state=getState();
   Object.values(state.mealsByDay||{}).forEach(meals=>(meals||[]).forEach(meal=>(meal.items||[]).forEach(applyVerifiedFoodComposition)));
   return {applyVerifiedFoodComposition,sumMacros,updateFoodGrams,buildMacroAdjustmentPreview,renderSummary,
-    metadata:{version:'1.2.0',detailFields:DETAIL_FIELDS.slice(),sources:['TACO 4ª edição','TBCA/USP','USDA FoodData Central SR Legacy','rótulos oficiais'],
+    metadata:{version:'1.3.0',detailFields:DETAIL_FIELDS.slice(),sources:['TACO 4ª edição','TBCA/USP','USDA FoodData Central SR Legacy','rótulos oficiais'],
       missingValues:'null',proxyPolicy:'identificado como proxy; não tratado como análise laboratorial'}};
 }
