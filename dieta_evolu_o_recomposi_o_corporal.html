@@ -2117,7 +2117,7 @@
           return {error:'A meta de ' + label + ' é menor que a quantidade fixa de um item sem porção ajustável. Revise a meta ou o alimento fixo.'};
         }
       }
-      const weightedA = macroKeys.map((key,m) => selected.map(entry => (Number(entry.item[key]) || 0) / Math.max(Number(entry.item.grams) || 1,1) / denominators[m] * Math.sqrt(macroWeights[key])));
+      const weightedA = macroKeys.map((key,m) => selected.map(entry => (Number(entry.item[key]) || 0) / denominators[m] * Math.sqrt(macroWeights[key])));
       const targetResidual = macroKeys.map((key,m) => ((Number(targets[key]) || 0) - fixed[m] - (Number(before[key]) || 0)) / denominators[m]);
       const suitability = selected.map((entry,i) => {
         let useful=0,harmful=0;
@@ -2133,7 +2133,7 @@
         const alignment=Math.min(1,suitability[i]/maxSuitability);
         return (entry.priority?0.0015:0.012)*(1+5*(1-alignment));
       });
-      const quantities=selected.map(entry => Number(entry.item.grams)||0);
+      const quantities=selected.map(() => 1);
       const baseQuantities=quantities.slice();
       const normalizedTargets=macroKeys.map((key,m) => ((Number(targets[key])||0)-fixed[m])/denominators[m]*Math.sqrt(macroWeights[key]));
       for (let pass=0;pass<2400;pass++) {
@@ -2146,7 +2146,7 @@
             numerator -= weightedA[m][i]*residualWithout;
             denominator += weightedA[m][i]*weightedA[m][i];
           }
-          const next=Math.max(0,Math.min(baseQuantities[i]*8+500,numerator/Math.max(denominator,1e-12)));
+          const next=Math.max(0,Math.min(50,numerator/Math.max(denominator,1e-12)));
           largestChange=Math.max(largestChange,Math.abs(next-quantities[i]));
           quantities[i]=next;
         }
@@ -2155,16 +2155,16 @@
       const riceIndex=selected.findIndex(entry => entry.item.key==='arroz');
       const beanIndex=selected.findIndex(entry => entry.item.key==='feijao');
       if (riceIndex>=0 && beanIndex>=0) {
-        const pairedScale=((quantities[riceIndex]/baseQuantities[riceIndex])+(quantities[beanIndex]/baseQuantities[beanIndex]))/2;
-        quantities[riceIndex]=baseQuantities[riceIndex]*pairedScale;
-        quantities[beanIndex]=baseQuantities[beanIndex]*pairedScale;
+        const pairedScale=(quantities[riceIndex]+quantities[beanIndex])/2;
+        quantities[riceIndex]=pairedScale;
+        quantities[beanIndex]=pairedScale;
       }
       const changes=selected.map((entry,index) => {
-        let raw=Math.max(0,quantities[index]);
+        let raw=Math.max(0,(Number(entry.item.grams)||0)*quantities[index]);
         if (entry.item.key==='mamao') raw=Math.min(raw,160);
         const portion=getFoodUnitConfig(entry.item);
         const finalGrams=portion?Math.max(0,Math.round(raw/portion.grams))*portion.grams:raw;
-        return {mealId:entry.mealId,itemIdx:entry.itemIdx,name:entry.item.name,isRefeed:false,from:baseQuantities[index],to:finalGrams,unitLabel:portion?.label||null,fromDisplay:portion?formatFoodQuantity(entry.item,baseQuantities[index]):null,toDisplay:portion?formatFoodQuantity(entry.item,finalGrams):null};
+        return {mealId:entry.mealId,itemIdx:entry.itemIdx,name:entry.item.name,isRefeed:false,from:Number(entry.item.grams)||0,to:finalGrams,unitLabel:portion?.label||null,fromDisplay:portion?formatFoodQuantity(entry.item,baseQuantities[index]):null,toDisplay:portion?formatFoodQuantity(entry.item,finalGrams):null};
       });
       const after={kcal:0,p:0,c:0,f:0,cl:0,g:0};
       meals.forEach(meal => meal.items.forEach((item,itemIdx) => {
