@@ -48,6 +48,18 @@
     @media (prefers-reduced-motion: reduce) {
       .exam-result-enter { animation: none; }
     }
+      @keyframes diet-adjustment-backdrop { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes diet-adjustment-card { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes diet-adjustment-spin { to { transform: rotate(360deg); } }
+    @keyframes diet-adjustment-progress { from { width: 0; } to { width: 100%; } }
+    @keyframes diet-adjustment-row { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+    .diet-adjustment-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(2,6,23,.78); backdrop-filter: blur(8px); animation: diet-adjustment-backdrop 180ms ease both; }
+    .diet-adjustment-card { width: 100%; max-width: 390px; border: 1px solid rgba(16,185,129,.35); border-radius: 24px; background: #111827; padding: 22px; box-shadow: 0 24px 80px rgba(0,0,0,.45); animation: diet-adjustment-card 280ms cubic-bezier(.2,.8,.2,1) both; }
+    .diet-adjustment-spinner { width: 34px; height: 34px; border: 3px solid rgba(16,185,129,.2); border-top-color: #34d399; border-radius: 50%; animation: diet-adjustment-spin 850ms linear infinite; }
+    .diet-adjustment-progress { height: 6px; overflow: hidden; border-radius: 999px; background: #263244; }
+    .diet-adjustment-progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#10b981,#38bdf8); animation: diet-adjustment-progress 1500ms ease-out both; }
+    .diet-adjustment-row { animation: diet-adjustment-row 260ms ease both; }
+    @media (prefers-reduced-motion: reduce) { .diet-adjustment-backdrop,.diet-adjustment-card,.diet-adjustment-spinner,.diet-adjustment-progress > span,.diet-adjustment-row { animation: none !important; } }
   </style>
 </head>
 <body class="min-h-screen pb-28">
@@ -2094,6 +2106,36 @@
       return {dayId,before,after,targets,changes,settings};
     }
 
+    function showDietAdjustmentAnimation(changes) {
+      const existing = document.getElementById('dietAdjustmentAnimation');
+      if (existing) existing.remove();
+      const names = (Array.isArray(changes) ? changes : []).slice(0, 5);
+      const rows = names.map((change, index) => `
+        <div class="diet-adjustment-row flex items-center justify-between gap-3 rounded-xl bg-slate-800/70 px-3 py-2" style="animation-delay:${index * 90}ms">
+          <span class="min-w-0 truncate text-xs font-medium text-slate-200">${escapeHtml(change.name || 'Alimento')}</span>
+          <span class="shrink-0 text-xs font-bold text-emerald-300">${Math.round(Number(change.from)||0)} g <span class="text-slate-500">→</span> ${Math.round(Number(change.to)||0)} g</span>
+        </div>`).join('');
+      const overlay = document.createElement('div');
+      overlay.id = 'dietAdjustmentAnimation';
+      overlay.className = 'diet-adjustment-backdrop';
+      overlay.innerHTML = `
+        <div class="diet-adjustment-card space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="diet-adjustment-spinner shrink-0"></div>
+            <div><p class="text-sm font-extrabold text-white">Ajuste dietético aplicado!</p><p class="mt-0.5 text-xs text-slate-400">Atualizando as quantidades da sua dieta.</p></div>
+          </div>
+          <div class="diet-adjustment-progress"><span></span></div>
+          <div class="space-y-2">${rows}</div>
+          <p class="text-center text-[10px] text-slate-500">${(Array.isArray(changes) ? changes.length : 0)} alimentos recalculados</p>
+        </div>`;
+      document.body.appendChild(overlay);
+      window.setTimeout(() => {
+        overlay.classList.add('opacity-0');
+        overlay.style.transition = 'opacity 220ms ease';
+        window.setTimeout(() => overlay.remove(), 240);
+      }, 1650);
+    }
+
     function bindMacroTargetControls(dayId) {
       const card = document.getElementById('macroTargetsCard');
       const assessment = getLatestAssessmentWeight();
@@ -2183,6 +2225,7 @@
           delete state.macroDietUndoByDay[dayId];
           return;
         }
+        showDietAdjustmentAnimation(result.changes);
         macroAdjustmentPreview = null;
         renderPlanning();
         renderPlano();
