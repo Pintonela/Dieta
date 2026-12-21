@@ -2408,6 +2408,7 @@
           : null;
         const nextMeals = JSON.parse(JSON.stringify(baseMeals));
         for (const change of result.changes) {
+          if (change.isNewFood && !(Number(change.to) > 0)) continue;
           const meal = nextMeals.find(entry => entry.id === change.mealId);
           let item = meal?.items?.[change.itemIdx];
           if ((!item && !change.isNewFood) || (!(Number(item?.grams) > 0) && !change.nutritionSeeded && !change.isNewFood)) {
