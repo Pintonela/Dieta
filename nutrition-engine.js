@@ -12,8 +12,8 @@ export function installNutritionEngine(deps) {
     'vitaminA','vitaminC','vitaminD','vitaminE','thiamin','riboflavin',
     'niacin','vitaminB6','folate','vitaminB12'
   ];
-  const PLANT_KEYS = new Set(['abacate','abacaxi','tomate','morango','mamao','arroz','feijao','aveia','amendoim','uva','maca','nozes','legumes','chia','lentilha','graoDeBico','batataDoce','macarrao','pastaAmendoim','paoIntegral','castanhaCaju','amendoas','castanhaPara','biscoitoChocolate','biscoitoRecheadoChocolate','crackerQueijo','chocolateAoLeite']);
-  const ANIMAL_KEYS = new Set(['frango','ovo','iogurte','whey','tilapia','atumAgua','patinhoMoido']);
+  const PLANT_KEYS = new Set(['abacate','abacaxi','tomate','morango','mamao','arroz','feijao','aveia','amendoim','uva','maca','nozes','legumes','chia','lentilha','graoDeBico','batataDoce','macarrao','pastaAmendoim','paoIntegral','castanhaCaju','amendoas','castanhaPara']);
+  const ANIMAL_KEYS = new Set(['frango','ovo','iogurte','whey','tilapia','atumAgua','patinhoMoido','leiteDesnatado']);
 
   function sourceType(ref) {
     const source = String(ref?.source || '');
