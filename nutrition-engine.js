@@ -187,7 +187,7 @@ export function installNutritionEngine(deps) {
       if(Number(item.grams)>0&&item.key!=='refeed')selected.push(entry);else fixedEntries.push(entry);
     }));
     if(!selected.length)return {error:'Não há alimentos com quantidade em gramas para ajustar neste dia.'};
-    const keys=['p','c','g','kcal'],fixed={};
+    const keys=['p','c','g'],fixed={};
     keys.forEach(key=>{fixed[key]=fixedEntries.reduce((sum,entry)=>sum+(Number(entry.item[key])||0),0);});
     for(const key of keys)if(fixed[key]>(Number(targets[key])||0)+0.05){
       const label=key==='kcal'?'calorias':key==='p'?'proteína':key==='c'?'carboidratos':'gorduras';
@@ -313,6 +313,6 @@ export function installNutritionEngine(deps) {
   const state=getState();
   Object.values(state.mealsByDay||{}).forEach(meals=>(meals||[]).forEach(meal=>(meal.items||[]).forEach(applyVerifiedFoodComposition)));
   return {applyVerifiedFoodComposition,sumMacros,updateFoodGrams,buildMacroAdjustmentPreview,renderSummary,
-    metadata:{version:'1.3.1',detailFields:DETAIL_FIELDS.slice(),sources:['TACO 4ª edição','TBCA/USP','USDA FoodData Central SR Legacy','rótulos oficiais'],
+    metadata:{version:'1.3.2',detailFields:DETAIL_FIELDS.slice(),sources:['TACO 4ª edição','TBCA/USP','USDA FoodData Central SR Legacy','rótulos oficiais'],
       missingValues:'null',proxyPolicy:'identificado como proxy; não tratado como análise laboratorial'}};
 }
