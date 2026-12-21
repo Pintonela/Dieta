@@ -2096,101 +2096,84 @@
     }
 
     function buildMacroAdjustmentPreview(dayId, settings, sourceMeals = null) {
-      // Recalcula sempre a partir da dieta-base; reaplicar as mesmas metas nao acumula mudancas.
       const meals = JSON.parse(JSON.stringify(sourceMeals || state.macroDietBaseByDay?.[dayId] || getDayMeals(dayId)));
       const before = calcDayMacros(meals);
       const targets = calculateMacroGramTargets(settings);
       if (!Number.isFinite(targets.g) || targets.g < 0) return {error:'A meta de proteína e carboidratos ultrapassa as calorias disponíveis para este dia.'};
       const priorityKeys = new Set(state.priorityFoodsByDay?.[dayId] || []);
       const selected = [];
-      meals.forEach(meal => meal.items.forEach((item, itemIdx) => {
-        // Refeição livre de refeed não é uma porção em gramas e permanece intacta.
-        if (Number(item.grams) > 0) {
-          selected.push({mealId:meal.id,itemIdx,item,priority:priorityKeys.has(`${meal.id}:${itemIdx}`)});
-        }
-      }));
-      const fixedEntries = meals.flatMap(meal => meal.items
-        .map((item,itemIdx) => ({mealId:meal.id,itemIdx,item}))
-        .filter(entry => !(Number(entry.item.grams) > 0)));
-      if (!selected.length) return {error:'Não há alimentos com quantidade em gramas para ajustar neste dia.'};
-      if (selected.some(entry => !(Number(entry.item.grams) > 0))) {
-        return {error:'Todos os alimentos prioritários precisam ter uma quantidade em gramas maior que zero.'};
-      }
-
-      const macroKeys = ['kcal','p','c','g'];
-      const macroWeights = {kcal:4,p:1,c:1,g:1};
-      for (const macro of macroKeys) {
-        const fixedAmount = fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[macro]) || 0),0);
-        if (fixedAmount > targets[macro] + 0.05) {
-          return {error:`A meta de ${macro === 'kcal' ? 'calorias' : macro === 'p' ? 'proteína' : macro === 'c' ? 'carboidratos' : 'gorduras'} é menor que a quantidade fixa de um item sem porção em gramas. Ajuste os percentuais ou revise o alimento fixo.`};
-        }
-      }
-
-      // Ajuste simultâneo por mínimos quadrados: cada alimento prioritário pode
-      // variar independentemente, buscando aproximar os três macros ao mesmo tempo.
-      const scales = selected.map(() => 1);
-      const denominators = macroKeys.map(key => Math.max(targets[key], 1));
-      const coefficients = macroKeys.map((key, macroIdx) => selected.map(entry =>
-        (Number(entry.item[key]) || 0) / denominators[macroIdx] * Math.sqrt(macroWeights[key] || 1)
-      ));
-      const fixedRatios = macroKeys.map((key, macroIdx) =>
-        fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[key]) || 0),0) / denominators[macroIdx] * Math.sqrt(macroWeights[key] || 1)
-      );
-      for (let pass = 0; pass < 1200; pass++) {
-        let largestChange = 0;
-        for (let i = 0; i < selected.length; i++) {
-          // Atualização coordenada correta para minimizar o erro dos três macros.
-          // Alimentos priorizados recebem menor penalidade para variar mais.
-          const regularization = selected[i].priority ? 0.0005 : 0.01;
-          let numerator = regularization;
-          let denominator = regularization;
-          for (let m = 0; m < macroKeys.length; m++) {
-            let otherResidual = fixedRatios[m] - 1;
-            for (let j = 0; j < selected.length; j++) {
-              if (j !== i) otherResidual += coefficients[m][j] * scales[j];
-            }
-            numerator -= coefficients[m][i] * otherResidual;
-            denominator += coefficients[m][i] * coefficients[m][i];
-          }
-          const next = Math.max(0, Math.min(50, numerator / denominator));
-          largestChange = Math.max(largestChange, Math.abs(next - scales[i]));
-          scales[i] = next;
-        }
-        if (largestChange < 0.000001) break;
-      }
-      // Mantém a recomendação do plano: arroz e feijão na mesma quantidade.
-      const riceIndex = selected.findIndex(entry => entry.item.key === 'arroz');
-      const beanIndex = selected.findIndex(entry => entry.item.key === 'feijao');
-      if (riceIndex >= 0 && beanIndex >= 0) {
-        const pairedScale = (scales[riceIndex] + scales[beanIndex]) / 2;
-        scales[riceIndex] = pairedScale;
-        scales[beanIndex] = pairedScale;
-      }
-      // Mantém o limite de mamão definido no protocolo alimentar.
-      selected.forEach((entry,index) => {
-        if (entry.item.key === 'mamao' && Number(entry.item.grams) > 0) {
-          scales[index] = Math.min(scales[index], 160 / Number(entry.item.grams));
-        }
-      });
-
-      const changes = selected.map((entry,index) => ({
-        mealId:entry.mealId,
-        itemIdx:entry.itemIdx,
-        name:entry.item.name,
-        isRefeed:entry.item.key === 'refeed',
-        from:Number(entry.item.grams) || 0,
-        to:(() => { const raw = Math.max(0,(Number(entry.item.grams) || 0) * scales[index]); const portion = getFoodUnitConfig(entry.item); return portion ? Math.max(0,Math.round(raw / portion.grams)) * portion.grams : raw; })(),
-        unitLabel:getFoodUnitConfig(entry.item)?.label || null,
-        fromDisplay:getFoodUnitConfig(entry.item) ? formatFoodQuantity(entry.item, entry.item.grams) : null,
-        toDisplay:getFoodUnitConfig(entry.item) ? formatFoodQuantity(entry.item, (() => { const raw = Math.max(0,(Number(entry.item.grams) || 0) * scales[index]); const portion = getFoodUnitConfig(entry.item); return Math.max(0,Math.round(raw / portion.grams)) * portion.grams; })()) : null
-      }));
-      const after = {kcal:0,p:0,c:0,f:0,cl:0,g:0};
       meals.forEach(meal => meal.items.forEach((item,itemIdx) => {
-        const change = changes.find(entry => entry.mealId === meal.id && entry.itemIdx === itemIdx);
-        const scale = change && change.from > 0 ? change.to / change.from : 1;
-        ['kcal','p','c','f','cl','g'].forEach(key => { after[key] += (Number(item[key]) || 0) * scale; });
+        if (Number(item.grams) > 0 && item.key !== 'refeed') selected.push({mealId:meal.id,itemIdx,item,priority:priorityKeys.has(meal.id + ':' + itemIdx)});
       }));
-      return {dayId,before,after,targets,changes,settings};
+      const fixedEntries = meals.flatMap(meal => meal.items.map((item,itemIdx) => ({mealId:meal.id,itemIdx,item})).filter(entry => !(Number(entry.item.grams) > 0) || entry.item.key === 'refeed'));
+      if (!selected.length) return {error:'Não há alimentos com quantidade em gramas para ajustar neste dia.'};
+      const macroKeys = ['kcal','p','c','g'];
+      const macroWeights = {kcal:2,p:1.5,c:1.5,g:1.5};
+      const denominators = macroKeys.map(key => Math.max(Number(targets[key]) || 0,1));
+      const fixed = macroKeys.map(key => fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[key]) || 0),0));
+      for (let m=0;m<macroKeys.length;m++) {
+        if (fixed[m] > (Number(targets[macroKeys[m]]) || 0) + 0.05) {
+          const label = macroKeys[m] === 'kcal' ? 'calorias' : macroKeys[m] === 'p' ? 'proteína' : macroKeys[m] === 'c' ? 'carboidratos' : 'gorduras';
+          return {error:'A meta de ' + label + ' é menor que a quantidade fixa de um item sem porção ajustável. Revise a meta ou o alimento fixo.'};
+        }
+      }
+      const weightedA = macroKeys.map((key,m) => selected.map(entry => (Number(entry.item[key]) || 0) / Math.max(Number(entry.item.grams) || 1,1) / denominators[m] * Math.sqrt(macroWeights[key])));
+      const targetResidual = macroKeys.map((key,m) => ((Number(targets[key]) || 0) - fixed[m] - (Number(before[key]) || 0)) / denominators[m]);
+      const suitability = selected.map((entry,i) => {
+        let useful=0,harmful=0;
+        for (let m=0;m<macroKeys.length;m++) {
+          const contribution=weightedA[m][i]*Math.max(Number(entry.item.grams)||0,1);
+          if (targetResidual[m]>0) useful += contribution*Math.min(targetResidual[m],1.5);
+          else if (targetResidual[m]<0) harmful += contribution*Math.min(-targetResidual[m],1.5);
+        }
+        return useful/(0.015+harmful);
+      });
+      const maxSuitability=Math.max(0.001,...suitability);
+      const penalties=selected.map((entry,i) => {
+        const alignment=Math.min(1,suitability[i]/maxSuitability);
+        return (entry.priority?0.0015:0.012)*(1+5*(1-alignment));
+      });
+      const quantities=selected.map(entry => Number(entry.item.grams)||0);
+      const baseQuantities=quantities.slice();
+      const normalizedTargets=macroKeys.map((key,m) => ((Number(targets[key])||0)-fixed[m])/denominators[m]*Math.sqrt(macroWeights[key]));
+      for (let pass=0;pass<2400;pass++) {
+        let largestChange=0;
+        for (let i=0;i<selected.length;i++) {
+          let numerator=penalties[i]*baseQuantities[i],denominator=penalties[i];
+          for (let m=0;m<macroKeys.length;m++) {
+            let residualWithout=-normalizedTargets[m];
+            for (let j=0;j<selected.length;j++) if (j!==i) residualWithout += weightedA[m][j]*quantities[j];
+            numerator -= weightedA[m][i]*residualWithout;
+            denominator += weightedA[m][i]*weightedA[m][i];
+          }
+          const next=Math.max(0,Math.min(baseQuantities[i]*8+500,numerator/Math.max(denominator,1e-12)));
+          largestChange=Math.max(largestChange,Math.abs(next-quantities[i]));
+          quantities[i]=next;
+        }
+        if (largestChange<0.00001) break;
+      }
+      const riceIndex=selected.findIndex(entry => entry.item.key==='arroz');
+      const beanIndex=selected.findIndex(entry => entry.item.key==='feijao');
+      if (riceIndex>=0 && beanIndex>=0) {
+        const pairedScale=((quantities[riceIndex]/baseQuantities[riceIndex])+(quantities[beanIndex]/baseQuantities[beanIndex]))/2;
+        quantities[riceIndex]=baseQuantities[riceIndex]*pairedScale;
+        quantities[beanIndex]=baseQuantities[beanIndex]*pairedScale;
+      }
+      const changes=selected.map((entry,index) => {
+        let raw=Math.max(0,quantities[index]);
+        if (entry.item.key==='mamao') raw=Math.min(raw,160);
+        const portion=getFoodUnitConfig(entry.item);
+        const finalGrams=portion?Math.max(0,Math.round(raw/portion.grams))*portion.grams:raw;
+        return {mealId:entry.mealId,itemIdx:entry.itemIdx,name:entry.item.name,isRefeed:false,from:baseQuantities[index],to:finalGrams,unitLabel:portion?.label||null,fromDisplay:portion?formatFoodQuantity(entry.item,baseQuantities[index]):null,toDisplay:portion?formatFoodQuantity(entry.item,finalGrams):null};
+      });
+      const after={kcal:0,p:0,c:0,f:0,cl:0,g:0};
+      meals.forEach(meal => meal.items.forEach((item,itemIdx) => {
+        const change=changes.find(entry => entry.mealId===meal.id && entry.itemIdx===itemIdx);
+        const scale=change && change.from>0?change.to/change.from:1;
+        ['kcal','p','c','f','cl','g'].forEach(key => {after[key]+=(Number(item[key])||0)*scale;});
+      }));
+      const deviations={kcal:after.kcal-targets.kcal,p:after.p-targets.p,c:after.c-targets.c,g:after.g-targets.g};
+      return {dayId,before,after,targets,changes,settings,deviations};
     }
 
     function showDietAdjustmentAnimation(changes) {
