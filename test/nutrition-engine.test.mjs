@@ -77,3 +77,26 @@ test('preview keeps every food inside its configured expansion limit', () => {
     assert.ok(change.to <= change.from * 1.8 + 1e-8);
   }
 });
+
+test('existing oats at zero grams remain adjustable and use TACO composition', () => {
+  const meals = [{
+    id: 'cafe',
+    items: [
+      { name: 'Aveia', key: 'aveia', grams: 0, kcal: 0, p: 0, c: 0, g: 0 },
+      { name: 'Arroz', key: 'arroz', grams: 100 },
+      { name: 'Frango', key: 'frango', grams: 100 }
+    ]
+  }];
+  const engine = makeEngine(meals);
+  const result = engine.buildMacroAdjustmentPreview('seg', {
+    kcal: 1000, p: 50, c: 100, g: 25, valid: true
+  });
+
+  assert.equal(result.error, undefined);
+  const oats = result.changes.find(change => change.name === 'Aveia');
+  assert.ok(oats, 'zero-gram oats should be included as an adjustable food');
+  assert.equal(oats.from, 0);
+  assert.equal(oats.nutritionSeeded, true);
+  assert.ok(oats.to > 0, 'oats should receive a positive portion when carbohydrate target needs it');
+  assert.ok(oats.to <= 45 * 2.5 + 1e-8, 'oats must respect the existing 2.5x expansion cap');
+});
