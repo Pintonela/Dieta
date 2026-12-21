@@ -187,13 +187,25 @@
         </div>
       </section>
 
-      <section id="macroTargetsCard" class="bg-card border border-slate-800 rounded-2xl p-4 space-y-3"></section>
-
       <!-- Refeições calculadas dinamicamente -->
       <div id="mealsContainer" class="space-y-3"></div>
     </section>
 
-    <!-- ABA 2: PROGRESSO -->
+    <!-- ABA: PLANEJAMENTO DIETÉTICO DIÁRIO -->
+    <section id="tab-planejamento" class="hidden space-y-4">
+      <section class="bg-card border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Planejamento</p>
+          <h2 class="text-lg font-extrabold text-white">Planejamento dietético diário</h2>
+          <p class="text-xs text-slate-400 mt-1">Escolha o dia da semana para configurar as metas e ajustar somente a dieta daquele dia.</p>
+        </div>
+        <div id="planningDaySelector" class="grid grid-cols-4 sm:grid-cols-7 gap-2"></div>
+        <div id="planningDayDescription" class="text-xs text-slate-400"></div>
+      </section>
+      <section id="macroTargetsCard" class="bg-card border border-slate-800 rounded-2xl p-4 space-y-3"></section>
+    </section>
+
+    <!-- ABA 3: PROGRESSO -->
     <section id="tab-progresso" class="hidden space-y-4">
       <div id="progressoOverview" class="space-y-4">
         <section class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3" aria-labelledby="scoreHeading">
@@ -766,10 +778,11 @@
 
   <!-- Navegação Inferior Fixa -->
   <nav class="fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-slate-800/90">
-    <div class="max-w-3xl mx-auto grid grid-cols-3 p-2 gap-1.5">
-      <button type="button" data-tab="plano" class="nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition">Plano</button>
-      <button type="button" data-tab="progresso" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition">Progresso</button>
-      <button type="button" data-tab="resumo" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition">Resumo</button>
+    <div class="max-w-3xl mx-auto grid grid-cols-4 p-2 gap-1">
+      <button type="button" data-tab="plano" class="nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-[10px] sm:text-sm transition">Plano</button>
+      <button type="button" data-tab="planejamento" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Planejamento</button>
+      <button type="button" data-tab="progresso" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Progresso</button>
+      <button type="button" data-tab="resumo" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Resumo</button>
     </div>
   </nav>
 
@@ -1079,7 +1092,7 @@
         item[key] = (Number(item[key]) || 0) * factor;
       });
       item.grams = newGrams;
-      item.qty = `${fmt(newGrams, Number.isInteger(newGrams) ? 0 : 1)} g`;
+      item.qty = `${Math.round(newGrams)} g`;
       return true;
     }
 
@@ -1092,6 +1105,7 @@
       DAYS_META.forEach(d => { mealsByDay[d.id] = buildMealsForDay(d.id); });
       return {
         selectedDay: 'seg',
+        planningDay: 'seg',
         activeTab: 'plano',
         mealDisplayMode: 'multiple',
         expandedMealsByDay: {},
@@ -1121,6 +1135,7 @@
       const def = createDefaultState();
       return {
         selectedDay: parsed.selectedDay || def.selectedDay,
+        planningDay: parsed.planningDay || parsed.selectedDay || def.planningDay,
         activeTab: parsed.activeTab || def.activeTab,
         mealDisplayMode: parsed.mealDisplayMode === 'single' ? 'single' : 'multiple',
         expandedMealsByDay: parsed.expandedMealsByDay && typeof parsed.expandedMealsByDay === 'object' && !Array.isArray(parsed.expandedMealsByDay)
@@ -2138,7 +2153,7 @@
           });
           if (!change.isRefeed) {
             item.grams = change.to;
-            item.qty = `${fmt(change.to, Number.isInteger(change.to) ? 0 : 1)} g`;
+            item.qty = `${Math.round(change.to)} g`;
           }
         }
 
@@ -2156,6 +2171,7 @@
           return;
         }
         macroAdjustmentPreview = null;
+        renderPlanning();
         renderPlano();
         renderResumo();
         const actual = calcDayMacros(getDayMeals(dayId));
@@ -2186,11 +2202,32 @@
           return;
         }
         macroAdjustmentPreview = null;
+        renderPlanning();
         renderPlano();
         renderResumo();
         showToast('Última dieta restaurada com sucesso.');
       });
     }
+    function renderPlanning() {
+      const selected = getDayMeta(state.planningDay || state.selectedDay || 'seg');
+      const selector = document.getElementById('planningDaySelector');
+      selector.innerHTML = DAYS_META.map(day => {
+        const active = day.id === selected.id;
+        const total = Math.round(calcDayMacros(getDayMeals(day.id)).kcal);
+        return `<button type="button" data-planning-day="${day.id}" class="py-2 px-1 rounded-xl border text-center transition ${active ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold' : 'bg-surface text-slate-300 border-slate-800'}"><span class="block text-xs">${day.short}</span><span class="block text-[9px] ${active ? 'text-slate-950' : 'text-slate-400'}">${total} kcal</span></button>`;
+      }).join('');
+      selector.querySelectorAll('[data-planning-day]').forEach(button => {
+        button.addEventListener('click', () => {
+          state.planningDay = button.dataset.planningDay;
+          saveState();
+          renderPlanning();
+        });
+      });
+      document.getElementById('planningDayDescription').textContent = `${selected.name} · ${selected.workout} · ${selected.carbType}. As alterações serão aplicadas somente neste dia.`;
+      const meals = getDayMeals(selected.id);
+      renderMacroTargets(selected.id, meals, calcDayMacros(meals));
+    }
+
     function renderPlano() {
       renderDaySelector();
       const day = getDayMeta(state.selectedDay);
@@ -2206,7 +2243,6 @@
         });
       });
       const cons = sumMacros(checkedItems);
-      renderMacroTargets(day.id, meals, total);
 
       document.getElementById('daySummaryCard').innerHTML = `
         <div class="flex flex-wrap items-start justify-between gap-2">
@@ -3230,7 +3266,7 @@
       if (tab !== 'progresso') switchProgressoView('overview');
       state.activeTab = tab;
       saveState();
-      ['plano', 'progresso', 'resumo'].forEach(t => {
+      ['plano', 'planejamento', 'progresso', 'resumo'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -3239,6 +3275,7 @@
           ? 'nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition'
           : 'nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition';
       });
+      if (tab === 'planejamento') renderPlanning();
       if (tab === 'progresso') {
         renderProgresso();
         const weeklyTotal = DAYS_META.reduce((s, d) => s + calcDayMacros(getDayMeals(d.id)).kcal, 0);
