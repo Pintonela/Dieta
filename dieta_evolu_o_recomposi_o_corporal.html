@@ -1140,6 +1140,7 @@
       });
       item.grams = newGrams;
       item.qty = formatFoodQuantity(item, newGrams);
+      if (state.macroDietBaseByDay) delete state.macroDietBaseByDay[dayId];
       return true;
     }
 
@@ -1160,6 +1161,7 @@
         macroSettingsByDay: {},
         priorityFoodsByDay: {},
         macroDietUndoByDay: {},
+        macroDietBaseByDay: {},
         checks: {},
         checkDates: {},
         cardio: {},
@@ -1192,6 +1194,7 @@
         macroSettingsByDay: parsed.macroSettingsByDay && typeof parsed.macroSettingsByDay === 'object' && !Array.isArray(parsed.macroSettingsByDay) ? parsed.macroSettingsByDay : {},
         priorityFoodsByDay: parsed.priorityFoodsByDay && typeof parsed.priorityFoodsByDay === 'object' && !Array.isArray(parsed.priorityFoodsByDay) ? parsed.priorityFoodsByDay : {},
         macroDietUndoByDay: parsed.macroDietUndoByDay && typeof parsed.macroDietUndoByDay === 'object' && !Array.isArray(parsed.macroDietUndoByDay) ? parsed.macroDietUndoByDay : {},
+        macroDietBaseByDay: parsed.macroDietBaseByDay && typeof parsed.macroDietBaseByDay === 'object' && !Array.isArray(parsed.macroDietBaseByDay) ? parsed.macroDietBaseByDay : {},
         checks: parsed.checks || {},
         checkDates: parsed.checkDates && typeof parsed.checkDates === 'object' && !Array.isArray(parsed.checkDates) ? parsed.checkDates : {},
         cardio: parsed.cardio || {},
@@ -2036,8 +2039,9 @@
         ${undo?'<p class="text-[10px] text-amber-200/80">Existe uma versão anterior salva para restauração.</p>':'<p class="text-[10px] text-slate-500">A reversão ficará disponível depois de aplicar uma alteração.</p>'}`;
     }
 
-    function buildMacroAdjustmentPreview(dayId, settings) {
-      const meals = getDayMeals(dayId);
+    function buildMacroAdjustmentPreview(dayId, settings, sourceMeals = null) {
+      // Recalcula sempre a partir da dieta-base; reaplicar as mesmas metas nao acumula mudancas.
+      const meals = JSON.parse(JSON.stringify(sourceMeals || state.macroDietBaseByDay?.[dayId] || getDayMeals(dayId)));
       const before = calcDayMacros(meals);
       const targets = calculateMacroGramTargets(settings);
       if (!Number.isFinite(targets.g) || targets.g < 0) return {error:'A meta de proteína e carboidratos ultrapassa as calorias disponíveis para este dia.'};
@@ -2223,17 +2227,19 @@
           showToast('Metas zeradas para este dia. Informe as kcal para recalcular a dieta.');
           return;
         }
-        const result = buildMacroAdjustmentPreview(dayId, settings);
+        const previousMeals = JSON.parse(JSON.stringify(getDayMeals(dayId)));
+        const previousBase = state.macroDietBaseByDay?.[dayId] ? JSON.parse(JSON.stringify(state.macroDietBaseByDay[dayId])) : null;
+        const baseMeals = previousBase || previousMeals;
+        const result = buildMacroAdjustmentPreview(dayId, settings, baseMeals);
         if (result.error) {
           showToast(result.error);
           return;
         }
 
-        const previousMeals = JSON.parse(JSON.stringify(getDayMeals(dayId)));
         const previousSettings = state.macroSettingsByDay?.[dayId]
           ? JSON.parse(JSON.stringify(state.macroSettingsByDay[dayId]))
           : null;
-        const nextMeals = JSON.parse(JSON.stringify(previousMeals));
+        const nextMeals = JSON.parse(JSON.stringify(baseMeals));
         for (const change of result.changes) {
           const meal = nextMeals.find(entry => entry.id === change.mealId);
           const item = meal?.items?.[change.itemIdx];
@@ -2252,13 +2258,15 @@
         }
 
         state.mealsByDay[dayId] = nextMeals;
+        state.macroDietBaseByDay = {...(state.macroDietBaseByDay || {}), [dayId]: JSON.parse(JSON.stringify(baseMeals))};
         state.macroSettingsByDay = {...(state.macroSettingsByDay || {}),[dayId]:settings};
         state.macroDietUndoByDay = {
           ...(state.macroDietUndoByDay || {}),
-          [dayId]: {meals:previousMeals,macroSettings:previousSettings}
+          [dayId]: {meals:previousMeals,macroSettings:previousSettings,macroDietBase:previousBase}
         };
         if (!saveState()) {
           state.mealsByDay[dayId] = previousMeals;
+          if (previousBase) state.macroDietBaseByDay[dayId] = previousBase; else delete state.macroDietBaseByDay[dayId];
           if (previousSettings) state.macroSettingsByDay[dayId] = previousSettings;
           else delete state.macroSettingsByDay[dayId];
           delete state.macroDietUndoByDay[dayId];
@@ -2285,6 +2293,10 @@
         const currentLegacyTargets = state.macroTargetsByDay?.[dayId];
         const currentPriorities = state.priorityFoodsByDay?.[dayId];
         state.mealsByDay[dayId] = JSON.parse(JSON.stringify(undo.meals));
+        if (Object.prototype.hasOwnProperty.call(undo, 'macroDietBase')) {
+          if (undo.macroDietBase) state.macroDietBaseByDay[dayId] = JSON.parse(JSON.stringify(undo.macroDietBase));
+          else delete state.macroDietBaseByDay[dayId];
+        }
         if (undo.macroSettings) {
           state.macroSettingsByDay[dayId] = JSON.parse(JSON.stringify(undo.macroSettings));
         } else {
