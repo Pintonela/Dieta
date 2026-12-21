@@ -1954,11 +1954,11 @@
       ];
       const card = document.getElementById('macroTargetsCard');
       const distribution = macroEnergyDistribution(total);
-      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Meta diária por calorias e porcentagem</p><h3 class="text-base font-bold text-white">Distribuição de macros</h3><p class="text-[11px] text-slate-400 mt-1">Defina calorias e percentuais. Ao aplicar, o app ajusta simultaneamente os alimentos em gramas. Se você não marcar prioridades, todos os alimentos ajustáveis do dia entram automaticamente no cálculo, incluindo arroz, feijão, proteínas, frutas e vegetais.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count + ' prioritário(s)' : 'Ajuste global automático'}</span></div>
+      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Meta diária por calorias e porcentagem</p><h3 class="text-base font-bold text-white">Distribuição de macros</h3><p class="text-[11px] text-slate-400 mt-1">Defina calorias e percentuais. Ao aplicar, a dieta inteira é recalculada: arroz, feijão, proteínas, carboidratos, frutas e vegetais. Os itens marcados como prioritários recebem preferência no ajuste, mas os demais alimentos em gramas também podem mudar.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count + ' prioritário(s)' : 'Ajuste global automático'}</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="500" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
         <div class="grid grid-cols-3 gap-2">${fields.map(f => `<label><span class="block text-[10px] ${f.color} font-semibold mb-1">${f.label} (%)</span><input type="number" min="0" max="100" step="0.5" data-macro-percent="${f.key}" value="${Number(settings.percentages[f.key]).toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center" /><span data-target-grams="${f.key}" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets[f.key],1)} g</span></label>`).join('')}</div>
         <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><div class="flex justify-between text-xs"><span class="text-slate-400">Soma da distribuição</span><strong data-percent-sum class="text-white">${fmt(fields.reduce((sum,f)=>sum+settings.percentages[f.key],0),1)}%</strong></div><p class="text-[10px] text-slate-400">P ${fmt(settings.kcal*settings.percentages.p/100,0)} kcal · C ${fmt(settings.kcal*settings.percentages.c/100,0)} kcal · G ${fmt(settings.kcal*settings.percentages.g/100,0)} kcal</p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
-        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. Marque “Priorizar” nos alimentos que podem ter a quantidade alterada. Os alimentos não marcados permanecem iguais.</p>
+        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. A dieta inteira em gramas participa do recálculo. Marque “Priorizar” nos alimentos em que o ajuste deve ter preferência; arroz e feijão permanecem com a mesma quantidade e o mamão respeita o limite de 160 g.</p>
         <button type="button" id="applyMacroDietBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Aplicar alterações na dieta deste dia</button>
         <button type="button" id="revertMacroDietBtn" ${undo ? '' : 'disabled'} class="w-full py-2.5 rounded-xl border border-amber-500/30 ${undo ? 'bg-amber-500/10 text-amber-200 hover:bg-amber-500/20' : 'bg-slate-800 text-slate-500 opacity-50'} text-xs font-bold transition">↶ Reverter para a última dieta</button>
         ${undo ? '<p class="text-[10px] text-amber-200/80">Existe uma versão anterior salva. A reversão restaura as quantidades e as metas que estavam configuradas antes da última aplicação.</p>' : '<p class="text-[10px] text-slate-500">A opção de reversão ficará disponível depois que você aplicar uma alteração.</p>'}`;
@@ -1969,20 +1969,16 @@
       const before = calcDayMacros(meals);
       const targets = calculateMacroGramTargets(settings);
       const priorityKeys = new Set(state.priorityFoodsByDay?.[dayId] || []);
-      const allAdjustable = [];
-      const manuallySelected = [];
-      const fixed = [];
+      const selected = [];
       meals.forEach(meal => meal.items.forEach((item, itemIdx) => {
-        const entry = {mealId:meal.id,itemIdx,item};
-        const isAdjustable = Number(item.grams) > 0 && item.key !== 'refeed';
-        if (isAdjustable) allAdjustable.push(entry);
-        if (priorityKeys.has(`${meal.id}:${itemIdx}`) && isAdjustable) manuallySelected.push(entry);
-        else if (!isAdjustable || priorityKeys.size > 0) fixed.push(entry);
+        // Refeição livre de refeed não é uma porção em gramas e permanece intacta.
+        if (Number(item.grams) > 0 && item.key !== 'refeed') {
+          selected.push({mealId:meal.id,itemIdx,item,priority:priorityKeys.has(`${meal.id}:${itemIdx}`)});
+        }
       }));
-      // Sem prioridades escolhidas, o modo padrão é recalcular o cardápio inteiro.
-      // Com prioridades, respeita a seleção manual e mantém os demais alimentos fixos.
-      const selected = manuallySelected.length ? manuallySelected : allAdjustable;
-      const fixedEntries = manuallySelected.length ? fixed : [];
+      const fixedEntries = meals.flatMap(meal => meal.items
+        .map((item,itemIdx) => ({mealId:meal.id,itemIdx,item}))
+        .filter(entry => !(Number(entry.item.grams) > 0) || entry.item.key === 'refeed'));
       if (!selected.length) return {error:'Não há alimentos com quantidade em gramas para ajustar neste dia.'};
       if (selected.some(entry => !(Number(entry.item.grams) > 0))) {
         return {error:'Todos os alimentos prioritários precisam ter uma quantidade em gramas maior que zero.'};
@@ -2006,24 +2002,42 @@
       const fixedRatios = macroKeys.map((key, macroIdx) =>
         fixedEntries.reduce((sum,entry) => sum + (Number(entry.item[key]) || 0),0) / denominators[macroIdx]
       );
-      const regularization = 0.0005;
-      for (let pass = 0; pass < 600; pass++) {
+      for (let pass = 0; pass < 1200; pass++) {
         let largestChange = 0;
         for (let i = 0; i < selected.length; i++) {
+          // Atualização coordenada correta para minimizar o erro dos três macros.
+          // Alimentos priorizados recebem menor penalidade para variar mais.
+          const regularization = selected[i].priority ? 0.0005 : 0.01;
           let numerator = regularization;
           let denominator = regularization;
           for (let m = 0; m < macroKeys.length; m++) {
-            let residual = fixedRatios[m] - 1;
-            for (let j = 0; j < selected.length; j++) residual += coefficients[m][j] * scales[j];
-            numerator += coefficients[m][i] * (residual - coefficients[m][i] * scales[i]);
+            let otherResidual = fixedRatios[m] - 1;
+            for (let j = 0; j < selected.length; j++) {
+              if (j !== i) otherResidual += coefficients[m][j] * scales[j];
+            }
+            numerator -= coefficients[m][i] * otherResidual;
             denominator += coefficients[m][i] * coefficients[m][i];
           }
-          const next = Math.max(0, Math.min(12, 1 - numerator / denominator));
+          const next = Math.max(0, Math.min(12, numerator / denominator));
           largestChange = Math.max(largestChange, Math.abs(next - scales[i]));
           scales[i] = next;
         }
-        if (largestChange < 0.00001) break;
+        if (largestChange < 0.000001) break;
       }
+      // Mantém a recomendação do plano: arroz e feijão na mesma quantidade.
+      const riceIndex = selected.findIndex(entry => entry.item.key === 'arroz');
+      const beanIndex = selected.findIndex(entry => entry.item.key === 'feijao');
+      if (riceIndex >= 0 && beanIndex >= 0) {
+        const pairedScale = (scales[riceIndex] + scales[beanIndex]) / 2;
+        scales[riceIndex] = pairedScale;
+        scales[beanIndex] = pairedScale;
+      }
+      // Mantém o limite de mamão definido no protocolo alimentar.
+      selected.forEach((entry,index) => {
+        if (entry.item.key === 'mamao' && Number(entry.item.grams) > 0) {
+          scales[index] = Math.min(scales[index], 160 / Number(entry.item.grams));
+        }
+      });
 
       const changes = selected.map((entry,index) => ({
         mealId:entry.mealId,
