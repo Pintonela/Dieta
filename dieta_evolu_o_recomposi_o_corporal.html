@@ -4135,7 +4135,7 @@
       ];
       const panels = document.querySelectorAll(selectors.join(','));
       panels.forEach((panel, index) => {
-        if (panel.dataset.compactReady === 'true' || panel.classList.contains('hidden')) return;
+        if (panel.querySelector(':scope > .compact-panel-toggle') || panel.classList.contains('hidden')) return;
         const content = document.createElement('div');
         content.className = 'compact-panel-content';
         const heading = panel.querySelector('h2, h3, [aria-label]');
@@ -4163,6 +4163,16 @@
         });
         toggle.setAttribute('aria-label', 'Recolher ' + label);
       });
+      if (!window.compactPanelsObserver) {
+        window.compactPanelsObserver = new MutationObserver(() => {
+          const needsRefresh = Array.from(document.querySelectorAll(selectors.join(',')))
+            .some(panel => !panel.classList.contains('hidden') && !panel.querySelector(':scope > .compact-panel-toggle'));
+          if (needsRefresh) initializeCompactPanels();
+        });
+        document.querySelectorAll(selectors.join(',')).forEach(panel => {
+          window.compactPanelsObserver.observe(panel, { childList: true });
+        });
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
