@@ -139,39 +139,65 @@ export function installNutritionEngine(deps) {
     if(state.macroDietBaseByDay)delete state.macroDietBaseByDay[dayId];
     return true;
   }
-  function runSequentialStages(variables,targets,keys,fixed) {
-    const mobility=variables.map(v=>Number.isFinite(v.mobility)?v.mobility:Math.sqrt(v.priority?1:0.35));
-    // z is the weighted coordinate; the applied scale is sqrt(mobility) * z.
-    const z=mobility.map(value=>1/value);
-    const basis=[];
-    keys.forEach(key=>{
-      const denominator=Math.max(Number(targets[key])||0,1);
-      const row=variables.map((variable,i)=>
-        variable.items.reduce((sum,entry)=>sum+(Number(entry.item[key])||0),0)*mobility[i]/denominator
-      );
-      const target=(Number(targets[key])||0)-(Number(fixed[key])||0);
-      let projected=row.slice();
-      basis.forEach(vector=>{
-        const dot=projected.reduce((sum,value,i)=>sum+value*vector[i],0);
-        projected=projected.map((value,i)=>value-dot*vector[i]);
+  function nutrientMetricScales(targets,before) {
+    return {
+      kcal:Math.max(Math.abs(Number(targets.kcal)||0),Math.abs(Number(before.kcal)||0),100),
+      p:Math.max(Math.abs(Number(targets.p)||0),Math.abs(Number(before.p)||0),10),
+      c:Math.max(Math.abs(Number(targets.c)||0),Math.abs(Number(before.c)||0),10),
+      g:Math.max(Math.abs(Number(targets.g)||0),Math.abs(Number(before.g)||0),5)
+    };
+  }
+  function runWeightedNutrientBalance(variables,targets,keys,fixed) {
+    // Cada variável representa um alimento (ou o grupo de iogurte limitado a 170 g).
+    // As contribuições vêm dos valores já recalculados pela referência nutricional por 100 g.
+    const coefficients=variables.map(variable=>{
+      const values={};
+      keys.forEach(key=>{
+        values[key]=variable.items.reduce((sum,entry)=>{
+          const grams=Math.max(0,Number(entry.item.grams)||0);
+          return sum+(Number(entry.item[key])||0);
+        },0);
       });
-      const normSquared=projected.reduce((sum,value)=>sum+value*value,0);
-      if(normSquared>1e-12){
-        const current=row.reduce((sum,value,i)=>sum+value*z[i],0);
-        const step=(target/denominator-current)/normSquared;
-        let fraction=1;
-        for(let i=0;i<z.length;i++){
-          const delta=step*projected[i];
-          if(delta>0)fraction=Math.min(fraction,((variables[i].maxScale??50)/mobility[i]-z[i])/delta);
-          else if(delta<0)fraction=Math.min(fraction,(0-z[i])/delta);
-        }
-        fraction=Math.max(0,Math.min(1,fraction));
-        for(let i=0;i<z.length;i++)z[i]+=fraction*step*projected[i];
-        const length=Math.sqrt(normSquared);
-        basis.push(projected.map(value=>value/length));
-      }
+      return values;
     });
-    return z.map((value,i)=>Math.max(0,Math.min(variables[i].maxScale??50,mobility[i]*value)));
+    const baseline={};
+    keys.forEach(key=>{
+      baseline[key]=(Number(fixed[key])||0)+coefficients.reduce((sum,row)=>sum+(Number(row[key])||0),0);
+    });
+    const scales=nutrientMetricScales(targets,baseline);
+    const weights={kcal:1,p:1,c:1,g:1};
+    const mobility=variables.map(variable=>Math.max(0.05,Number(variable.mobility)||0.5));
+    const regularization=0.001;
+    const x=variables.map(()=>1);
+    const totals={...baseline};
+    // Minimiza simultaneamente kcal, proteína, carboidratos e gorduras.
+    // Coordinate descent com limites mantém cada alimento dentro de uma faixa viável.
+    for(let pass=0;pass<3000;pass++){
+      let largestChange=0;
+      for(let i=0;i<variables.length;i++){
+        const lambda=regularization/mobility[i];
+        let numerator=lambda,denominator=lambda;
+        keys.forEach(key=>{
+          const a=Number(coefficients[i][key])||0;
+          if(!a)return;
+          const scale=scales[key],weight=weights[key]||1;
+          const without=totals[key]-a*x[i];
+          numerator+=weight*a*((Number(targets[key])||0)-without)/(scale*scale);
+          denominator+=weight*a*a/(scale*scale);
+        });
+        if(denominator<=1e-15)continue;
+        const maxScale=Number.isFinite(variables[i].maxScale)?Math.max(0,variables[i].maxScale):10;
+        const next=Math.max(0,Math.min(maxScale,numerator/denominator));
+        const delta=next-x[i];
+        if(Math.abs(delta)>largestChange)largestChange=Math.abs(delta);
+        if(delta){
+          x[i]=next;
+          keys.forEach(key=>{totals[key]+=(Number(coefficients[i][key])||0)*delta;});
+        }
+      }
+      if(largestChange<1e-8)break;
+    }
+    return x;
   }
   function buildMacroAdjustmentPreview(dayId,settings,sourceMeals=null) {
     const state=getState();
@@ -187,97 +213,133 @@ export function installNutritionEngine(deps) {
       if(Number(item.grams)>0&&item.key!=='refeed')selected.push(entry);else fixedEntries.push(entry);
     }));
     if(!selected.length)return {error:'Não há alimentos com quantidade em gramas para ajustar neste dia.'};
-    const keys=['p','c','g'],fixed={};
+    const keys=['kcal','p','c','g'],fixed={};
     keys.forEach(key=>{fixed[key]=fixedEntries.reduce((sum,entry)=>sum+(Number(entry.item[key])||0),0);});
     for(const key of keys)if(fixed[key]>(Number(targets[key])||0)+0.05){
       const label=key==='kcal'?'calorias':key==='p'?'proteína':key==='c'?'carboidratos':'gorduras';
       return {error:'A meta de '+label+' é menor que a quantidade fixa de um item sem porção ajustável. Revise a meta ou o alimento fixo.'};
     }
+
     const variables=[];
-    const riceBeanGroup={items:[],priority:false,mobility:0.55,maxScale:50};
-    const yogurtGroup={items:[],priority:false,mobility:0.2,maxScale:50};
+    const yogurtGroup={items:[],priority:false,mobility:0.25,maxScale:1};
     const nutKeys=new Set(['amendoim','nozes','pastaAmendoim','castanhaCaju','amendoas','castanhaPara','chia']);
+    const proteinKeys=new Set(['whey','ovo','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado']);
+    const carbKeys=new Set(['arroz','feijao','aveia','lentilha','graoDeBico','batataDoce','macarrao','paoIntegral']);
+    const fruitKeys=new Set(['abacaxi','morango','mamao','uva','maca']);
     selected.forEach(entry=>{
       const key=String(entry.item.key||'');
-      if(key==='arroz'||key==='feijao'){
-        riceBeanGroup.items.push(entry); riceBeanGroup.priority=riceBeanGroup.priority||entry.priority;
-      } else if(key==='iogurte'||/iogurte/i.test(entry.item.name||'')){
+      if(key==='iogurte'||/iogurte/i.test(entry.item.name||'')){
         yogurtGroup.items.push(entry);
-      } else {
-        // Aumentos de gordura devem recair primeiro em oleaginosas/sementes,
-        // depois em abacate e, por último, azeite. Prioridades manuais continuam valendo.
-        const proteinKeys=new Set(['whey','ovo','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado']);
-        const carbKeys=new Set(['arroz','feijao','aveia','lentilha','graoDeBico','batataDoce','macarrao','paoIntegral']);
-        const fruitKeys=new Set(['abacaxi','morango','mamao','uva','maca']);
-        const mobility=entry.priority?2.8
-          :proteinKeys.has(key)?2.5
-          :carbKeys.has(key)?2.1
-          :nutKeys.has(key)?1.9
-          :key==='abacate'?1.35
-          :key==='azeite'?1.0
-          :fruitKeys.has(key)?0.18:0.35;
-        variables.push({items:[entry],priority:entry.priority,mobility,maxScale:50});
+        yogurtGroup.priority=yogurtGroup.priority||entry.priority;
+        return;
       }
+      // Prioridades influenciam quais alimentos podem variar mais; os nutrientes
+      // efetivos de cada alimento continuam determinando a direção e o tamanho do ajuste.
+      const mobility=entry.priority?3.5
+        :proteinKeys.has(key)?2.8
+        :carbKeys.has(key)?2.4
+        :nutKeys.has(key)?1.8
+        :key==='abacate'?1.4
+        :key==='azeite'?1.0
+        :fruitKeys.has(key)?0.15:0.5;
+      const grams=Math.max(1,Number(entry.item.grams)||1);
+      const maxScale=key==='mamao'?Math.min(10,160/grams):10;
+      variables.push({items:[entry],priority:entry.priority,mobility,maxScale});
     });
-    if(riceBeanGroup.items.length)variables.push(riceBeanGroup);
     if(yogurtGroup.items.length){
       const totalYogurtGrams=yogurtGroup.items.reduce((sum,entry)=>sum+(Number(entry.item.grams)||0),0);
-      yogurtGroup.maxScale=totalYogurtGrams>0?170/totalYogurtGrams:1;
+      yogurtGroup.maxScale=totalYogurtGrams>0?Math.min(10,170/totalYogurtGrams):1;
+      if(yogurtGroup.priority)yogurtGroup.mobility=1.0;
       variables.push(yogurtGroup);
     }
-    const variableScales=runSequentialStages(variables,targets,keys,fixed);
+
+    const variableScales=runWeightedNutrientBalance(variables,targets,keys,fixed);
+    const mobilityByEntry=new Map();
     const scaleByEntry=new Map();
-    variables.forEach((variable,index)=>variable.items.forEach(entry=>scaleByEntry.set(entry,variableScales[index])));
+    variables.forEach((variable,index)=>variable.items.forEach(entry=>{
+      scaleByEntry.set(entry,variableScales[index]);
+      mobilityByEntry.set(entry,variable.mobility);
+    }));
     const changes=selected.map(entry=>{
-      const quantityScale=scaleByEntry.get(entry) ?? 1;
+      const quantityScale=scaleByEntry.get(entry)??1;
       let raw=Math.max(0,(Number(entry.item.grams)||0)*quantityScale);
       if(entry.item.key==='mamao')raw=Math.min(raw,160);
-      const portion=getFoodUnitConfig(entry.item),finalGrams=portion?Math.max(0,Math.round(raw/portion.grams))*portion.grams:raw;
+      const portion=getFoodUnitConfig(entry.item);
+      const finalGrams=portion?Math.max(0,Math.round(raw/portion.grams))*portion.grams:raw;
       return {mealId:entry.mealId,itemIdx:entry.itemIdx,name:entry.item.name,isRefeed:false,
         from:Number(entry.item.grams)||0,to:finalGrams,unitLabel:portion?.label||null,
         fromDisplay:portion?formatFoodQuantity(entry.item,entry.item.grams):null,
         toDisplay:portion?formatFoodQuantity(entry.item,finalGrams):null};
     });
-    // Correção final: se o arredondamento/solução deixar proteína acima da meta,
-    // reduz primeiro fontes proteicas animais; depois outras fontes proteicas ajustáveis.
+    const changeByKey=new Map(changes.map(change=>[change.mealId+':'+change.itemIdx,change]));
     const calculateAfter=()=>{
       const totals={kcal:0,p:0,c:0,f:0,cl:0,g:0};
       meals.forEach(meal=>meal.items.forEach((item,itemIdx)=>{
-        const change=changes.find(entry=>entry.mealId===meal.id&&entry.itemIdx===itemIdx);
+        const change=changeByKey.get(meal.id+':'+itemIdx);
         const scale=change&&change.from>0?change.to/change.from:1;
         ['kcal','p','c','f','cl','g'].forEach(key=>{totals[key]+=(Number(item[key])||0)*scale;});
       }));
       return totals;
     };
-    let after=calculateAfter();
-    if(after.p>targets.p+0.25){
-      const animalKeys=new Set(['whey','ovo','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado']);
-      const proteinCandidates=changes.filter(change=>{
-        const item=meals.find(meal=>meal.id===change.mealId)?.items?.[change.itemIdx];
-        return item&&change.to>0&&(Number(item.p)||0)>0;
-      }).sort((a,b)=>{
-        const ia=meals.find(meal=>meal.id===a.mealId)?.items?.[a.itemIdx];
-        const ib=meals.find(meal=>meal.id===b.mealId)?.items?.[b.itemIdx];
-        return Number(animalKeys.has(ib?.key))-Number(animalKeys.has(ia?.key));
+    const scales=nutrientMetricScales(targets,before);
+    const objective=after=>{
+      let loss=0;
+      keys.forEach(key=>{
+        const residual=((Number(after[key])||0)-(Number(targets[key])||0))/scales[key];
+        loss+=residual*residual;
       });
-      for(const change of proteinCandidates){
-        if(after.p<=targets.p+0.1)break;
+      changes.forEach(change=>{
+        const entry=selected.find(item=>item.mealId===change.mealId&&item.itemIdx===change.itemIdx);
+        const mobility=Math.max(0.05,mobilityByEntry.get(entry)||0.5);
+        const ratio=change.from>0?change.to/change.from:1;
+        loss+=(0.001/mobility)*(ratio-1)*(ratio-1);
+      });
+      return loss;
+    };
+    // Refinamento após arredondar alimentos vendidos por unidade (ovo, pão etc.).
+    // Testa um passo para cima/baixo e mantém apenas mudanças que melhoram o conjunto
+    // kcal + P + C + G, sem ultrapassar os limites de mamão e iogurte.
+    let after=calculateAfter();
+    let bestLoss=objective(after);
+    for(let pass=0;pass<24;pass++){
+      let improved=false;
+      for(const change of changes){
         const item=meals.find(meal=>meal.id===change.mealId)?.items?.[change.itemIdx];
-        const proteinPerGram=(Number(item?.p)||0)/Math.max(1,Number(change.from)||1);
-        if(proteinPerGram<=0)continue;
-        const reduction=Math.min(change.to,(after.p-targets.p)/proteinPerGram);
+        if(!item||change.from<=0)continue;
         const portion=getFoodUnitConfig(item);
-        const proposed=Math.max(0,change.to-reduction);
-        change.to=portion?Math.max(0,Math.round(proposed/portion.grams))*portion.grams:proposed;
+        const step=portion?.grams||1;
+        const current=change.to;
+        let localBest=current,localLoss=bestLoss;
+        for(const direction of [-1,1]){
+          const candidate=current+direction*step;
+          if(candidate<0||candidate>change.from*10)continue;
+          if(item.key==='mamao'&&candidate>160)continue;
+          const isYogurt=item.key==='iogurte'||/iogurte/i.test(item.name||'');
+          if(isYogurt){
+            const yogurtTotal=changes.reduce((sum,other)=>{
+              const otherItem=meals.find(meal=>meal.id===other.mealId)?.items?.[other.itemIdx];
+              return sum+(otherItem&&(otherItem.key==='iogurte'||/iogurte/i.test(otherItem.name||''))?(other===change?candidate:other.to):0);
+            },0);
+            if(yogurtTotal>170+1e-8)continue;
+          }
+          change.to=candidate;
+          const candidateLoss=objective(calculateAfter());
+          if(candidateLoss<localLoss-1e-12){localLoss=candidateLoss;localBest=candidate;}
+        }
+        change.to=localBest;
+        if(localBest!==current){bestLoss=localLoss;improved=true;}
         change.toDisplay=portion?formatFoodQuantity(item,change.to):null;
-        after=calculateAfter();
       }
+      if(!improved)break;
     }
+    after=calculateAfter();
     const deviations={kcal:after.kcal-targets.kcal,p:after.p-targets.p,c:after.c-targets.c,g:after.g-targets.g};
     return {dayId,before,after,targets,changes,settings,deviations,
-      optimization:{method:'sequencial',phaseOrder:['proteína','carboidratos','gorduras','energia'],
-        proteinIncludesPlant:true,yogurtDailyLimitGrams:170,fatSourcePreference:['oleaginosas e sementes','abacate','azeite'],
-        note:'Iogurte limitado a 170 g no total do dia; aumentos de gordura priorizam oleaginosas e sementes, depois abacate e azeite. A precisão depende dos alimentos e limites disponíveis.'}};
+      optimization:{method:'balanceamento simultâneo por composição nutricional',metrics:['kcal','proteína','carboidratos','gorduras'],
+        source:'TACO/TBCA/USDA/rótulos cadastrados; composição aplicada por alimento antes do ajuste',
+        proteinIncludesPlant:true,yogurtDailyLimitGrams:170,papayaDailyLimitGrams:160,
+        fatSourcePreference:['oleaginosas e sementes','abacate','azeite'],
+        note:'Cada alimento ajustável é calculado individualmente pela sua referência nutricional. O algoritmo ajusta somente quantidades já presentes e refina porções unitárias após o cálculo.'}};
   }
   function renderSummary(macros) {
     const rows=[
