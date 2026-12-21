@@ -1918,56 +1918,66 @@
       });
     }
 
+    function getLatestAssessmentWeight() {
+      const latest = (Array.isArray(state.measurements) ? state.measurements : [])
+        .filter(entry => Number(entry.weight) > 0 && entry.date)
+        .sort((a,b) => String(b.date).localeCompare(String(a.date)))[0];
+      return latest ? {weight:Number(latest.weight),date:latest.date} : null;
+    }
+
     function getMacroSettings(dayId, total) {
       const saved = state.macroSettingsByDay?.[dayId];
-      if (saved && Number(saved.kcal) > 0 && saved.percentages) {
-        return { kcal: Number(saved.kcal), percentages: { p: Number(saved.percentages.p), c: Number(saved.percentages.c), g: Number(saved.percentages.g) } };
+      const assessment = getLatestAssessmentWeight();
+      const weight = assessment?.weight || 0;
+      const kcal = Number(saved?.kcal) > 0 ? Number(saved.kcal) : Math.round((Number(total.p)||0)*4+(Number(total.c)||0)*4+(Number(total.g)||0)*9 || total.kcal || 2000);
+      let proteinPerKg = Number(saved?.proteinPerKg);
+      let carbsPercent = Number(saved?.carbsPercent);
+      if (!Number.isFinite(proteinPerKg) || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
+        const oldProtein = saved?.percentages ? kcal * (Number(saved.percentages.p)||0) / 100 / 4 : Number(total.p)||0;
+        proteinPerKg = weight > 0 ? Math.max(0.8,Math.min(2.2,oldProtein/weight)) : 1.6;
       }
-      const distribution = macroEnergyDistribution(total);
-      const energy = (Number(total.p)||0)*4 + (Number(total.c)||0)*4 + (Number(total.g)||0)*9;
-      const p = energy > 0 ? Number(distribution.protein.toFixed(1)) : 30;
-      const c = energy > 0 ? Number(distribution.carbs.toFixed(1)) : 40;
-      return {
-        kcal: Math.round(energy || total.kcal || 2000),
-        percentages: { p, c, g: Number((100 - p - c).toFixed(1)) }
-      };
+      if (!Number.isFinite(carbsPercent) || carbsPercent < 0 || carbsPercent > 100) {
+        carbsPercent = saved?.percentages ? Number(saved.percentages.c)||0 : 40;
+      }
+      return {kcal,proteinPerKg,carbsPercent,assessmentWeight:weight,assessmentDate:assessment?.date || null};
     }
 
     function calculateMacroGramTargets(settings) {
-      const kcal = Number(settings.kcal) || 0, pct = settings.percentages || {};
-      return {
-        p: kcal * (Number(pct.p)||0) / 100 / 4,
-        c: kcal * (Number(pct.c)||0) / 100 / 4,
-        g: kcal * (Number(pct.g)||0) / 100 / 9
-      };
+      const kcal = Number(settings.kcal)||0;
+      const p = Number(settings.assessmentWeight||getLatestAssessmentWeight()?.weight||0) * Number(settings.proteinPerKg||0);
+      const c = kcal * Number(settings.carbsPercent||0) / 100 / 4;
+      const remainingKcal = kcal - p*4 - c*4;
+      return {p,c,g:remainingKcal >= 0 ? remainingKcal/9 : -1};
     }
 
     function renderMacroTargets(dayId, meals, total) {
-      const settings = getMacroSettings(dayId, total);
+      const settings = getMacroSettings(dayId,total);
       const targets = calculateMacroGramTargets(settings);
-      const count = (state.priorityFoodsByDay?.[dayId] || []).length;
+      const count = (state.priorityFoodsByDay?.[dayId]||[]).length;
       const undo = state.macroDietUndoByDay?.[dayId];
-      const fields = [
-        {key:'p',label:'Proteína',color:'text-emerald-300'},
-        {key:'c',label:'Carboidratos',color:'text-sky-300'},
-        {key:'g',label:'Gorduras',color:'text-amber-300'}
-      ];
+      const assessment = getLatestAssessmentWeight();
       const card = document.getElementById('macroTargetsCard');
       const distribution = macroEnergyDistribution(total);
-      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Meta diária por calorias e porcentagem</p><h3 class="text-base font-bold text-white">Distribuição de macros</h3><p class="text-[11px] text-slate-400 mt-1">Defina calorias e percentuais. Ao aplicar, a dieta inteira é recalculada: arroz, feijão, proteínas, carboidratos, frutas e vegetais. Os itens marcados como prioritários recebem preferência no ajuste, mas os demais alimentos em gramas também podem mudar.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count + ' prioritário(s)' : 'Ajuste global automático'}</span></div>
+      const weightLabel = assessment ? `${fmt(assessment.weight,1)} kg · avaliação de ${new Date(assessment.date+'T00:00:00').toLocaleDateString('pt-BR')}` : 'Nenhuma avaliação com peso encontrada';
+      const fatPct = settings.kcal > 0 && targets.g >= 0 ? targets.g*9/settings.kcal*100 : 0;
+      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Metas de macros</p><h3 class="text-base font-bold text-white">Proteína por peso e carboidratos por percentual</h3><p class="text-[11px] text-slate-400 mt-1">A proteína usa o peso da avaliação mais recente. Carboidratos são definidos em percentual das calorias; gorduras recebem automaticamente as calorias restantes. A dieta inteira será recalculada, com preferência para alimentos prioritários.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count+' prioritário(s)' : 'Ajuste global automático'}</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="500" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
-        <div class="grid grid-cols-3 gap-2">${fields.map(f => `<label><span class="block text-[10px] ${f.color} font-semibold mb-1">${f.label} (%)</span><input type="number" min="0" max="100" step="0.5" data-macro-percent="${f.key}" value="${Number(settings.percentages[f.key]).toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center" /><span data-target-grams="${f.key}" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets[f.key],1)} g</span></label>`).join('')}</div>
-        <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><div class="flex justify-between text-xs"><span class="text-slate-400">Soma da distribuição</span><strong data-percent-sum class="text-white">${fmt(fields.reduce((sum,f)=>sum+settings.percentages[f.key],0),1)}%</strong></div><p class="text-[10px] text-slate-400"><span data-energy-kcal="p">P ${fmt(settings.kcal*settings.percentages.p/100,0)} kcal</span> · <span data-energy-kcal="c">C ${fmt(settings.kcal*settings.percentages.c/100,0)} kcal</span> · <span data-energy-kcal="g">G ${fmt(settings.kcal*settings.percentages.g/100,0)} kcal</span></p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
-        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. A dieta inteira em gramas participa do recálculo. Marque “Priorizar” nos alimentos em que o ajuste deve ter preferência; arroz e feijão permanecem com a mesma quantidade e o mamão respeita o limite de 160 g.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <label><span class="block text-[10px] text-emerald-300 font-semibold mb-1">Proteína (g/kg)</span><input type="number" min="0.8" max="2.2" step="0.1" data-protein-per-kg value="${settings.proteinPerKg.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="p" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.p,1)} g/dia</span></label>
+          <label><span class="block text-[10px] text-sky-300 font-semibold mb-1">Carboidratos (%)</span><input type="number" min="0" max="100" step="0.5" data-carbs-percent value="${settings.carbsPercent.toFixed(1)}" class="w-full rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center"/><span data-target-grams="c" class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets.c,1)} g/dia</span></label>
+        </div>
+        <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><p class="text-[10px] text-slate-400">Peso de referência: <strong class="text-white">${weightLabel}</strong></p><p class="text-xs text-slate-300">Meta calculada: <strong class="text-emerald-300">P ${fmt(targets.p,1)} g</strong> · <strong class="text-sky-300">C ${fmt(targets.c,1)} g</strong> · <strong class="text-amber-300">G ${fmt(targets.g,1)} g</strong></p><p data-macro-live-summary class="text-[10px] text-amber-300">Gordura: ${fmt(targets.g,1)} g (${fmt(fatPct,1)}% das calorias)</p><p class="text-[10px] text-slate-400">Energia: P ${fmt(targets.p*4,0)} kcal · C ${fmt(targets.c*4,0)} kcal · G ${fmt(Math.max(0,targets.g)*9,0)} kcal (${fmt(fatPct,1)}%)</p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
+        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. A proteína pode variar de 0,8 a 2,2 g/kg. Arroz e feijão permanecem com a mesma quantidade e o mamão respeita o limite de 160 g.</p>
         <button type="button" id="applyMacroDietBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Aplicar alterações na dieta deste dia</button>
-        <button type="button" id="revertMacroDietBtn" ${undo ? '' : 'disabled'} class="w-full py-2.5 rounded-xl border border-amber-500/30 ${undo ? 'bg-amber-500/10 text-amber-200 hover:bg-amber-500/20' : 'bg-slate-800 text-slate-500 opacity-50'} text-xs font-bold transition">↶ Reverter para a última dieta</button>
-        ${undo ? '<p class="text-[10px] text-amber-200/80">Existe uma versão anterior salva. A reversão restaura as quantidades e as metas que estavam configuradas antes da última aplicação.</p>' : '<p class="text-[10px] text-slate-500">A opção de reversão ficará disponível depois que você aplicar uma alteração.</p>'}`;
+        <button type="button" id="revertMacroDietBtn" ${undo?'':'disabled'} class="w-full py-2.5 rounded-xl border border-amber-500/30 ${undo?'bg-amber-500/10 text-amber-200 hover:bg-amber-500/20':'bg-slate-800 text-slate-500 opacity-50'} text-xs font-bold transition">↶ Reverter para a última dieta</button>
+        ${undo?'<p class="text-[10px] text-amber-200/80">Existe uma versão anterior salva para restauração.</p>':'<p class="text-[10px] text-slate-500">A reversão ficará disponível depois de aplicar uma alteração.</p>'}`;
     }
 
     function buildMacroAdjustmentPreview(dayId, settings) {
       const meals = getDayMeals(dayId);
       const before = calcDayMacros(meals);
       const targets = calculateMacroGramTargets(settings);
+      if (!Number.isFinite(targets.g) || targets.g < 0) return {error:'A meta de proteína e carboidratos ultrapassa as calorias disponíveis para este dia.'};
       const priorityKeys = new Set(state.priorityFoodsByDay?.[dayId] || []);
       const selected = [];
       meals.forEach(meal => meal.items.forEach((item, itemIdx) => {
@@ -2058,61 +2068,47 @@
 
     function bindMacroTargetControls(dayId) {
       const card = document.getElementById('macroTargetsCard');
+      const assessment = getLatestAssessmentWeight();
       const readSettings = () => {
-        const kcal = Number(card.querySelector('[data-calorie-target]')?.value);
-        const percentages = {};
-        ['p','c','g'].forEach(key => {
-          percentages[key] = Number(card.querySelector(`[data-macro-percent="${key}"]`)?.value);
-        });
-        const sum = percentages.p + percentages.c + percentages.g;
-        if (!Number.isFinite(kcal) || kcal < 500 || kcal > 10000 ||
-            Object.values(percentages).some(value => !Number.isFinite(value) || value < 0 || value > 100) ||
-            Math.abs(sum - 100) > 0.01) {
-          showToast('Use 500–10.000 kcal e distribua exatamente 100% entre os macros.');
+        const kcal=Number(card.querySelector('[data-calorie-target]')?.value);
+        const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value);
+        const carbsPercent=Number(card.querySelector('[data-carbs-percent]')?.value);
+        if (!assessment || !(assessment.weight>0)) {
+          showToast('Cadastre uma avaliação corporal com peso antes de definir a meta de proteína.');
           return null;
         }
-        return {kcal,percentages};
+        if (!Number.isFinite(kcal)||kcal<500||kcal>10000||!Number.isFinite(proteinPerKg)||proteinPerKg<0.8||proteinPerKg>2.2||!Number.isFinite(carbsPercent)||carbsPercent<0||carbsPercent>100) {
+          showToast('Confira: 500–10.000 kcal, proteína entre 0,8 e 2,2 g/kg e carboidratos entre 0 e 100%.');
+          return null;
+        }
+        const settings={kcal,proteinPerKg,carbsPercent,assessmentWeight:assessment.weight,assessmentDate:assessment.date};
+        const targets=calculateMacroGramTargets(settings);
+        if (targets.g<0) {
+          showToast('Proteína e carboidratos ultrapassam as calorias disponíveis. Reduza o percentual de carboidratos ou a meta de proteína.');
+          return null;
+        }
+        return settings;
       };
 
-      // Ao editar um percentual, redistribui automaticamente os pontos restantes
-      // entre os outros dois macros, preservando a proporção anterior.
-      const refreshPercentDisplays = () => {
-        const kcal = Number(card.querySelector('[data-calorie-target]')?.value) || 0;
-        const values = {};
-        ['p','c','g'].forEach(key => {
-          values[key] = Number(card.querySelector(`[data-macro-percent="${key}"]`)?.value) || 0;
-          const grams = key === 'g' ? kcal * values[key] / 100 / 9 : kcal * values[key] / 100 / 4;
-          const display = card.querySelector(`[data-target-grams="${key}"]`);
-          if (display) display.textContent = `${fmt(grams,1)} g`;
-          const energyDisplay = card.querySelector(`[data-energy-kcal="${key}"]`);
-          if (energyDisplay) energyDisplay.textContent = `${key.toUpperCase()} ${fmt(kcal * values[key] / 100,0)} kcal`;
-        });
-        const sum = card.querySelector('[data-percent-sum]');
-        if (sum) sum.textContent = `${fmt(values.p + values.c + values.g,1)}%`;
+      const refreshTargetDisplays=()=>{
+        const kcal=Number(card.querySelector('[data-calorie-target]')?.value)||0;
+        const proteinPerKg=Number(card.querySelector('[data-protein-per-kg]')?.value)||0;
+        const carbsPercent=Number(card.querySelector('[data-carbs-percent]')?.value)||0;
+        const p=(assessment?.weight||0)*proteinPerKg;
+        const c=kcal*carbsPercent/100/4;
+        const remaining=kcal-p*4-c*4;
+        const grams=card.querySelectorAll('[data-target-grams]');
+        if(grams[0]) grams[0].textContent=`${fmt(p,1)} g/dia`;
+        if(grams[1]) grams[1].textContent=`${fmt(c,1)} g/dia`;
+        const summary=card.querySelector('[data-macro-live-summary]');
+        if(summary) summary.textContent=remaining>=0?`Gordura: ${fmt(remaining/9,1)} g (${fmt(kcal>0?remaining/kcal*100:0,1)}% das calorias)`:'Combinação inválida: faltam calorias para gordura.';
+        const fatValue=card.querySelector('[data-macro-fat-kcal]');
+        if(fatValue) fatValue.textContent=remaining>=0?`Gordura: ${fmt(remaining,0)} kcal`:'Gordura: calorias insuficientes';
       };
-      ['p','c','g'].forEach(changedKey => {
-        const input = card.querySelector(`[data-macro-percent="${changedKey}"]`);
-        if (!input) return;
-        input.addEventListener('input', () => {
-          const raw = Number(input.value);
-          if (!Number.isFinite(raw)) return;
-          const chosen = Math.max(0, Math.min(100, raw));
-          const remaining = Math.max(0, 100 - chosen);
-          const others = ['p','c','g'].filter(key => key !== changedKey);
-          const otherInputs = others.map(key => card.querySelector(`[data-macro-percent="${key}"]`));
-          const oldA = Math.max(0, Number(otherInputs[0]?.value) || 0);
-          const oldB = Math.max(0, Number(otherInputs[1]?.value) || 0);
-          const oldSum = oldA + oldB;
-          const nextA = oldSum > 0 ? remaining * oldA / oldSum : remaining / 2;
-          const roundedA = Math.round(nextA * 10) / 10;
-          const roundedB = Math.round((remaining - roundedA) * 10) / 10;
-          otherInputs[0].value = roundedA.toFixed(1);
-          otherInputs[1].value = roundedB.toFixed(1);
-          refreshPercentDisplays();
-        });
+      ['[data-calorie-target]','[data-protein-per-kg]','[data-carbs-percent]'].forEach(selector=>{
+        const input=card.querySelector(selector);
+        if(input) input.addEventListener('input',refreshTargetDisplays);
       });
-      const calorieInput = card.querySelector('[data-calorie-target]');
-      if (calorieInput) calorieInput.addEventListener('input', refreshPercentDisplays);
 
       const applyButton = document.getElementById('applyMacroDietBtn');
       if (applyButton) applyButton.addEventListener('click', () => {
