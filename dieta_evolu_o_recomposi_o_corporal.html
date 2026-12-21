@@ -1098,6 +1098,7 @@
         macroTargetsByDay: {},
         macroSettingsByDay: {},
         priorityFoodsByDay: {},
+        macroDietUndoByDay: {},
         checks: {},
         checkDates: {},
         cardio: {},
@@ -1128,6 +1129,7 @@
         macroTargetsByDay: parsed.macroTargetsByDay && typeof parsed.macroTargetsByDay === 'object' && !Array.isArray(parsed.macroTargetsByDay) ? parsed.macroTargetsByDay : {},
         macroSettingsByDay: parsed.macroSettingsByDay && typeof parsed.macroSettingsByDay === 'object' && !Array.isArray(parsed.macroSettingsByDay) ? parsed.macroSettingsByDay : {},
         priorityFoodsByDay: parsed.priorityFoodsByDay && typeof parsed.priorityFoodsByDay === 'object' && !Array.isArray(parsed.priorityFoodsByDay) ? parsed.priorityFoodsByDay : {},
+        macroDietUndoByDay: parsed.macroDietUndoByDay && typeof parsed.macroDietUndoByDay === 'object' && !Array.isArray(parsed.macroDietUndoByDay) ? parsed.macroDietUndoByDay : {},
         checks: parsed.checks || {},
         checkDates: parsed.checkDates && typeof parsed.checkDates === 'object' && !Array.isArray(parsed.checkDates) ? parsed.checkDates : {},
         cardio: parsed.cardio || {},
@@ -1943,66 +1945,190 @@
     function renderMacroTargets(dayId, meals, total) {
       const settings = getMacroSettings(dayId, total);
       const targets = calculateMacroGramTargets(settings);
-      const preview = macroAdjustmentPreview?.dayId === dayId ? macroAdjustmentPreview : null;
       const count = (state.priorityFoodsByDay?.[dayId] || []).length;
-      const fields = [{key:'p',label:'Proteína',color:'text-emerald-300',unit:4},{key:'c',label:'Carboidratos',color:'text-sky-300',unit:4},{key:'g',label:'Gorduras',color:'text-amber-300',unit:9}];
+      const undo = state.macroDietUndoByDay?.[dayId];
+      const fields = [
+        {key:'p',label:'Proteína',color:'text-emerald-300'},
+        {key:'c',label:'Carboidratos',color:'text-sky-300'},
+        {key:'g',label:'Gorduras',color:'text-amber-300'}
+      ];
       const card = document.getElementById('macroTargetsCard');
-      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Meta diária por calorias e porcentagem</p><h3 class="text-base font-bold text-white">Distribuição de macros</h3><p class="text-[11px] text-slate-400 mt-1">Defina as calorias do dia e distribua 100% entre proteína, carboidratos e gorduras. Marque “Priorizar” nos alimentos que podem mudar.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count} prioritário(s)</span></div>
+      const distribution = macroEnergyDistribution(total);
+      card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Meta diária por calorias e porcentagem</p><h3 class="text-base font-bold text-white">Distribuição de macros</h3><p class="text-[11px] text-slate-400 mt-1">Defina calorias e percentuais. O ajuste considera simultaneamente proteína, carboidratos e gorduras, alterando as quantidades de todos os alimentos marcados como prioritários.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count} prioritário(s)</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="500" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
         <div class="grid grid-cols-3 gap-2">${fields.map(f => `<label><span class="block text-[10px] ${f.color} font-semibold mb-1">${f.label} (%)</span><input type="number" min="0" max="100" step="0.5" data-macro-percent="${f.key}" value="${Number(settings.percentages[f.key]).toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center" /><span class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets[f.key],1)} g</span></label>`).join('')}</div>
-        <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><div class="flex justify-between text-xs"><span class="text-slate-400">Soma da distribuição</span><strong id="macroPercentTotal" class="text-white">${fmt(fields.reduce((sum,f)=>sum+settings.percentages[f.key],0),1)}%</strong></div><p class="text-[10px] text-slate-400">P ${fmt(settings.kcal*settings.percentages.p/100,0)} kcal · C ${fmt(settings.kcal*settings.percentages.c/100,0)} kcal · G ${fmt(settings.kcal*settings.percentages.g/100,0)} kcal</p></div>
-        <p class="text-[10px] text-slate-500">Conversão: proteína e carboidratos = 4 kcal/g; gorduras = 9 kcal/g. Ajuste um macro por vez; os demais serão recalculados conforme os alimentos prioritários selecionados.</p>
-        <div class="grid grid-cols-3 gap-2">${fields.map(f => `<button type="button" data-adjust-macro="${f.key}" class="py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-800 text-slate-200">${f.label}</button>`).join('')}</div>
-        ${preview ? `<div class="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 space-y-2"><p class="text-xs font-bold text-sky-200">Prévia · ${fields.find(f=>f.key===preview.macro).label}</p><p class="text-[11px] text-slate-300">Meta: ${fmt(preview.target,1)} g · Resultado: ${fmt(preview.after[preview.macro],1)} g</p><p class="text-[11px] text-slate-400">Calorias dos alimentos: ${Math.round(preview.before.kcal)} → ${Math.round(preview.after.kcal)} kcal · P ${fmt(preview.after.p,1)} g · C ${fmt(preview.after.c,1)} g · G ${fmt(preview.after.g,1)} g</p><div class="max-h-40 overflow-y-auto">${preview.changes.map(c=>`<div class="flex justify-between gap-2 text-[11px]"><span>${c.name}</span><strong>${fmt(c.from,1)} → ${fmt(c.to,1)} g</strong></div>`).join('')}</div><div class="grid grid-cols-2 gap-2"><button type="button" id="applyMacroAdjustment" class="py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">Confirmar ajuste</button><button type="button" id="cancelMacroAdjustment" class="py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs">Cancelar</button></div></div>` : ''}`;
+        <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><div class="flex justify-between text-xs"><span class="text-slate-400">Soma da distribuição</span><strong class="text-white">${fmt(fields.reduce((sum,f)=>sum+settings.percentages[f.key],0),1)}%</strong></div><p class="text-[10px] text-slate-400">P ${fmt(settings.kcal*settings.percentages.p/100,0)} kcal · C ${fmt(settings.kcal*settings.percentages.c/100,0)} kcal · G ${fmt(settings.kcal*settings.percentages.g/100,0)} kcal</p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
+        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. Marque “Priorizar” nos alimentos que podem ter a quantidade alterada. Os alimentos não marcados permanecem iguais.</p>
+        <button type="button" id="applyMacroDietBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Aplicar alterações na dieta deste dia</button>
+        <button type="button" id="revertMacroDietBtn" ${undo ? '' : 'disabled'} class="w-full py-2.5 rounded-xl border border-amber-500/30 ${undo ? 'bg-amber-500/10 text-amber-200 hover:bg-amber-500/20' : 'bg-slate-800 text-slate-500 opacity-50'} text-xs font-bold transition">↶ Reverter para a última dieta</button>
+        ${undo ? '<p class="text-[10px] text-amber-200/80">Existe uma versão anterior salva. A reversão restaura as quantidades e as metas que estavam configuradas antes da última aplicação.</p>' : '<p class="text-[10px] text-slate-500">A opção de reversão ficará disponível depois que você aplicar uma alteração.</p>'}`;
     }
 
-    function buildMacroAdjustmentPreview(dayId, macro, target) {
-      const meals=getDayMeals(dayId), before=calcDayMacros(meals), keys=new Set(state.priorityFoodsByDay?.[dayId]||[]), selected=[], fixed=[];
-      meals.forEach(m=>m.items.forEach((item,idx)=>(keys.has(`${m.id}:${idx}`)?selected:fixed).push({mealId:m.id,itemIdx:idx,item})));
-      if(!selected.length) return {error:'Marque ao menos um alimento como prioritário nas refeições.'};
-      const selectedMacro=selected.reduce((a,e)=>a+(Number(e.item[macro])||0),0), fixedMacro=fixed.reduce((a,e)=>a+(Number(e.item[macro])||0),0);
-      if(selectedMacro<=0) return {error:'Os alimentos selecionados não possuem esse macro.'};
-      if(selected.some(e => !(Number(e.item.grams) > 0))) return {error:'Todos os alimentos prioritários precisam ter uma quantidade em gramas maior que zero.'};
-      if(target<fixedMacro-0.0001) return {error:'A meta é menor que o macro dos alimentos não prioritários. Eles não serão alterados.'};
-      const factor=Math.max(0,(target-fixedMacro)/selectedMacro);
-      const changes=selected.map(e=>({mealId:e.mealId,itemIdx:e.itemIdx,name:e.item.name,from:Number(e.item.grams)||0,to:(Number(e.item.grams)||0)*factor}));
-      const after={kcal:0,p:0,c:0,f:0,cl:0,g:0};
-      meals.forEach(m=>m.items.forEach((item,idx)=>{const ch=changes.find(x=>x.mealId===m.id&&x.itemIdx===idx), scale=ch&&ch.from>0?ch.to/ch.from:1; ['kcal','p','c','f','cl','g'].forEach(k=>after[k]+=(Number(item[k])||0)*scale);}));
-      return {dayId,macro,target,before,after,changes};
+    function buildMacroAdjustmentPreview(dayId, settings) {
+      const meals = getDayMeals(dayId);
+      const before = calcDayMacros(meals);
+      const targets = calculateMacroGramTargets(settings);
+      const priorityKeys = new Set(state.priorityFoodsByDay?.[dayId] || []);
+      const selected = [];
+      const fixed = [];
+      meals.forEach(meal => meal.items.forEach((item, itemIdx) => {
+        const entry = {mealId:meal.id,itemIdx,item};
+        (priorityKeys.has(`${meal.id}:${itemIdx}`) ? selected : fixed).push(entry);
+      }));
+      if (!selected.length) return {error:'Marque como prioritário pelo menos um alimento nas refeições antes de aplicar.'};
+      if (selected.some(entry => !(Number(entry.item.grams) > 0))) {
+        return {error:'Todos os alimentos prioritários precisam ter uma quantidade em gramas maior que zero.'};
+      }
+
+      const macroKeys = ['p','c','g'];
+      for (const macro of macroKeys) {
+        const fixedAmount = fixed.reduce((sum,entry) => sum + (Number(entry.item[macro]) || 0),0);
+        if (fixedAmount > targets[macro] + 0.05) {
+          return {error:`A meta de ${macro === 'p' ? 'proteína' : macro === 'c' ? 'carboidratos' : 'gorduras'} é menor que a quantidade já presente nos alimentos não prioritários. Marque mais alimentos como prioritários ou ajuste os percentuais.`};
+        }
+      }
+
+      // Ajuste simultâneo por mínimos quadrados: cada alimento prioritário pode
+      // variar independentemente, buscando aproximar os três macros ao mesmo tempo.
+      const scales = selected.map(() => 1);
+      const denominators = macroKeys.map(key => Math.max(targets[key], 1));
+      const coefficients = macroKeys.map((key, macroIdx) => selected.map(entry =>
+        (Number(entry.item[key]) || 0) / denominators[macroIdx]
+      ));
+      const fixedRatios = macroKeys.map((key, macroIdx) =>
+        fixed.reduce((sum,entry) => sum + (Number(entry.item[key]) || 0),0) / denominators[macroIdx]
+      );
+      const regularization = 0.0005;
+      for (let pass = 0; pass < 600; pass++) {
+        let largestChange = 0;
+        for (let i = 0; i < selected.length; i++) {
+          let numerator = regularization;
+          let denominator = regularization;
+          for (let m = 0; m < macroKeys.length; m++) {
+            let residual = fixedRatios[m] - 1;
+            for (let j = 0; j < selected.length; j++) residual += coefficients[m][j] * scales[j];
+            numerator += coefficients[m][i] * (residual - coefficients[m][i] * scales[i]);
+            denominator += coefficients[m][i] * coefficients[m][i];
+          }
+          const next = Math.max(0, Math.min(12, 1 - numerator / denominator));
+          largestChange = Math.max(largestChange, Math.abs(next - scales[i]));
+          scales[i] = next;
+        }
+        if (largestChange < 0.00001) break;
+      }
+
+      const changes = selected.map((entry,index) => ({
+        mealId:entry.mealId,
+        itemIdx:entry.itemIdx,
+        name:entry.item.name,
+        from:Number(entry.item.grams) || 0,
+        to:Math.max(0,(Number(entry.item.grams) || 0) * scales[index])
+      }));
+      const after = {kcal:0,p:0,c:0,f:0,cl:0,g:0};
+      meals.forEach(meal => meal.items.forEach((item,itemIdx) => {
+        const change = changes.find(entry => entry.mealId === meal.id && entry.itemIdx === itemIdx);
+        const scale = change && change.from > 0 ? change.to / change.from : 1;
+        ['kcal','p','c','f','cl','g'].forEach(key => { after[key] += (Number(item[key]) || 0) * scale; });
+      }));
+      return {dayId,before,after,targets,changes,settings};
     }
 
     function bindMacroTargetControls(dayId) {
-      const card=document.getElementById('macroTargetsCard');
-      const saveSettings=()=>{
-        const kcal=Number(card.querySelector('[data-calorie-target]')?.value);
-        const percentages={};
-        ['p','c','g'].forEach(key=>percentages[key]=Number(card.querySelector(`[data-macro-percent="${key}"]`)?.value));
-        const sum=percentages.p+percentages.c+percentages.g;
-        if(!Number.isFinite(kcal)||kcal<500||kcal>10000||Object.values(percentages).some(v=>!Number.isFinite(v)||v<0||v>100)||Math.abs(sum-100)>0.01){
+      const card = document.getElementById('macroTargetsCard');
+      const readSettings = () => {
+        const kcal = Number(card.querySelector('[data-calorie-target]')?.value);
+        const percentages = {};
+        ['p','c','g'].forEach(key => {
+          percentages[key] = Number(card.querySelector(`[data-macro-percent="${key}"]`)?.value);
+        });
+        const sum = percentages.p + percentages.c + percentages.g;
+        if (!Number.isFinite(kcal) || kcal < 500 || kcal > 10000 ||
+            Object.values(percentages).some(value => !Number.isFinite(value) || value < 0 || value > 100) ||
+            Math.abs(sum - 100) > 0.01) {
           showToast('Use 500–10.000 kcal e distribua exatamente 100% entre os macros.');
-          return false;
+          return null;
         }
-        state.macroSettingsByDay={...(state.macroSettingsByDay||{}),[dayId]:{kcal,percentages}};
-        saveState();
-        return true;
+        return {kcal,percentages};
       };
-      card.querySelectorAll('[data-calorie-target],[data-macro-percent]').forEach(input=>input.addEventListener('change',()=>{if(saveSettings())renderPlano();}));
-      card.querySelectorAll('[data-adjust-macro]').forEach(btn=>btn.addEventListener('click',()=>{
-        if(!saveSettings())return;
-        const settings=getMacroSettings(dayId,calcDayMacros(getDayMeals(dayId)));
-        const target=calculateMacroGramTargets(settings)[btn.dataset.adjustMacro];
-        const result=buildMacroAdjustmentPreview(dayId,btn.dataset.adjustMacro,target);
-        if(result.error){showToast(result.error);return;}
-        macroAdjustmentPreview=result;renderPlano();
-      }));
-      const apply=document.getElementById('applyMacroAdjustment');
-      if(apply)apply.addEventListener('click',()=>{
-        const p=macroAdjustmentPreview;if(!p||p.dayId!==dayId)return;
-        for(const c of p.changes){if(!updateFoodGrams(dayId,c.mealId,c.itemIdx,c.to)){showToast('Falha ao aplicar quantidade.');return;}}
-        macroAdjustmentPreview=null;saveState();renderPlano();renderResumo();showToast('Quantidades e macros atualizados');
+
+      const applyButton = document.getElementById('applyMacroDietBtn');
+      if (applyButton) applyButton.addEventListener('click', () => {
+        const settings = readSettings();
+        if (!settings) return;
+        const result = buildMacroAdjustmentPreview(dayId, settings);
+        if (result.error) {
+          showToast(result.error);
+          return;
+        }
+
+        const previousMeals = JSON.parse(JSON.stringify(getDayMeals(dayId)));
+        const previousSettings = state.macroSettingsByDay?.[dayId]
+          ? JSON.parse(JSON.stringify(state.macroSettingsByDay[dayId]))
+          : null;
+        const nextMeals = JSON.parse(JSON.stringify(previousMeals));
+        for (const change of result.changes) {
+          const meal = nextMeals.find(entry => entry.id === change.mealId);
+          const item = meal?.items?.[change.itemIdx];
+          if (!item || !(Number(item.grams) > 0)) {
+            showToast('Não foi possível aplicar uma das quantidades calculadas. Nenhuma alteração foi salva.');
+            return;
+          }
+          const factor = change.to / Number(item.grams);
+          ['kcal','p','c','f','cl','g'].forEach(key => {
+            item[key] = (Number(item[key]) || 0) * factor;
+          });
+          item.grams = change.to;
+          item.qty = `${fmt(change.to, Number.isInteger(change.to) ? 0 : 1)} g`;
+        }
+
+        state.mealsByDay[dayId] = nextMeals;
+        state.macroSettingsByDay = {...(state.macroSettingsByDay || {}),[dayId]:settings};
+        state.macroDietUndoByDay = {
+          ...(state.macroDietUndoByDay || {}),
+          [dayId]: {meals:previousMeals,macroSettings:previousSettings}
+        };
+        if (!saveState()) {
+          state.mealsByDay[dayId] = previousMeals;
+          if (previousSettings) state.macroSettingsByDay[dayId] = previousSettings;
+          else delete state.macroSettingsByDay[dayId];
+          delete state.macroDietUndoByDay[dayId];
+          return;
+        }
+        macroAdjustmentPreview = null;
+        renderPlano();
+        renderResumo();
+        const actual = calcDayMacros(getDayMeals(dayId));
+        showToast(`Dieta atualizada: ${Math.round(actual.kcal)} kcal · P ${fmt(actual.p,0)}g · C ${fmt(actual.c,0)}g · G ${fmt(actual.g,0)}g`);
       });
-      const cancel=document.getElementById('cancelMacroAdjustment');
-      if(cancel)cancel.addEventListener('click',()=>{macroAdjustmentPreview=null;renderPlano();});
+
+      const revertButton = document.getElementById('revertMacroDietBtn');
+      if (revertButton) revertButton.addEventListener('click', () => {
+        const undo = state.macroDietUndoByDay?.[dayId];
+        if (!undo?.meals) {
+          showToast('Não existe uma dieta anterior salva para este dia.');
+          return;
+        }
+        const currentMeals = state.mealsByDay[dayId];
+        const currentSettings = state.macroSettingsByDay?.[dayId];
+        state.mealsByDay[dayId] = JSON.parse(JSON.stringify(undo.meals));
+        if (undo.macroSettings) {
+          state.macroSettingsByDay[dayId] = JSON.parse(JSON.stringify(undo.macroSettings));
+        } else {
+          delete state.macroSettingsByDay[dayId];
+        }
+        delete state.macroDietUndoByDay[dayId];
+        if (!saveState()) {
+          state.mealsByDay[dayId] = currentMeals;
+          if (currentSettings) state.macroSettingsByDay[dayId] = currentSettings;
+          else delete state.macroSettingsByDay[dayId];
+          state.macroDietUndoByDay[dayId] = undo;
+          return;
+        }
+        macroAdjustmentPreview = null;
+        renderPlano();
+        renderResumo();
+        showToast('Última dieta restaurada com sucesso.');
+      });
     }
     function renderPlano() {
       renderDaySelector();
