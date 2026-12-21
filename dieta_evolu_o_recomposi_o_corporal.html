@@ -1952,11 +1952,11 @@
       }
       const distribution = macroEnergyDistribution(total);
       const energy = (Number(total.p)||0)*4 + (Number(total.c)||0)*4 + (Number(total.g)||0)*9;
+      const p = energy > 0 ? Number(distribution.protein.toFixed(1)) : 30;
+      const c = energy > 0 ? Number(distribution.carbs.toFixed(1)) : 40;
       return {
         kcal: Math.round(energy || total.kcal || 2000),
-        percentages: energy > 0
-          ? { p: distribution.protein, c: distribution.carbs, g: distribution.fat }
-          : { p: 30, c: 40, g: 30 }
+        percentages: { p, c, g: Number((100 - p - c).toFixed(1)) }
       };
     }
 
@@ -1978,7 +1978,7 @@
       const card = document.getElementById('macroTargetsCard');
       card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Meta diária por calorias e porcentagem</p><h3 class="text-base font-bold text-white">Distribuição de macros</h3><p class="text-[11px] text-slate-400 mt-1">Defina as calorias do dia e distribua 100% entre proteína, carboidratos e gorduras. Marque “Priorizar” nos alimentos que podem mudar.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count} prioritário(s)</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="500" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
-        <div class="grid grid-cols-3 gap-2">${fields.map(f => `<label><span class="block text-[10px] ${f.color} font-semibold mb-1">${f.label} (%)</span><input type="number" min="0" max="100" step="0.5" data-macro-percent="${f.key}" value="${fmt(settings.percentages[f.key],1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center" /><span class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets[f.key],1)} g</span></label>`).join('')}</div>
+        <div class="grid grid-cols-3 gap-2">${fields.map(f => `<label><span class="block text-[10px] ${f.color} font-semibold mb-1">${f.label} (%)</span><input type="number" min="0" max="100" step="0.5" data-macro-percent="${f.key}" value="${Number(settings.percentages[f.key]).toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-2 py-2 text-sm text-white text-center" /><span class="block text-[10px] text-slate-400 text-center mt-1">${fmt(targets[f.key],1)} g</span></label>`).join('')}</div>
         <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><div class="flex justify-between text-xs"><span class="text-slate-400">Soma da distribuição</span><strong id="macroPercentTotal" class="text-white">${fmt(fields.reduce((sum,f)=>sum+settings.percentages[f.key],0),1)}%</strong></div><p class="text-[10px] text-slate-400">P ${fmt(settings.kcal*settings.percentages.p/100,0)} kcal · C ${fmt(settings.kcal*settings.percentages.c/100,0)} kcal · G ${fmt(settings.kcal*settings.percentages.g/100,0)} kcal</p></div>
         <p class="text-[10px] text-slate-500">Conversão: proteína e carboidratos = 4 kcal/g; gorduras = 9 kcal/g. Ajuste um macro por vez; os demais serão recalculados conforme os alimentos prioritários selecionados.</p>
         <div class="grid grid-cols-3 gap-2">${fields.map(f => `<button type="button" data-adjust-macro="${f.key}" class="py-2 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-800 text-slate-200">${f.label}</button>`).join('')}</div>
