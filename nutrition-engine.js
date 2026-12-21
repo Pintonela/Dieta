@@ -27,7 +27,7 @@ export function installNutritionEngine(deps) {
   function getReference(item) {
     // Normaliza o antigo item de marca para o alimento genérico da TACO,
     // inclusive no nome exibido e na chave usada pelo otimizador.
-    if(/quaker/i.test(String(item?.name||''))){
+    if(/quaker.*aveia|aveia.*quaker/i.test(String(item?.name||''))){
       item.name='Aveia';
       item.key='aveia';
     }
