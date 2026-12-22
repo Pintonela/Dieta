@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculateBodyAssessment } from '../body-assessment-engine.mjs';
+
+test('Navy/DoD male estimate works with only its own minimum measurements', () => {
+  const result = calculateBodyAssessment({method:'navy',sex:'male',height:175.26,abdomen:124.46,neck:40.64,weight:80});
+  assert.equal(result.status,'calculated');
+  assert.ok(Math.abs(result.bf - 38.6) < 0.2);
+  assert.equal(result.fatMass,30.9);
+  assert.equal(result.leanMass,49.1);
+});
+
+test('Navy/DoD female estimate requires natural waist, hip, neck and height', () => {
+  const result = calculateBodyAssessment({method:'navy',sex:'female',height:162.56,waist:106.68,hip:111.76,neck:38.1});
+  assert.equal(result.status,'calculated');
+  assert.ok(Math.abs(result.bf - 47.3) < 0.2);
+  assert.equal(result.fatMass,null);
+});
+
+test('Army WHtR works independently and never pretends to be body-fat percentage', () => {
+  const result = calculateBodyAssessment({method:'army',height:175,abdomen:96.25});
+  assert.equal(result.status,'calculated');
+  assert.equal(result.whtr,0.55);
+  assert.equal(result.bf,null);
+  assert.match(result.message,/não percentual de gordura/i);
+});
+
+test('Jackson-Pollock 3-site male estimate uses only the selected three sites, age and category', () => {
+  const result = calculateBodyAssessment({method:'jp3',sex:'male',age:30,chest:12,abdomenFold:20,thigh:18});
+  assert.equal(result.status,'calculated');
+  assert.ok(result.bf > 0 && result.bf < 75);
+});
+
+test('Jackson-Pollock 7-site female estimate uses seven folds, age and category', () => {
+  const result = calculateBodyAssessment({method:'jp7',sex:'female',age:30,chest:12,midaxillary:10,triceps:18,subscapular:15,abdomenFold:20,suprailiac:16,thigh:22});
+  assert.equal(result.status,'calculated');
+  assert.ok(result.bf > 0 && result.bf < 75);
+});
+
+test('manual/DXA percentage is independent from circumference and skinfold fields', () => {
+  const result = calculateBodyAssessment({method:'manual',manualBf:18.5,manualSource:'dxa',weight:80});
+  assert.equal(result.status,'calculated');
+  assert.equal(result.bf,18.5);
+  assert.equal(result.fatMass,14.8);
+  assert.equal(result.leanMass,65.2);
+});
+
+test('incomplete selected method does not force unrelated fields or create an estimate', () => {
+  const result = calculateBodyAssessment({method:'navy',sex:'male',weight:80});
+  assert.equal(result.status,'missing');
+  assert.equal(result.bf,null);
+  assert.equal(result.whtr,null);
+});
