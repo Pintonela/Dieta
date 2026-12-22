@@ -1,3 +1,6 @@
+const MAX_HISTORY_MESSAGES = 6;
+const MAX_CONTEXT_CHARS = 7600;
+
 export function rankRetrievedChunks(results, query, limit = 5) {
   const terms = [...new Set(String(query || "").toLocaleLowerCase("pt-BR")
     .split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 3))];
