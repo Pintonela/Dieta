@@ -335,21 +335,26 @@ async function sendQuestion(questionOverride = null) {
   renderMessage("user", question);
   input.value = "";
   try {
-    setStatus("Recebendo sua mensagem e consultando a biblioteca…");
-    let sources = [];
-    try {
-      sources = await searchLibrary(question);
-      setStatus(sources.length
-        ? sources.length + " trechos relevantes encontrados. Preparando a IA local…"
-        : "Nenhum trecho relevante encontrado. A IA responderá com seu conhecimento geral.");
-    } catch (libraryError) {
-      setStatus("A biblioteca está indisponível (" + (libraryError?.message || "falha de conexão") + "). Vou responder sem os PDFs.");
+    if (isDietCreationRequest(question)) {
+      await createDietFromLatestAssessment(question, modelSelect.value);
+      chatHistory.push({ role: "user", content: question }, { role: "assistant", content: "Rascunho de dieta preparado para revisão; ainda não aplicado." });
+    } else {
+      setStatus("Recebendo sua mensagem e consultando a biblioteca…");
+      let sources = [];
+      try {
+        sources = await searchLibrary(question);
+        setStatus(sources.length
+          ? sources.length + " trechos relevantes encontrados. Preparando a IA local…"
+          : "Nenhum trecho relevante encontrado. A IA responderá com seu conhecimento geral.");
+      } catch (libraryError) {
+        setStatus("A biblioteca está indisponível (" + (libraryError?.message || "falha de conexão") + "). Vou responder sem os PDFs.");
+      }
+      const answer = await generateAnswer(question, sources, modelSelect.value);
+      renderMessage("assistant", answer, sources);
+      chatHistory.push({ role: "user", content: question }, { role: "assistant", content: answer });
+      setStatus("Resposta gerada no seu dispositivo. Nenhuma API paga foi utilizada.");
     }
-    const answer = await generateAnswer(question, sources, modelSelect.value);
-    renderMessage("assistant", answer, sources);
-    chatHistory.push({ role: "user", content: question }, { role: "assistant", content: answer });
     chatHistory = chatHistory.slice(-MAX_HISTORY_MESSAGES);
-    setStatus("Resposta gerada no seu dispositivo. Nenhuma API paga foi utilizada.");
   } catch (error) {
     setStatus(error?.message || "Não foi possível responder agora.", true);
     renderMessage("assistant", "Não consegui concluir esta resposta. " + (error?.message || "Tente novamente."));
@@ -372,6 +377,9 @@ function mountAssistant() {
     makeElement("h2", "text-lg font-bold text-white", "ORBE Nutri"),
     makeElement("p", "text-xs text-slate-400 leading-relaxed", "O modelo de IA é baixado uma vez e executado neste dispositivo. As perguntas consultam sua biblioteca privada no ORBE.")
   );
+  const createDietButton = makeElement("button", "w-full rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-amber-100");
+  createDietButton.type = "button";
+  createDietButton.textContent = "Criar dieta com a avaliação mais recente";
   const modelLabel = makeElement("label", "block text-xs font-semibold text-slate-300");
   modelLabel.htmlFor = "orbeAiModel";
   modelLabel.textContent = "Modelo local";
@@ -399,8 +407,12 @@ function mountAssistant() {
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
   status.textContent = "Aguardando sua pergunta. Nenhum modelo foi baixado ainda.";
-  card.append(header, modelLabel, modelSelect, privacy, messages, question, send, status);
+  const content = makeElement("div", "space-y-4");
+  content.id = "orbeAiCardContent";
+  content.append(modelLabel, modelSelect, privacy, messages, question, send, status);
+  card.append(header, createDietButton, content);
   host.append(card);
+  createDietButton.addEventListener("click", () => sendQuestion("Crie uma dieta usando minha avaliação física mais recente salva, consulte os PDFs e estudos científicos e prepare um rascunho para eu revisar antes de aplicar."));
   send.addEventListener("click", sendQuestion);
   question.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
