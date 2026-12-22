@@ -1,6 +1,5 @@
 const WORKER_BASE = "https://dieta-hevy-proxy.lukaobr45.workers.dev";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
-const PDFJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
 const FOLDER_STORAGE_KEY = "orbe_nutri_drive_folder_v1";
 
 let accessToken = null;
@@ -104,10 +103,31 @@ async function connectGoogle() {
 }
 
 async function loadPdfJs() {
+  if (window.pdfjsLib) return window.pdfjsLib;
   if (!pdfjsPromise) {
-    pdfjsPromise = import(PDFJS_URL).then((pdfjs) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
-      return pdfjs;
+    pdfjsPromise = new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[data-orbe-pdfjs]');
+      if (existing) {
+        existing.addEventListener("load", () => resolve(window.pdfjsLib), { once: true });
+        existing.addEventListener("error", () => reject(new Error("Não foi possível carregar o leitor de PDF.")), { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+      script.async = true;
+      script.dataset.orbePdfjs = "true";
+      script.onload = () => {
+        if (!window.pdfjsLib) reject(new Error("Leitor de PDF indisponível."));
+        else {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+          resolve(window.pdfjsLib);
+        }
+      };
+      script.onerror = () => reject(new Error("Não foi possível carregar o leitor de PDF."));
+      document.head.appendChild(script);
+    }).catch((error) => {
+      pdfjsPromise = null;
+      throw error;
     });
   }
   return pdfjsPromise;
