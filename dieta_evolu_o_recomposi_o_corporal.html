@@ -235,7 +235,43 @@
     .planning-section-nav a:focus-visible { outline:2px solid #d8b66d; outline-offset:2px; }
     #planningDaySection,#macroTargetsCard,#planningCopySection,#savedDietTemplatesCard { scroll-margin-top:132px; }
 
-  </style>
+  
+    /* ORBE Saúde — identidade, microinterações e acabamento */
+    :root { --orbe-violet:#9a78d0; --orbe-gold:#e1c27b; --orbe-jade:#55ad88; }
+    .orbe-brand-mark { flex:0 0 auto; border-radius:13px; filter:drop-shadow(0 5px 13px rgba(118,84,168,.24)); }
+    .orbe-brand-accent { color:var(--orbe-gold); }
+    nav[aria-label="Navegação principal"] .nav-btn {
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+      border-radius:16px; transition:background .22s ease,border-color .22s ease,box-shadow .22s ease,transform .22s ease,color .22s ease;
+    }
+    nav[aria-label="Navegação principal"] .nav-btn::before {
+      display:block; font-size:19px; line-height:1; color:#bca7dc;
+      transition:transform .22s ease,color .22s ease;
+    }
+    nav[aria-label="Navegação principal"] .nav-btn:nth-child(1)::before { content:"⌂"; }
+    nav[aria-label="Navegação principal"] .nav-btn:nth-child(2)::before { content:"◷"; }
+    nav[aria-label="Navegação principal"] .nav-btn:nth-child(3)::before { content:"↗"; }
+    nav[aria-label="Navegação principal"] .nav-btn:nth-child(4)::before { content:"✧"; }
+    nav[aria-label="Navegação principal"] .nav-btn.bg-emerald-500::before { color:#fff0c9; transform:translateY(-1px); }
+    nav[aria-label="Navegação principal"] .nav-btn:active::before { transform:scale(.9); }
+    @media (hover:hover) {
+      button:not(:disabled):hover { filter:brightness(1.08); }
+      .bg-card:hover { border-color:rgba(216,182,109,.32) !important; }
+      nav[aria-label="Navegação principal"] .nav-btn:not(.bg-emerald-500):hover { background:rgba(118,84,168,.18); transform:translateY(-2px); }
+    }
+    button:disabled { cursor:not-allowed; opacity:.58; }
+    .glass-bar { box-shadow:0 8px 30px rgba(0,0,0,.24); }
+    #toast { border:1px solid rgba(216,182,109,.38); box-shadow:0 12px 34px rgba(0,0,0,.35); }
+    @media (prefers-reduced-motion:no-preference) {
+      main > section:not(.hidden) { animation:orbe-section-in .28s ease both; }
+      @keyframes orbe-section-in { from {opacity:.72;transform:translateY(5px)} to {opacity:1;transform:translateY(0)} }
+      .assessment-launch,.assessment-workspace,.assessment-preview { transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease; }
+      .assessment-launch:hover,.assessment-workspace:hover { transform:translateY(-2px); box-shadow:0 22px 52px rgba(0,0,0,.32); }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+    }
+</style>
 </head>
 <body class="min-h-screen pb-28">
   <!-- Toast de feedback (sem alert/confirm) -->
@@ -1091,10 +1127,10 @@
   <!-- Navegação Inferior Fixa -->
   <nav aria-label="Navegação principal" class="fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-slate-800/90">
     <div class="max-w-3xl mx-auto grid grid-cols-4 p-2 gap-1">
-      <button type="button" data-tab="plano" aria-label="Hoje: acompanhar a dieta do dia" class="nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-[10px] sm:text-sm transition"><span class="orbe-nav-icon" aria-hidden="true">⌂</span><span>Hoje</span></button>
-      <button type="button" data-tab="planejamento" aria-label="Planejar: metas, distribuição e modelos de dieta" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition"><span class="orbe-nav-icon" aria-hidden="true">◷</span><span>Planejar</span></button>
-      <button type="button" data-tab="progresso" aria-label="Evolução: medidas, gráficos, fotos e treinos" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition"><span class="orbe-nav-icon" aria-hidden="true">↗</span><span>Evolução</span></button>
-      <button type="button" data-tab="resumo" aria-label="Mais: visão geral, nutrição e dados" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition"><span class="orbe-nav-icon" aria-hidden="true">✧</span><span>Mais</span></button>
+      <button type="button" data-tab="plano" aria-label="Hoje: acompanhar a dieta do dia" class="nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-[10px] sm:text-sm transition">Hoje</button>
+      <button type="button" data-tab="planejamento" aria-label="Planejar: metas, distribuição e modelos de dieta" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Planejar</button>
+      <button type="button" data-tab="progresso" aria-label="Evolução: medidas, gráficos, fotos e treinos" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Evolução</button>
+      <button type="button" data-tab="resumo" aria-label="Mais: visão geral, nutrição e dados" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Mais</button>
     </div>
   </nav>
 
