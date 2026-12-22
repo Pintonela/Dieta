@@ -131,12 +131,14 @@ const draftContext = {
   assessment: { date: "2026-12-21", age: 29, sex: "masculino", height: 178, weight: 82, get: 2700 },
   mealSlots: [{ id: "cafe" }, { id: "almoco" }, { id: "jantar" }],
   catalog: [
-    { key: "aveia", name: "Aveia", per100: { kcal: 380, p: 13, c: 65, g: 7 } },
-    { key: "iogurte", name: "Iogurte", per100: { kcal: 60, p: 4, c: 7, g: 1 } },
-    { key: "morango", name: "Morango", per100: { kcal: 32, p: 1, c: 8, g: 0.3 } },
-    { key: "frango", name: "Frango", per100: { kcal: 165, p: 31, c: 0, g: 4 } },
-    { key: "arroz", name: "Arroz", per100: { kcal: 130, p: 2.5, c: 28, g: 0.3 } },
-    { key: "tomate", name: "Tomate", per100: { kcal: 18, p: 0.9, c: 3.9, g: 0.2 } },
+    { key: "aveia", name: "Aveia", per100: { kcal: 394, p: 13.9, c: 66.6, g: 8.5 } },
+    { key: "iogurte", name: "Iogurte", per100: { kcal: 42, p: 3.7, c: 6.9, g: 0 } },
+    { key: "morango", name: "Morango", per100: { kcal: 30, p: 0.9, c: 6.8, g: 0.3 } },
+    { key: "frango", name: "Frango", per100: { kcal: 159, p: 32, c: 0, g: 2.5 } },
+    { key: "arroz", name: "Arroz", per100: { kcal: 128, p: 2.5, c: 28.1, g: 0.2 } },
+    { key: "tomate", name: "Tomate", per100: { kcal: 21, p: 0.8, c: 5.1, g: 0 } },
+    { key: "azeite", name: "Azeite", per100: { kcal: 884, p: 0, c: 0, g: 100 } },
+    { key: "whey", name: "Dark Lab 100% Whey Chocolate", per100: { kcal: 350, p: 70, c: 16, g: 1 } },
   ],
 };
 const validDraft = {
@@ -145,9 +147,9 @@ const validDraft = {
   rationale: "Baseado nas fontes recuperadas.",
   targets: { kcal: 2100, protein: 150, carbs: 217.5, fat: 70 },
   meals: [
-    { id: "cafe", items: [{ key: "aveia", grams: 40 }, { key: "iogurte", grams: 100 }, { key: "morango", grams: 50 }] },
-    { id: "almoco", items: [{ key: "frango", grams: 130 }, { key: "arroz", grams: 100 }, { key: "tomate", grams: 100 }] },
-    { id: "jantar", items: [{ key: "frango", grams: 50 }, { key: "arroz", grams: 10 }] },
+    { id: "cafe", items: [{ key: "aveia", grams: 90 }, { key: "iogurte", grams: 170 }, { key: "morango", grams: 50 }, { key: "whey", grams: 30 }] },
+    { id: "almoco", items: [{ key: "frango", grams: 130 }, { key: "arroz", grams: 550 }, { key: "tomate", grams: 100 }, { key: "azeite", grams: 20 }] },
+    { id: "jantar", items: [{ key: "frango", grams: 100 }, { key: "arroz", grams: 150 }, { key: "tomate", grams: 100 }, { key: "azeite", grams: 5 }] },
   ],
 };
 
@@ -165,7 +167,7 @@ test("validates a complete draft and calculates its nutrients from the allowed c
   const result = validateDietDraft(validDraft, draftContext);
   assert.equal(result.ok, true);
   assert.equal(result.draft.meals.length, 3);
-  assert.ok(result.totals.kcal > 0);
+  assert.ok(result.totals.kcal > 0);\n  assert.ok(result.draft.targets.kcal >= 2025 && result.draft.targets.kcal <= 2970);\n  assert.ok(Math.abs(result.draft.targets.protein - result.totals.p) < 0.1);
 });
 
 test("rejects a draft that exceeds fruit, yogurt, papaya or animal-protein limits", () => {
@@ -217,11 +219,13 @@ test("rejects foods that conflict with allergies or restrictions saved in the la
 
 test("rejects a dinner above one quarter of daily calories and underweighted breakfast plus lunch", () => {
   const heavyDinner = structuredClone(validDraft);
-  heavyDinner.meals[2].items[1].grams = 200;
+  heavyDinner.meals[2].items.find(item => item.key === "arroz").grams = 500;
   assert.match(validateDietDraft(heavyDinner, draftContext).error, /jantar.*25%/i);
+
+  // Com apenas café, almoço e jantar, as duas regras são matematicamente redundantes.
+  // Um quarto horário de refeição permite testar o limite de concentração de energia em café + almoço.
+  const lowContext = { ...draftContext, mealSlots: [...draftContext.mealSlots, { id: "lanche" }] };
   const lowDayMeals = structuredClone(validDraft);
-  lowDayMeals.meals[0].items.forEach(item => { item.grams = 2; });
-  lowDayMeals.meals[1].items.forEach(item => { item.grams = 2; });
-  lowDayMeals.meals[2].items.forEach(item => { item.grams = 1; });
-  assert.match(validateDietDraft(lowDayMeals, draftContext).error, /maior parte das calorias/i);
+  lowDayMeals.meals.push({ id: "lanche", items: [{ key: "azeite", grams: 100 }] });
+  assert.match(validateDietDraft(lowDayMeals, lowContext).error, /maior parte das calorias/i);
 });
