@@ -122,3 +122,31 @@ export function calculateBodyAssessment(input = {}) {
     metrics: { age, height, weight, abdomen, waist, neck, hip, armyWaist1, armyWaist2, armyWaist3, armyWaistAverage, ...extraMetrics, ...skin }
   };
 }
+
+
+export const ACTIVITY_LEVELS = Object.freeze({
+  sedentary: { label: 'Sedentário', factor: 1.2 },
+  light: { label: 'Leve', factor: 1.375 },
+  moderate: { label: 'Moderado', factor: 1.55 },
+  active: { label: 'Ativo', factor: 1.725 },
+  veryActive: { label: 'Muito ativo', factor: 1.9 },
+  extremelyActive: { label: 'Extremamente ativo', factor: 2.0 }
+});
+
+export function calculateEnergyExpenditure(input = {}) {
+  const sex = input.sex === 'female' ? 'female' : input.sex === 'male' ? 'male' : null;
+  const age = num(input.age);
+  const weight = num(input.weight);
+  const height = num(input.height);
+  const activityLevel = input.activityLevel || '';
+  const activity = ACTIVITY_LEVELS[activityLevel];
+  const valid = Boolean(sex) && Number.isFinite(age) && age >= 18 && age <= 100 &&
+    finitePositive(weight) && weight >= 1 && weight <= 400 &&
+    finitePositive(height) && height >= 80 && height <= 250 && Boolean(activity);
+  if (!valid) return { status: 'missing', tmb: null, get: null, activityLevel: activity ? activityLevel : null, activityFactor: activity?.factor ?? null, message: 'Para estimar TMB e GET, informe categoria da equação, idade (18–100 anos), peso, altura e nível de atividade.' };
+  // Mifflin–St Jeor (1990): estimativa de repouso para adultos.
+  const tmb = 10 * weight + 6.25 * height - 5 * age + (sex === 'male' ? 5 : -161);
+  const get = tmb * activity.factor;
+  if (!Number.isFinite(tmb) || tmb <= 0 || !Number.isFinite(get) || get <= 0) return { status: 'invalid', tmb: null, get: null, activityLevel, activityFactor: activity.factor, message: 'Não foi possível calcular o gasto energético com os dados informados.' };
+  return { status: 'calculated', method: 'mifflin-st-jeor', methodLabel: 'Mifflin–St Jeor', tmb: Math.round(tmb), get: Math.round(get), activityLevel, activityLabel: activity.label, activityFactor: activity.factor, message: 'Estimativa para adultos. O GET é a TMB multiplicada pelo fator de atividade selecionado; ajuste conforme a evolução real do peso e da rotina.' };
+}
