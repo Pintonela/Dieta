@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankRetrievedChunks, buildGroundedPrompt } from "../orbe-nutri-ai-core.mjs";
+import { rankRetrievedChunks, buildGroundedPrompt, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
+
+test("exports the shared chat history limit used by the assistant", () => {
+  assert.equal(MAX_HISTORY_MESSAGES, 6);
+});
 
 test("ranks matching ORBE Nutri chunks and prioritizes document title matches", () => {
   const results = [
