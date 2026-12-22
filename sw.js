@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbe-saude-shell-v1';
+const CACHE_NAME = 'orbe-saude-shell-v2';
 const APP_ENTRY = './dieta_evolu_o_recomposi_o_corporal.html';
 
 self.addEventListener('install', event => {
