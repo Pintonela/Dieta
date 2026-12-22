@@ -2736,15 +2736,23 @@
                       <label class="flex flex-col items-center gap-0.5 text-[9px] text-amber-300" title="Permitir ajuste pelas metas">
                         <span>Priorizar</span><input type="checkbox" data-priority-food data-meal-id="${meal.id}" data-item-idx="${idx}" ${isPriority ? 'checked' : ''} class="w-4 h-4 accent-amber-400" />
                       </label>
-                      <label class="flex flex-col items-center gap-0.5 text-[9px] text-slate-500">
-                        <span>${getFoodUnitConfig(item) ? 'Editar unidades' : 'Editar g'}</span>
-                        <input type="number" inputmode="${getFoodUnitConfig(item) ? 'numeric' : 'decimal'}" min="0" step="${getFoodUnitConfig(item) ? '1' : '0.001'}"
-                          aria-label="Quantidade de ${item.name} em ${getFoodUnitConfig(item) ? 'unidades' : 'gramas'}"
-                          ${getFoodUnitConfig(item) ? 'data-food-units' : 'data-food-grams'} data-meal-id="${meal.id}" data-item-idx="${idx}"
-                          value="${getFoodUnitConfig(item) ? Math.round((Number(item.grams) || 0) / getFoodUnitConfig(item).grams) : Number((Number(item.grams) || 0).toFixed(3))}"
-                          class="w-[4.5rem] rounded-lg border border-slate-700 bg-surface px-2 py-1 text-xs text-white text-center focus:border-emerald-400 focus:outline-none" />
-                        <span class="text-[9px] text-emerald-300 whitespace-nowrap">${getFoodUnitConfig(item) ? escapeHtml(formatFoodQuantity(item).split(' · ')[0]) : 'gramas'}</span>
-                      </label>
+                      <div class="flex flex-col items-center gap-1">
+                        <button type="button" data-edit-food data-meal-id="${meal.id}" data-item-idx="${idx}"
+                          class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-2 py-1.5 text-[10px] font-bold text-sky-200">Editar</button>
+                        <div data-food-editor class="hidden flex-col items-center gap-1 rounded-lg border border-slate-700 bg-surface p-2">
+                          <label class="flex flex-col items-center gap-0.5 text-[9px] text-slate-400">
+                            <span>${getFoodUnitConfig(item) ? 'Unidades' : 'Quantidade em gramas'}</span>
+                            <input type="number" inputmode="${getFoodUnitConfig(item) ? 'numeric' : 'decimal'}" min="0" step="${getFoodUnitConfig(item) ? '1' : '0.001'}"
+                              aria-label="Quantidade de ${item.name} em ${getFoodUnitConfig(item) ? 'unidades' : 'gramas'}"
+                              ${getFoodUnitConfig(item) ? 'data-food-units' : 'data-food-grams'} data-meal-id="${meal.id}" data-item-idx="${idx}"
+                              value="${getFoodUnitConfig(item) ? Math.round((Number(item.grams) || 0) / getFoodUnitConfig(item).grams) : Number((Number(item.grams) || 0).toFixed(3))}"
+                              class="w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white text-center focus:border-emerald-400 focus:outline-none" />
+                          </label>
+                          <button type="button" data-save-food data-meal-id="${meal.id}" data-item-idx="${idx}"
+                            class="rounded-lg bg-emerald-500 px-2 py-1.5 text-[10px] font-bold text-slate-950">Salvar alteração</button>
+                          <button type="button" data-cancel-food class="text-[10px] text-slate-400">Cancelar</button>
+                        </div>
+                      </div>
                       ${hasSwap ? `
                         <button type="button" data-meal-id="${meal.id}" data-item-idx="${idx}" title="Substituir alimento (ou clique e segure)"
                           class="open-swap-btn w-7 h-7 rounded-lg bg-slate-800/90 hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 border border-slate-700/80 text-xs font-bold flex items-center justify-center transition">
@@ -2829,36 +2837,40 @@
         });
       });
 
-      container.querySelectorAll('[data-food-units]').forEach(input => {
-        input.addEventListener('change', () => {
-          const units = Number(input.value);
-          const changed = updateFoodUnits(day.id, input.dataset.mealId, Number(input.dataset.itemIdx), units);
-          if (!changed) { showToast('Informe uma quantidade inteira de unidades'); renderPlano(); return; }
-          macroAdjustmentPreview = null;
-          saveState(); renderPlano(); renderResumo();
-          showToast('Unidades e macros atualizados');
+      container.querySelectorAll('[data-edit-food]').forEach(button => {
+        button.addEventListener('click', () => {
+          const row=button.closest('.swap-row');
+          const editor=row?.querySelector('[data-food-editor]');
+          if(!editor)return;
+          editor.classList.remove('hidden');editor.classList.add('flex');button.classList.add('hidden');
+          editor.querySelector('input')?.focus();
         });
       });
-
-      container.querySelectorAll('[data-food-grams]').forEach(input => {
-        input.addEventListener('change', () => {
-          const newGrams = Number(input.value);
-          if (!Number.isFinite(newGrams) || newGrams < 0) {
-            showToast('Informe uma quantidade válida');
-            renderPlano();
-            return;
+      container.querySelectorAll('[data-cancel-food]').forEach(button => {
+        button.addEventListener('click', () => renderPlano());
+      });
+      container.querySelectorAll('[data-save-food]').forEach(button => {
+        button.addEventListener('click', () => {
+          const mealId=button.dataset.mealId,itemIdx=Number(button.dataset.itemIdx);
+          const editor=button.closest('[data-food-editor]');
+          const input=editor?.querySelector('input');
+          if(!input)return;
+          const item=getDayMeals(day.id).find(meal=>meal.id===mealId)?.items?.[itemIdx];
+          let changed=false;
+          if(getFoodUnitConfig(item)){
+            const units=Number(input.value);
+            changed=updateFoodUnits(day.id,mealId,itemIdx,units);
+            if(!changed){showToast('Informe uma quantidade inteira de unidades');return;}
+          } else {
+            const grams=Number(input.value);
+            if(!Number.isFinite(grams)||grams<0){showToast('Informe uma quantidade válida');return;}
+            changed=updateFoodGrams(day.id,mealId,itemIdx,grams);
+            if(!changed){showToast('Não foi possível salvar este alimento');return;}
           }
-          macroAdjustmentPreview = null;
-          const changed = updateFoodGrams(day.id, input.dataset.mealId, Number(input.dataset.itemIdx), newGrams);
-          if (!changed) {
-            showToast('Não foi possível alterar este alimento');
-            renderPlano();
-            return;
-          }
-          saveState();
-          renderPlano();
-          renderResumo();
-          showToast('Quantidade e macros atualizados');
+          macroAdjustmentPreview=null;
+          if(!saveState())return;
+          renderPlano();renderResumo();
+          showToast('Alimento salvo; quantidades e macros do dia atualizados');
         });
       });
 
