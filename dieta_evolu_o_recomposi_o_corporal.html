@@ -1739,6 +1739,15 @@
           }
         })));
         const previousMeals = JSON.parse(JSON.stringify(getDayMeals(context.dayId)));
+        const previousState = {
+          selectedDay: state.selectedDay,
+          planningDay: state.planningDay,
+          checks: JSON.parse(JSON.stringify(state.checks || {})),
+          checkDates: JSON.parse(JSON.stringify(state.checkDates || {})),
+          macroSettingsByDay: JSON.parse(JSON.stringify(state.macroSettingsByDay || {})),
+          macroDietUndoByDay: JSON.parse(JSON.stringify(state.macroDietUndoByDay || {})),
+          macroDietBaseByDay: JSON.parse(JSON.stringify(state.macroDietBaseByDay || {}))
+        };
         try {
           const nextMeals = previousMeals.map(meal => {
             const proposed = draft.meals.find(entry => entry.id === meal.id);
@@ -1768,7 +1777,25 @@
               throw new Error(meal.id === 'almoco' ? 'Proteína animal acima de 130 g no almoço.' : 'Proteína animal acima de 100 g no jantar.');
             }
           }
+          const targets = draft.targets || {};
+          const targetKcal = Number(targets.kcal), targetProtein = Number(targets.protein);
+          const targetCarbs = Number(targets.carbs), targetFat = Number(targets.fat);
+          const weight = Number(context.assessment.weight);
+          const fatPercent = targetFat * 9 / targetKcal * 100;
+          const macroKcal = targetProtein * 4 + targetCarbs * 4 + targetFat * 9;
+          if (![targetKcal,targetProtein,targetCarbs,targetFat,weight].every(Number.isFinite) ||
+              targetKcal < Number(context.assessment.get) * 0.75 || targetKcal > Number(context.assessment.get) * 1.1 ||
+              Math.abs(macroKcal - targetKcal) > Math.max(10,targetKcal * 0.02) ||
+              fatPercent < 15 || fatPercent > 30 || targetProtein / weight < 0.8 || targetProtein / weight > 2.2) {
+            throw new Error('As metas nutricionais do rascunho não passaram pela validação final.');
+          }
           state.mealsByDay[context.dayId] = nextMeals;
+          state.macroSettingsByDay[context.dayId] = {
+            kcal: targetKcal,
+            proteinPerKg: targetProtein / weight,
+            carbsPercent: targetCarbs * 4 / targetKcal * 100,
+            fatPercent
+          };
           state.selectedDay = context.dayId;
           state.planningDay = context.dayId;
           state.checks = Object.fromEntries(Object.entries(state.checks || {}).filter(([key]) => !key.startsWith(context.dayId + ':')));
@@ -1783,6 +1810,13 @@
           return { success: true, dayId: context.dayId };
         } catch (error) {
           state.mealsByDay[context.dayId] = previousMeals;
+          state.selectedDay = previousState.selectedDay;
+          state.planningDay = previousState.planningDay;
+          state.checks = previousState.checks;
+          state.checkDates = previousState.checkDates;
+          state.macroSettingsByDay = previousState.macroSettingsByDay;
+          state.macroDietUndoByDay = previousState.macroDietUndoByDay;
+          state.macroDietBaseByDay = previousState.macroDietBaseByDay;
           return { success: false, error: error?.message || 'Não foi possível aplicar o rascunho.' };
         }
       }
