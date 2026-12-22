@@ -81,7 +81,7 @@ async function searchScientificLiterature(goal) {
       : entry.doi ? "https://doi.org/" + encodeURIComponent(entry.doi) : "https://europepmc.org/search?query=" + encodeURIComponent(title);
     return {
       name: title,
-      content: [journal, entry.authorString, entry.abstractText].filter(Boolean).join("\\n").slice(0, 1100),
+      content: [journal, entry.authorString, entry.abstractText].filter(Boolean).join("\n").slice(0, 1100),
       url: id,
       sourceType: "literature",
     };
@@ -232,7 +232,7 @@ async function createDietFromLatestAssessment(question, modelKey) {
   let parsed = parseDietDraftResponse(raw, context);
   if (!parsed.ok && !parsed.needsInformation) {
     setStatus("A primeira proposta não passou na validação. Pedindo à IA local uma correção antes de mostrar o rascunho…");
-    raw = await generateAnswer(prompt + "\\n\\nA resposta anterior falhou nesta validação: " + parsed.error + " Corrija os cálculos e as regras. Retorne somente o JSON solicitado.", [...documents, ...literature], modelKey, 1200, true);
+    raw = await generateAnswer(prompt + "\n\nA resposta anterior falhou nesta validação: " + parsed.error + " Corrija os cálculos e as regras. Retorne somente o JSON solicitado.", [...documents, ...literature], modelKey, 1200, true);
     parsed = parseDietDraftResponse(raw, context);
   }
   if (!parsed.ok) throw new Error(parsed.error || "A IA não conseguiu produzir um rascunho validável.");
