@@ -158,6 +158,7 @@ async function extractPdfText(file) {
   const pdfjs = await loadPdfJs();
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjs.getDocument({ data }).promise;
+  if (pdf.numPages > 80) throw new Error("PDF com mais de 80 páginas; arquivo ignorado nesta versão.");
   const pages = [];
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
     const page = await pdf.getPage(pageNumber);
@@ -189,7 +190,7 @@ async function downloadDrivePdf(fileId) {
   return new File([blob], "documento.pdf", { type: "application/pdf" });
 }
 
-async function sendDocumentChunks(file, metadata, chunks) {
+async function sendDocumentChunks(metadata, chunks) {
   const batchSize = 40;
   for (let start = 0; start < chunks.length; start += batchSize) {
     const batch = chunks.slice(start, start + batchSize);
@@ -235,17 +236,22 @@ async function syncLibrary() {
       const file = await downloadDrivePdf(item.id);
       const extracted = await extractPdfText(file);
       const chunks = makeChunks(extracted.text);
-      if (!chunks.length) {
-        failed += 1;
-        continue;
-      }
-      await sendDocumentChunks(file, {
+      const metadata = {
         id: item.id,
         name: item.name,
         mimeType: "application/pdf",
         size: item.size,
         modifiedTime: item.modifiedTime,
-      }, chunks);
+      };
+      if (!chunks.length) {
+        await workerRequest("/api/drive/index", {
+          method: "POST",
+          body: JSON.stringify({ document: metadata, chunks: [], reset: true, startIndex: 0 }),
+        });
+        failed += 1;
+        continue;
+      }
+      await sendDocumentChunks(metadata, chunks);
       completed += 1;
     } catch (error) {
       failed += 1;
