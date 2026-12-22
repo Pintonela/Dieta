@@ -43,8 +43,8 @@ export function buildAssessmentDietQuestion(payload = {}) {
       Number.isFinite(Number(assessment.get)) && Number(assessment.get) > 0 ? "GET estimado " + assessment.get + " kcal/dia" : ""
     ].filter(Boolean).join("; ") || "dados antropométricos insuficientes para estimativas energéticas"
   ];
-  return lines.join("\\n") +
-    "\\n\\nPesquise os PDFs indexados por evidências e orientações relevantes para esse objetivo. Compare recomendações entre fontes, diferencie opinião de autor de evidência científica e cite os documentos recuperados. Não invente dados ausentes nem trate estimativas como diagnóstico. Se faltar informação essencial, faça perguntas objetivas antes de sugerir a estrutura. Quando houver dados suficientes, apresente uma proposta inicial de calorias, proteínas, carboidratos, gorduras e distribuição das refeições com justificativas e ressalvas; não altere a dieta do aplicativo.";
+  return lines.join("\n") +
+    "\n\nPesquise os PDFs indexados por evidências e orientações relevantes para esse objetivo. Compare recomendações entre fontes, diferencie opinião de autor de evidência científica e cite os documentos recuperados. Não invente dados ausentes nem trate estimativas como diagnóstico. Se faltar informação essencial, faça perguntas objetivas antes de sugerir a estrutura. Quando houver dados suficientes, apresente uma proposta inicial de calorias, proteínas, carboidratos, gorduras e distribuição das refeições com justificativas e ressalvas; não altere a dieta do aplicativo.";
 }
 
 export function buildGroundedPrompt(question, sources, history = []) {
