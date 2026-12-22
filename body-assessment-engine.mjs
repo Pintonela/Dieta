@@ -22,6 +22,7 @@ export function calculateBodyAssessment(input = {}) {
   const waist = num(input.waist);
   const neck = num(input.neck);
   const hip = num(input.hip);
+  const extraMetrics = Object.fromEntries(['chestCirc','armRelaxed','armFlexed','forearm','calfThigh','calf'].map(key => [key, num(input[key])]));
   const skin = Object.fromEntries(['chest','midaxillary','triceps','subscapular','abdomenFold','suprailiac','thigh'].map(key => [key, num(input[key])]));
   let bf = null;
   let whtr = null;
@@ -107,6 +108,6 @@ export function calculateBodyAssessment(input = {}) {
     whtr: Number.isFinite(whtr) ? Math.round(whtr * 1000) / 1000 : null,
     fatMass: Number.isFinite(fatMass) ? Math.round(fatMass * 10) / 10 : null,
     leanMass: Number.isFinite(leanMass) ? Math.round(leanMass * 10) / 10 : null,
-    metrics: { age, height, weight, abdomen, waist, neck, hip, ...skin }
+    metrics: { age, height, weight, abdomen, waist, neck, hip, ...extraMetrics, ...skin }
   };
 }
