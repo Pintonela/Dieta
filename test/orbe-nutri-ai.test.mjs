@@ -245,6 +245,10 @@ test("connects the latest saved assessment to the in-app draft review and explic
   assert.match(assistant, /Referência nutricional não identificada/);
   assert.match(html, /ORBE_NUTRI_BRIDGE\.ready = initializeCloudSync/);
   assert.match(html, /actualMacros\.p\*4 \+ actualMacros\.c\*4 \+ actualMacros\.g\*9/);
+  assert.match(html, /macroKcal < Number\(context\.assessment\.get\)\*energyRange\.min/);
+  assert.match(html, /breakfastShare < 0\.33/);
+  assert.match(html, /lunchShare < 0\.28/);
+  assert.match(html, /dinnerShare < 0\.05/);
   assert.match(html, /macroDietUndoByDay = \{ \.\.\.\(state\.macroDietUndoByDay\|\|\{\}\), \[context\.dayId\]/);
   assert.doesNotMatch(html, /delete state\.macroDietUndoByDay\?\.\[context\.dayId\]/);
   assert.match(assistant, /Criar dieta com a avaliação mais recente/);
@@ -255,7 +259,7 @@ test("connects the latest saved assessment to the in-app draft review and explic
 
 
 test("rejects foods that conflict with allergies or restrictions saved in the latest assessment", () => {
-  const context = { ...draftContext, focus: { foodRestrictions: "intolerância à lactose" } };
+  const context = { ...draftContext, focus: { ...draftContext.focus, foodRestrictions: "intolerância à lactose" } };
   const result = validateDietDraft(validDraft, context);
   assert.equal(result.ok, false);
   assert.match(result.error, /Iogurte/);
@@ -296,7 +300,7 @@ test("parses every inline application script and the ORBE Nutri ES module", asyn
 });
 
 test("normalizes accented restriction text before rejecting restricted foods", () => {
-  const context = { ...draftContext, focus: { foodRestrictions: "glúten" } };
+  const context = { ...draftContext, focus: { ...draftContext.focus, foodRestrictions: "glúten" } };
   const glutenDraft = structuredClone(validDraft);
   glutenDraft.meals[0].items.push({ key: "aveia", grams: 20 });
   assert.equal(validateDietDraft(glutenDraft, context).ok, false);
