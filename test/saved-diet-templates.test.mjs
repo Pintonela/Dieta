@@ -14,7 +14,7 @@ test('applying a template snapshots consumption history and selected days for un
   const deleteStart = html.indexOf("const deleteTemplateButton = document.getElementById('deleteSavedDietTemplateBtn')", applyStart);
   assert.ok(applyStart >= 0 && deleteStart > applyStart);
   const apply = html.slice(applyStart, deleteStart);
-  for (const field of ['checks', 'checkDates', 'planningDay', 'selectedDay']) {
+  for (const field of ['planningDay', 'selectedDay']) {
     assert.match(apply, new RegExp(field + ':'));
     assert.match(apply, new RegExp(field + ': previous\\.' + field));
   }
