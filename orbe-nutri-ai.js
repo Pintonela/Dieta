@@ -311,7 +311,16 @@ function renderMessage(role, content, sources = []) {
     const sourceBox = makeElement("div", "mt-3 pt-2 border-t border-slate-700/70 space-y-1");
     sourceBox.append(makeElement("p", "text-[10px] uppercase tracking-wider text-slate-400 font-semibold", "Trechos recuperados"));
     sources.forEach((source, index) => {
-      sourceBox.append(makeElement("p", "text-[11px] text-amber-200", "[Fonte " + (index + 1) + "] " + source.name));
+      const label = "[Fonte " + (index + 1) + "] " + source.name;
+      const link = source.url && /^https:\/\//.test(source.url)
+        ? makeElement("a", "block text-[11px] text-amber-200 underline", label)
+        : makeElement("p", "text-[11px] text-amber-200", label);
+      if (source.url && link.tagName === "A") {
+        link.href = source.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
+      sourceBox.append(link);
     });
     article.append(sourceBox);
   }
