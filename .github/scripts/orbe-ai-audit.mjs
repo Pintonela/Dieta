@@ -60,7 +60,7 @@ async function openAiAudit(diff, pr) {
     "Procure bugs, regressões, falhas de autorização/autenticação, exposição de segredos, injeção, validação insuficiente, problemas de dados, concorrência, desempenho, compatibilidade e testes ausentes.",
     "Não invente contexto nem problemas. Relacione cada achado a evidência concreta no diff. Se faltar contexto para avaliar um risco importante, reprove e explique a incerteza.",
     "Use severity critical/high/medium/low. Reprove se houver qualquer achado critical ou high, ou incerteza relevante que impeça avaliação segura. Caso contrário, aprove; medium/low podem acompanhar pass.",
-    "Não revele segredos nem reproduza valores sensíveis encontrados no diff. Responda exclusivamente no JSON schema solicitado.",
+    "Não revele segredos nem reproduza valores sensíveis encontrados no diff. Responda exclusivamente no JSON schema solicitado, de forma objetiva e concisa; limite summary a 3 frases e cada campo textual de achado a 2 frases.",
   ].join(" ");
   const input = [
     `PR #${pr.number}: ${pr.title}`,
@@ -81,7 +81,7 @@ async function openAiAudit(diff, pr) {
       instructions,
       input,
       store: false,
-      max_output_tokens: 3000,
+      max_output_tokens: 12000,
       text: {
         format: {
           type: "json_schema",
