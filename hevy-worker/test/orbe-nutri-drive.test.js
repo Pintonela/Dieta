@@ -84,7 +84,7 @@ test("lists only PDFs within the selected folder and filters oversized files", a
   assert.equal(payload.files[0].name, "Livro.pdf");
   assert.equal(payload.nextPageToken, "next-page");
   assert.equal(authorization, "Bearer 123456789012345678901234");
-  assert.match(requestedUrl, /www\\.googleapis\\.com\\/drive\\/v3\\/files/);
+  assert.match(requestedUrl, /www\.googleapis\.com\/drive\/v3\/files/);
   assert.match(requestedUrl, /application%2Fpdf/);
 });
 
