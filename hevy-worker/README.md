@@ -76,7 +76,7 @@ A integração usa o fluxo OAuth de token do Google Identity Services no navegad
 
 - A pasta do Drive precisa estar acessível à conta Google que autorizar a conexão.
 - A integração lista apenas PDFs diretamente dentro da pasta selecionada; não percorre subpastas.
-- PDFs de até 25 MB por arquivo são aceitos. O navegador extrai o texto com PDF.js e envia trechos ao D1; o PDF original permanece no Drive.
+- PDFs de até 25 MB e 1.000 páginas por arquivo são aceitos. O navegador extrai o texto com PDF.js e envia trechos ao D1; o PDF original permanece no Drive.
 - Documentos sem camada de texto (PDFs digitalizados) não são indexados nesta primeira versão; OCR é uma etapa posterior.
 - O índice guarda nome, ID do arquivo no Drive, data de modificação e trechos de texto. Não guarda o token OAuth nem uma cópia binária do PDF.
 - A busca da biblioteca retorna trechos e o nome do documento. Ela é uma base de recuperação; a integração do agente conversacional ORBE Nutri é uma etapa separada.
