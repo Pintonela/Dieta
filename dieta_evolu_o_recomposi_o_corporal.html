@@ -1787,7 +1787,7 @@
             });
             return { ...meal, items };
           });
-          const restrictionText = String(context.focus?.foodRestrictions || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+          const restrictionText = String(context.focus?.foodRestrictions || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           const restrictedGroups = [
             { pattern: /lactose|leite/, keys: ['iogurte','whey','leitedesnatado'] },
             { pattern: /gluten|celiaca|celiaco/, keys: ['pao_frances','paointegral','macarrao','aveia'] },
@@ -1799,7 +1799,7 @@
           ];
           for (const item of nextMeals.flatMap(meal => meal.items)) {
             const key = String(item.key || '').toLocaleLowerCase('pt-BR');
-            const normalizedName = String(item.name || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+            const normalizedName = String(item.name || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
             if (restrictedGroups.some(group => group.pattern.test(restrictionText) && group.keys.includes(key)) ||
                 (restrictionText && (restrictionText.includes(key) || (normalizedName.length > 3 && restrictionText.includes(normalizedName))))) {
               throw new Error('O alimento ' + item.name + ' conflita com uma restrição registrada na avaliação.');
