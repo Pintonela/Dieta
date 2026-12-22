@@ -129,7 +129,8 @@ test("always selects the newest real assessment and ignores the placeholder", ()
 });
 
 const draftContext = {
-  assessment: { date: "2026-12-21", age: 29, sex: "masculino", height: 178, weight: 82, get: 2700 },
+  assessment: { date: "2026-12-21", age: 29, sex: "masculino", height: 178, weight: 82, get: 2400 },
+  focus: { primary: "recomposição corporal" },
   mealSlots: [{ id: "cafe" }, { id: "almoco" }, { id: "jantar" }],
   catalog: [
     { key: "aveia", name: "Aveia", per100: { kcal: 394, p: 13.9, c: 66.6, g: 8.5 } },
@@ -148,7 +149,7 @@ const validDraft = {
   rationale: "Baseado nas fontes recuperadas.",
   targets: { kcal: 2100, protein: 150, carbs: 217.5, fat: 70 },
   meals: [
-    { id: "cafe", items: [{ key: "aveia", grams: 90 }, { key: "iogurte", grams: 170 }, { key: "morango", grams: 50 }, { key: "whey", grams: 30 }] },
+    { id: "cafe", items: [{ key: "aveia", grams: 150 }, { key: "iogurte", grams: 170 }, { key: "morango", grams: 50 }, { key: "whey", grams: 30 }] },
     { id: "almoco", items: [{ key: "frango", grams: 130 }, { key: "arroz", grams: 500 }, { key: "tomate", grams: 100 }, { key: "azeite", grams: 30 }] },
     { id: "jantar", items: [{ key: "frango", grams: 100 }, { key: "arroz", grams: 150 }, { key: "tomate", grams: 100 }, { key: "azeite", grams: 5 }] },
   ],
@@ -172,6 +173,32 @@ test("validates a complete draft and calculates its nutrients from the allowed c
   assert.ok(result.draft.targets.kcal >= 2025 && result.draft.targets.kcal <= 2970);
   assert.ok(Math.abs(result.draft.targets.protein - result.totals.p) < 0.1);
 });
+
+test("applies distinct conservative energy guardrails for the saved primary goal", () => {
+  const weightLoss = { ...draftContext, assessment: { ...draftContext.assessment, get: 2600 }, focus: { primary: "emagrecimento" } };
+  assert.equal(validateDietDraft(validDraft, weightLoss).ok, true);
+  assert.match(validateDietDraft(validDraft, { ...draftContext, focus: { primary: "emagrecimento" } }).error, /80% a 90%/);
+
+  const hypertrophy = { ...draftContext, assessment: { ...draftContext.assessment, get: 2100 }, focus: { primary: "hipertrofia" } };
+  assert.match(validateDietDraft(validDraft, hypertrophy).error, /100% a 108%/);
+
+  const maintenance = { ...draftContext, assessment: { ...draftContext.assessment, get: 2300 }, focus: { primary: "manutenção" } };
+  assert.equal(validateDietDraft(validDraft, maintenance).ok, true);
+});
+
+test("requires a saved primary goal instead of guessing an energy target", () => {
+  const result = validateDietDraft(validDraft, { ...draftContext, focus: {} });
+  assert.equal(result.ok, false);
+  assert.equal(result.needsInformation, true);
+  assert.match(result.error, /objetivo principal não está definido/);
+});
+
+test("requires the breakfast, lunch and dinner shares to stay near the requested 45/40/15 pattern", () => {
+  const unbalancedBreakfast = structuredClone(validDraft);
+  unbalancedBreakfast.meals[0].items.find(item => item.key === "aveia").grams = 50;
+  assert.match(validateDietDraft(unbalancedBreakfast, draftContext).error, /café da manhã/i);
+});
+
 
 test("rejects a draft that exceeds fruit, yogurt, papaya or animal-protein limits", () => {
   const tooMuchProtein = structuredClone(validDraft);
@@ -212,6 +239,9 @@ test("connects the latest saved assessment to the in-app draft review and explic
   assert.match(html, /Object\.keys\(TACO_FOODS\)/);
   assert.match(html, /Object\.keys\(TBCA_FOODS\)/);
   assert.match(html, /Object\.keys\(USDA_FOODS\)/);
+  assert.match(html, /TBCA_FOODS\[key\] \|\| TACO_FOODS\[key\] \|\| USDA_FOODS\[key\]/);
+  assert.match(assistant, /selectedFood\?\.source/);
+  assert.match(assistant, /Referência nutricional não identificada/);
   assert.match(html, /ORBE_NUTRI_BRIDGE\.ready = initializeCloudSync/);
   assert.match(html, /actualMacros\.p\*4 \+ actualMacros\.c\*4 \+ actualMacros\.g\*9/);
   assert.match(html, /macroDietUndoByDay = \{ \.\.\.\(state\.macroDietUndoByDay\|\|\{\}\), \[context\.dayId\]/);
@@ -240,7 +270,7 @@ test("rejects a dinner above one quarter of daily calories and underweighted bre
   const lowContext = { ...draftContext, mealSlots: [...draftContext.mealSlots, { id: "lanche" }] };
   const lowDayMeals = structuredClone(validDraft);
   lowDayMeals.meals.push({ id: "lanche", items: [{ key: "azeite", grams: 100 }] });
-  assert.match(validateDietDraft(lowDayMeals, lowContext).error, /maior parte das calorias/i);
+  assert.match(validateDietDraft(lowDayMeals, lowContext).error, /café da manhã|Café da manhã e almoço/i);
 });
 
 test("uses structured JSON generation for diet creation and waits for cloud assessment restore", async () => {
