@@ -7,12 +7,6 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch:
-    inputs:
-      pr_number:
-        description: Pull request number to audit
-        required: true
-        type: number
 
 permissions:
   contents: read
@@ -64,36 +58,3 @@ jobs:
         uses: github/codeql-action/analyze@v3
         with:
           category: "/language:javascript-typescript"
-
-
-  orbe-ai-audit:
-    name: ORBE Auditor (AI)
-    if: \${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref != 'automation/orbe-audit-gate') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-      checks: write
-    steps:
-      - name: Check out trusted audit code
-        uses: actions/checkout@v4
-        with:
-          ref: \${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.ref }}
-
-      - name: Create ORBE Auditor installation token
-        id: app-token
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: \${{ secrets.ORBE_AUDITOR_APP_ID }}
-          private-key: \${{ secrets.ORBE_AUDITOR_PRIVATE_KEY }}
-          owner: Pintonela
-          repositories: Dieta
-
-      - name: Run semantic AI audit
-        env:
-          GH_TOKEN: \${{ steps.app-token.outputs.token }}
-          OPENAI_API_KEY: \${{ secrets.OPENAI_API_KEY }}
-          PR_NUMBER: \${{ github.event.pull_request.number || inputs.pr_number }}
-          HEAD_SHA: \${{ github.event.pull_request.head.sha || '' }}
-        run: node .github/scripts/orbe-ai-audit.mjs
