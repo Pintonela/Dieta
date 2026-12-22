@@ -6,6 +6,7 @@ const html = readFileSync(new URL('../dieta_evolu_o_recomposi_o_corporal.html', 
 const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
 const worker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const icon = readFileSync(new URL('../assets/orbe-icon.svg', import.meta.url), 'utf8');
+const rasterIcon = readFileSync(new URL('../assets/orbe-icon-192.png', import.meta.url));
 
 test('ORBE branding is reflected in browser metadata and the app header', () => {
   assert.match(html, /<title>ORBE Saúde/);
@@ -22,11 +23,13 @@ test('installable app manifest declares standalone display and app icons', () =>
   assert.ok(manifest.icons.some(icon => icon.sizes === '192x192'));
   assert.ok(manifest.icons.some(icon => icon.sizes === 'any' && icon.type === 'image/svg+xml'));
   assert.match(icon, /<svg[\s\S]*viewBox="0 0 512 512"/);
+  assert.ok(rasterIcon.byteLength > 1000);
 });
 
 test('service worker caches the app shell and does not cache API requests', () => {
   assert.match(html, /navigator\.serviceWorker\.register\('\.\/sw\.js'\)/);
   assert.match(worker, /cache\.addAll\(\[APP_ENTRY/);
+  assert.match(worker, /orbe-icon-192\.png/);
   assert.match(worker, /url\.pathname\.includes\('\/api\/'\)/);
   assert.match(worker, /request\.mode === 'navigate'/);
 });
