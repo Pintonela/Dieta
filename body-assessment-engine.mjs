@@ -22,6 +22,10 @@ export function calculateBodyAssessment(input = {}) {
   const waist = num(input.waist);
   const neck = num(input.neck);
   const hip = num(input.hip);
+  const armyWaist1 = num(input.armyWaist1);
+  const armyWaist2 = num(input.armyWaist2);
+  const armyWaist3 = num(input.armyWaist3);
+  const armyWaistAverage = [armyWaist1, armyWaist2, armyWaist3].every(finitePositive) ? (armyWaist1 + armyWaist2 + armyWaist3) / 3 : null;
   const extraMetrics = Object.fromEntries(['chestCirc','armRelaxed','armFlexed','forearm','calfThigh','calf'].map(key => [key, num(input[key])]));
   const skin = Object.fromEntries(['chest','midaxillary','triceps','subscapular','abdomenFold','suprailiac','thigh'].map(key => [key, num(input[key])]));
   let bf = null;
@@ -53,14 +57,14 @@ export function calculateBodyAssessment(input = {}) {
         : 'Para estimar: altura, cintura natural, quadril e pescoço.') : 'Selecione a categoria da equação para calcular.';
     }
   } else if (method === 'army') {
-    if (finitePositive(height) && finitePositive(abdomen)) {
-      whtr = abdomen / height;
+    if (finitePositive(height) && finitePositive(armyWaistAverage)) {
+      whtr = armyWaistAverage / height;
       status = 'calculated';
       message = whtr < 0.55
         ? 'WHtR abaixo de 0,55. Indicador de triagem, não percentual de gordura.'
         : 'WHtR igual ou acima de 0,55. Indicador de triagem, não percentual de gordura.';
     } else {
-      message = 'Para calcular WHtR: altura e cintura medida na altura do umbigo.';
+      message = 'Para calcular WHtR pelo protocolo Army: altura e três medidas de cintura na altura do umbigo.';
     }
   } else if (method === 'jp3' || method === 'jp7') {
     const keys = method === 'jp3'
@@ -115,6 +119,6 @@ export function calculateBodyAssessment(input = {}) {
     whtr: Number.isFinite(whtr) ? Math.round(whtr * 1000) / 1000 : null,
     fatMass: Number.isFinite(fatMass) ? Math.round(fatMass * 10) / 10 : null,
     leanMass: Number.isFinite(leanMass) ? Math.round(leanMass * 10) / 10 : null,
-    metrics: { age, height, weight, abdomen, waist, neck, hip, ...extraMetrics, ...skin }
+    metrics: { age, height, weight, abdomen, waist, neck, hip, armyWaist1, armyWaist2, armyWaist3, armyWaistAverage, ...extraMetrics, ...skin }
   };
 }
