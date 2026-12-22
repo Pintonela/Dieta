@@ -122,18 +122,25 @@ export function buildDietDraftPrompt(context, documentSources = [], literatureSo
   const focus = context?.focus || {};
   const catalog = Array.isArray(context?.catalog) ? context.catalog : [];
   const slots = Array.isArray(context?.mealSlots) ? context.mealSlots : [];
-  const documents = documentSources.slice(0, 5).map((source, index) =>
-    "[PDF " + (index + 1) + "] " + source.name + ": " + String(source.content || "").slice(0, 900)
+  const preferredKeys = ["aveia","ovo","iogurte","whey","frango","arroz","feijao","tomate","brocolis","cenoura","banana","maca","mamao","morango","abacaxi","azeite","abacate","tilapia","atumAgua","patinhoMoido","pao_frances","paoIntegral","batataDoce","chia"];
+  const preferredCatalog = preferredKeys.map(key => catalog.find(food => food.key === key)).filter(Boolean);
+  const compactCatalog = [...preferredCatalog, ...catalog.filter(food => !preferredKeys.includes(food.key))]
+    .slice(0, 48).map(food => ({
+      key: food.key, name: food.name, source: food.source,
+      per100: { kcal: food.per100?.kcal, p: food.per100?.p, c: food.per100?.c, g: food.per100?.g }
+    }));
+  const documents = documentSources.slice(0, 3).map((source, index) =>
+    "[PDF " + (index + 1) + "] " + source.name + ": " + String(source.content || "").slice(0, 650)
   ).join("\n");
-  const literature = literatureSources.slice(0, 4).map((source, index) =>
-    "[ESTUDO " + (index + 1) + "] " + source.name + ": " + String(source.content || "").slice(0, 700)
+  const literature = literatureSources.slice(0, 2).map((source, index) =>
+    "[ESTUDO " + (index + 1) + "] " + source.name + ": " + String(source.content || "").slice(0, 500)
   ).join("\n");
   return [
     "TAREFA: criar um RASCUNHO de dieta diária revisável. Nunca aplicar a dieta; o usuário precisa revisar e aprovar explicitamente.",
     "AVALIAÇÃO MAIS RECENTE (fonte única para dados pessoais): " + JSON.stringify(assessment),
     "OBJETIVOS E PREFERÊNCIAS SALVOS: " + JSON.stringify(focus),
     "REFEIÇÕES EXISTENTES (use exatamente estes IDs, sem inventar slots): " + JSON.stringify(slots),
-    "CATÁLOGO PERMITIDO (use somente estas chaves; quantidades em gramas): " + JSON.stringify(catalog),
+    "CATÁLOGO PERMITIDO (use somente estas chaves; quantidades em gramas): " + JSON.stringify(compactCatalog),
     "REGRAS OBRIGATÓRIAS: não invente dados ausentes; não recupere GET/TMB de avaliações antigas; não use alimentos fora do catálogo; priorize calorias no café da manhã e almoço e mantenha jantar leve (alvo aproximado 45%/40%/15%); proteína animal até 130 g no almoço e 100 g no jantar; iogurte até 170 g/dia; mamão até 160 g/dia; frutas até 200 g/dia e no máximo duas porções de cada fruta; não inclua refeed livre. Use alimentos com referência nutricional identificada.",
     "Se a avaliação mais recente não tiver peso, idade, altura, sexo ou GET calculado, não crie a dieta: responda apenas com JSON com status 'needs_information' e a lista de dados ausentes.",
     "Use evidências dos PDFs e estudos externos como justificativa, mas não trate um único documento como consenso. Diferencie estudos, diretrizes e opinião. Não prescreva medicamentos, hormônios ou suplementos de risco.",
