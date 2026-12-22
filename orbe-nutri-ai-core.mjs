@@ -200,21 +200,16 @@ export function validateDietDraft(draft, context) {
       breakfastLunchCalories / totals.kcal < 0.60) {
     return { ok: false, error: "A maior parte das calorias precisa ficar concentrada no café da manhã e no almoço." };
   }
-  const targets = draft.targets || {};
-  if (!numberOrNull(targets.kcal) || !numberOrNull(targets.protein) || !numberOrNull(targets.carbs) || !numberOrNull(targets.fat)) {
-    return { ok: false, error: "A proposta não trouxe metas completas de calorias e macronutrientes." };
-  }
-  const macroKcal = Number(targets.protein) * 4 + Number(targets.carbs) * 4 + Number(targets.fat) * 9;
-  const fatPercent = Number(targets.fat) * 9 / Number(targets.kcal) * 100;
-  const proteinPerKg = Number(targets.protein) / Number(assessment.weight);
-  if (Math.abs(macroKcal - Number(targets.kcal)) > Math.max(10, Number(targets.kcal) * 0.02)) {
-    return { ok: false, error: "As metas de proteína, carboidratos e gorduras não fecham a meta calórica. Gere novamente para corrigir os cálculos." };
-  }
-  if (Number(targets.kcal) < Number(assessment.get) * 0.75 || Number(targets.kcal) > Number(assessment.get) * 1.1) {
-    return { ok: false, error: "A meta calórica proposta está fora da faixa de 75% a 110% do GET da avaliação mais recente. Revise a estratégia." };
+  // As metas exibidas e aplicadas são recalculadas a partir dos alimentos e gramas
+  // efetivamente revisados, nunca copiadas cegamente do texto gerado pelo modelo.
+  const macroKcal = totals.p * 4 + totals.c * 4 + totals.g * 9;
+  const fatPercent = macroKcal > 0 ? totals.g * 9 / macroKcal * 100 : 0;
+  const proteinPerKg = totals.p / Number(assessment.weight);
+  if (!(macroKcal > 0) || macroKcal < Number(assessment.get) * 0.75 || macroKcal > Number(assessment.get) * 1.1) {
+    return { ok: false, error: "A energia calculada pelos alimentos está fora da faixa de 75% a 110% do GET da avaliação mais recente. Ajuste as porções e gere novamente." };
   }
   if (fatPercent < 15 || fatPercent > 30 || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
-    return { ok: false, error: "As metas de gordura ou proteína por kg estão fora dos limites configurados no planejamento ORBE." };
+    return { ok: false, error: "Os alimentos escolhidos resultam em gordura ou proteína por kg fora dos limites do planejamento ORBE. Ajuste as porções." };
   }
   return {
     ok: true,
@@ -222,7 +217,7 @@ export function validateDietDraft(draft, context) {
       status: "draft",
       title: String(draft.title || "Rascunho ORBE Nutri").slice(0, 100),
       rationale: String(draft.rationale || "").slice(0, 1800),
-      targets: { kcal: Number(targets.kcal), protein: Number(targets.protein), carbs: Number(targets.carbs), fat: Number(targets.fat) },
+      targets: { kcal: Math.round(macroKcal), protein: Number(totals.p.toFixed(1)), carbs: Number(totals.c.toFixed(1)), fat: Number(totals.g.toFixed(1)) },
       meals: normalizedMeals
     },
     totals
