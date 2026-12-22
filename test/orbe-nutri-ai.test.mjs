@@ -168,7 +168,8 @@ test("validates a complete draft and calculates its nutrients from the allowed c
   assert.equal(result.ok, true);
   assert.equal(result.draft.meals.length, 3);
   assert.ok(result.totals.kcal > 0);
-  assert.ok(result.draft.targets.kcal >= 2025 && result.draft.targets.kcal <= 2970);\n  assert.ok(Math.abs(result.draft.targets.protein - result.totals.p) < 0.1);
+  assert.ok(result.draft.targets.kcal >= 2025 && result.draft.targets.kcal <= 2970);
+  assert.ok(Math.abs(result.draft.targets.protein - result.totals.p) < 0.1);
 });
 
 test("rejects a draft that exceeds fruit, yogurt, papaya or animal-protein limits", () => {
