@@ -216,18 +216,39 @@ test("stores bounded document chunks in the authenticated owner's D1 namespace",
   assert.match(statements[3].sql, /SET indexed_chunks/);
 });
 
-test("searches only the authenticated owner's indexed text", async () => {
+test("searches only the authenticated owner's indexed text and ranks the most relevant chunks", async () => {
   let bound = [];
+  let searchSql = "";
   const testEnv = { ...env, DB: {
     prepare(sql) {
-      return { bind(...args) { bound = args; return { all: async () => ({ results: [{ name: "Livro.pdf", content: "hipertrofia e proteína" }] }) }; } };
+      searchSql = sql;
+      return { bind(...args) { bound = args; return { all: async () => ({ results: [
+        { name: "Receitas.pdf", content: "Receitas simples para o dia." },
+        { name: "Treino.pdf", content: "A hipertrofia depende de estímulos progressivos." },
+        { name: "Nutrição esportiva.pdf", content: "A hipertrofia e a proteína são importantes para a síntese muscular." },
+      ] }) }; } };
     },
   } };
   const response = await worker.fetch(request("/api/drive/search?q=hipertrofia%20proteina"), testEnv, context);
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).results.length, 1);
-  assert.equal(bound.length, 3);
-  assert.match(bound[1], /hipertrofia/);
+  const results = (await response.json()).results;
+  assert.equal(results.length, 2);
+  assert.equal(results[0].name, "Nutrição esportiva.pdf");
+  assert.equal(bound.length, 9);
+  assert.match(searchSql, /ORDER BY relevance_score DESC/);
+  assert.match(bound[0], /hiper/);
+  assert.match(bound[1], /hiper/);
+  assert.match(bound[2], /prote/);
+  assert.match(bound[3], /prote/);
+});
+
+test("ignores stop-word-only searches instead of scanning the whole library", async () => {
+  let queried = false;
+  const testEnv = { ...env, DB: { prepare() { queried = true; throw new Error("should not query"); } } };
+  const response = await worker.fetch(request("/api/drive/search?q=para%20com%20uma"), testEnv, context);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).results, []);
+  assert.equal(queried, false);
 });
 
 test("preflight permits the Authorization header and POST method only from the configured origin", async () => {

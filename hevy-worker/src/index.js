@@ -614,13 +614,38 @@ async function handleDriveSearch(request, env, origin, ctx) {
   if (!ownerId) return jsonResponse({ error: "Forbidden" }, 403, cors);
   if (!env.DB || typeof env.DB.prepare !== "function") return jsonResponse({ error: "Cloudflare D1 is not configured" }, 503, cors);
   const query = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 160);
-  const terms = [...new Set(query.toLocaleLowerCase("pt-BR").split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 3))].slice(0, 5);
+  const stopWords = new Set(["para","com","sem","uma","uns","umas","dos","das","que","qual","quais","como","quando","onde","sobre","isso","essa","esse","mais","menos","muito","muita","meu","minha","seu","sua","the","and","for","with","from","this","that","quantidade","quantidades"]);
+  const terms = [...new Set(query.toLocaleLowerCase("pt-BR").split(/[^\p{L}\p{N}]+/u)
+    .filter((term) => term.length >= 3 && !stopWords.has(term)))].slice(0, 5);
   if (!terms.length) return jsonResponse({ results: [] }, 200, cors);
   try {
-    const conditions = terms.map(() => "lower(c.content) LIKE ?").join(" OR ");
-    const sql = "SELECT d.name, d.drive_file_id AS documentId, c.chunk_index AS chunkIndex, c.content FROM orbe_nutri_chunks c JOIN orbe_nutri_documents d ON d.owner_id = c.owner_id AND d.drive_file_id = c.drive_file_id WHERE c.owner_id = ? AND d.indexed_chunks = d.expected_chunks AND (" + conditions + ") ORDER BY d.name COLLATE NOCASE, c.chunk_index LIMIT 20";
-    const result = await env.DB.prepare(sql).bind(ownerId, ...terms.map((term) => "%" + term + "%")).all();
-    return jsonResponse({ results: result.results || [] }, 200, cors);
+    // Prefixos curtos encontram palavras com e sem acentos (ex.: proteina/proteína);
+    // o ranking abaixo recupera a precisão depois da busca ampla.
+    const patterns = terms.map(term => "%" + term.slice(0, Math.min(term.length, 5)) + "%");
+    const conditions = patterns.map(() => "(lower(c.content) LIKE ? OR lower(d.name) LIKE ?)").join(" OR ");
+    const searchBindings = patterns.flatMap(pattern => [pattern, pattern]);
+    const sqlScore = patterns.map(() => "(CASE WHEN lower(c.content) LIKE ? THEN 1 ELSE 0 END + CASE WHEN lower(d.name) LIKE ? THEN 3 ELSE 0 END)").join(" + ");
+    const scoreBindings = patterns.flatMap(pattern => [pattern, pattern]);
+    const sql = "SELECT d.name, d.drive_file_id AS documentId, c.chunk_index AS chunkIndex, c.content, (" + sqlScore + ") AS relevance_score FROM orbe_nutri_chunks c JOIN orbe_nutri_documents d ON d.owner_id = c.owner_id AND d.drive_file_id = c.drive_file_id WHERE c.owner_id = ? AND d.indexed_chunks = d.expected_chunks AND (" + conditions + ") ORDER BY relevance_score DESC, d.name COLLATE NOCASE, c.chunk_index LIMIT 80";
+    const result = await env.DB.prepare(sql).bind(...scoreBindings, ownerId, ...searchBindings).all();
+    const normalize = value => String(value || "").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const ranked = (result.results || []).map(item => {
+      const title = normalize(item.name);
+      const content = normalize(item.content);
+      const score = terms.reduce((sum, term) => {
+        const stem = normalize(term).slice(0, Math.min(term.length, 5));
+        const titleBoost = title.includes(stem) ? 5 : 0;
+        const occurrences = content.split(stem).length - 1;
+        return sum + titleBoost + Math.min(occurrences, 4) * 2;
+      }, 0);
+      const coverage = terms.filter(term => content.includes(normalize(term).slice(0, Math.min(term.length, 5))) ||
+        title.includes(normalize(term).slice(0, Math.min(term.length, 5)))).length / terms.length;
+      return { ...item, score: score * (0.5 + coverage), coverage };
+    }).filter(item => item.score >= 2)
+      .sort((a,b) => b.score-a.score || b.coverage-a.coverage || String(a.name).localeCompare(String(b.name), "pt-BR"))
+      .slice(0, 8)
+      .map(({ score, coverage, ...item }) => item);
+    return jsonResponse({ results: ranked }, 200, cors);
   } catch {
     return jsonResponse({ error: "Apply the ORBE Nutri D1 migration before searching" }, 503, cors);
   }

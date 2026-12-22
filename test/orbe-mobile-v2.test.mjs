@@ -45,7 +45,7 @@ test("mobile layer provides safe-area, touch, keyboard and reduced-motion suppor
 
 test("service worker precaches the complete mobile app shell and rotates its cache", async () => {
   const sw = await readFile(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /orbe-saude-mobile-v5/);
+  assert.match(sw, /orbe-saude-mobile-v6/);
   for (const asset of ["orbe-mobile.html", "orbe-mobile.css", "manifest-mobile.webmanifest", "dieta_evolu_o_recomposi_o_corporal.html"]) {
     assert.ok(sw.includes(asset), `missing precached asset: ${asset}`);
   }
