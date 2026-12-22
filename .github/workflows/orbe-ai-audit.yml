@@ -46,4 +46,5 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
         run: node .github/scripts/orbe-ai-audit.mjs
