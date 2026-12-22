@@ -128,7 +128,16 @@ function renderDietDraftCard(draft, context) {
           select.append(option);
         });
         select.value = item.key;
-        select.addEventListener("change", () => { item.key = select.value; refreshTotals(); });
+        const foodWrap = makeElement("div", "min-w-0 space-y-1");
+        const sourceLabel = makeElement("p", "text-[9px] leading-tight text-slate-400");
+        const updateFoodSource = () => {
+          const selectedFood = catalog.find(entry => entry.key === item.key);
+          sourceLabel.textContent = selectedFood?.source || "Referência nutricional não identificada";
+          select.title = sourceLabel.textContent;
+        };
+        updateFoodSource();
+        select.addEventListener("change", () => { item.key = select.value; updateFoodSource(); refreshTotals(); });
+        foodWrap.append(select, sourceLabel);
         const grams = makeElement("input", "w-full rounded-lg bg-slate-900 border border-slate-700 p-2 text-xs text-white");
         grams.type = "number"; grams.min = "1"; grams.max = "500"; grams.step = "1"; grams.value = String(item.grams);
         grams.setAttribute("aria-label", "Quantidade em gramas");
@@ -136,14 +145,14 @@ function renderDietDraftCard(draft, context) {
         const remove = makeElement("button", "rounded-lg border border-rose-400/30 text-rose-200 text-sm min-h-9", "×");
         remove.type = "button"; remove.setAttribute("aria-label", "Remover alimento");
         remove.addEventListener("click", () => { meal.items.splice(index, 1); drawRows(); refreshTotals(); });
-        row.append(select, grams, remove);
+        row.append(foodWrap, grams, remove);
         rows.append(row);
       });
     };
     drawRows();
     const addRow = makeElement("div", "flex gap-2");
     const addSelect = makeElement("select", "min-w-0 flex-1 rounded-lg bg-slate-900 border border-slate-700 p-2 text-[11px] text-white");
-    catalog.forEach(food => { const option = makeElement("option", "", food.name); option.value = food.key; addSelect.append(option); });
+    catalog.forEach(food => { const option = makeElement("option", "", food.name + " · " + (food.source || "fonte não identificada")); option.value = food.key; addSelect.append(option); });
     const addButton = makeElement("button", "rounded-lg border border-violet-300/30 px-3 text-xs text-violet-100", "Adicionar");
     addButton.type = "button";
     addButton.addEventListener("click", () => { meal.items.push({ key: addSelect.value, grams: 50 }); drawRows(); refreshTotals(); });
