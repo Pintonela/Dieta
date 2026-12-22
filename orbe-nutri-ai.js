@@ -238,8 +238,6 @@ if (typeof window !== "undefined") {
       return;
     }
     input.value = question;
-    document.querySelector('[data-tab="resumo"]')?.click();
-    document.getElementById("orbeNutriAiCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
     setStatus("Avaliação recebida. Confira a pergunta e toque em “Perguntar ao ORBE Nutri” quando quiser iniciar a análise. O modelo só será carregado após sua confirmação.");
   });
 }
