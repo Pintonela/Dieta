@@ -529,7 +529,8 @@ async function handleDriveIndex(request, env, origin, ctx) {
       chunks.some((chunk) => typeof chunk !== "string" || !chunk.trim() || chunk.length > MAX_INDEX_CHUNK_CHARS) ||
       typeof payload.reset !== "boolean" ||
       !Number.isSafeInteger(payload.startIndex) || payload.startIndex < 0 ||
-      !Number.isSafeInteger(payload.expectedChunks) || payload.expectedChunks < 1 || payload.expectedChunks > 100000) {
+      !Number.isSafeInteger(payload.expectedChunks) || payload.expectedChunks < (chunks.length === 0 ? 0 : 1) || payload.expectedChunks > 100000 ||
+      payload.expectedChunks < payload.startIndex + chunks.length || (payload.reset && payload.startIndex !== 0)) {
     return jsonResponse({ error: "Invalid ORBE Nutri index payload" }, 400, cors);
   }
   try {
