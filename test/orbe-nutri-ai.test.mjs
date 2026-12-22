@@ -214,6 +214,8 @@ test("connects the latest saved assessment to the in-app draft review and explic
   assert.match(html, /Object\.keys\(USDA_FOODS\)/);
   assert.match(html, /ORBE_NUTRI_BRIDGE\.ready = initializeCloudSync/);
   assert.match(html, /actualMacros\.p\*4 \+ actualMacros\.c\*4 \+ actualMacros\.g\*9/);
+  assert.match(html, /macroDietUndoByDay = \{ \.\.\.\(state\.macroDietUndoByDay\|\|\{\}\), \[context\.dayId\]/);
+  assert.doesNotMatch(html, /delete state\.macroDietUndoByDay\?\.\[context\.dayId\]/);
   assert.match(assistant, /Criar dieta com a avaliação mais recente/);
   assert.match(assistant, /Aplicar dieta revisada/);
   assert.match(assistant, /parseDietDraftResponse/);
