@@ -20,7 +20,7 @@ test('installable app manifest declares standalone display and app icons', () =>
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.start_url, './dieta_evolu_o_recomposi_o_corporal.html');
   assert.ok(manifest.icons.some(icon => icon.sizes === '192x192'));
-  assert.ok(manifest.icons.some(icon => icon.sizes === '512x512'));
+  assert.ok(manifest.icons.some(icon => icon.sizes === 'any' && icon.type === 'image/svg+xml'));
   assert.match(icon, /<svg[\s\S]*viewBox="0 0 512 512"/);
 });
 
