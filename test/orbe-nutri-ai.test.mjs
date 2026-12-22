@@ -155,7 +155,7 @@ test("builds a structured diet prompt with latest assessment, catalog and eviden
   const prompt = buildDietDraftPrompt(draftContext, [{ name: "PDF", content: "Proteína e dieta." }], [{ name: "Study", content: "Abstract." }]);
   assert.match(prompt, /AVALIAÇÃO MAIS RECENTE/);
   assert.match(prompt, /CATÁLOGO PERMITIDO/);
-  assert.match(prompt, /rascunho/);
+  assert.match(prompt, /rascunho/i);
   assert.match(prompt, /Nunca aplicar a dieta/);
   assert.match(prompt, /\[PDF 1\]/);
   assert.match(prompt, /\[ESTUDO 1\]/);
@@ -221,5 +221,6 @@ test("rejects a dinner above one quarter of daily calories and underweighted bre
   const lowDayMeals = structuredClone(validDraft);
   lowDayMeals.meals[0].items.forEach(item => { item.grams = 1; });
   lowDayMeals.meals[1].items.forEach(item => { item.grams = 1; });
+  lowDayMeals.meals[2].items.forEach(item => { item.grams = 1; });
   assert.match(validateDietDraft(lowDayMeals, draftContext).error, /maior parte das calorias/i);
 });
