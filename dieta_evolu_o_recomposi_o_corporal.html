@@ -10,9 +10,9 @@
   <meta name="theme-color" content="#17121f" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <link id="appManifest" rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./orbe-mobile.css" />
-  <script>if (new URLSearchParams(location.search).get("mobile") === "1") document.documentElement.classList.add("orbe-mobile-v2");</script>
+  <script>if (new URLSearchParams(location.search).get("mobile") === "1") { document.documentElement.classList.add("orbe-mobile-v2"); document.getElementById("appManifest")?.setAttribute("href", "./manifest-mobile.webmanifest"); }</script>
   <link rel="icon" type="image/svg+xml" href="./assets/orbe-icon.svg" />
   <link rel="apple-touch-icon" href="./assets/orbe-icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
