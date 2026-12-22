@@ -4669,11 +4669,8 @@
             focus: record.dietaryFocus
           }
         }));
-        // A navegação pertence ao app principal; não depende de um clique sintético no módulo de IA.
-        switchTab('resumo');
-        switchResumoSubTab('visao');
-        requestAnimationFrame(() => document.getElementById('orbeNutriAiCard')?.scrollIntoView({behavior:'smooth', block:'start'}));
-        closeAssessment();
+        // Mantém o usuário na avaliação: o ORBE Nutri integrado recebe o contexto abaixo.
+        requestAnimationFrame(() => document.getElementById('assessmentNutriHost')?.scrollIntoView({behavior:'smooth', block:'start'}));
         showToast(energy.status === 'calculated' ? `Avaliação salva · TMB ${energy.tmb} kcal · GET ${energy.get} kcal/dia` : result.bf !== null ? 'Avaliação salva com estimativa de gordura' : result.whtr !== null ? 'Avaliação salva com WHtR' : 'Medidas salvas; estimativas ainda incompletas');
       });
 
