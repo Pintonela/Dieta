@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: read
+  security-events: write
+  actions: read
 
 concurrency:
   group: orbe-audit-${{ github.event.pull_request.number || github.ref }}
@@ -19,7 +21,7 @@ jobs:
   audit:
     name: Audit gate
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -30,6 +32,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
 
       - name: Check patch whitespace and conflict markers
         if: github.event_name == 'pull_request'
@@ -46,3 +53,8 @@ jobs:
 
       - name: Run Cloudflare Worker tests
         run: npm test --prefix hevy-worker
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
