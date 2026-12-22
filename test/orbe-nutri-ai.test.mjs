@@ -30,7 +30,7 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(html, /orbeNutriAiCard.*scrollIntoView/);
   assert.match(assistant, /const host = document\.getElementById\("evolutionNutriHost"\)/);
   const serviceWorker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(serviceWorker, /orbe-saude-mobile-v3/);
+  assert.match(serviceWorker, /orbe-saude-mobile-v4/);
   assert.match(assistant, /buildAssessmentDietQuestion/);
   assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
   assert.match(assistant, /event\.detail\?\.autoStart/);
@@ -143,7 +143,7 @@ const validDraft = {
   status: "draft",
   title: "Plano inicial",
   rationale: "Baseado nas fontes recuperadas.",
-  targets: { kcal: 700, protein: 60, carbs: 80, fat: 20 },
+  targets: { kcal: 2100, protein: 150, carbs: 217.5, fat: 70 },
   meals: [
     { id: "cafe", items: [{ key: "aveia", grams: 40 }, { key: "iogurte", grams: 100 }, { key: "morango", grams: 50 }] },
     { id: "almoco", items: [{ key: "frango", grams: 130 }, { key: "arroz", grams: 100 }, { key: "tomate", grams: 100 }] },
