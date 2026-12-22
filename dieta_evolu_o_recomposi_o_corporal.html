@@ -854,6 +854,23 @@
             </div>
           </div>
 
+          <section class="assessment-group space-y-3" aria-labelledby="dietFocusTitle">
+            <div>
+              <h4 id="dietFocusTitle" class="assessment-group-title">Objetivo e contexto nutricional</h4>
+              <p class="field-hint mt-1">Essas respostas ajudam o ORBE Nutri a pesquisar nos seus PDFs e sugerir uma estrutura inicial. Você pode deixar qualquer campo em branco e completar depois.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label><span class="field-label">Objetivo principal</span><select id="assessmentGoalPrimary" class="assessment-input"><option value="">Selecione seu foco</option><option value="emagrecimento">Emagrecimento</option><option value="hipertrofia">Hipertrofia</option><option value="recomposição corporal">Recomposição corporal</option><option value="manutenção">Manutenção</option></select></label>
+              <label><span class="field-label">Objetivo secundário (opcional)</span><select id="assessmentGoalSecondary" class="assessment-input"><option value="">Nenhum / não definido</option><option value="emagrecimento">Emagrecimento</option><option value="hipertrofia">Hipertrofia</option><option value="recomposição corporal">Recomposição corporal</option><option value="manutenção">Manutenção</option></select></label>
+              <label><span class="field-label">Prazo ou horizonte</span><select id="assessmentGoalHorizon" class="assessment-input"><option value="">Sem prazo definido</option><option value="8 a 12 semanas">8 a 12 semanas</option><option value="3 a 6 meses">3 a 6 meses</option><option value="mais de 6 meses">Mais de 6 meses</option></select></label>
+              <label><span class="field-label">Frequência de treino</span><select id="assessmentTrainingFrequency" class="assessment-input"><option value="">Selecione</option><option value="não treino atualmente">Não treino atualmente</option><option value="1 a 2 dias por semana">1 a 2 dias/semana</option><option value="3 a 4 dias por semana">3 a 4 dias/semana</option><option value="5 a 6 dias por semana">5 a 6 dias/semana</option><option value="todos os dias">Todos os dias</option></select></label>
+              <label><span class="field-label">Tipo de treino</span><select id="assessmentTrainingType" class="assessment-input"><option value="">Selecione</option><option value="musculação">Musculação</option><option value="cardio">Cardio</option><option value="treino misto">Treino misto</option><option value="esporte">Esporte</option><option value="outro">Outro</option></select></label>
+              <label><span class="field-label">Refeições por dia (preferência)</span><select id="assessmentMealCount" class="assessment-input"><option value="">Sem preferência</option><option value="3">3 refeições</option><option value="4">4 refeições</option><option value="5">5 refeições</option><option value="6">6 ou mais refeições</option></select></label>
+            </div>
+            <label class="block"><span class="field-label">Preferências alimentares e alimentos que gosta</span><textarea id="assessmentFoodPreferences" rows="2" maxlength="500" class="assessment-input" placeholder="Ex.: arroz, feijão, frango; refeições simples..."></textarea></label>
+            <label class="block"><span class="field-label">Restrições, alergias ou alimentos que evita</span><textarea id="assessmentFoodRestrictions" rows="2" maxlength="500" class="assessment-input" placeholder="Informe apenas o que for relevante."></textarea></label>
+          </section>
+
           <div class="flex flex-col sm:flex-row gap-2">
             <button type="submit" class="primary-action flex-1 py-3.5 rounded-2xl text-sm font-extrabold text-white">Salvar avaliação</button>
             <button id="cancelAssessmentBtn" type="button" class="px-4 py-3 rounded-2xl bg-slate-800 text-slate-200 text-sm font-bold">Cancelar</button>
@@ -4610,7 +4627,17 @@
           fatMass: result.fatMass,
           leanMass: result.leanMass,
           source: result.method === 'manual' ? data.manualSource : result.method === 'navy' ? 'circumference-equation' : result.method.startsWith('jp') ? 'skinfold-equation' : result.method,
-          energy
+          energy,
+          dietaryFocus: {
+            primary: document.getElementById('assessmentGoalPrimary').value,
+            secondary: document.getElementById('assessmentGoalSecondary').value,
+            horizon: document.getElementById('assessmentGoalHorizon').value,
+            trainingFrequency: document.getElementById('assessmentTrainingFrequency').value,
+            trainingType: document.getElementById('assessmentTrainingType').value,
+            mealCount: document.getElementById('assessmentMealCount').value,
+            foodPreferences: document.getElementById('assessmentFoodPreferences').value.trim(),
+            foodRestrictions: document.getElementById('assessmentFoodRestrictions').value.trim()
+          }
         };
         state.measurements.push(record);
         if (!saveState()) {
@@ -4621,6 +4648,19 @@
         renderProgresso();
         renderResumo();
         renderPlanning();
+        window.dispatchEvent(new CustomEvent('orbe:nutrition-assessment', {
+          detail: {
+            assessment: {
+              date: record.date, age: record.age, height: metrics.height, weight: record.weight,
+              waist: record.waist, bodyFatPercent: record.bf, bodyFatMethod: record.methodLabel,
+              whtr: record.whtr, fatMass: record.fatMass, leanMass: record.leanMass,
+              tmb: energy.status === 'calculated' ? energy.tmb : null,
+              get: energy.status === 'calculated' ? energy.get : null,
+              energyStatus: energy.status
+            },
+            focus: record.dietaryFocus
+          }
+        }));
         closeAssessment();
         showToast(energy.status === 'calculated' ? `Avaliação salva · TMB ${energy.tmb} kcal · GET ${energy.get} kcal/dia` : result.bf !== null ? 'Avaliação salva com estimativa de gordura' : result.whtr !== null ? 'Avaliação salva com WHtR' : 'Medidas salvas; estimativas ainda incompletas');
       });

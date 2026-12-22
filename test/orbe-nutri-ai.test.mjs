@@ -1,6 +1,57 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankRetrievedChunks, buildGroundedPrompt } from "../orbe-nutri-ai-core.mjs";
+import { readFile } from "node:fs/promises";
+import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
+
+test("exports the shared chat history limit used by the assistant", () => {
+  assert.equal(MAX_HISTORY_MESSAGES, 6);
+});
+
+test("connects saved assessment goals to the ORBE Nutri assistant", async () => {
+  const html = await readFile(new URL("../dieta_evolu_o_recomposi_o_corporal.html", import.meta.url), "utf8");
+  const assistant = await readFile(new URL("../orbe-nutri-ai.js", import.meta.url), "utf8");
+  assert.match(html, /id="assessmentGoalPrimary"/);
+  assert.match(html, /value="emagrecimento"/);
+  assert.match(html, /value="hipertrofia"/);
+  assert.match(html, /value="recomposição corporal"/);
+  assert.match(html, /value="manutenção"/);
+  assert.match(html, /id="assessmentGoalSecondary"/);
+  assert.match(html, /orbe:nutrition-assessment/);
+  assert.match(assistant, /buildAssessmentDietQuestion/);
+  assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
+});
+
+test("builds an assessment-based diet analysis request with selected goals and available metrics", () => {
+  const question = buildAssessmentDietQuestion({
+    assessment: { age: 29, height: 178, weight: 82, waist: 84, bodyFatPercent: 18.5, get: 2700 },
+    focus: {
+      primary: "recomposição corporal",
+      secondary: "hipertrofia",
+      trainingType: "musculação",
+      trainingFrequency: "5 a 6 dias por semana",
+      mealCount: "4",
+      foodPreferences: "arroz, feijão e frango",
+      foodRestrictions: "lactose"
+    }
+  });
+  assert.match(question, /Objetivo principal: recomposição corporal/);
+  assert.match(question, /Objetivo secundário: hipertrofia/);
+  assert.match(question, /idade 29 anos/);
+  assert.match(question, /altura 178 cm/);
+  assert.match(question, /peso 82 kg/);
+  assert.match(question, /circunferência de cintura 84 cm/);
+  assert.match(question, /GET estimado 2700 kcal\/dia/);
+  assert.match(question, /Restrições\/alergias\/alimentos evitados: lactose/);
+  assert.match(question, /não altere a dieta do aplicativo/i);
+});
+
+test("does not invent missing assessment metrics or an unselected goal", () => {
+  const question = buildAssessmentDietQuestion({});
+  assert.match(question, /Objetivo principal: não informado/);
+  assert.match(question, /dados antropométricos insuficientes/);
+  assert.doesNotMatch(question, /peso undefined/);
+  assert.doesNotMatch(question, /GET estimado/);
+});
 
 test("ranks matching ORBE Nutri chunks and prioritizes document title matches", () => {
   const results = [
