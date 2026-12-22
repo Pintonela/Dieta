@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-import vm from "node:vm";
 import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, getLatestSavedAssessment, buildDietDraftPrompt, validateDietDraft, parseDietDraftResponse, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
 
 test("exports the shared chat history limit used by the assistant", () => {
@@ -150,7 +149,7 @@ const validDraft = {
   targets: { kcal: 2100, protein: 150, carbs: 217.5, fat: 70 },
   meals: [
     { id: "cafe", items: [{ key: "aveia", grams: 90 }, { key: "iogurte", grams: 170 }, { key: "morango", grams: 50 }, { key: "whey", grams: 30 }] },
-    { id: "almoco", items: [{ key: "frango", grams: 130 }, { key: "arroz", grams: 550 }, { key: "tomate", grams: 100 }, { key: "azeite", grams: 20 }] },
+    { id: "almoco", items: [{ key: "frango", grams: 130 }, { key: "arroz", grams: 500 }, { key: "tomate", grams: 100 }, { key: "azeite", grams: 30 }] },
     { id: "jantar", items: [{ key: "frango", grams: 100 }, { key: "arroz", grams: 150 }, { key: "tomate", grams: 100 }, { key: "azeite", grams: 5 }] },
   ],
 };
@@ -258,7 +257,7 @@ test("parses every inline application script and the ORBE Nutri ES module", asyn
     .map(match => match[1])
     .filter(source => source.trim());
   assert.ok(inlineScripts.length >= 2, "application should contain its inline scripts");
-  inlineScripts.forEach((source, index) => new vm.Script(source, { filename: "inline-script-" + index }));
+  inlineScripts.forEach(source => execFileSync(process.execPath, ["--check", "--input-type=module"], { input: source, encoding: "utf8" }));
   const assistant = await readFile(new URL("../orbe-nutri-ai.js", import.meta.url), "utf8");
   execFileSync(process.execPath, ["--check", "--input-type=module"], { input: assistant, encoding: "utf8" });
 });
