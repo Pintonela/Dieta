@@ -173,3 +173,37 @@ test("preflight permits the Authorization header and POST method only from the c
   assert.match(response.headers.get("Access-Control-Allow-Headers"), /Authorization/);
   assert.match(response.headers.get("Access-Control-Allow-Methods"), /POST/);
 });
+
+test("removes a stale index when a changed PDF has no extractable text", async () => {
+  let statements = [];
+  const testEnv = { ...env, DB: { ...env.DB, batch: async (value) => { statements = value; return []; } } };
+  const response = await worker.fetch(request("/api/drive/index", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      document: { id: "doc_1234567890", name: "Digitalizado.pdf", mimeType: "application/pdf", size: 500, modifiedTime: "2026-12-21T10:00:00Z" },
+      chunks: [],
+      reset: true,
+      startIndex: 0,
+      expectedChunks: 0,
+    }),
+  }), testEnv, context);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).removed, true);
+  assert.equal(statements.length, 2);
+  assert.match(statements[0].sql, /DELETE FROM orbe_nutri_chunks/);
+  assert.match(statements[1].sql, /DELETE FROM orbe_nutri_documents/);
+});
+
+test("does not expose incomplete documents as indexed", async () => {
+  let sql = "";
+  const testEnv = { ...env, DB: {
+    prepare(value) {
+      sql = value;
+      return { bind() { return { all: async () => ({ results: [] }) }; } };
+    },
+  } };
+  const response = await worker.fetch(request("/api/drive/indexed"), testEnv, context);
+  assert.equal(response.status, 200);
+  assert.match(sql, /indexed_chunks = expected_chunks/);
+});
