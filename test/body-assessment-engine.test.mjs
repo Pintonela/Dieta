@@ -63,16 +63,16 @@ test('Mifflin–St Jeor calculates male TMB and moderate GET', () => {
   const result = calculateEnergyExpenditure({sex:'male',age:30,weight:80,height:175,activityLevel:'moderate'});
   assert.equal(result.status,'calculated');
   assert.equal(result.method,'mifflin-st-jeor');
-  assert.equal(result.tmb,1729);
-  assert.equal(result.get,2680);
+  assert.equal(result.tmb,1749);
+  assert.equal(result.get,2711);
   assert.equal(result.activityFactor,1.55);
 });
 
 test('Mifflin–St Jeor calculates female TMB and sedentary GET', () => {
   const result = calculateEnergyExpenditure({sex:'female',age:30,weight:60,height:165,activityLevel:'sedentary'});
   assert.equal(result.status,'calculated');
-  assert.equal(result.tmb,1345);
-  assert.equal(result.get,1614);
+  assert.equal(result.tmb,1320);
+  assert.equal(result.get,1584);
 });
 
 test('energy estimate remains optional when a required input is absent', () => {
