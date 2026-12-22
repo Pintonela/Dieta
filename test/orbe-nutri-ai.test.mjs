@@ -104,7 +104,7 @@ test("ranks relevant PDF chunks using accent-insensitive matching and ignores ge
   ], "qual a quantidade de proteina para hipertrofia");
   assert.equal(ranked[0].name, "Nutrição.pdf");
   assert.ok(ranked.some(item => item.name === "Treino.pdf"));
-  assert.equal(rankRetrievedChunks([{ name: "Doc", content: "texto de exemplo" }], "para com uma"), []);
+  assert.equal(rankRetrievedChunks([{ name: "Doc", content: "texto de exemplo" }], "para com uma").length, 0);
 });
 
 test("returns source excerpts instead of exposing gibberish from a weak local model", () => {
