@@ -12,6 +12,14 @@ export const ASSESSMENT_METHODS = Object.freeze({
   manual: 'Resultado manual / DXA'
 });
 
+export function getSkinfoldSites(method, sex) {
+  if (method === 'jp7') return ['chest','midaxillary','triceps','subscapular','abdomenFold','suprailiac','thigh'];
+  if (method !== 'jp3') return [];
+  if (sex === 'male') return ['chest','abdomenFold','thigh'];
+  if (sex === 'female') return ['triceps','suprailiac','thigh'];
+  return [];
+}
+
 export function calculateBodyAssessment(input = {}) {
   const method = input.method || 'navy';
   const sex = input.sex === 'female' ? 'female' : input.sex === 'male' ? 'male' : null;
@@ -67,9 +75,7 @@ export function calculateBodyAssessment(input = {}) {
       message = 'Para calcular WHtR pelo protocolo Army: altura e três medidas de cintura na altura do umbigo.';
     }
   } else if (method === 'jp3' || method === 'jp7') {
-    const keys = method === 'jp3'
-      ? (sex === 'male' ? ['chest','abdomenFold','thigh'] : ['triceps','suprailiac','thigh'])
-      : ['chest','midaxillary','triceps','subscapular','abdomenFold','suprailiac','thigh'];
+    const keys = getSkinfoldSites(method, sex);
     const maxAge = sex === 'male' ? 61 : 55;
     const ready = sex && Number.isFinite(age) && age >= 18 && age <= maxAge && keys.every(key => finitePositive(skin[key]));
     if (ready) {

@@ -173,7 +173,7 @@ async function sendQuestion(questionOverride = null) {
 }
 
 function mountAssistant() {
-  const host = document.getElementById("resumo-visao");
+  const host = document.getElementById("evolutionNutriHost");
   if (!host || document.getElementById("orbeNutriAiCard")) return;
   const card = makeElement("section", "mt-4 bg-card border border-violet-400/20 rounded-3xl p-4 sm:p-5 space-y-4");
   card.id = "orbeNutriAiCard";

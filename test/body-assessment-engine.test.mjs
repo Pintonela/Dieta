@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateBodyAssessment, calculateEnergyExpenditure, ACTIVITY_LEVELS } from '../body-assessment-engine.mjs';
+import { calculateBodyAssessment, calculateEnergyExpenditure, ACTIVITY_LEVELS, getSkinfoldSites } from '../body-assessment-engine.mjs';
 
 test('Navy/DoD male estimate works with only its own minimum measurements', () => {
   const result = calculateBodyAssessment({method:'navy',sex:'male',height:175.26,abdomen:124.46,neck:40.64,weight:80});
@@ -89,4 +89,15 @@ test('energy estimate rejects ages outside the adult equation range', () => {
 
 test('all six activity factors are explicit and ordered', () => {
   assert.deepEqual(Object.values(ACTIVITY_LEVELS).map(item => item.factor),[1.2,1.375,1.55,1.725,1.9,2]);
+});
+
+test('skinfold site selector returns only the sites required by each Pollock protocol', () => {
+  assert.deepEqual(getSkinfoldSites('jp3','male'), ['chest','abdomenFold','thigh']);
+  assert.deepEqual(getSkinfoldSites('jp3','female'), ['triceps','suprailiac','thigh']);
+  assert.deepEqual(getSkinfoldSites('jp3',''), []);
+  assert.deepEqual(getSkinfoldSites('jp7','male'), ['chest','midaxillary','triceps','subscapular','abdomenFold','suprailiac','thigh']);
+  assert.deepEqual(getSkinfoldSites('jp7','female'), ['chest','midaxillary','triceps','subscapular','abdomenFold','suprailiac','thigh']);
+  assert.deepEqual(getSkinfoldSites('navy','male'), []);
+  assert.deepEqual(getSkinfoldSites('army','female'), []);
+  assert.deepEqual(getSkinfoldSites('manual','female'), []);
 });
