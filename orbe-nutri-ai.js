@@ -4,14 +4,14 @@ const MODELS = {
   small: { id: "onnx-community/Qwen2.5-0.5B-Instruct", label: "Qwen 0.5B · leve" },
   standard: { id: "onnx-community/Qwen2.5-1.5B-Instruct", label: "Qwen 1.5B · melhor qualidade" },
 };
-const MAX_QUESTION_CHARS = 1200;
+const MAX_QUESTION_CHARS = 3000;
 
 let generatorPromise = null;
 let activeModelKey = null;
 let chatHistory = [];
 let busy = false;
 
-import { rankRetrievedChunks, buildGroundedPrompt, MAX_HISTORY_MESSAGES } from './orbe-nutri-ai-core.mjs';
+import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, MAX_HISTORY_MESSAGES } from './orbe-nutri-ai-core.mjs';
 
 function makeElement(tag, className, text) {
   const node = document.createElement(tag);
@@ -135,12 +135,12 @@ function renderMessage(role, content, sources = []) {
   list.scrollTop = list.scrollHeight;
 }
 
-async function sendQuestion() {
+async function sendQuestion(questionOverride = null) {
   if (busy) return;
   const input = document.getElementById("orbeAiQuestion");
   const send = document.getElementById("orbeAiSend");
   const modelSelect = document.getElementById("orbeAiModel");
-  const question = input.value.trim().slice(0, MAX_QUESTION_CHARS);
+  const question = String(questionOverride ?? input.value).trim().slice(0, MAX_QUESTION_CHARS);
   if (question.length < 3) {
     setStatus("Escreva uma pergunta com pelo menos três caracteres.", true);
     return;
@@ -230,4 +230,15 @@ function mountAssistant() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("DOMContentLoaded", mountAssistant, { once: true });
+  window.addEventListener("orbe:nutrition-assessment", (event) => {
+    const question = buildAssessmentDietQuestion(event.detail || {});
+    const input = document.getElementById("orbeAiQuestion");
+    if (!input || !document.getElementById("orbeAiSend")) {
+      setStatus("Avaliação salva. Abra a aba Resumo para iniciar a análise no ORBE Nutri.", true);
+      return;
+    }
+    input.value = question;
+    document.getElementById("orbeNutriAiCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    sendQuestion(question);
+  });
 }
