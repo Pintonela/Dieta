@@ -206,7 +206,8 @@ async function searchLibraryForDiet(context) {
 async function createDietFromLatestAssessment(question, modelKey) {
   const bridge = window.ORBE_NUTRI_BRIDGE;
   if (!bridge?.getContext) throw new Error("Não consegui acessar os dados salvos do ORBE Saúde. Atualize o aplicativo e tente novamente.");
-  if (bridge.ready) await bridge.ready;\n  const context = bridge.getContext();
+  if (bridge.ready) await bridge.ready;
+  const context = bridge.getContext();
   const assessment = context.assessment;
   if (!assessment) throw new Error("Não encontrei uma avaliação física salva. Você não precisa fazer uma nova se já houver uma registrada; verifique o histórico de avaliações.");
   const missing = [];
