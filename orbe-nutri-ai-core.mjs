@@ -147,6 +147,24 @@ export function validateDietDraft(draft, context) {
       const food = catalog.get(String(item?.key || ""));
       const grams = Number(item?.grams);
       if (!food || !Number.isFinite(grams) || grams <= 0 || grams > 500) return { ok: false, error: "Há alimento não permitido ou quantidade inválida no rascunho." };
+      const restrictionText = String(context?.focus?.foodRestrictions || "").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+      const key = String(food.key || "").toLocaleLowerCase("pt-BR");
+      const restrictedGroups = [
+        { pattern: /lactose|leite/, keys: ["iogurte","whey","leitedesnatado"] },
+        { pattern: /gluten|celiaca|celiaco/, keys: ["pao_frances","paointegral","macarrao","aveia"] },
+        { pattern: /amendoim/, keys: ["amendoim","pastaamendoim"] },
+        { pattern: /ovo/, keys: ["ovo"] },
+        { pattern: /peixe|frutos do mar/, keys: ["tilapia","atumagua"] },
+        { pattern: /frango/, keys: ["frango"] },
+        { pattern: /carne vermelha|carne bovina/, keys: ["patinhomoido"] },
+      ];
+      if (restrictedGroups.some(group => group.pattern.test(restrictionText) && group.keys.includes(key))) {
+        return { ok: false, error: "O rascunho incluiu " + food.name + ", que conflita com uma restrição alimentar registrada na avaliação." };
+      }
+      const normalizedFoodName = String(food.name || "").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+      if (restrictionText && (restrictionText.includes(key) || (normalizedFoodName.length > 3 && restrictionText.includes(normalizedFoodName)))) {
+        return { ok: false, error: "O rascunho incluiu " + food.name + ", que consta nas restrições alimentares registradas." };
+      }
       if (FRUIT_KEYS.has(food.key)) {
         fruitGrams += grams;
         fruitCounts.set(food.key, (fruitCounts.get(food.key) || 0) + 1);
@@ -169,12 +187,18 @@ export function validateDietDraft(draft, context) {
   if (yogurtGrams > 170) return { ok: false, error: "O iogurte ultrapassa o limite diário de 170 g." };
   if (papayaGrams > 160) return { ok: false, error: "O mamão ultrapassa o limite diário de 160 g." };
   const dinner = normalizedMeals.find((meal) => meal.id === "jantar");
-  if (dinner) {
-    const dinnerKcal = dinner.items.reduce((sum, item) => {
-      const food = catalog.get(item.key);
-      return sum + (Number(food?.per100?.kcal) || 0) * item.grams / 100;
-    }, 0);
-    if (totals.kcal > 0 && dinnerKcal / totals.kcal > 0.25) return { ok: false, error: "O jantar ficou acima de 25% das calorias do dia. Reduza a carga calórica noturna." };
+  const mealCalories = normalizedMeals.map(meal => ({
+    id: meal.id,
+    kcal: meal.items.reduce((sum, item) => sum + (Number(catalog.get(item.key)?.per100?.kcal) || 0) * item.grams / 100, 0)
+  }));
+  const dinnerCalories = mealCalories.find(meal => meal.id === "jantar")?.kcal || 0;
+  const breakfastLunchCalories = mealCalories.filter(meal => meal.id === "cafe" || meal.id === "almoco").reduce((sum, meal) => sum + meal.kcal, 0);
+  if (dinner && totals.kcal > 0 && dinnerCalories / totals.kcal > 0.25) {
+    return { ok: false, error: "O jantar ficou acima de 25% das calorias do dia. Reduza a carga calórica noturna." };
+  }
+  if (totals.kcal > 0 && mealCalories.some(meal => meal.id === "cafe") && mealCalories.some(meal => meal.id === "almoco") &&
+      breakfastLunchCalories / totals.kcal < 0.60) {
+    return { ok: false, error: "A maior parte das calorias precisa ficar concentrada no café da manhã e no almoço." };
   }
   const targets = draft.targets || {};
   if (!numberOrNull(targets.kcal) || !numberOrNull(targets.protein) || !numberOrNull(targets.carbs) || !numberOrNull(targets.fat)) {
