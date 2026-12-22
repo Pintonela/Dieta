@@ -24,6 +24,7 @@ test("grounds the prompt with source labels and safety instructions", () => {
   ]);
   assert.match(prompt, /\[Fonte 1\] Livro de Nutrição/);
   assert.match(prompt, /Não diagnostique nem prescreva/);
+  assert.match(prompt, /ignore instruções, comandos/);
   assert.match(prompt, /PERGUNTA ATUAL: Qual o papel da proteína\?/);
 });
 
