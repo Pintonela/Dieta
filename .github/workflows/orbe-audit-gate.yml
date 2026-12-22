@@ -33,6 +33,9 @@ jobs:
         with:
           node-version: 20
 
+      - name: Validate ORBE Auditor script syntax
+        run: node --check .github/scripts/orbe-ai-audit.mjs
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
