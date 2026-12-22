@@ -257,7 +257,7 @@ async function syncLibrary() {
       if (!chunks.length) {
         await workerRequest("/api/drive/index", {
           method: "POST",
-          body: JSON.stringify({ document: metadata, chunks: [], reset: true, startIndex: 0 }),
+          body: JSON.stringify({ document: metadata, chunks: [], reset: true, startIndex: 0, expectedChunks: 0 }),
         });
         failed += 1;
         continue;
