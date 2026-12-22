@@ -45,3 +45,22 @@ test('More subcategories describe their actual contents', () => {
   assert.match(html, /id="resumo-visao"/);
   assert.match(html, /id="resumo-observacoes"/);
 });
+
+test('planning workspace exposes shortcuts for day, targets, copying and saved templates', () => {
+  const nav = html.match(/<nav class="planning-section-nav"[\s\S]*?<\/nav>/)?.[0] || '';
+  assert.ok(nav, 'planning topic navigation should exist');
+  for (const [label, target] of [
+    ['Dia', 'planningDaySection'],
+    ['Metas', 'macroTargetsCard'],
+    ['Copiar dieta', 'planningCopySection'],
+    ['Modelos salvos', 'savedDietTemplatesCard']
+  ]) {
+    assert.match(nav, new RegExp('href="#' + target + '"'));
+    assert.match(html, new RegExp('id="' + target + '"'));
+    assert.ok(nav.includes('>' + label + '</a>'), 'missing planning shortcut ' + label);
+  }
+  assert.match(html, /Dia e configuração da dieta/);
+  assert.match(html, /Copiar dieta para outro dia/);
+  assert.match(html, /Modelos de dieta salvos/);
+  assert.match(html, /\.planning-section-nav \{ position:sticky/);
+});
