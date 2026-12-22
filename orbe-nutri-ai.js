@@ -179,6 +179,27 @@ function renderDietDraftCard(draft, context) {
   card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+async function searchLibraryForDiet(context) {
+  const primary = String(context.focus?.primary || "recomposição corporal");
+  const secondary = String(context.focus?.secondary || context.focus?.trainingType || "treinamento de força");
+  const queries = [
+    (primary + " nutrição esportiva proteína energia").slice(0, 160),
+    (secondary + " hipertrofia treino proteína").slice(0, 160),
+    "diretrizes alimentação distribuição refeições fibras micronutrientes",
+  ];
+  const results = await Promise.allSettled(queries.map(query => searchLibrary(query)));
+  const combined = [];
+  const seen = new Set();
+  for (const result of results) {
+    if (result.status !== "fulfilled") continue;
+    for (const source of result.value) {
+      const key = String(source.documentId || source.name) + ":" + String(source.chunkIndex ?? source.content?.slice(0,80));
+      if (!seen.has(key)) { seen.add(key); combined.push(source); }
+    }
+  }
+  return rankRetrievedChunks(combined, queries.join(" "), 5);
+}
+
 async function createDietFromLatestAssessment(question, modelKey) {
   const bridge = window.ORBE_NUTRI_BRIDGE;
   if (!bridge?.getContext) throw new Error("Não consegui acessar os dados salvos do ORBE Saúde. Atualize o aplicativo e tente novamente.");
@@ -197,7 +218,7 @@ async function createDietFromLatestAssessment(question, modelKey) {
   let documents = [];
   let literature = [];
   const results = await Promise.allSettled([
-    searchLibrary((question + " " + (context.focus?.primary || "") + " nutrição esportiva proteína energia distribuição refeições").slice(0, 160)),
+    searchLibraryForDiet(context),
     searchScientificLiterature(context.focus?.primary),
   ]);
   if (results[0].status === "fulfilled") documents = results[0].value;
@@ -205,8 +226,13 @@ async function createDietFromLatestAssessment(question, modelKey) {
   if (!documents.length && !literature.length) setStatus("As fontes externas estão indisponíveis; vou tentar criar o rascunho apenas com a avaliação e a base nutricional local.");
   else setStatus(documents.length + " trechos dos PDFs e " + literature.length + " estudos recuperados. Gerando proposta revisável…");
   const prompt = buildDietDraftPrompt(context, documents, literature);
-  const raw = await generateAnswer(prompt, [...documents, ...literature], modelKey, 760);
-  const parsed = parseDietDraftResponse(raw, context);
+  let raw = await generateAnswer(prompt, [...documents, ...literature], modelKey, 760);
+  let parsed = parseDietDraftResponse(raw, context);
+  if (!parsed.ok && !parsed.needsInformation) {
+    setStatus("A primeira proposta não passou na validação. Pedindo à IA local uma correção antes de mostrar o rascunho…");
+    raw = await generateAnswer(prompt + "\\n\\nA resposta anterior falhou nesta validação: " + parsed.error + " Corrija os cálculos e as regras. Retorne somente o JSON solicitado.", [...documents, ...literature], modelKey, 760);
+    parsed = parseDietDraftResponse(raw, context);
+  }
   if (!parsed.ok) throw new Error(parsed.error || "A IA não conseguiu produzir um rascunho validável.");
   activeDietDraft = {
     ...parsed.draft,
