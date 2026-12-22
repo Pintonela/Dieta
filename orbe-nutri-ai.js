@@ -533,8 +533,8 @@ if (typeof window !== "undefined") {
     }
     input.value = question;
     if (event.detail?.autoStart) {
-      setStatus("Avaliação recebida. Iniciando a análise dos documentos e preparando o planejamento da dieta…");
-      requestAnimationFrame(() => requestAnimationFrame(() => sendQuestion(question)));
+      // A avaliação pode preencher o contexto, mas nunca deve iniciar download/inferência sem ação do usuário.
+      setStatus("Avaliação recebida. A pergunta está pronta. Toque em “Perguntar ao ORBE Nutri” para iniciar o processamento quando quiser.");
       return;
     }
     setStatus("Avaliação recebida. Confira a pergunta e toque em “Perguntar ao ORBE Nutri” quando quiser iniciar a análise.");
