@@ -1,0 +1,36 @@
+{
+  "id": "./dieta_evolu_o_recomposi_o_corporal.html",
+  "name": "ORBE Saúde — Seu centro pessoal de saúde",
+  "short_name": "ORBE Saúde",
+  "description": "Nutrição, planejamento, treinos e evolução corporal em um só lugar.",
+  "lang": "pt-BR",
+  "start_url": "./dieta_evolu_o_recomposi_o_corporal.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
+  "background_color": "#17121f",
+  "theme_color": "#17121f",
+  "categories": [
+    "health",
+    "fitness",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "./assets/orbe-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/orbe-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

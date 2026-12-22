@@ -3,7 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Dieta &amp; Evolução — Recomposição Corporal</title>
+  <title>ORBE Saúde — Seu centro pessoal de saúde</title>
+  <meta name="description" content="ORBE Saúde: acompanhe nutrição, planejamento, treinos e evolução corporal em um só lugar." />
+  <meta name="application-name" content="ORBE Saúde" />
+  <meta name="apple-mobile-web-app-title" content="ORBE Saúde" />
+  <meta name="theme-color" content="#17121f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/orbe-icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/orbe-icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -226,7 +235,43 @@
     .planning-section-nav a:focus-visible { outline:2px solid #d8b66d; outline-offset:2px; }
     #planningDaySection,#macroTargetsCard,#planningCopySection,#savedDietTemplatesCard { scroll-margin-top:132px; }
 
-  </style>
+  
+    /* ORBE Saúde — identidade, microinterações e acabamento */
+    :root { --orbe-violet:#9a78d0; --orbe-gold:#e1c27b; --orbe-jade:#55ad88; }
+    .orbe-brand-mark { flex:0 0 auto; border-radius:13px; filter:drop-shadow(0 5px 13px rgba(118,84,168,.24)); }
+    .orbe-brand-accent { color:var(--orbe-gold); }
+    nav[aria-label="Navegação principal"] .nav-btn {
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+      border-radius:16px; transition:background .22s ease,border-color .22s ease,box-shadow .22s ease,transform .22s ease,color .22s ease;
+    }
+    nav[aria-label="Navegação principal"] .nav-btn::before {
+      display:block; font-size:19px; line-height:1; color:#bca7dc;
+      transition:transform .22s ease,color .22s ease;
+    }
+    nav[aria-label="Navegação principal"] .nav-btn:nth-child(1)::before { content:"⌂"; }
+    nav[aria-label="Navegação principal"] .nav-btn:nth-child(2)::before { content:"◷"; }
+    nav[aria-label="Navegação principal"] .nav-btn:nth-child(3)::before { content:"↗"; }
+    nav[aria-label="Navegação principal"] .nav-btn:nth-child(4)::before { content:"✧"; }
+    nav[aria-label="Navegação principal"] .nav-btn.bg-emerald-500::before { color:#fff0c9; transform:translateY(-1px); }
+    nav[aria-label="Navegação principal"] .nav-btn:active::before { transform:scale(.9); }
+    @media (hover:hover) {
+      button:not(:disabled):hover { filter:brightness(1.08); }
+      .bg-card:hover { border-color:rgba(216,182,109,.32) !important; }
+      nav[aria-label="Navegação principal"] .nav-btn:not(.bg-emerald-500):hover { background:rgba(118,84,168,.18); transform:translateY(-2px); }
+    }
+    button:disabled { cursor:not-allowed; opacity:.58; }
+    .glass-bar { box-shadow:0 8px 30px rgba(0,0,0,.24); }
+    #toast { border:1px solid rgba(216,182,109,.38); box-shadow:0 12px 34px rgba(0,0,0,.35); }
+    @media (prefers-reduced-motion:no-preference) {
+      main > section:not(.hidden) { animation:orbe-section-in .28s ease both; }
+      @keyframes orbe-section-in { from {opacity:.72;transform:translateY(5px)} to {opacity:1;transform:translateY(0)} }
+      .assessment-launch,.assessment-workspace,.assessment-preview { transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease; }
+      .assessment-launch:hover,.assessment-workspace:hover { transform:translateY(-2px); box-shadow:0 22px 52px rgba(0,0,0,.32); }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+    }
+</style>
 </head>
 <body class="min-h-screen pb-28">
   <!-- Toast de feedback (sem alert/confirm) -->
@@ -272,11 +317,13 @@
   <header class="sticky top-0 z-30 glass-bar border-b border-slate-800/80">
     <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
       <div>
-        <div class="flex items-center gap-2">
-          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Dieta &amp; Evolução</h1>
+        <div class="flex items-center gap-2.5">
+          <img src="./assets/orbe-icon.svg" alt="" width="38" height="38" class="orbe-brand-mark" />
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-[.06em] text-white">ORBE <span class="orbe-brand-accent">SAÚDE</span></h1>
+            <p class="text-[10px] sm:text-[11px] text-slate-300 tracking-wide">Seu centro pessoal de saúde e evolução</p>
+          </div>
         </div>
-        <p class="text-[11px] sm:text-xs text-slate-300">Sua rotina de nutrição, treino e evolução corporal</p>
       </div>
       <button id="headerResetDayBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/70 transition">
         Limpar dia
@@ -4759,6 +4806,15 @@
         }
       });
     });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(error => {
+          console.warn('ORBE: não foi possível ativar o modo instalável/offline.', error);
+        });
+      });
+    }
   </script>
 </body>
 </html>
