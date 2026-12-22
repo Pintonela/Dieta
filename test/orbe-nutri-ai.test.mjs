@@ -219,8 +219,8 @@ test("rejects a dinner above one quarter of daily calories and underweighted bre
   heavyDinner.meals[2].items[1].grams = 200;
   assert.match(validateDietDraft(heavyDinner, draftContext).error, /jantar.*25%/i);
   const lowDayMeals = structuredClone(validDraft);
-  lowDayMeals.meals[0].items.forEach(item => { item.grams = 1; });
-  lowDayMeals.meals[1].items.forEach(item => { item.grams = 1; });
+  lowDayMeals.meals[0].items.forEach(item => { item.grams = 2; });
+  lowDayMeals.meals[1].items.forEach(item => { item.grams = 2; });
   lowDayMeals.meals[2].items.forEach(item => { item.grams = 1; });
   assert.match(validateDietDraft(lowDayMeals, draftContext).error, /maior parte das calorias/i);
 });
