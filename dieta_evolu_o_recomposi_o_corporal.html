@@ -1764,6 +1764,22 @@
             });
             return { ...meal, items };
           });
+          const restrictionText = String(context.focus?.foodRestrictions || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+          const restrictedGroups = [
+            { pattern: /lactose|leite/, keys: ['iogurte','whey','leiteDesnatado'] },
+            { pattern: /gluten|celiaca|celiaco/, keys: ['pao_frances','paoIntegral','macarrao','aveia'] },
+            { pattern: /amendoim/, keys: ['amendoim','pastaAmendoim'] },
+            { pattern: /ovo/, keys: ['ovo'] },
+            { pattern: /peixe|frutos do mar/, keys: ['tilapia','atumAgua'] },
+            { pattern: /frango/, keys: ['frango'] },
+            { pattern: /carne vermelha|carne bovina/, keys: ['patinhoMoido'] }
+          ];
+          for (const item of nextMeals.flatMap(meal => meal.items)) {
+            const key = String(item.key || '').toLocaleLowerCase('pt-BR');
+            if (restrictedGroups.some(group => group.pattern.test(restrictionText) && group.keys.includes(key))) {
+              throw new Error('O alimento ' + item.name + ' conflita com uma restrição registrada na avaliação.');
+            }
+          }
           const fruitKeys = new Set(['abacaxi','morango','mamao','uva','maca','banana','laranja','pera','melancia','melao','goiaba','manga','ameixa','kiwi','tangerina']);
           const allDraftItems = nextMeals.flatMap(meal => meal.items);
           const fruitItems = allDraftItems.filter(item => fruitKeys.has(item.key));
@@ -1774,7 +1790,11 @@
           const totalDraftKcal = allDraftItems.reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
           const dinnerDraft = nextMeals.find(meal => meal.id === 'jantar');
           const dinnerDraftKcal = (dinnerDraft?.items || []).reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
+          const breakfastLunchKcal = nextMeals.filter(meal => meal.id === 'cafe' || meal.id === 'almoco')
+            .flatMap(meal => meal.items).reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
           if (totalDraftKcal > 0 && dinnerDraftKcal / totalDraftKcal > 0.25) throw new Error('O jantar ficou acima de 25% das calorias do dia.');
+          if (totalDraftKcal > 0 && nextMeals.some(meal => meal.id === 'cafe') && nextMeals.some(meal => meal.id === 'almoco') &&
+              breakfastLunchKcal / totalDraftKcal < 0.60) throw new Error('Concentre a maior parte das calorias no café da manhã e no almoço.');
           const proteinKeys = new Set(['frango','ovo','tilapia','atumAgua','patinhoMoido']);
           for (const meal of nextMeals) {
             const limit = meal.id === 'almoco' ? 130 : meal.id === 'jantar' ? 100 : Infinity;
