@@ -226,6 +226,7 @@ async function createDietFromLatestAssessment(question, modelKey) {
   if (!assessment.sex) missing.push("sexo usado na equação");
   if (!(Number(assessment.get) > 0)) missing.push("GET calculado na avaliação mais recente");
   if (missing.length) throw new Error("A avaliação mais recente (" + assessment.date + ") não contém: " + missing.join(", ") + ". Não vou substituir esses dados por valores antigos. Complete os dados necessários e tente novamente.");
+  if (!context.focus?.primary) throw new Error("O objetivo principal não está definido na avaliação mais recente. Informe emagrecimento, hipertrofia, recomposição corporal ou manutenção antes de criar a dieta.");
   if (!context.catalog?.length || !context.mealSlots?.length) throw new Error("Não encontrei alimentos com referências nutricionais verificadas para montar o rascunho.");
   setStatus("Consultando os PDFs indexados e estudos científicos gratuitos…");
   let documents = [];
