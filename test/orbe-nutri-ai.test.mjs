@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
+import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, getLatestSavedAssessment, buildDietDraftPrompt, validateDietDraft, parseDietDraftResponse, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
 
 test("exports the shared chat history limit used by the assistant", () => {
   assert.equal(MAX_HISTORY_MESSAGES, 6);
@@ -113,4 +113,95 @@ test("retries local inference on WASM if WebGPU generation fails", async () => {
   assert.match(assistant, /if \(activeDevice !== "webgpu"\) throw error/);
   assert.match(assistant, /loadGenerator\(modelKey, setStatus, true\)/);
   assert.match(assistant, /signal: AbortSignal\.timeout\(12000\)/);
+});
+
+
+test("always selects the newest real assessment and ignores the placeholder", () => {
+  const latest = getLatestSavedAssessment([
+    { id: "m-init", date: "2026-12-22", weight: 81 },
+    { id: "m-old", date: "2026-12-20", weight: 80, energy: { get: 2500 } },
+    { id: "m-new", date: "2026-12-21", weight: 78, energy: { status: "incomplete" } },
+  ]);
+  assert.equal(latest.id, "m-new");
+  assert.equal(latest.energy.status, "incomplete");
+  assert.equal(getLatestSavedAssessment([{ id: "m-init", date: "2026-12-22", weight: 81 }]), null);
+});
+
+const draftContext = {
+  assessment: { date: "2026-12-21", age: 29, sex: "masculino", height: 178, weight: 82, get: 2700 },
+  mealSlots: [{ id: "cafe" }, { id: "almoco" }, { id: "jantar" }],
+  catalog: [
+    { key: "aveia", name: "Aveia", per100: { kcal: 380, p: 13, c: 65, g: 7 } },
+    { key: "iogurte", name: "Iogurte", per100: { kcal: 60, p: 4, c: 7, g: 1 } },
+    { key: "morango", name: "Morango", per100: { kcal: 32, p: 1, c: 8, g: 0.3 } },
+    { key: "frango", name: "Frango", per100: { kcal: 165, p: 31, c: 0, g: 4 } },
+    { key: "arroz", name: "Arroz", per100: { kcal: 130, p: 2.5, c: 28, g: 0.3 } },
+    { key: "tomate", name: "Tomate", per100: { kcal: 18, p: 0.9, c: 3.9, g: 0.2 } },
+  ],
+};
+const validDraft = {
+  status: "draft",
+  title: "Plano inicial",
+  rationale: "Baseado nas fontes recuperadas.",
+  targets: { kcal: 700, protein: 60, carbs: 80, fat: 20 },
+  meals: [
+    { id: "cafe", items: [{ key: "aveia", grams: 40 }, { key: "iogurte", grams: 100 }, { key: "morango", grams: 50 }] },
+    { id: "almoco", items: [{ key: "frango", grams: 130 }, { key: "arroz", grams: 100 }, { key: "tomate", grams: 100 }] },
+    { id: "jantar", items: [{ key: "frango", grams: 50 }, { key: "arroz", grams: 10 }] },
+  ],
+};
+
+test("builds a structured diet prompt with latest assessment, catalog and evidence", () => {
+  const prompt = buildDietDraftPrompt(draftContext, [{ name: "PDF", content: "Proteína e dieta." }], [{ name: "Study", content: "Abstract." }]);
+  assert.match(prompt, /AVALIAÇÃO MAIS RECENTE/);
+  assert.match(prompt, /CATÁLOGO PERMITIDO/);
+  assert.match(prompt, /rascunho/);
+  assert.match(prompt, /não aplicar a dieta/);
+  assert.match(prompt, /\[PDF 1\]/);
+  assert.match(prompt, /\[ESTUDO 1\]/);
+});
+
+test("validates a complete draft and calculates its nutrients from the allowed catalog", () => {
+  const result = validateDietDraft(validDraft, draftContext);
+  assert.equal(result.ok, true);
+  assert.equal(result.draft.meals.length, 3);
+  assert.ok(result.totals.kcal > 0);
+});
+
+test("rejects a draft that exceeds fruit, yogurt, papaya or animal-protein limits", () => {
+  const tooMuchProtein = structuredClone(validDraft);
+  tooMuchProtein.meals[1].items[0].grams = 140;
+  assert.match(validateDietDraft(tooMuchProtein, draftContext).error, /130 g/);
+  const tooMuchYogurt = structuredClone(validDraft);
+  tooMuchYogurt.meals[0].items[1].grams = 180;
+  assert.match(validateDietDraft(tooMuchYogurt, draftContext).error, /170 g/);
+  const tooMuchFruit = structuredClone(validDraft);
+  tooMuchFruit.meals[0].items[2].grams = 210;
+  assert.match(validateDietDraft(tooMuchFruit, draftContext).error, /200 g/);
+});
+
+test("does not use a previous GET when the latest assessment is incomplete", () => {
+  const context = { ...draftContext, assessment: { ...draftContext.assessment, get: null } };
+  const result = validateDietDraft(validDraft, context);
+  assert.equal(result.ok, false);
+  assert.equal(result.needsInformation, true);
+  assert.match(result.error, /avaliação mais recente/);
+});
+
+test("parses JSON returned by the local model and rejects malformed output", () => {
+  assert.equal(parseDietDraftResponse("```json\\n" + JSON.stringify(validDraft) + "\\n```", draftContext).ok, true);
+  assert.equal(parseDietDraftResponse("não é JSON", draftContext).ok, false);
+});
+
+test("connects the latest saved assessment to the in-app draft review and explicit apply action", async () => {
+  const html = await readFile(new URL("../dieta_evolu_o_recomposi_o_corporal.html", import.meta.url), "utf8");
+  const assistant = await readFile(new URL("../orbe-nutri-ai.js", import.meta.url), "utf8");
+  assert.match(html, /getLatestSavedAssessmentRecord/);
+  assert.match(html, /entry\.id !== 'm-init'/);
+  assert.match(html, /window\.ORBE_NUTRI_BRIDGE/);
+  assert.match(html, /applyDraft\(draft\)/);
+  assert.match(assistant, /Criar dieta com a avaliação mais recente/);
+  assert.match(assistant, /Aplicar dieta revisada/);
+  assert.match(assistant, /parseDietDraftResponse/);
+  assert.match(assistant, /searchScientificLiterature/);
 });
