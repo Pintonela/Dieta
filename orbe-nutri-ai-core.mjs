@@ -1,6 +1,6 @@
 export const MAX_HISTORY_MESSAGES = 4;
 const MAX_CONTEXT_CHARS = 4200;
-const SEARCH_STOP_WORDS = new Set(["para","com","sem","uma","uns","umas","dos","das","que","qual","quais","como","quando","onde","sobre","isso","essa","esse","mais","menos","muito","muita","meu","minha","seu","sua","the","and","for","with","from","this","that"]);
+const SEARCH_STOP_WORDS = new Set(["para","com","sem","uma","uns","umas","dos","das","que","qual","quais","como","quando","onde","sobre","isso","essa","esse","mais","menos","muito","muita","meu","minha","seu","sua","the","and","for","with","from","this","that","quantidade","quantidades"]);
 
 function normalizeSearchText(value) {
   return String(value || "").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
