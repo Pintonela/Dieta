@@ -1,0 +1,178 @@
+/* ORBE Saúde Mobile v2 — camada de experiência mobile, sem duplicar regras de negócio */
+html.orbe-mobile-v2 {
+  color-scheme: dark;
+  background: #100d17;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior-y: contain;
+}
+html.orbe-mobile-v2 body {
+  min-height: 100%;
+  min-height: 100dvh;
+  padding-bottom: calc(94px + env(safe-area-inset-bottom)) !important;
+  overflow-x: clip;
+  background: #100d17 !important;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  touch-action: pan-y;
+}
+html.orbe-mobile-v2 *,
+html.orbe-mobile-v2 *::before,
+html.orbe-mobile-v2 *::after { box-sizing: border-box; }
+html.orbe-mobile-v2 button,
+html.orbe-mobile-v2 a,
+html.orbe-mobile-v2 input,
+html.orbe-mobile-v2 select,
+html.orbe-mobile-v2 textarea { touch-action: manipulation; }
+html.orbe-mobile-v2 button,
+html.orbe-mobile-v2 [role="button"] { min-height: 44px; }
+html.orbe-mobile-v2 input,
+html.orbe-mobile-v2 select,
+html.orbe-mobile-v2 textarea {
+  min-height: 48px;
+  font-size: 16px !important;
+  line-height: 1.35;
+  border-radius: 14px;
+}
+html.orbe-mobile-v2 input[type="checkbox"],
+html.orbe-mobile-v2 input[type="radio"] { min-height: 20px; width: 20px; }
+html.orbe-mobile-v2 header {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  padding-top: env(safe-area-inset-top);
+  background: rgba(16,13,23,.94) !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(201,171,115,.16) !important;
+}
+html.orbe-mobile-v2 header > div {
+  min-height: 58px;
+  padding: 8px 14px !important;
+}
+html.orbe-mobile-v2 .orbe-brand-mark { width: 34px; height: 34px; }
+html.orbe-mobile-v2 header h1 { font-size: 14px; letter-spacing: .08em; }
+html.orbe-mobile-v2 header p { font-size: 9px; }
+html.orbe-mobile-v2 #headerResetDayBtn { min-height: 40px; padding: 8px 10px; font-size: 11px; }
+html.orbe-mobile-v2 main {
+  width: 100%;
+  max-width: none !important;
+  margin: 0 auto;
+  padding: 12px 12px 22px !important;
+  gap: 12px !important;
+}
+html.orbe-mobile-v2 main > section { min-width: 0; width: 100%; }
+html.orbe-mobile-v2 #tab-plano,
+html.orbe-mobile-v2 #tab-planejamento,
+html.orbe-mobile-v2 #tab-progresso,
+html.orbe-mobile-v2 #tab-resumo { gap: 12px !important; }
+html.orbe-mobile-v2 .bg-card,
+html.orbe-mobile-v2 .bg-surface,
+html.orbe-mobile-v2 .assessment-group,
+html.orbe-mobile-v2 .assessment-workspace {
+  min-width: 0;
+  border-radius: 18px !important;
+}
+html.orbe-mobile-v2 .rounded-3xl { border-radius: 20px !important; }
+html.orbe-mobile-v2 .rounded-2xl { border-radius: 16px !important; }
+html.orbe-mobile-v2 .p-5 { padding: 15px !important; }
+html.orbe-mobile-v2 .p-4 { padding: 13px !important; }
+html.orbe-mobile-v2 .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 12px !important; }
+html.orbe-mobile-v2 .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 10px !important; }
+html.orbe-mobile-v2 .grid { min-width: 0; }
+html.orbe-mobile-v2 .grid > * { min-width: 0; }
+html.orbe-mobile-v2 svg { max-width: 100%; }
+html.orbe-mobile-v2 table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+html.orbe-mobile-v2 .overflow-x-auto,
+html.orbe-mobile-v2 [class*="overflow-x-auto"] { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+html.orbe-mobile-v2 .overflow-x-auto::-webkit-scrollbar { display: none; }
+html.orbe-mobile-v2 .compact-panel-toggle { min-height: 50px; padding: 12px 14px; font-size: 13px; }
+html.orbe-mobile-v2 .compact-panel-content { grid-template-columns: minmax(0,1fr) !important; gap: 12px !important; }
+html.orbe-mobile-v2 .nav-btn { min-height: 54px !important; border-radius: 15px !important; font-size: 11px !important; padding: 8px 3px !important; white-space: normal !important; }
+html.orbe-mobile-v2 nav[aria-label="Navegação principal"] {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 60;
+  padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(201,171,115,.22) !important;
+  background: rgba(19,15,27,.96) !important;
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 -12px 36px rgba(0,0,0,.34);
+}
+html.orbe-mobile-v2 nav[aria-label="Navegação principal"] > div {
+  width: 100%;
+  max-width: 560px;
+  padding: 0 !important;
+  margin: 0 auto;
+  gap: 6px !important;
+}
+html.orbe-mobile-v2 nav[aria-label="Navegação principal"] .nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.2;
+  letter-spacing: 0;
+  border: 1px solid rgba(190,170,215,.12);
+  background: rgba(46,36,59,.62);
+  color: #d8cce5;
+}
+html.orbe-mobile-v2 nav[aria-label="Navegação principal"] .nav-btn.bg-emerald-500 {
+  border-color: rgba(218,184,117,.46);
+  background: linear-gradient(145deg,#8964bd,#5c407e) !important;
+  color: #fff !important;
+  box-shadow: 0 5px 16px rgba(119,83,164,.28);
+}
+html.orbe-mobile-v2 .glass-bar { box-shadow: none; }
+html.orbe-mobile-v2 .progress-section-nav {
+  top: calc(58px + env(safe-area-inset-top));
+  margin-inline: 0;
+  border-radius: 14px;
+  padding: 7px;
+  gap: 6px;
+}
+html.orbe-mobile-v2 .progress-section-nav a,
+html.orbe-mobile-v2 .progress-section-nav button { min-height: 42px; padding-inline: 12px; }
+html.orbe-mobile-v2 .assessment-launch { padding: 15px !important; }
+html.orbe-mobile-v2 .assessment-input { min-height: 48px; font-size: 16px !important; }
+html.orbe-mobile-v2 .assessment-group { padding: 12px !important; }
+html.orbe-mobile-v2 .assessment-workspace { border-radius: 22px !important; }
+html.orbe-mobile-v2 .assessment-preview { padding: 12px; }
+html.orbe-mobile-v2 #evolutionNutriHost { scroll-margin-top: 76px; }
+html.orbe-mobile-v2 #orbeNutriAiCard { border-radius: 20px !important; }
+html.orbe-mobile-v2 #orbeAiMessages { max-height: min(48dvh, 440px); overscroll-behavior: contain; }
+html.orbe-mobile-v2 #orbeAiQuestion { min-height: 54px; }
+html.orbe-mobile-v2 #swapModal,
+html.orbe-mobile-v2 #dietAdjustmentModal,
+html.orbe-mobile-v2 [role="dialog"] { padding: 10px !important; }
+html.orbe-mobile-v2 #swapModal > div,
+html.orbe-mobile-v2 [role="dialog"] > div {
+  max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html.orbe-mobile-v2 .fixed.bottom-0 { padding-bottom: env(safe-area-inset-bottom); }
+html.orbe-mobile-v2 :focus-visible { outline: 2px solid #e0c184 !important; outline-offset: 3px; }
+html.orbe-mobile-v2 button:active { filter: brightness(1.08); }
+@media (max-width: 380px) {
+  html.orbe-mobile-v2 main { padding-inline: 9px !important; }
+  html.orbe-mobile-v2 .nav-btn { font-size: 10px !important; }
+  html.orbe-mobile-v2 .grid.grid-cols-3 { gap: 6px !important; }
+  html.orbe-mobile-v2 .grid.grid-cols-3 > * { padding: 9px !important; }
+}
+@media (min-width: 600px) {
+  html.orbe-mobile-v2 main { max-width: 720px !important; padding-inline: 18px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.orbe-mobile-v2 *,
+  html.orbe-mobile-v2 *::before,
+  html.orbe-mobile-v2 *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
