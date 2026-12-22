@@ -69,7 +69,7 @@ A integração usa o fluxo OAuth de token do Google Identity Services no navegad
    npx wrangler d1 execute dieta-app-data --remote --file=migrations/0002_orbe_nutri_library.sql
    ```
    Não reaplique migrations anteriores nem altere a tabela `app_state`.
-6. Faça deploy do Worker com `npx wrangler deploy`. Mantenha Cloudflare Access protegendo todo o Worker e a allowlist de e-mail já existente.
+6. No CORS da aplicação Cloudflare Access, permita a origem `https://pintonela.github.io`, credenciais, métodos `GET`, `POST`, `PUT`, `OPTIONS` e headers `Content-Type` e `Authorization`. Faça deploy do Worker com `npx wrangler deploy`. Mantenha Cloudflare Access protegendo todo o Worker e a allowlist de e-mail já existente.
 7. No ORBE, abra **Mais → Biblioteca ORBE Nutri**, conecte o Google e informe o link ou ID da pasta do Drive.
 
 ### Como a importação funciona
