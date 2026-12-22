@@ -5,8 +5,6 @@ const MODELS = {
   standard: { id: "onnx-community/Qwen2.5-1.5B-Instruct", label: "Qwen 1.5B · melhor qualidade" },
 };
 const MAX_QUESTION_CHARS = 1200;
-const MAX_HISTORY_MESSAGES = 6;
-const MAX_CONTEXT_CHARS = 7600;
 
 let generatorPromise = null;
 let activeModelKey = null;
@@ -65,7 +63,7 @@ async function loadGenerator(modelKey, onProgress) {
     try {
       onProgress("Preparando o modelo " + model.label + ". O primeiro download pode ser grande…");
       return await pipeline("text-generation", model.id, {
-        dtype: "q4",
+        dtype: device === "webgpu" ? "q4f16" : "q4",
         device,
         progress_callback: (progress) => {
           if (progress?.status === "progress" && Number.isFinite(progress.progress)) {
