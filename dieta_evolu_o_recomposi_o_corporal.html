@@ -194,6 +194,13 @@
     .nav-btn.bg-emerald-500 { background:linear-gradient(125deg,#865fc0,#68449c) !important;box-shadow:0 7px 22px rgba(134,95,192,.34); }
     #tab-progresso > #progressoOverview > section { scroll-margin-top:90px; }
     @media(max-width:420px){ .assessment-group{padding:11px}.assessment-input{padding:10px;font-size:12px}.assessment-launch{padding:15px} }
+
+    .bg-card { background:linear-gradient(145deg,#2a2037 0%,#211a2d 100%) !important;border-color:rgba(216,182,109,.2) !important; }
+    .bg-surface { background-color:#181320 !important; }
+    .bg-gradient-to-br.from-card.to-cardElev { background-image:linear-gradient(135deg,#332541 0%,#241c30 58%,#1c3029 100%) !important;border-color:rgba(216,182,109,.3) !important;box-shadow:0 16px 38px rgba(0,0,0,.24); }
+    #tab-plano #daySummaryCard { border-color:rgba(216,182,109,.34) !important;box-shadow:0 18px 42px rgba(0,0,0,.28),0 0 28px rgba(134,95,192,.12); }
+    .glass-bar { background:rgba(18,14,25,.94) !important; }
+    button:not(.nav-btn):not(.compact-panel-toggle) { font-weight:650; }
   </style>
 </head>
 <body class="min-h-screen pb-28">
@@ -4458,7 +4465,7 @@
         const data = readAssessmentInputs();
         const result = calculateBodyAssessment(data);
         const metrics = result.metrics || {};
-        const entered = Object.entries(metrics).some(([key, value]) => key !== 'age' ? Number.isFinite(value) && value > 0 : Number.isFinite(value) && value > 0);
+        const entered = Object.entries(metrics).some(([key, value]) => key !== 'age' && Number.isFinite(value) && value > 0);
         if (!entered && !(Number(data.manualBf) > 0)) {
           showToast('Informe ao menos uma medida para salvar a avaliação.');
           return;
@@ -4477,7 +4484,7 @@
           whtr: result.whtr,
           fatMass: result.fatMass,
           leanMass: result.leanMass,
-          source: data.manualSource || (result.method === 'navy' ? 'circumference-equation' : result.method.startsWith('jp') ? 'skinfold-equation' : result.method)
+          source: result.method === 'manual' ? data.manualSource : result.method === 'navy' ? 'circumference-equation' : result.method.startsWith('jp') ? 'skinfold-equation' : result.method
         };
         state.measurements.push(record);
         if (!saveState()) {
