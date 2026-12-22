@@ -213,6 +213,16 @@ test("rejects a draft that exceeds fruit, yogurt, papaya or animal-protein limit
   assert.match(validateDietDraft(tooMuchFruit, draftContext).error, /200 g/);
 });
 
+test("enforces breakfast oats and daily vegetable portion limits", () => {
+  const excessOats = structuredClone(validDraft);
+  excessOats.meals[0].items.find(item => item.key === "aveia").grams = 90;
+  assert.match(validateDietDraft(excessOats, draftContext).error, /aveia.*30 g e 80 g/i);
+
+  const excessVegetables = structuredClone(validDraft);
+  excessVegetables.meals[1].items.find(item => item.key === "tomate").grams = 150;
+  assert.match(validateDietDraft(excessVegetables, draftContext).error, /vegetal.*200 g/i);
+});
+
 test("does not use a previous GET when the latest assessment is incomplete", () => {
   const context = { ...draftContext, assessment: { ...draftContext.assessment, get: null } };
   const result = validateDietDraft(validDraft, context);
@@ -249,6 +259,8 @@ test("connects the latest saved assessment to the in-app draft review and explic
   assert.match(html, /breakfastShare < 0\.33/);
   assert.match(html, /lunchShare < 0\.28/);
   assert.match(html, /dinnerShare < 0\.05/);
+  assert.match(html, /breakfastOats > 0 && \(breakfastOats < 30 \|\| breakfastOats > 80\)/);
+  assert.match(html, /vegetableGrams > 200/);
   assert.match(html, /macroDietUndoByDay = \{ \.\.\.\(state\.macroDietUndoByDay\|\|\{\}\), \[context\.dayId\]/);
   assert.doesNotMatch(html, /delete state\.macroDietUndoByDay\?\.\[context\.dayId\]/);
   assert.match(assistant, /Criar dieta com a avaliação mais recente/);
