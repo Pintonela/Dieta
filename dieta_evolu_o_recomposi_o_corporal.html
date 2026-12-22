@@ -737,12 +737,18 @@
               <label><span class="field-label">Suprailíaca</span><input data-assessment-input="suprailiac" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
               <label><span class="field-label">Coxa (dobra)</span><input data-assessment-input="thigh" type="number" min="1" max="100" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
             </div>
-            <p class="text-[10px] text-slate-400">Para Jackson–Pollock 3 dobras, os locais variam conforme a categoria da equação. Para 7 dobras, são usados os sete locais acima.</p>
+            <p class="text-[10px] text-slate-400">3 dobras: homens = peitoral, abdominal e coxa; mulheres = tríceps, suprailíaca e coxa. 7 dobras: todos os sete locais acima. As equações têm faixas etárias específicas.</p>
           </div>
 
           <div class="assessment-group">
             <h4 class="assessment-group-title">Escolha como deseja estimar</h4>
             <label class="block"><span class="field-label">Método de avaliação</span><select id="mMethod" data-assessment-input="method" class="assessment-input"><option value="navy">Navy / DoD · circunferências (% gordura estimado)</option><option value="army">Army · cintura/altura (WHtR, não é % gordura)</option><option value="jp3">Jackson–Pollock · 3 dobras cutâneas</option><option value="jp7">Jackson–Pollock · 7 dobras cutâneas</option><option value="manual">Resultado manual / exame DXA</option></select></label>
+            <div id="armyAssessmentFields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+              <label><span class="field-label">Cintura no umbigo · medida 1 (cm)</span><input data-assessment-input="armyWaist1" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Cintura no umbigo · medida 2 (cm)</span><input data-assessment-input="armyWaist2" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Cintura no umbigo · medida 3 (cm)</span><input data-assessment-input="armyWaist3" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <p class="sm:col-span-3 text-[10px] text-slate-400">O cálculo usa a média das três medidas, conforme a ficha do Army. A altura e as três medidas precisam estar preenchidas.</p>
+            </div>
             <div id="manualAssessmentFields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
               <label><span class="field-label">% de gordura do laudo</span><input data-assessment-input="manualBf" type="number" min="1" max="74.9" step="0.1" inputmode="decimal" placeholder="Ex.: 18,5" class="assessment-input" /></label>
               <label><span class="field-label">Origem do resultado</span><select data-assessment-input="manualSource" class="assessment-input"><option value="dxa">Exame DXA</option><option value="professional">Avaliação profissional</option><option value="other">Outro método externo</option></select></label>
@@ -4449,6 +4455,7 @@
         const result = calculateBodyAssessment(data);
         const manualFields = document.getElementById('manualAssessmentFields');
         manualFields.classList.toggle('hidden', data.method !== 'manual');
+        document.getElementById('armyAssessmentFields').classList.toggle('hidden', data.method !== 'army');
         const value = document.getElementById('assessmentPreviewValue');
         value.textContent = result.bf !== null ? `${result.bf.toFixed(1).replace('.', ',')}% de gordura estimada` : result.whtr !== null ? `WHtR ${result.whtr.toFixed(3).replace('.', ',')}` : result.status === 'invalid' ? 'Não foi possível calcular' : 'Aguardando medidas';
         document.getElementById('assessmentPreviewMessage').textContent = result.message;
@@ -4474,7 +4481,7 @@
           date: data.date || today,
           weight: Number.isFinite(metrics.weight) ? metrics.weight : null,
           bf: result.bf,
-          waist: Number.isFinite(metrics.abdomen) ? metrics.abdomen : Number.isFinite(metrics.waist) ? metrics.waist : null,
+          waist: Number.isFinite(metrics.armyWaistAverage) ? metrics.armyWaistAverage : Number.isFinite(metrics.abdomen) ? metrics.abdomen : Number.isFinite(metrics.waist) ? metrics.waist : null,
           method: result.method,
           methodLabel: result.methodLabel,
           sex: result.sex,
