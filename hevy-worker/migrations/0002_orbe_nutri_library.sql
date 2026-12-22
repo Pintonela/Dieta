@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS orbe_nutri_documents (
   mime_type TEXT NOT NULL CHECK (mime_type = 'application/pdf'),
   size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0 AND size_bytes <= 26214400),
   modified_time TEXT,
+  expected_chunks INTEGER NOT NULL DEFAULT 0 CHECK (expected_chunks >= 0),
+  indexed_chunks INTEGER NOT NULL DEFAULT 0 CHECK (indexed_chunks >= 0),
   indexed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (owner_id, drive_file_id)
 );
