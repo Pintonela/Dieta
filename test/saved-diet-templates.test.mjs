@@ -21,8 +21,8 @@ test('applying a template snapshots consumption history and selected days for un
   assert.match(apply, /state\.planningDay\s*=\s*targetDay/);
   assert.match(apply, /state\.selectedDay\s*=\s*targetDay/);
   assert.match(apply, /key\.startsWith\(targetDay\s*\+\s*':'\)/);
-  assert.match(apply, /state\.checks\s*=\s*previous\.checks/);
-  assert.match(apply, /state\.checkDates\s*=\s*previous\.checkDates/);
+  assert.match(apply, /checks:\s*Object\.fromEntries\(Object\.entries\(state\.checks/);
+  assert.match(apply, /checkDates:\s*Object\.fromEntries\(Object\.entries\(state\.checkDates/);
 });
 
 test('reverting a template restores consumption history and rolls back safely on save failure', () => {
@@ -30,8 +30,8 @@ test('reverting a template restores consumption history and rolls back safely on
   const end = html.indexOf('function renderPlanning()', start);
   assert.ok(start >= 0 && end > start);
   const revert = html.slice(start, end);
-  assert.match(revert, /state\.checks\s*=\s*JSON\.parse\(JSON\.stringify\(undo\.checks\s*\|\|\s*\{\}\)\)/);
-  assert.match(revert, /state\.checkDates\s*=\s*JSON\.parse\(JSON\.stringify\(undo\.checkDates\s*\|\|\s*\{\}\)\)/);
+  assert.match(revert, /Object\.assign\(state\.checks, JSON\.parse\(JSON\.stringify\(undo\.checks/);
+  assert.match(revert, /Object\.assign\(state\.checkDates, JSON\.parse\(JSON\.stringify\(undo\.checkDates/);
   assert.match(revert, /state\.macroDietBaseByDay\[dayId\]\s*=\s*currentBase/);
   assert.match(revert, /state\.checks\s*=\s*currentChecks/);
   assert.match(revert, /state\.checkDates\s*=\s*currentCheckDates/);
