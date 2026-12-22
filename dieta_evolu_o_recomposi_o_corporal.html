@@ -1388,7 +1388,7 @@
       const brandRef = key === 'whey' ? BRAND_FOODS.darklab_whey
         : key === 'iogurte' ? BRAND_FOODS.fazenda_iogurte
         : key === 'chocolate' ? BRAND_FOODS.lindt_70 : null;
-      const ref = brandRef || TBCA_FOODS[key] || TACO_FOODS[key];
+      const ref = brandRef || TBCA_FOODS[key] || TACO_FOODS[key] || USDA_FOODS[key];
       if (!ref || !(Number(item.grams) >= 0)) return item;
       const factor = Number(item.grams) / 100;
       item.p = ref.p * factor;
@@ -1663,6 +1663,254 @@
     sumMacros = nutritionEngine.sumMacros;
     updateFoodGrams = nutritionEngine.updateFoodGrams;
     buildMacroAdjustmentPreview = nutritionEngine.buildMacroAdjustmentPreview;
+
+    // Ponte explícita entre o ORBE Nutri e o estado real do aplicativo.
+    // A avaliação fictícia inicial (m-init) nunca é tratada como avaliação do usuário.
+    function getLatestSavedAssessmentRecord() {
+      return (Array.isArray(state.measurements) ? state.measurements : [])
+        .filter(entry => entry && entry.id !== 'm-init' && entry.date)
+        .sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.id||'').localeCompare(String(a.id||'')))[0] || null;
+    }
+
+    const ORBE_NUTRI_FOOD_LABELS = {
+      abacate:'Abacate',abacaxi:'Abacaxi',tomate:'Tomate',morango:'Morango',mamao:'Mamão',
+      frango:'Peito de frango grelhado',arroz:'Arroz cozido',feijao:'Feijão carioca cozido',aveia:'Aveia em flocos',
+      azeite:'Azeite de oliva',amendoim:'Amendoim torrado',uva:'Uva Rubi',maca:'Maçã Fuji',nozes:'Nozes',
+      ovo:'Ovo cozido',legumes:'Legumes cozidos',pao_frances:'Pão francês',chia:'Chia',
+      lentilha:'Lentilha cozida',graoDeBico:'Grão-de-bico cozido',batataDoce:'Batata-doce cozida',
+      macarrao:'Macarrão cozido',tilapia:'Tilápia cozida',atumAgua:'Atum em água',patinhoMoido:'Patinho moído',
+      pastaAmendoim:'Pasta de amendoim',paoIntegral:'Pão integral',leiteDesnatado:'Leite desnatado',
+      castanhaCaju:'Castanha de caju',amendoas:'Amêndoas',castanhaPara:'Castanha-do-pará',
+      whey:'Dark Lab 100% Whey Chocolate',iogurte:'Fazenda Bela Vista Iogurte Natural Desnatado',
+      chocolate:'Lindt Excellence 70% cacau'
+    };
+
+    function buildOrbeNutriFoodCatalog() {
+      const catalog = new Map();
+      const add = (key, name) => {
+        if (!key || catalog.has(key)) return;
+        const item = { key, name: name || ORBE_NUTRI_FOOD_LABELS[key] || String(key).replace(/([a-z])([A-Z])/g,'$1 $2'), grams: 100 };
+        applyVerifiedFoodComposition(item);
+        if (!item.nutritionMissing && item.nutritionVerified && item.nutritionSource) {
+          catalog.set(key, {
+            key: item.key, name: item.name, source: item.nutritionSource, sourceType: item.nutritionSourceType,
+            per100: { kcal: Number(item.kcal)||0, p: Number(item.p)||0, c: Number(item.c)||0, g: Number(item.g)||0 }
+          });
+        }
+      };
+      Object.keys(TACO_FOODS).forEach(key => add(key));
+      Object.keys(TBCA_FOODS).forEach(key => add(key));
+      Object.keys(USDA_FOODS).forEach(key => add(key));
+      add('whey', ORBE_NUTRI_FOOD_LABELS.whey);
+      add('iogurte', ORBE_NUTRI_FOOD_LABELS.iogurte);
+      add('chocolate', ORBE_NUTRI_FOOD_LABELS.chocolate);
+      return [...catalog.values()];
+    }
+
+    function getOrbeNutriContext() {
+      const latest = getLatestSavedAssessmentRecord();
+      const dayId = state.planningDay || state.selectedDay || 'seg';
+      const meals = getDayMeals(dayId);
+      const mealSlots = meals.map(meal => ({ id: meal.id, title: meal.title, time: meal.time || '' }));
+      const requestedMeals = Math.max(mealSlots.length, Math.min(6, Number.parseInt(latest?.dietaryFocus?.mealCount, 10) || mealSlots.length));
+      while (mealSlots.length < requestedMeals) {
+        const snackNumber = mealSlots.filter(meal => /^lanche(?:-|$)/.test(meal.id)).length + 1;
+        const snack = {
+          id: snackNumber === 1 ? 'lanche' : 'lanche-' + snackNumber,
+          title: snackNumber === 1 ? 'Lanche' : 'Lanche ' + snackNumber,
+          time: requestedMeals >= 5 && snackNumber === 1 ? '10:00' : '16:00'
+        };
+        const dinnerIndex = mealSlots.findIndex(meal => meal.id === 'jantar');
+        const insertAt = requestedMeals >= 5 && snackNumber === 1
+          ? Math.min(1, mealSlots.length)
+          : dinnerIndex >= 0 ? dinnerIndex : mealSlots.length;
+        mealSlots.splice(insertAt, 0, snack);
+      }
+      const assessment = latest ? {
+        id: latest.id, date: latest.date, age: latest.age, sex: latest.sex,
+        height: latest.metrics?.height ?? null, weight: latest.weight, waist: latest.waist,
+        bodyFatPercent: latest.bf, bodyFatMethod: latest.methodLabel, whtr: latest.whtr,
+        fatMass: latest.fatMass, leanMass: latest.leanMass,
+        tmb: latest.energy?.status === 'calculated' ? latest.energy.tmb : null,
+        get: latest.energy?.status === 'calculated' ? latest.energy.get : null,
+        energyStatus: latest.energy?.status || 'incomplete'
+      } : null;
+      return {
+        assessment, focus: latest?.dietaryFocus || {}, dayId,
+        mealSlots,
+        catalog: buildOrbeNutriFoodCatalog()
+      };
+    }
+    window.ORBE_NUTRI_BRIDGE = {
+      getContext: getOrbeNutriContext,
+      applyDraft(draft) {
+        const context = getOrbeNutriContext();
+        if (!context.assessment) return { success: false, error: 'Não há avaliação física salva. Faça uma avaliação para iniciar a dieta.' };
+        if (draft?.assessmentId !== context.assessment.id || draft?.assessmentDate !== context.assessment.date || draft?.dayId !== context.dayId) {
+          return { success: false, error: 'A avaliação ou o dia de planejamento mudou. Gere um novo rascunho antes de aplicar.' };
+        }
+        if (!Array.isArray(draft?.meals) || draft.meals.length !== context.mealSlots.length) {
+          return { success: false, error: 'O rascunho não corresponde às refeições disponíveis neste dia.' };
+        }
+        const catalog = new Map(context.catalog.map(food => [food.key, food]));
+        const previousMeals = JSON.parse(JSON.stringify(getDayMeals(context.dayId)));
+        const previousState = {
+          selectedDay: state.selectedDay,
+          planningDay: state.planningDay,
+          checks: JSON.parse(JSON.stringify(state.checks || {})),
+          checkDates: JSON.parse(JSON.stringify(state.checkDates || {})),
+          macroSettingsByDay: JSON.parse(JSON.stringify(state.macroSettingsByDay || {})),
+          macroTargetsByDay: JSON.parse(JSON.stringify(state.macroTargetsByDay || {})),
+          priorityFoodsByDay: JSON.parse(JSON.stringify(state.priorityFoodsByDay || {})),
+          macroDietUndoByDay: JSON.parse(JSON.stringify(state.macroDietUndoByDay || {})),
+          macroDietBaseByDay: JSON.parse(JSON.stringify(state.macroDietBaseByDay || {}))
+        };
+        const previousDaySettings = state.macroSettingsByDay?.[context.dayId] ? JSON.parse(JSON.stringify(state.macroSettingsByDay[context.dayId])) : null;
+        const previousDayLegacyTargets = state.macroTargetsByDay?.[context.dayId] ? JSON.parse(JSON.stringify(state.macroTargetsByDay[context.dayId])) : null;
+        const previousDayPriorities = state.priorityFoodsByDay?.[context.dayId] ? JSON.parse(JSON.stringify(state.priorityFoodsByDay[context.dayId])) : null;
+        const previousDayBase = state.macroDietBaseByDay?.[context.dayId] ? JSON.parse(JSON.stringify(state.macroDietBaseByDay[context.dayId])) : null;
+        try {
+          const nextMeals = context.mealSlots.map(slot => {
+            const existingMeal = previousMeals.find(meal => meal.id === slot.id);
+            const meal = existingMeal || { id: slot.id, title: slot.title, time: slot.time, items: [] };
+            const proposed = draft.meals.find(entry => entry.id === meal.id);
+            if (!proposed || !Array.isArray(proposed.items) || !proposed.items.length) throw new Error('Cada refeição precisa conter alimentos.');
+            const items = proposed.items.map(entry => {
+              const source = catalog.get(String(entry.key || ''));
+              const grams = Number(entry.grams);
+              if (!source || !Number.isFinite(grams) || grams <= 0 || grams > 500) throw new Error('O rascunho contém alimento sem referência ou quantidade inválida.');
+              const item = { key: source.key, name: source.name, grams };
+              applyVerifiedFoodComposition(item);
+              if (item.nutritionMissing || !item.nutritionVerified) throw new Error('Não foi possível validar a composição de ' + item.name + '.');
+              item.qty = formatFoodQuantity(item, grams);
+              return item;
+            });
+            return { ...meal, items };
+          });
+          const restrictionText = String(context.focus?.foodRestrictions || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          const restrictedGroups = [
+            { pattern: /lactose|leite/, keys: ['iogurte','whey','leitedesnatado'] },
+            { pattern: /gluten|celiaca|celiaco/, keys: ['pao_frances','paointegral','macarrao','aveia'] },
+            { pattern: /amendoim/, keys: ['amendoim','pastaamendoim'] },
+            { pattern: /ovo/, keys: ['ovo'] },
+            { pattern: /peixe|frutos do mar/, keys: ['tilapia','atumagua'] },
+            { pattern: /frango/, keys: ['frango'] },
+            { pattern: /carne vermelha|carne bovina/, keys: ['patinhoMoido'] }
+          ];
+          for (const item of nextMeals.flatMap(meal => meal.items)) {
+            const key = String(item.key || '').toLocaleLowerCase('pt-BR');
+            const normalizedName = String(item.name || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            if (restrictedGroups.some(group => group.pattern.test(restrictionText) && group.keys.includes(key)) ||
+                (restrictionText && (restrictionText.includes(key) || (normalizedName.length > 3 && restrictionText.includes(normalizedName))))) {
+              throw new Error('O alimento ' + item.name + ' conflita com uma restrição registrada na avaliação.');
+            }
+          }
+          const fruitKeys = new Set(['abacaxi','morango','mamao','uva','maca','banana','laranja','pera','melancia','melao','goiaba','manga','ameixa','kiwi','tangerina']);
+          const allDraftItems = nextMeals.flatMap(meal => meal.items);
+          const fruitItems = allDraftItems.filter(item => fruitKeys.has(item.key));
+          if (fruitItems.reduce((sum,item) => sum + item.grams,0) > 200) throw new Error('As frutas ultrapassam 200 g no dia.');
+          if (fruitItems.some(item => fruitItems.filter(other => other.key === item.key).length > 2)) throw new Error('Uma mesma fruta não pode aparecer em mais de duas porções.');
+          if (nextMeals.flatMap(meal => meal.items).filter(item => item.key === 'iogurte').reduce((sum,item)=>sum+item.grams,0) > 170) throw new Error('Iogurte acima de 170 g/dia.');
+          if (allDraftItems.filter(item => item.key === 'mamao').reduce((sum,item)=>sum+item.grams,0) > 160) throw new Error('Mamão acima de 160 g/dia.');
+          const breakfastOats = (nextMeals.find(meal => meal.id === 'cafe')?.items || [])
+            .filter(item => item.key === 'aveia').reduce((sum,item)=>sum+item.grams,0);
+          if (breakfastOats > 0 && (breakfastOats < 30 || breakfastOats > 80)) throw new Error('Aveia no café da manhã deve ficar entre 30 g e 80 g.');
+          const vegetableKeys = new Set(['tomate','legumes']);
+          for (const key of vegetableKeys) {
+            const vegetableGrams = allDraftItems.filter(item => item.key === key).reduce((sum,item)=>sum+item.grams,0);
+            if (vegetableGrams > 200) throw new Error('Cada tipo de vegetal deve respeitar o limite de 200 g por dia.');
+          }
+          const totalDraftKcal = allDraftItems.reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
+          const mealDraftKcal = mealId => (nextMeals.find(meal => meal.id === mealId)?.items || [])
+            .reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
+          const breakfastShare = totalDraftKcal > 0 ? mealDraftKcal('cafe') / totalDraftKcal : 0;
+          const lunchShare = totalDraftKcal > 0 ? mealDraftKcal('almoco') / totalDraftKcal : 0;
+          const dinnerShare = totalDraftKcal > 0 ? mealDraftKcal('jantar') / totalDraftKcal : 0;
+          const breakfastLunchShare = breakfastShare + lunchShare;
+          if (totalDraftKcal > 0 && nextMeals.some(meal => meal.id === 'jantar') &&
+              (dinnerShare < 0.05 || dinnerShare > 0.27)) {
+            throw new Error('O jantar deve representar aproximadamente 15% das calorias (faixa operacional de 5% a 27%).');
+          }
+          if (totalDraftKcal > 0 && nextMeals.some(meal => meal.id === 'cafe') &&
+              (breakfastShare < 0.33 || breakfastShare > 0.57)) {
+            throw new Error('O café da manhã deve ficar próximo de 45% das calorias (faixa operacional de 33% a 57%).');
+          }
+          if (totalDraftKcal > 0 && nextMeals.some(meal => meal.id === 'almoco') &&
+              (lunchShare < 0.28 || lunchShare > 0.52)) {
+            throw new Error('O almoço deve ficar próximo de 40% das calorias (faixa operacional de 28% a 52%).');
+          }
+          if (totalDraftKcal > 0 && nextMeals.some(meal => meal.id === 'cafe') && nextMeals.some(meal => meal.id === 'almoco') &&
+              breakfastLunchShare < 0.73) {
+            throw new Error('Café da manhã e almoço precisam concentrar ao menos 73% das calorias do dia.');
+          }
+          const proteinKeys = new Set(['frango','ovo','tilapia','atumAgua','patinhoMoido']);
+          for (const meal of nextMeals) {
+            const limit = meal.id === 'almoco' ? 130 : meal.id === 'jantar' ? 100 : Infinity;
+            if (meal.items.filter(item => proteinKeys.has(item.key)).reduce((sum,item)=>sum+item.grams,0) > limit) {
+              throw new Error(meal.id === 'almoco' ? 'Proteína animal acima de 130 g no almoço.' : 'Proteína animal acima de 100 g no jantar.');
+            }
+          }
+          const weight = Number(context.assessment.weight);
+          const actualMacros = allDraftItems.reduce((sum,item) => {
+            sum.p += Number(item.p)||0; sum.c += Number(item.c)||0; sum.g += Number(item.g)||0; return sum;
+          }, {p:0,c:0,g:0});
+          const macroKcal = actualMacros.p*4 + actualMacros.c*4 + actualMacros.g*9;
+          const fatPercent = macroKcal > 0 ? actualMacros.g*9/macroKcal*100 : 0;
+          const proteinPerKg = actualMacros.p/weight;
+          const goal = String(context.focus?.primary || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          const energyRange = goal.includes('emagrec') ? { min: 0.80, max: 0.90 }
+            : goal.includes('hipertrof') ? { min: 1.00, max: 1.08 }
+              : goal.includes('recompos') ? { min: 0.90, max: 1.00 }
+                : goal.includes('manutenc') ? { min: 0.95, max: 1.05 } : null;
+          if (!energyRange) throw new Error('O objetivo principal não está definido na avaliação mais recente. Atualize o objetivo antes de aplicar.');
+          if (!Number.isFinite(weight) || !(macroKcal > 0) ||
+              macroKcal < Number(context.assessment.get)*energyRange.min || macroKcal > Number(context.assessment.get)*energyRange.max ||
+              fatPercent < 15 || fatPercent > 30 || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
+            throw new Error('Os alimentos e porções revisados não passaram pela validação final de energia para o objetivo salvo, gordura e proteína por kg.');
+          }
+          state.mealsByDay[context.dayId] = nextMeals;
+          state.macroSettingsByDay[context.dayId] = {
+            kcal: macroKcal, proteinPerKg, carbsPercent: actualMacros.c*4/macroKcal*100, fatPercent,
+            assessmentWeight: weight, assessmentDate: context.assessment.date
+          };
+          state.macroDietUndoByDay = { ...(state.macroDietUndoByDay||{}), [context.dayId]: {
+            meals: previousMeals, macroSettings: previousDaySettings, macroTargets: previousDayLegacyTargets,
+            priorityFoods: previousDayPriorities, macroDietBase: previousDayBase,
+            checks: Object.fromEntries(Object.entries(previousState.checks).filter(([key])=>key.startsWith(context.dayId+':'))),
+            checkDates: Object.fromEntries(Object.entries(previousState.checkDates).filter(([key])=>key.startsWith(context.dayId+':'))),
+            planningDay: previousState.planningDay, selectedDay: previousState.selectedDay
+          }};
+          state.macroTargetsByDay = { ...(state.macroTargetsByDay||{}) }; delete state.macroTargetsByDay[context.dayId];
+          state.priorityFoodsByDay = { ...(state.priorityFoodsByDay||{}) }; delete state.priorityFoodsByDay[context.dayId];
+          state.macroDietBaseByDay = { ...(state.macroDietBaseByDay||{}) }; delete state.macroDietBaseByDay[context.dayId];
+          state.selectedDay = context.dayId;
+          state.planningDay = context.dayId;
+          state.checks = Object.fromEntries(Object.entries(state.checks || {}).filter(([key]) => !key.startsWith(context.dayId + ':')));
+          delete state.checkDates?.[context.dayId];
+          delete state.macroDietBaseByDay?.[context.dayId];
+          if (!saveState()) throw new Error('Não foi possível salvar a dieta. O rascunho foi preservado.');
+          renderPlano();
+          renderPlanning();
+          switchTab('plano');
+          showToast('Dieta revisada aplicada ao dia ' + context.dayId + '.');
+          return { success: true, dayId: context.dayId };
+        } catch (error) {
+          state.mealsByDay[context.dayId] = previousMeals;
+          state.selectedDay = previousState.selectedDay;
+          state.planningDay = previousState.planningDay;
+          state.checks = previousState.checks;
+          state.checkDates = previousState.checkDates;
+          state.macroSettingsByDay = previousState.macroSettingsByDay;
+          state.macroTargetsByDay = previousState.macroTargetsByDay;
+          state.priorityFoodsByDay = previousState.priorityFoodsByDay;
+          state.macroDietUndoByDay = previousState.macroDietUndoByDay;
+          state.macroDietBaseByDay = previousState.macroDietBaseByDay;
+          // Se a falha ocorrer depois da gravação local, persiste também o rollback.
+          saveState();
+          return { success: false, error: error?.message || 'Não foi possível aplicar o rascunho.' };
+        }
+      }
+    };
     let resetConfirmTimer = null;
     let toastTimer = null;
     let activeSwapCtx = null; // { dayId, mealId, itemIdx }
@@ -4881,7 +5129,7 @@
       renderProgresso();
       renderResumo();
       switchTab(state.activeTab || 'plano');
-      initializeCloudSync();
+      window.ORBE_NUTRI_BRIDGE.ready = initializeCloudSync();
       syncHevyWorkouts();
       setInterval(() => {
         if (document.visibilityState === 'visible' && hevyLastAttemptAt &&
