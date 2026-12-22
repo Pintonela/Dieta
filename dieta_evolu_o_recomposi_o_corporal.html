@@ -744,10 +744,17 @@
         <form id="measurementForm" novalidate class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label class="block"><span class="field-label">Data da avaliação</span><input id="mDate" data-assessment-input="date" type="date" class="assessment-input" /></label>
-            <label class="block"><span class="field-label">Categoria da equação</span><select id="mSex" data-assessment-input="sex" class="assessment-input"><option value="">Selecione se aplicável</option><option value="male">Masculina</option><option value="female">Feminina</option></select></label>
-            <label class="block"><span class="field-label">Idade (anos) · para dobras</span><input id="mAge" data-assessment-input="age" type="number" min="18" max="100" step="1" inputmode="numeric" placeholder="Ex.: 30" class="assessment-input" /></label>
+            <label class="block"><span class="field-label">Categoria da equação</span><select id="mSex" data-assessment-input="sex" class="assessment-input"><option value="">Selecione se aplicável</option><option value="male">Masculina</option><option value="female">Feminina</option></select><span class="field-hint">Usada apenas nas equações que precisam dessa categoria, inclusive Mifflin–St Jeor.</span></label>
+            <label class="block"><span class="field-label">Idade (anos)</span><input id="mAge" data-assessment-input="age" type="number" min="18" max="100" step="1" inputmode="numeric" placeholder="Ex.: 30" class="assessment-input" /></label>
             <label class="block"><span class="field-label">Peso corporal (kg)</span><input id="mWeight" data-assessment-input="weight" type="number" min="1" max="400" step="0.1" inputmode="decimal" placeholder="Ex.: 81,0" class="assessment-input" /></label>
             <label class="block"><span class="field-label">Altura (cm)</span><input id="mHeight" data-assessment-input="height" type="number" min="80" max="250" step="0.1" inputmode="decimal" placeholder="Ex.: 175" class="assessment-input" /></label>
+          </div>
+
+          <div class="assessment-group">
+            <h4 class="assessment-group-title mb-3">Gasto energético diário</h4>
+            <label class="block"><span class="field-label">Nível de atividade física</span><select id="mActivityLevel" data-assessment-input="activityLevel" class="assessment-input"><option value="">Selecione seu nível</option><option value="sedentary">Sedentário · 1,20</option><option value="light">Leve · 1,375</option><option value="moderate">Moderado · 1,55</option><option value="active">Ativo · 1,725</option><option value="veryActive">Muito ativo · 1,90</option><option value="extremelyActive">Extremamente ativo · 2,00</option></select></label>
+            <p class="field-hint mt-2">A classificação considera trabalho, deslocamento, tarefas diárias e exercícios. Os fatores são aproximações, não medidas diretas.</p>
+            <div id="energyAssessmentPreview" class="rounded-xl border border-emerald-400/25 bg-emerald-500/5 p-3 mt-3" aria-live="polite"><p class="text-xs text-slate-400">Preencha idade, peso, altura, categoria da equação e atividade para estimar TMB e GET.</p></div>
           </div>
 
           <div class="assessment-group">
@@ -1088,7 +1095,7 @@
       getWeekdayId
     } from './scoring.mjs';
     import { installNutritionEngine } from './nutrition-engine.js';
-    import { calculateBodyAssessment } from './body-assessment-engine.mjs';
+    import { calculateBodyAssessment, calculateEnergyExpenditure } from './body-assessment-engine.mjs';
 
     /**
      * Aplicativo de Dieta, Ciclagem de Carboidratos e Evolução Corporal.
@@ -2353,6 +2360,12 @@
       return latest ? {weight:Number(latest.weight),date:latest.date} : null;
     }
 
+    function getLatestAssessmentEnergy() {
+      return (Array.isArray(state.measurements) ? state.measurements : [])
+        .filter(entry => entry.energy?.status === 'calculated' && Number(entry.energy.get) > 0 && entry.date)
+        .sort((a,b) => String(b.date).localeCompare(String(a.date)))[0] || null;
+    }
+
     function getMacroSettings(dayId, total) {
       const saved = state.macroSettingsByDay?.[dayId];
       const assessment = getLatestAssessmentWeight();
@@ -2420,6 +2433,7 @@
       const card = document.getElementById('macroTargetsCard');
       const distribution = macroEnergyDistribution(total);
       const weightLabel = assessment ? `${fmt(assessment.weight,1)} kg · avaliação de ${new Date(assessment.date+'T00:00:00').toLocaleDateString('pt-BR')}` : 'Nenhuma avaliação com peso encontrada';
+      const energyAssessment = getLatestAssessmentEnergy();
       const fatPct = settings.kcal > 0 && targets.g >= 0 ? targets.g*9/settings.kcal*100 : 0;
       card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Metas de macros</p><h3 class="text-base font-bold text-white">Metas de proteína, carboidratos e gorduras</h3><p class="text-[11px] text-slate-400 mt-1">A proteína usa o peso da avaliação mais recente. Carboidratos e gorduras são definidos por percentual das calorias e recalculados automaticamente quando a meta calórica muda. O ajuste prioriza proteínas, depois carboidratos, gorduras e extras.</p><p class="text-[10px] text-amber-200 mt-2">Base TACO/NEPA aplicada a alimentos genéricos com preparo identificado. Aveia (inclusive o antigo item Quaker) usa a referência genérica TACO de aveia em flocos crua; produtos de marca: Dark Lab 100% Whey chocolate; iogurte Natural Desnatado Fazenda Bela Vista (copinho 170 g); Lindt Excellence 70% cacau. Amendoim usa a referência TACO torrado salgado; uva preta usa uva Rubi; maçã usa Fuji com casca; nozes usa noz crua. Chia usa TBCA (não consta na TACO). Ovo grelhado sem óleo usa ovo cozido TACO como aproximação, pois a TACO não tem entrada específica para grelhado sem óleo. Legumes mistos usam referência calculada 50% brócolis cozido + 50% cenoura cozida.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count+' prioritário(s)' : 'Ajuste global automático'}</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="0" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
@@ -2428,7 +2442,8 @@
           <label class="min-w-0 rounded-xl border border-slate-800 bg-surface/60 p-3"><span class="block text-[11px] text-sky-300 font-semibold mb-1.5">Carboidratos (%)</span><input type="number" inputmode="decimal" min="0" max="100" step="0.5" data-carbs-percent value="${settings.carbsPercent.toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-base font-bold text-white text-center"/><span data-target-grams="c" class="block text-[11px] text-slate-400 text-center mt-2">${fmt(targets.c,1)} g/dia</span></label>
           <label class="min-w-0 rounded-xl border border-slate-800 bg-surface/60 p-3"><span class="block text-[11px] text-amber-300 font-semibold mb-1.5">Gorduras (%)</span><input type="number" inputmode="decimal" min="15" max="30" step="0.5" data-fat-percent value="${settings.fatPercent.toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-base font-bold text-white text-center"/><span data-target-grams="g" class="block text-[11px] text-slate-400 text-center mt-2">${fmt(targets.g,1)} g/dia</span></label>
         </div>
-        <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><p class="text-[10px] text-slate-400">Peso de referência: <strong class="text-white">${weightLabel}</strong></p><p class="text-xs text-slate-300">Meta calculada: <strong class="text-emerald-300">P ${fmt(targets.p,1)} g</strong> · <strong class="text-sky-300">C ${fmt(targets.c,1)} g</strong> · <strong class="text-amber-300">G ${fmt(targets.g,1)} g</strong></p><p data-macro-live-summary class="text-[10px] text-amber-300">Gordura: ${fmt(targets.g,1)} g (${fmt(fatPct,1)}% das calorias)</p><p class="text-[10px] text-slate-400">Energia: P ${fmt(targets.p*4,0)} kcal · C ${fmt(targets.c*4,0)} kcal · G ${fmt(Math.max(0,targets.g)*9,0)} kcal (${fmt(fatPct,1)}%)</p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
+        <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><p class="text-[10px] text-slate-400">Peso de referência: <strong class="text-white">${weightLabel}</strong></p>
+         ${energyAssessment ? `<div class="rounded-xl border border-emerald-400/25 bg-emerald-500/5 p-3 space-y-2"><p class="text-[10px] uppercase tracking-wider text-emerald-300 font-bold">Gasto energético da avaliação mais recente</p><p class="text-xs text-slate-200">TMB <strong class="text-white">${fmt(energyAssessment.energy.tmb,0)} kcal</strong> · GET <strong class="text-emerald-300">${fmt(energyAssessment.energy.get,0)} kcal/dia</strong></p><p class="text-[10px] text-slate-400">Mifflin–St Jeor · ${energyAssessment.energy.activityLabel} (fator ${energyAssessment.energy.activityFactor}) · ${new Date(energyAssessment.date+'T00:00:00').toLocaleDateString('pt-BR')}</p><button type="button" id="useAssessmentGetBtn" class="w-full rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2.5 text-xs font-extrabold text-emerald-200">Usar GET como meta calórica deste dia</button></div>` : `<p class="text-[10px] text-slate-500">Salve uma avaliação com idade, categoria da equação, peso, altura e nível de atividade para liberar a estimativa de TMB e GET aqui.</p>`}<p class="text-xs text-slate-300">Meta calculada: <strong class="text-emerald-300">P ${fmt(targets.p,1)} g</strong> · <strong class="text-sky-300">C ${fmt(targets.c,1)} g</strong> · <strong class="text-amber-300">G ${fmt(targets.g,1)} g</strong></p><p data-macro-live-summary class="text-[10px] text-amber-300">Gordura: ${fmt(targets.g,1)} g (${fmt(fatPct,1)}% das calorias)</p><p class="text-[10px] text-slate-400">Energia: P ${fmt(targets.p*4,0)} kcal · C ${fmt(targets.c*4,0)} kcal · G ${fmt(Math.max(0,targets.g)*9,0)} kcal (${fmt(fatPct,1)}%)</p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
         ${nutritionEngine.renderSummary(total)}
         <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. A proteína pode variar de 0,8 a 2,2 g/kg; gordura entre 15% e 30% das calorias. O ajuste utiliza somente os alimentos já presentes no dia e distribui os carboidratos entre as fontes disponíveis, incluindo arroz, feijão, aveia e frutas, conforme a composição nutricional de cada item. Frutas são ajustadas em porções de 50 g (100 g, 150 g, 200 g...), sem concentrar automaticamente o carboidrato em arroz e feijão.</p>
         <button type="button" id="applyMacroDietBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Aplicar alterações na dieta deste dia</button>
@@ -2633,6 +2648,15 @@
         }
       });
       refreshTargetDisplays('fat',true);
+      const useGetButton = card.querySelector('#useAssessmentGetBtn');
+      if (useGetButton) useGetButton.addEventListener('click', () => {
+        const energy = getLatestAssessmentEnergy();
+        const calorieInput = card.querySelector('[data-calorie-target]');
+        if (!energy || !calorieInput) { showToast('Salve uma avaliação completa de gasto energético primeiro.'); return; }
+        calorieInput.value = String(energy.energy.get);
+        refreshTargetDisplays('kcal', true);
+        showToast(`GET de ${energy.energy.get} kcal carregado como meta. Revise os macros e aplique quando estiver pronto.`);
+      });
 
       const applyButton = document.getElementById('applyMacroDietBtn');
       if (applyButton) applyButton.addEventListener('click', () => {
@@ -4494,6 +4518,11 @@
       const refreshAssessmentPreview = () => {
         const data = readAssessmentInputs();
         const result = calculateBodyAssessment(data);
+        const energy = calculateEnergyExpenditure(data);
+        const energyPreview = document.getElementById('energyAssessmentPreview');
+        if (energyPreview) energyPreview.innerHTML = energy.status === 'calculated'
+          ? `<div class="grid grid-cols-2 gap-2"><div><p class="text-[10px] text-slate-400">Metabolismo basal · TMB</p><p class="text-xl font-black text-white">${fmt(energy.tmb,0)} <span class="text-xs font-semibold">kcal/dia</span></p></div><div><p class="text-[10px] text-slate-400">Gasto total · GET</p><p class="text-xl font-black text-emerald-300">${fmt(energy.get,0)} <span class="text-xs font-semibold">kcal/dia</span></p></div></div><p class="text-[10px] text-slate-400 mt-2">Mifflin–St Jeor · ${energy.activityLabel} · fator ${energy.activityFactor}. Estimativa inicial de manutenção.</p>`
+          : `<p class="text-xs text-slate-400">${energy.message}</p>`;
         const manualFields = document.getElementById('manualAssessmentFields');
         manualFields.classList.toggle('hidden', data.method !== 'manual');
         document.getElementById('armyAssessmentFields').classList.toggle('hidden', data.method !== 'army');
@@ -4511,6 +4540,7 @@
         e.preventDefault();
         const data = readAssessmentInputs();
         const result = calculateBodyAssessment(data);
+        const energy = calculateEnergyExpenditure(data);
         const metrics = result.metrics || {};
         const entered = Object.entries(metrics).some(([key, value]) => key !== 'age' && Number.isFinite(value) && value > 0);
         if (!entered && !(Number(data.manualBf) > 0)) {
@@ -4531,7 +4561,8 @@
           whtr: result.whtr,
           fatMass: result.fatMass,
           leanMass: result.leanMass,
-          source: result.method === 'manual' ? data.manualSource : result.method === 'navy' ? 'circumference-equation' : result.method.startsWith('jp') ? 'skinfold-equation' : result.method
+          source: result.method === 'manual' ? data.manualSource : result.method === 'navy' ? 'circumference-equation' : result.method.startsWith('jp') ? 'skinfold-equation' : result.method,
+          energy
         };
         state.measurements.push(record);
         if (!saveState()) {
@@ -4542,7 +4573,7 @@
         renderProgresso();
         renderResumo();
         closeAssessment();
-        showToast(result.bf !== null ? 'Avaliação salva com estimativa de gordura' : result.whtr !== null ? 'Avaliação salva com WHtR' : 'Medidas salvas; estimativa ainda incompleta');
+        showToast(energy.status === 'calculated' ? `Avaliação salva · TMB ${energy.tmb} kcal · GET ${energy.get} kcal/dia` : result.bf !== null ? 'Avaliação salva com estimativa de gordura' : result.whtr !== null ? 'Avaliação salva com WHtR' : 'Medidas salvas; estimativas ainda incompletas');
       });
 
       document.getElementById('photoInput').addEventListener('change', async e => {
