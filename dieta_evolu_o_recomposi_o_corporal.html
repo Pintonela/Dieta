@@ -244,6 +244,28 @@
         <button type="button" id="copyDietToDayBtn" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-extrabold transition">Copiar dieta para o dia escolhido</button>
         <p class="text-[10px] text-slate-500">O histórico de consumo, água e cardio do dia de destino não será copiado. A dieta atual do destino ficará disponível para reversão.</p>
       </section>
+      <section id="savedDietTemplatesCard" class="bg-card border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-violet-300 font-bold">Biblioteca pessoal</p>
+          <h3 class="text-base font-bold text-white">Dietas pré-definidas</h3>
+          <p class="text-xs text-slate-400 mt-1">Salve a dieta montada no dia selecionado e reutilize o modelo em qualquer outro dia. Os modelos ficam sincronizados na sua nuvem.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="savedDietName" type="text" maxlength="60" placeholder="Nome da dieta (ex.: Dia de treino)" class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-sm text-white placeholder:text-slate-500" />
+          <button type="button" id="saveCurrentDietTemplateBtn" class="py-3 px-4 rounded-xl bg-violet-500 hover:bg-violet-400 text-white text-sm font-extrabold transition">Salvar dieta atual</button>
+        </div>
+        <div id="savedDietTemplatesEmpty" class="rounded-xl border border-dashed border-slate-700 bg-surface/60 p-3 text-xs text-slate-400">Nenhuma dieta pré-definida salva ainda.</div>
+        <div id="savedDietTemplatesControls" class="hidden space-y-2">
+          <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Dieta salva</span><select id="savedDietTemplateSelect" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-3 text-sm font-semibold text-white"></select></label>
+          <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Aplicar no dia</span><select id="savedDietTemplateTargetDay" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-3 text-sm font-semibold text-white"></select></label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" id="applySavedDietTemplateBtn" class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Aplicar dieta salva</button>
+            <button type="button" id="deleteSavedDietTemplateBtn" class="py-3 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 text-sm font-bold transition">Excluir modelo</button>
+          </div>
+          <div id="savedDietTemplateDetails" class="text-[10px] text-slate-400"></div>
+        </div>
+        <p class="text-[10px] text-slate-500">Aplicar um modelo substitui a dieta e as metas do dia escolhido. As marcações de consumo são reiniciadas para não associar alimentos antigos à nova dieta; água e cardio do dia permanecem. A dieta anterior poderá ser revertida.</p>
+      </section>
     </section>
 
     <!-- ABA 3: PROGRESSO -->
@@ -1253,6 +1275,7 @@
         priorityFoodsByDay: {},
         macroDietUndoByDay: {},
         macroDietBaseByDay: {},
+        savedDietTemplates: [],
         checks: {},
         checkDates: {},
         cardio: {},
@@ -1286,6 +1309,7 @@
         priorityFoodsByDay: parsed.priorityFoodsByDay && typeof parsed.priorityFoodsByDay === 'object' && !Array.isArray(parsed.priorityFoodsByDay) ? parsed.priorityFoodsByDay : {},
         macroDietUndoByDay: parsed.macroDietUndoByDay && typeof parsed.macroDietUndoByDay === 'object' && !Array.isArray(parsed.macroDietUndoByDay) ? parsed.macroDietUndoByDay : {},
         macroDietBaseByDay: parsed.macroDietBaseByDay && typeof parsed.macroDietBaseByDay === 'object' && !Array.isArray(parsed.macroDietBaseByDay) ? parsed.macroDietBaseByDay : {},
+        savedDietTemplates: Array.isArray(parsed.savedDietTemplates) ? parsed.savedDietTemplates.filter(template => template && typeof template.id === 'string' && typeof template.name === 'string' && Array.isArray(template.meals)).slice(0, 50) : [],
         checks: parsed.checks || {},
         checkDates: parsed.checkDates && typeof parsed.checkDates === 'object' && !Array.isArray(parsed.checkDates) ? parsed.checkDates : {},
         cardio: parsed.cardio || {},
@@ -2474,6 +2498,11 @@
         const currentSettings = state.macroSettingsByDay?.[dayId];
         const currentLegacyTargets = state.macroTargetsByDay?.[dayId];
         const currentPriorities = state.priorityFoodsByDay?.[dayId];
+        const currentBase = state.macroDietBaseByDay?.[dayId];
+        const currentChecks = JSON.parse(JSON.stringify(state.checks || {}));
+        const currentCheckDates = JSON.parse(JSON.stringify(state.checkDates || {}));
+        const currentPlanningDay = state.planningDay;
+        const currentSelectedDay = state.selectedDay;
         state.mealsByDay[dayId] = JSON.parse(JSON.stringify(undo.meals));
         if (Object.prototype.hasOwnProperty.call(undo, 'macroDietBase')) {
           if (undo.macroDietBase) state.macroDietBaseByDay[dayId] = JSON.parse(JSON.stringify(undo.macroDietBase));
@@ -2492,6 +2521,18 @@
           if (undo.priorityFoods) state.priorityFoodsByDay[dayId] = JSON.parse(JSON.stringify(undo.priorityFoods));
           else delete state.priorityFoodsByDay[dayId];
         }
+        if (Object.prototype.hasOwnProperty.call(undo, 'checks')) {
+          state.checks = { ...(state.checks || {}) };
+          Object.keys(state.checks).forEach(key => { if (key.startsWith(dayId + ':')) delete state.checks[key]; });
+          Object.assign(state.checks, JSON.parse(JSON.stringify(undo.checks || {})));
+        }
+        if (Object.prototype.hasOwnProperty.call(undo, 'checkDates')) {
+          state.checkDates = { ...(state.checkDates || {}) };
+          Object.keys(state.checkDates).forEach(key => { if (key.startsWith(dayId + ':')) delete state.checkDates[key]; });
+          Object.assign(state.checkDates, JSON.parse(JSON.stringify(undo.checkDates || {})));
+        }
+        if (Object.prototype.hasOwnProperty.call(undo, 'planningDay')) state.planningDay = undo.planningDay;
+        if (Object.prototype.hasOwnProperty.call(undo, 'selectedDay')) state.selectedDay = undo.selectedDay;
         delete state.macroDietUndoByDay[dayId];
         if (!saveState()) {
           state.mealsByDay[dayId] = currentMeals;
@@ -2501,6 +2542,12 @@
           else delete state.macroTargetsByDay[dayId];
           if (currentPriorities) state.priorityFoodsByDay[dayId] = currentPriorities;
           else delete state.priorityFoodsByDay[dayId];
+          if (currentBase) state.macroDietBaseByDay[dayId] = currentBase;
+          else delete state.macroDietBaseByDay[dayId];
+          state.checks = currentChecks;
+          state.checkDates = currentCheckDates;
+          if (currentPlanningDay) state.planningDay = currentPlanningDay; else delete state.planningDay;
+          if (currentSelectedDay) state.selectedDay = currentSelectedDay; else delete state.selectedDay;
           state.macroDietUndoByDay[dayId] = undo;
           return;
         }
@@ -2537,6 +2584,35 @@
       const meals = getDayMeals(selected.id);
       renderMacroTargets(selected.id, meals, calcDayMacros(meals));
       bindMacroTargetControls(selected.id);
+      renderSavedDietTemplates();
+    }
+
+    function renderSavedDietTemplates() {
+      const templates = Array.isArray(state.savedDietTemplates) ? state.savedDietTemplates : [];
+      const empty = document.getElementById('savedDietTemplatesEmpty');
+      const controls = document.getElementById('savedDietTemplatesControls');
+      const select = document.getElementById('savedDietTemplateSelect');
+      const target = document.getElementById('savedDietTemplateTargetDay');
+      const details = document.getElementById('savedDietTemplateDetails');
+      if (!empty || !controls || !select || !target || !details) return;
+      empty.classList.toggle('hidden', templates.length > 0);
+      controls.classList.toggle('hidden', templates.length === 0);
+      if (!templates.length) {
+        select.innerHTML = '';
+        details.textContent = '';
+        return;
+      }
+      const previousId = select.value;
+      select.innerHTML = templates.map(template => '<option value="' + escapeHtml(template.id) + '">' + escapeHtml(template.name) + '</option>').join('');
+      select.value = templates.some(template => template.id === previousId) ? previousId : templates[0].id;
+      const previousTarget = target.value;
+      target.innerHTML = DAYS_META.map(day => '<option value="' + day.id + '">' + day.name + '</option>').join('');
+      target.value = DAYS_META.some(day => day.id === previousTarget) ? previousTarget : (state.planningDay || state.selectedDay || 'seg');
+      const chosen = templates.find(template => template.id === select.value);
+      const total = calcDayMacros(chosen.meals);
+      const savedDate = chosen.createdAt ? new Date(chosen.createdAt) : null;
+      const dateLabel = savedDate && Number.isFinite(savedDate.getTime()) ? savedDate.toLocaleDateString('pt-BR') : 'data não informada';
+      details.textContent = 'Salva em ' + dateLabel + ' · ' + chosen.meals.length + ' refeições · ' + Math.round(total.kcal) + ' kcal · P ' + fmt(total.p,1) + ' g · C ' + fmt(total.c,1) + ' g · G ' + fmt(total.g,1) + ' g';
     }
 
     function renderPlano() {
@@ -3759,6 +3835,119 @@
     }
 
     function bindEvents() {
+      const saveTemplateButton = document.getElementById('saveCurrentDietTemplateBtn');
+      if (saveTemplateButton) saveTemplateButton.addEventListener('click', () => {
+        const nameInput = document.getElementById('savedDietName');
+        const name = String(nameInput?.value || '').trim();
+        if (!name) { showToast('Digite um nome para a dieta pré-definida.'); nameInput?.focus(); return; }
+        const sourceDay = getDayMeta(state.planningDay || state.selectedDay || 'seg').id;
+        const meals = JSON.parse(JSON.stringify(getDayMeals(sourceDay)));
+        if (!meals.length) { showToast('Não há refeições para salvar neste dia.'); return; }
+        const template = {
+          id: (globalThis.crypto?.randomUUID?.() || ('diet-' + Date.now() + '-' + Math.random().toString(36).slice(2,8))),
+          name: name.slice(0,60),
+          createdAt: new Date().toISOString(),
+          sourceDay,
+          meals,
+          macroSettings: state.macroSettingsByDay?.[sourceDay] ? JSON.parse(JSON.stringify(state.macroSettingsByDay[sourceDay])) : null,
+          macroTargets: state.macroTargetsByDay?.[sourceDay] ? JSON.parse(JSON.stringify(state.macroTargetsByDay[sourceDay])) : null,
+          priorityFoods: state.priorityFoodsByDay?.[sourceDay] ? JSON.parse(JSON.stringify(state.priorityFoodsByDay[sourceDay])) : []
+        };
+        const previousTemplates = state.savedDietTemplates || [];
+        if (previousTemplates.length >= 50) { showToast('Limite de 50 dietas pré-definidas atingido. Exclua um modelo para salvar outro.'); return; }
+        state.savedDietTemplates = [...previousTemplates, template];
+        const serializedState = JSON.stringify(state);
+        const stateBytes = new TextEncoder().encode(serializedState).length;
+        if (stateBytes > 1750000) {
+          state.savedDietTemplates = previousTemplates;
+          showToast('A biblioteca está próxima do limite de sincronização da nuvem. Exclua modelos antigos antes de salvar outro.');
+          return;
+        }
+        if (!saveState()) { state.savedDietTemplates = previousTemplates; return; }
+        if (nameInput) nameInput.value = '';
+        renderPlanning();
+        showToast('Dieta "' + template.name + '" salva na biblioteca.');
+      });
+
+      const templateSelect = document.getElementById('savedDietTemplateSelect');
+      if (templateSelect) templateSelect.addEventListener('change', renderSavedDietTemplates);
+
+      const applyTemplateButton = document.getElementById('applySavedDietTemplateBtn');
+      if (applyTemplateButton) applyTemplateButton.addEventListener('click', () => {
+        const template = (state.savedDietTemplates || []).find(item => item.id === document.getElementById('savedDietTemplateSelect')?.value);
+        const targetDay = document.getElementById('savedDietTemplateTargetDay')?.value;
+        if (!template || !DAYS_META.some(day => day.id === targetDay)) { showToast('Selecione uma dieta salva e um dia válido.'); return; }
+        const previous = {
+          meals: JSON.parse(JSON.stringify(getDayMeals(targetDay))),
+          macroSettings: state.macroSettingsByDay?.[targetDay] ? JSON.parse(JSON.stringify(state.macroSettingsByDay[targetDay])) : null,
+          macroTargets: state.macroTargetsByDay?.[targetDay] ? JSON.parse(JSON.stringify(state.macroTargetsByDay[targetDay])) : null,
+          priorityFoods: state.priorityFoodsByDay?.[targetDay] ? JSON.parse(JSON.stringify(state.priorityFoodsByDay[targetDay])) : null,
+          macroDietBase: state.macroDietBaseByDay?.[targetDay] ? JSON.parse(JSON.stringify(state.macroDietBaseByDay[targetDay])) : null,
+          macroDietUndo: state.macroDietUndoByDay?.[targetDay] ? JSON.parse(JSON.stringify(state.macroDietUndoByDay[targetDay])) : null,
+          checks: Object.fromEntries(Object.entries(state.checks || {}).filter(([key]) => key.startsWith(targetDay + ':'))),
+          checkDates: Object.fromEntries(Object.entries(state.checkDates || {}).filter(([key]) => key.startsWith(targetDay + ':'))),
+          planningDay: state.planningDay || null,
+          selectedDay: state.selectedDay || null
+        };
+        state.mealsByDay[targetDay] = JSON.parse(JSON.stringify(template.meals));
+        state.macroSettingsByDay = { ...(state.macroSettingsByDay || {}) };
+        state.macroTargetsByDay = { ...(state.macroTargetsByDay || {}) };
+        state.priorityFoodsByDay = { ...(state.priorityFoodsByDay || {}) };
+        state.macroDietBaseByDay = { ...(state.macroDietBaseByDay || {}) };
+        state.macroDietUndoByDay = { ...(state.macroDietUndoByDay || {}) };
+        state.macroDietUndoByDay[targetDay] = {
+          meals: previous.meals,
+          macroSettings: previous.macroSettings,
+          macroTargets: previous.macroTargets,
+          priorityFoods: previous.priorityFoods,
+          macroDietBase: previous.macroDietBase,
+          checks: previous.checks,
+          checkDates: previous.checkDates,
+          planningDay: previous.planningDay,
+          selectedDay: previous.selectedDay
+        };
+        if (template.macroSettings) state.macroSettingsByDay[targetDay] = JSON.parse(JSON.stringify(template.macroSettings));
+        else delete state.macroSettingsByDay[targetDay];
+        if (template.macroTargets) state.macroTargetsByDay[targetDay] = JSON.parse(JSON.stringify(template.macroTargets));
+        else delete state.macroTargetsByDay[targetDay];
+        state.priorityFoodsByDay[targetDay] = JSON.parse(JSON.stringify(template.priorityFoods || []));
+        delete state.macroDietBaseByDay[targetDay];
+        state.planningDay = targetDay;
+        state.selectedDay = targetDay;
+        Object.keys(state.checks || {}).forEach(key => { if (key.startsWith(targetDay + ':')) delete state.checks[key]; });
+        Object.keys(state.checkDates || {}).forEach(key => { if (key.startsWith(targetDay + ':')) delete state.checkDates[key]; });
+        if (!saveState()) {
+          state.mealsByDay[targetDay] = previous.meals;
+          if (previous.macroSettings) state.macroSettingsByDay[targetDay] = previous.macroSettings; else delete state.macroSettingsByDay[targetDay];
+          if (previous.macroTargets) state.macroTargetsByDay[targetDay] = previous.macroTargets; else delete state.macroTargetsByDay[targetDay];
+          if (previous.priorityFoods) state.priorityFoodsByDay[targetDay] = previous.priorityFoods; else delete state.priorityFoodsByDay[targetDay];
+          if (previous.macroDietBase) state.macroDietBaseByDay[targetDay] = previous.macroDietBase; else delete state.macroDietBaseByDay[targetDay];
+          if (previous.macroDietUndo) state.macroDietUndoByDay[targetDay] = previous.macroDietUndo; else delete state.macroDietUndoByDay[targetDay];
+          state.checks = previous.checks;
+          state.checkDates = previous.checkDates;
+          if (previous.planningDay) state.planningDay = previous.planningDay; else delete state.planningDay;
+          if (previous.selectedDay) state.selectedDay = previous.selectedDay; else delete state.selectedDay;
+          return;
+        }
+        macroAdjustmentPreview = null;
+        renderPlanning();
+        renderPlano();
+        renderResumo();
+        showToast('Dieta "' + template.name + '" aplicada em ' + getDayMeta(targetDay).name + '.');
+      });
+
+      const deleteTemplateButton = document.getElementById('deleteSavedDietTemplateBtn');
+      if (deleteTemplateButton) deleteTemplateButton.addEventListener('click', () => {
+        const templateId = document.getElementById('savedDietTemplateSelect')?.value;
+        const previousTemplates = state.savedDietTemplates || [];
+        const nextTemplates = previousTemplates.filter(template => template.id !== templateId);
+        if (nextTemplates.length === previousTemplates.length) return;
+        state.savedDietTemplates = nextTemplates;
+        if (!saveState()) { state.savedDietTemplates = previousTemplates; return; }
+        renderPlanning();
+        showToast('Dieta pré-definida excluída.');
+      });
+
       const copyDietButton = document.getElementById('copyDietToDayBtn');
       if (copyDietButton) copyDietButton.addEventListener('click', () => {
         const sourceDay = getDayMeta(state.planningDay || state.selectedDay || 'seg').id;
