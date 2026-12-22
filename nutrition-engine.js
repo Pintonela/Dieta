@@ -136,13 +136,21 @@ export function installNutritionEngine(deps) {
   function updateFoodGrams(dayId,mealId,itemIdx,newGrams) {
     const state=getState(), meals=getDayMeals(dayId), meal=meals.find(m=>m.id===mealId), item=meal?.items?.[itemIdx];
     const previousGrams=Number(item?.grams);
-    if(!item||!Number.isFinite(newGrams)||newGrams<0||!Number.isFinite(previousGrams)||previousGrams<=0)return false;
-    const factor=newGrams/previousGrams;
-    ['kcal','p','c','f','cl','g'].forEach(key=>{item[key]=(Number(item[key])||0)*factor;});
-    if(item.nutritionProfile)Object.keys(item.nutritionProfile).forEach(key=>{
-      if(Number.isFinite(item.nutritionProfile[key]))item.nutritionProfile[key]*=factor;
-    });
-    item.grams=newGrams; item.qty=formatFoodQuantity(item,newGrams);
+    if(!item||!Number.isFinite(newGrams)||newGrams<0||!Number.isFinite(previousGrams)||previousGrams<0)return false;
+    if(previousGrams===0&&newGrams>0){
+      // Um alimento que estava zerado precisa receber a composição da referência
+      // nutricional, não uma multiplicação de valores que também eram zero.
+      item.grams=newGrams;
+      applyVerifiedFoodComposition(item);
+    } else {
+      const factor=previousGrams>0?newGrams/previousGrams:0;
+      ['kcal','p','c','f','cl','g'].forEach(key=>{item[key]=(Number(item[key])||0)*factor;});
+      if(item.nutritionProfile)Object.keys(item.nutritionProfile).forEach(key=>{
+        if(Number.isFinite(item.nutritionProfile[key]))item.nutritionProfile[key]*=factor;
+      });
+      item.grams=newGrams;
+    }
+    item.qty=formatFoodQuantity(item,newGrams);
     if(state.macroDietBaseByDay)delete state.macroDietBaseByDay[dayId];
     return true;
   }
