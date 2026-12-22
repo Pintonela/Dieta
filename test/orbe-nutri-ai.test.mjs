@@ -209,7 +209,7 @@ test("connects the latest saved assessment to the in-app draft review and explic
   assert.match(html, /applyDraft\(draft\)/);
   assert.match(html, /buildOrbeNutriFoodCatalog/);
   assert.match(html, /requestedMeals/);
-  assert.match(html, /dietaryFocus\\?\\.mealCount/);
+  assert.match(html, /dietaryFocus\?\.mealCount/);
   assert.match(html, /Object\.keys\(TACO_FOODS\)/);
   assert.match(html, /Object\.keys\(TBCA_FOODS\)/);
   assert.match(html, /Object\.keys\(USDA_FOODS\)/);
@@ -254,7 +254,7 @@ test("uses structured JSON generation for diet creation and waits for cloud asse
 
 test("parses every inline application script and the ORBE Nutri ES module", async () => {
   const html = await readFile(new URL("../dieta_evolu_o_recomposi_o_corporal.html", import.meta.url), "utf8");
-  const inlineScripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+  const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
     .map(match => match[1])
     .filter(source => source.trim());
   assert.ok(inlineScripts.length >= 2, "application should contain its inline scripts");
