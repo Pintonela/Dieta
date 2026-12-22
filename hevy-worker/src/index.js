@@ -614,7 +614,7 @@ async function handleDriveSearch(request, env, origin, ctx) {
   if (!ownerId) return jsonResponse({ error: "Forbidden" }, 403, cors);
   if (!env.DB || typeof env.DB.prepare !== "function") return jsonResponse({ error: "Cloudflare D1 is not configured" }, 503, cors);
   const query = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 160);
-  const stopWords = new Set(["para","com","sem","uma","uns","umas","dos","das","que","qual","quais","como","quando","onde","sobre","isso","essa","esse","mais","menos","muito","muita","meu","minha","seu","sua","the","and","for","with","from","this","that"]);
+  const stopWords = new Set(["para","com","sem","uma","uns","umas","dos","das","que","qual","quais","como","quando","onde","sobre","isso","essa","esse","mais","menos","muito","muita","meu","minha","seu","sua","the","and","for","with","from","this","that","quantidade","quantidades"]);
   const terms = [...new Set(query.toLocaleLowerCase("pt-BR").split(/[^\p{L}\p{N}]+/u)
     .filter((term) => term.length >= 3 && !stopWords.has(term)))].slice(0, 5);
   if (!terms.length) return jsonResponse({ results: [] }, 200, cors);
