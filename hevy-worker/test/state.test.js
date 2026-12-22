@@ -136,7 +136,7 @@ test("allows only the configured origin for state preflight", async () => {
     { method: "OPTIONS", headers: { Origin: origin } },
   ), environment(), context());
   assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get("Access-Control-Allow-Methods"), "GET, PUT, OPTIONS");
+  assert.equal(preflight.headers.get("Access-Control-Allow-Methods"), "GET, PUT, POST, OPTIONS");
 
   const rejected = await worker.fetch(new Request(
     "https://dieta-hevy-proxy.example.workers.dev/api/state",
