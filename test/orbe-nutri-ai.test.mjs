@@ -100,3 +100,17 @@ test("states when no library evidence was retrieved", () => {
   const prompt = buildGroundedPrompt("Pergunta sem resultados", []);
   assert.match(prompt, /nenhum trecho relevante foi recuperado/);
 });
+
+test("continues to the local AI when private library retrieval fails", async () => {
+  const assistant = await readFile(new URL("../orbe-nutri-ai.js", import.meta.url), "utf8");
+  assert.match(assistant, /let sources = \[\];[\s\S]*try \{\s*sources = await searchLibrary\(question\);[\s\S]*catch \(libraryError\)/);
+  assert.match(assistant, /Vou responder sem os PDFs/);
+  assert.match(assistant, /const answer = await generateAnswer\(question, sources, modelSelect\.value\)/);
+});
+
+test("retries local inference on WASM if WebGPU generation fails", async () => {
+  const assistant = await readFile(new URL("../orbe-nutri-ai.js", import.meta.url), "utf8");
+  assert.match(assistant, /if \(activeDevice !== "webgpu"\) throw error/);
+  assert.match(assistant, /loadGenerator\(modelKey, setStatus, true\)/);
+  assert.match(assistant, /signal: AbortSignal\.timeout\(12000\)/);
+});
