@@ -1685,7 +1685,9 @@
       chocolate:'Lindt Excellence 70% cacau'
     };
 
+    let orbeNutriFoodCatalogCache = null;
     function buildOrbeNutriFoodCatalog() {
+      if (orbeNutriFoodCatalogCache) return orbeNutriFoodCatalogCache;
       const catalog = new Map();
       const add = (key, name) => {
         if (!key || catalog.has(key)) return;
@@ -1704,7 +1706,8 @@
       add('whey', ORBE_NUTRI_FOOD_LABELS.whey);
       add('iogurte', ORBE_NUTRI_FOOD_LABELS.iogurte);
       add('chocolate', ORBE_NUTRI_FOOD_LABELS.chocolate);
-      return [...catalog.values()];
+      orbeNutriFoodCatalogCache = [...catalog.values()];
+      return orbeNutriFoodCatalogCache;
     }
 
     function getOrbeNutriContext() {
