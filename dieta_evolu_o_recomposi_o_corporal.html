@@ -264,7 +264,7 @@
           </div>
           <div id="savedDietTemplateDetails" class="text-[10px] text-slate-400"></div>
         </div>
-        <p class="text-[10px] text-slate-500">Aplicar um modelo substitui a dieta e as metas do dia escolhido, mas preserva água, cardio e histórico de consumo. A dieta anterior poderá ser revertida.</p>
+        <p class="text-[10px] text-slate-500">Aplicar um modelo substitui a dieta e as metas do dia escolhido. As marcações de consumo são reiniciadas para não associar alimentos antigos à nova dieta; água e cardio do dia permanecem. A dieta anterior poderá ser revertida.</p>
       </section>
     </section>
 
@@ -3831,6 +3831,7 @@
           priorityFoods: state.priorityFoodsByDay?.[sourceDay] ? JSON.parse(JSON.stringify(state.priorityFoodsByDay[sourceDay])) : []
         };
         const previousTemplates = state.savedDietTemplates || [];
+        if (previousTemplates.length >= 50) { showToast('Limite de 50 dietas pré-definidas atingido. Exclua um modelo para salvar outro.'); return; }
         state.savedDietTemplates = [...previousTemplates, template];
         if (!saveState()) { state.savedDietTemplates = previousTemplates; return; }
         if (nameInput) nameInput.value = '';
