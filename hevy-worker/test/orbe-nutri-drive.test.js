@@ -218,8 +218,10 @@ test("stores bounded document chunks in the authenticated owner's D1 namespace",
 
 test("searches only the authenticated owner's indexed text and ranks the most relevant chunks", async () => {
   let bound = [];
+  let searchSql = "";
   const testEnv = { ...env, DB: {
     prepare(sql) {
+      searchSql = sql;
       return { bind(...args) { bound = args; return { all: async () => ({ results: [
         { name: "Receitas.pdf", content: "Receitas simples para o dia." },
         { name: "Treino.pdf", content: "A hipertrofia depende de estímulos progressivos." },
@@ -232,7 +234,9 @@ test("searches only the authenticated owner's indexed text and ranks the most re
   const results = (await response.json()).results;
   assert.equal(results.length, 2);
   assert.equal(results[0].name, "Nutrição esportiva.pdf");
-  assert.equal(bound.length, 5);
+  assert.equal(bound.length, 9);
+  assert.match(searchSql, /ORDER BY relevance_score DESC/);
+  assert.match(bound[0], /hiper/);
   assert.match(bound[1], /hiper/);
   assert.match(bound[2], /hiper/);
 });
