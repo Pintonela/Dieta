@@ -822,22 +822,27 @@
           </div>
 
           <div class="assessment-group">
-            <div class="flex items-center justify-between gap-2"><h4 class="assessment-group-title">Dobras cutâneas</h4><span class="field-hint">mm · adipômetro</span></div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <label><span class="field-label">Peitoral</span><input data-assessment-input="chest" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
-              <label><span class="field-label">Axilar média</span><input data-assessment-input="midaxillary" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
-              <label><span class="field-label">Tríceps</span><input data-assessment-input="triceps" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
-              <label><span class="field-label">Subescapular</span><input data-assessment-input="subscapular" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
-              <label><span class="field-label">Abdominal</span><input data-assessment-input="abdomenFold" type="number" min="1" max="100" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
-              <label><span class="field-label">Suprailíaca</span><input data-assessment-input="suprailiac" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
-              <label><span class="field-label">Coxa (dobra)</span><input data-assessment-input="thigh" type="number" min="1" max="100" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+            <div class="space-y-2 mb-3">
+              <h4 class="assessment-group-title">Protocolo de dobras cutâneas</h4>
+              <label class="block"><span class="field-label">Escolha o protocolo antes de inserir as medidas</span><select id="mMethod" data-assessment-input="method" class="assessment-input"><option value="navy">Navy / DoD · circunferências</option><option value="army">Army · cintura/altura (WHtR)</option><option value="jp3">Jackson–Pollock · 3 dobras</option><option value="jp7">Jackson–Pollock · 7 dobras</option><option value="manual">Resultado manual / exame DXA</option></select></label>
             </div>
-            <p class="text-[10px] text-slate-400">3 dobras: homens = peitoral, abdominal e coxa; mulheres = tríceps, suprailíaca e coxa. 7 dobras: todos os sete locais acima. As equações têm faixas etárias específicas.</p>
+            <div id="skinfoldAssessmentFields" class="hidden space-y-2">
+              <div class="flex items-center justify-between gap-2"><h4 class="assessment-group-title">Medidas do adipômetro</h4><span class="field-hint">mm</span></div>
+              <div id="skinfoldSitesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <label data-skinfold-site="chest"><span class="field-label">Peitoral</span><input data-assessment-input="chest" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label data-skinfold-site="midaxillary"><span class="field-label">Axilar média</span><input data-assessment-input="midaxillary" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label data-skinfold-site="triceps"><span class="field-label">Tríceps</span><input data-assessment-input="triceps" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label data-skinfold-site="subscapular"><span class="field-label">Subescapular</span><input data-assessment-input="subscapular" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label data-skinfold-site="abdomenFold"><span class="field-label">Abdominal</span><input data-assessment-input="abdomenFold" type="number" min="1" max="100" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label data-skinfold-site="suprailiac"><span class="field-label">Suprailíaca</span><input data-assessment-input="suprailiac" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label data-skinfold-site="thigh"><span class="field-label">Coxa (dobra)</span><input data-assessment-input="thigh" type="number" min="1" max="100" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              </div>
+              <p id="skinfoldProtocolHint" class="text-[10px] text-slate-400" aria-live="polite">Selecione Jackson–Pollock 3 ou 7 dobras para informar as medidas correspondentes.</p>
+            </div>
           </div>
 
           <div class="assessment-group">
-            <h4 class="assessment-group-title">Escolha como deseja estimar</h4>
-            <label class="block"><span class="field-label">Método de avaliação</span><select id="mMethod" data-assessment-input="method" class="assessment-input"><option value="navy">Navy / DoD · circunferências (% gordura estimado)</option><option value="army">Army · cintura/altura (WHtR, não é % gordura)</option><option value="jp3">Jackson–Pollock · 3 dobras cutâneas</option><option value="jp7">Jackson–Pollock · 7 dobras cutâneas</option><option value="manual">Resultado manual / exame DXA</option></select></label>
+            <h4 class="assessment-group-title">Outros dados do método selecionado</h4>
             <div id="armyAssessmentFields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
               <label><span class="field-label">Cintura no umbigo · medida 1 (cm)</span><input data-assessment-input="armyWaist1" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
               <label><span class="field-label">Cintura no umbigo · medida 2 (cm)</span><input data-assessment-input="armyWaist2" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
@@ -879,6 +884,8 @@
         </form>
         <p class="text-[10px] leading-relaxed text-slate-400">Estimativas não são medições diretas nem diagnóstico. O método Army atual fornece WHtR para triagem e não percentual de gordura. Os resultados dependem da técnica, protocolo e população de referência.</p>
       </section>
+
+      <div id="evolutionNutriHost" class="space-y-4" aria-live="polite"></div>
 
       <div id="measurementHistorySection" class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
         <div class="flex items-center justify-between">
@@ -4597,8 +4604,7 @@
         });
         assessmentWorkspace.classList.add('hidden');
         assessmentWorkspace.classList.remove('is-leaving');
-        switchTab('resumo');
-        switchResumoSubTab('visao');
+        switchTab('progresso');
         window.dispatchEvent(new CustomEvent('orbe:nutrition-assessment', { detail: { ...detail, autoStart: true } }));
         requestAnimationFrame(() => document.getElementById('orbeNutriAiCard')?.scrollIntoView({behavior:'smooth', block:'start'}));
       };
@@ -4616,6 +4622,28 @@
         const manualFields = document.getElementById('manualAssessmentFields');
         manualFields.classList.toggle('hidden', data.method !== 'manual');
         document.getElementById('armyAssessmentFields').classList.toggle('hidden', data.method !== 'army');
+        const skinfoldFields = document.getElementById('skinfoldAssessmentFields');
+        const skinfoldHint = document.getElementById('skinfoldProtocolHint');
+        const usesSkinfolds = data.method === 'jp3' || data.method === 'jp7';
+        skinfoldFields.classList.toggle('hidden', !usesSkinfolds);
+        const selectedSites = data.method === 'jp7'
+          ? ['chest','midaxillary','triceps','subscapular','abdomenFold','suprailiac','thigh']
+          : data.sex === 'male' ? ['chest','abdomenFold','thigh']
+            : data.sex === 'female' ? ['triceps','suprailiac','thigh'] : [];
+        document.querySelectorAll('[data-skinfold-site]').forEach(field => {
+          field.classList.toggle('hidden', !selectedSites.includes(field.dataset.skinfoldSite));
+        });
+        if (usesSkinfolds && data.method === 'jp3' && !data.sex) {
+          skinfoldHint.textContent = 'Selecione a categoria masculina ou feminina acima para mostrar os três pontos corretos do protocolo.';
+        } else if (data.method === 'jp3' && data.sex === 'male') {
+          skinfoldHint.textContent = 'Pollock 3 dobras masculino: peitoral, abdominal e coxa. Faixa etária validada: 18–61 anos.';
+        } else if (data.method === 'jp3' && data.sex === 'female') {
+          skinfoldHint.textContent = 'Pollock 3 dobras feminino: tríceps, suprailíaca e coxa. Faixa etária validada: 18–55 anos.';
+        } else if (data.method === 'jp7') {
+          skinfoldHint.textContent = 'Pollock 7 dobras: peitoral, axilar média, tríceps, subescapular, abdominal, suprailíaca e coxa. Faixas etárias: homens 18–61; mulheres 18–55 anos.';
+        } else {
+          skinfoldHint.textContent = 'Selecione Jackson–Pollock 3 ou 7 dobras para informar as medidas correspondentes.';
+        }
         const value = document.getElementById('assessmentPreviewValue');
         value.textContent = result.bf !== null ? `${result.bf.toFixed(1).replace('.', ',')}% de gordura estimada` : result.whtr !== null ? `WHtR ${result.whtr.toFixed(3).replace('.', ',')}` : result.status === 'invalid' ? 'Não foi possível calcular' : 'Aguardando medidas';
         document.getElementById('assessmentPreviewMessage').textContent = result.message;
