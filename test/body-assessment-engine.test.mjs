@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateBodyAssessment } from '../body-assessment-engine.mjs';
+import { calculateBodyAssessment, calculateEnergyExpenditure, ACTIVITY_LEVELS } from '../body-assessment-engine.mjs';
 
 test('Navy/DoD male estimate works with only its own minimum measurements', () => {
   const result = calculateBodyAssessment({method:'navy',sex:'male',height:175.26,abdomen:124.46,neck:40.64,weight:80});
@@ -56,4 +56,37 @@ test('incomplete selected method does not force unrelated fields or create an es
   assert.equal(result.status,'missing');
   assert.equal(result.bf,null);
   assert.equal(result.whtr,null);
+});
+
+
+test('Mifflin–St Jeor calculates male TMB and moderate GET', () => {
+  const result = calculateEnergyExpenditure({sex:'male',age:30,weight:80,height:175,activityLevel:'moderate'});
+  assert.equal(result.status,'calculated');
+  assert.equal(result.method,'mifflin-st-jeor');
+  assert.equal(result.tmb,1749);
+  assert.equal(result.get,2711);
+  assert.equal(result.activityFactor,1.55);
+});
+
+test('Mifflin–St Jeor calculates female TMB and sedentary GET', () => {
+  const result = calculateEnergyExpenditure({sex:'female',age:30,weight:60,height:165,activityLevel:'sedentary'});
+  assert.equal(result.status,'calculated');
+  assert.equal(result.tmb,1320);
+  assert.equal(result.get,1584);
+});
+
+test('energy estimate remains optional when a required input is absent', () => {
+  const result = calculateEnergyExpenditure({sex:'male',age:30,weight:80,height:175});
+  assert.equal(result.status,'missing');
+  assert.equal(result.tmb,null);
+  assert.equal(result.get,null);
+});
+
+test('energy estimate rejects ages outside the adult equation range', () => {
+  const result = calculateEnergyExpenditure({sex:'male',age:17,weight:80,height:175,activityLevel:'moderate'});
+  assert.equal(result.status,'missing');
+});
+
+test('all six activity factors are explicit and ordered', () => {
+  assert.deepEqual(Object.values(ACTIVITY_LEVELS).map(item => item.factor),[1.2,1.375,1.55,1.725,1.9,2]);
 });
