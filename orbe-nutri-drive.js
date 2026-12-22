@@ -3,7 +3,7 @@ const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const FOLDER_STORAGE_KEY = "orbe_nutri_drive_folder_v1";
 
 let accessToken = null;
-let tokenClient = null;
+let accessTokenExpiresAt = 0;
 let pdfjsPromise = null;
 
 function element(tag, attributes = {}, text = "") {
@@ -32,6 +32,10 @@ function folderIdFromInput(value) {
 }
 
 async function workerRequest(path, options = {}) {
+  if (accessToken && accessTokenExpiresAt && Date.now() >= accessTokenExpiresAt) {
+    accessToken = null;
+    accessTokenExpiresAt = 0;
+  }
   const headers = new Headers(options.headers || {});
   if (accessToken) headers.set("Authorization", "Bearer " + accessToken);
   if (options.body) headers.set("Content-Type", "application/json");
@@ -49,6 +53,7 @@ async function workerRequest(path, options = {}) {
     } catch {}
     if (response.status === 401) {
       accessToken = null;
+      accessTokenExpiresAt = 0;
       message += " Conecte novamente sua conta Google.";
     } else if (response.status === 503) {
       message += " Verifique a configuração do Worker e a migration do D1.";
@@ -85,23 +90,37 @@ async function connectGoogle() {
   if (!config.clientId) throw new Error("Client ID do Google não configurado no Worker.");
   await loadGoogleIdentity();
   return new Promise((resolve, reject) => {
-    tokenClient = window.google.accounts.oauth2.initTokenClient({
+    const codeClient = window.google.accounts.oauth2.initCodeClient({
       client_id: config.clientId,
       scope: DRIVE_SCOPE,
-      callback: (response) => {
-        if (response.error || !response.access_token) {
+      ux_mode: "popup",
+      callback: async (response) => {
+        if (response.error || !response.code) {
           reject(new Error("O Google não autorizou o acesso ao Drive."));
           return;
         }
-        accessToken = response.access_token;
-        resolve();
+        try {
+          const tokenResponse = await workerRequest("/api/drive/oauth/exchange", {
+            method: "POST",
+            headers: { "X-Requested-With": "XmlHttpRequest" },
+            body: JSON.stringify({ code: response.code }),
+          });
+          const tokenPayload = await tokenResponse.json();
+          if (!tokenPayload.accessToken || !Number.isFinite(tokenPayload.expiresIn)) {
+            throw new Error("O Worker não recebeu um token válido do Google.");
+          }
+          accessToken = tokenPayload.accessToken;
+          accessTokenExpiresAt = Date.now() + tokenPayload.expiresIn * 1000 - 60000;
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
       },
       error_callback: (error) => reject(new Error(error?.message || "A janela de autorização do Google foi bloqueada.")),
     });
-    tokenClient.requestAccessToken({ prompt: "" });
+    codeClient.requestCode();
   });
 }
-
 async function loadPdfJs() {
   if (window.pdfjsLib) return window.pdfjsLib;
   if (!pdfjsPromise) {

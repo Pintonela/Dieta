@@ -55,22 +55,27 @@ Com Node.js, execute `npm test` neste diretório. Os testes simulam `ctx.access`
 
 ## Biblioteca de conhecimento do ORBE Nutri via Google Drive
 
-A integração usa o fluxo OAuth de token do Google Identity Services no navegador, com escopo somente leitura `drive.readonly`. O token de acesso fica apenas em memória no navegador e é enviado ao Worker em chamadas autenticadas; o Worker não persiste nem registra esse token. O Worker continua exigindo Cloudflare Access e a allowlist privada `ALLOWED_EMAIL`.
+A integração usa o **Authorization Code Model** do Google Identity Services em popup. O navegador recebe um código de uso único e o envia ao Worker; o Worker troca esse código por um token usando o Client Secret guardado como secret do Cloudflare. O token de acesso fica apenas em memória no navegador durante a sessão e é enviado ao Worker nas chamadas de Drive. O Worker não persiste nem registra tokens. O acesso continua protegido por Cloudflare Access e pela allowlist privada `ALLOWED_EMAIL`.
 
 ### Preparação única
 
 1. No Google Cloud Console, crie ou selecione um projeto e habilite **Google Drive API**.
 2. Configure a tela de consentimento OAuth. Para uso individual, mantenha o app em modo de teste e adicione a conta Google proprietária como usuário de teste.
-3. Crie uma credencial **OAuth client ID → Web application**. Em **Authorized JavaScript origins**, adicione exatamente `https://pintonela.github.io`. O fluxo popup do Google Identity Services não exige redirect URI.
-4. Copie o Client ID (não o Client Secret) e substitua `YOUR_GOOGLE_OAUTH_WEB_CLIENT_ID` em `hevy-worker/wrangler.toml` por ele. O Client ID é público; nunca coloque Client Secret, senha ou token no HTML/repositório.
-5. Aplique a migration no D1 existente, uma única vez:
+3. Crie uma credencial **OAuth client ID → Web application**. Em **Authorized JavaScript origins**, adicione exatamente `https://pintonela.github.io`. O fluxo popup não exige redirect URI.
+4. Copie o Client ID para `GOOGLE_CLIENT_ID` em `hevy-worker/wrangler.toml`. O Client ID é público.
+5. Cadastre o Client Secret diretamente como secret do Worker, sem colocá-lo no GitHub, HTML ou chat:
    ```sh
    cd hevy-worker
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   ```
+   Cole o Client Secret somente no prompt local do Wrangler.
+6. A migration `0002_orbe_nutri_library.sql` já cria as tabelas necessárias; aplique-a no D1 remoto apenas se ainda não foi aplicada:
+   ```sh
    npx wrangler d1 execute dieta-app-data --remote --file=migrations/0002_orbe_nutri_library.sql
    ```
    Não reaplique migrations anteriores nem altere a tabela `app_state`.
-6. No CORS da aplicação Cloudflare Access, permita a origem `https://pintonela.github.io`, credenciais, métodos `GET`, `POST`, `PUT`, `OPTIONS` e headers `Content-Type` e `Authorization`. Faça deploy do Worker com `npx wrangler deploy`. Mantenha Cloudflare Access protegendo todo o Worker e a allowlist de e-mail já existente.
-7. No ORBE, abra **Mais → Biblioteca ORBE Nutri**, conecte o Google e informe o link ou ID da pasta do Drive.
+7. No CORS da aplicação Cloudflare Access, permita a origem `https://pintonela.github.io`, credenciais, métodos `GET`, `POST`, `PUT`, `OPTIONS` e headers `Content-Type`, `Authorization` e `X-Requested-With`. Faça deploy do Worker com `npx wrangler deploy`. Mantenha Cloudflare Access protegendo todo o Worker e a allowlist de e-mail já existente.
+8. No ORBE, abra **Mais → Biblioteca ORBE Nutri**, conecte o Google e informe o link ou ID da pasta do Drive.
 
 ### Como a importação funciona
 
@@ -78,17 +83,19 @@ A integração usa o fluxo OAuth de token do Google Identity Services no navegad
 - A integração lista apenas PDFs diretamente dentro da pasta selecionada; não percorre subpastas.
 - PDFs de até 25 MB e 1.000 páginas por arquivo são aceitos. O navegador extrai o texto com PDF.js e envia trechos ao D1; o PDF original permanece no Drive.
 - Documentos sem camada de texto (PDFs digitalizados) não são indexados nesta primeira versão; OCR é uma etapa posterior.
-- O índice guarda nome, ID do arquivo no Drive, data de modificação e trechos de texto. Não guarda o token OAuth nem uma cópia binária do PDF.
+- O token de acesso é mantido apenas em memória e expira; após recarregar a página ou expirar o token, conecte novamente o Google. Não há refresh token persistido.
+- O índice guarda nome, ID do arquivo no Drive, data de modificação e trechos de texto. Não guarda tokens OAuth nem uma cópia binária do PDF.
 - A busca da biblioteca retorna trechos e o nome do documento. Ela é uma base de recuperação; a integração do agente conversacional ORBE Nutri é uma etapa separada.
 - A sincronização é iniciada manualmente pelo usuário. Arquivos novos ou modificados são reprocessados; a remoção no Drive não apaga automaticamente o índice local.
 
 ### Rotas
 
 - `GET /api/drive/config`: Client ID público para inicializar OAuth.
+- `POST /api/drive/oauth/exchange`: troca o código OAuth no Worker; exige o header anti-CSRF `X-Requested-With: XmlHttpRequest`.
 - `GET /api/drive/files?folderId=...`: lista PDFs da pasta autorizada.
 - `GET /api/drive/file/:id`: valida e transmite um PDF da conta autorizada.
 - `GET /api/drive/indexed`: lista documentos já indexados para o proprietário autenticado.
 - `POST /api/drive/index`: grava lotes de trechos no D1.
 - `GET /api/drive/search?q=...`: pesquisa trechos indexados.
 
-Todas as rotas exigem a identidade permitida pelo Cloudflare Access. A API de Drive também exige um token OAuth válido com escopo somente leitura. As respostas são privadas e usam `Cache-Control: no-store`.
+Todas as rotas exigem a identidade permitida pelo Cloudflare Access. As chamadas à API do Drive exigem um token OAuth válido com escopo somente leitura. As respostas são privadas e usam `Cache-Control: no-store`.
