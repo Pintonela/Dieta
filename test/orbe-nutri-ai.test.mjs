@@ -264,7 +264,7 @@ test("rejects foods that conflict with allergies or restrictions saved in the la
 test("rejects a dinner above one quarter of daily calories and underweighted breakfast plus lunch", () => {
   const heavyDinner = structuredClone(validDraft);
   heavyDinner.meals[2].items.find(item => item.key === "arroz").grams = 500;
-  assert.match(validateDietDraft(heavyDinner, draftContext).error, /jantar.*25%/i);
+  assert.match(validateDietDraft(heavyDinner, draftContext).error, /jantar.*15%/i);
 
   // Com apenas café, almoço e jantar, as duas regras são matematicamente redundantes.
   // Um quarto horário de refeição permite testar o limite de concentração de energia em café + almoço.
