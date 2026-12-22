@@ -374,11 +374,11 @@ function renderMessage(role, content, sources = []) {
 
 function isUsableLocalAnswer(answer, sources = []) {
   const text = String(answer || "").trim();
-  const words = text.match(/[\\p{L}]{2,}/gu) || [];
+  const words = text.match(/\p{L}{2,}/gu) || [];
   if (text.length < 45 || text.length > 2400 || words.length < 10) return false;
   const uniqueRatio = new Set(words.map(word => word.toLocaleLowerCase("pt-BR"))).size / words.length;
   if (uniqueRatio < 0.38) return false;
-  if (sources.length && !/\\[Fonte\\s+\\d+\\]/i.test(text)) return false;
+  if (sources.length && !/\[Fonte\s+\d+\]/i.test(text)) return false;
   return true;
 }
 
