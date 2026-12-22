@@ -19,6 +19,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy dieta-hevy-proxy
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
