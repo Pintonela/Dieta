@@ -25,7 +25,13 @@ test('Army WHtR works independently and never pretends to be body-fat percentage
   assert.match(result.message,/não percentual de gordura/i);
 });
 
-test('Army WHtR does not calculate from only one waist reading', () => {\n  const result = calculateBodyAssessment({method:'army',height:175,armyWaist1:96.25});\n  assert.equal(result.status,'missing');\n  assert.equal(result.whtr,null);\n});\n\ntest('Jackson-Pollock 3-site male estimate uses only the selected three sites, age and category', () => {
+test('Army WHtR does not calculate from only one waist reading', () => {
+  const result = calculateBodyAssessment({method:'army',height:175,armyWaist1:96.25});
+  assert.equal(result.status,'missing');
+  assert.equal(result.whtr,null);
+});
+
+test('Jackson-Pollock 3-site male estimate uses only the selected three sites, age and category', () => {
   const result = calculateBodyAssessment({method:'jp3',sex:'male',age:30,chest:12,abdomenFold:20,thigh:18});
   assert.equal(result.status,'calculated');
   assert.ok(result.bf > 0 && result.bf < 75);
