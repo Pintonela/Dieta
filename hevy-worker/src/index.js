@@ -624,8 +624,10 @@ async function handleDriveSearch(request, env, origin, ctx) {
     const patterns = terms.map(term => "%" + term.slice(0, Math.min(term.length, 5)) + "%");
     const conditions = patterns.map(() => "(lower(c.content) LIKE ? OR lower(d.name) LIKE ?)").join(" OR ");
     const searchBindings = patterns.flatMap(pattern => [pattern, pattern]);
-    const sql = "SELECT d.name, d.drive_file_id AS documentId, c.chunk_index AS chunkIndex, c.content FROM orbe_nutri_chunks c JOIN orbe_nutri_documents d ON d.owner_id = c.owner_id AND d.drive_file_id = c.drive_file_id WHERE c.owner_id = ? AND d.indexed_chunks = d.expected_chunks AND (" + conditions + ") ORDER BY d.name COLLATE NOCASE, c.chunk_index LIMIT 80";
-    const result = await env.DB.prepare(sql).bind(ownerId, ...searchBindings).all();
+    const sqlScore = patterns.map(() => "(CASE WHEN lower(c.content) LIKE ? THEN 1 ELSE 0 END + CASE WHEN lower(d.name) LIKE ? THEN 3 ELSE 0 END)").join(" + ");
+    const scoreBindings = patterns.flatMap(pattern => [pattern, pattern]);
+    const sql = "SELECT d.name, d.drive_file_id AS documentId, c.chunk_index AS chunkIndex, c.content, (" + sqlScore + ") AS relevance_score FROM orbe_nutri_chunks c JOIN orbe_nutri_documents d ON d.owner_id = c.owner_id AND d.drive_file_id = c.drive_file_id WHERE c.owner_id = ? AND d.indexed_chunks = d.expected_chunks AND (" + conditions + ") ORDER BY relevance_score DESC, d.name COLLATE NOCASE, c.chunk_index LIMIT 80";
+    const result = await env.DB.prepare(sql).bind(...scoreBindings, ownerId, ...searchBindings).all();
     const normalize = value => String(value || "").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const ranked = (result.results || []).map(item => {
       const title = normalize(item.name);
