@@ -1167,7 +1167,7 @@
       getWeekdayId
     } from './scoring.mjs';
     import { installNutritionEngine } from './nutrition-engine.js';
-    import { calculateBodyAssessment, calculateEnergyExpenditure } from './body-assessment-engine.mjs';
+    import { calculateBodyAssessment, calculateEnergyExpenditure, getSkinfoldSites } from './body-assessment-engine.mjs';
 
     /**
      * Aplicativo de Dieta, Ciclagem de Carboidratos e Evolução Corporal.
@@ -4626,10 +4626,7 @@
         const skinfoldHint = document.getElementById('skinfoldProtocolHint');
         const usesSkinfolds = data.method === 'jp3' || data.method === 'jp7';
         skinfoldFields.classList.toggle('hidden', !usesSkinfolds);
-        const selectedSites = data.method === 'jp7'
-          ? ['chest','midaxillary','triceps','subscapular','abdomenFold','suprailiac','thigh']
-          : data.sex === 'male' ? ['chest','abdomenFold','thigh']
-            : data.sex === 'female' ? ['triceps','suprailiac','thigh'] : [];
+        const selectedSites = getSkinfoldSites(data.method, data.sex);
         document.querySelectorAll('[data-skinfold-site]').forEach(field => {
           field.classList.toggle('hidden', !selectedSites.includes(field.dataset.skinfoldSite));
         });
