@@ -23,7 +23,7 @@ test('primary navigation groups the app by user task', () => {
 
 test('secondary navigation clarifies the content grouped under More', () => {
   assert.match(html, /id="resumoSubVisaoBtn"[\s\S]*?Painel/);
-  assert.match(html, /id="resumoSubObsBtn"[\s\S]*?Nutrição &amp; referências/);
+  assert.match(html, /id="resumoSubObsBtn"[\s\S]*?Nutrição &amp; exames/);
   assert.match(html, /id="resumo-visao"/);
   assert.match(html, /id="resumo-observacoes"/);
   assert.match(html, /Nutrição e referências/);
