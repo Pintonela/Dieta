@@ -201,6 +201,7 @@ async function sendDocumentChunks(metadata, chunks) {
         chunks: batch,
         reset: start === 0,
         startIndex: start,
+        expectedChunks: chunks.length,
       }),
     });
   }
