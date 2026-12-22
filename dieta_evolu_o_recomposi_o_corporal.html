@@ -1766,17 +1766,19 @@
           });
           const restrictionText = String(context.focus?.foodRestrictions || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
           const restrictedGroups = [
-            { pattern: /lactose|leite/, keys: ['iogurte','whey','leiteDesnatado'] },
-            { pattern: /gluten|celiaca|celiaco/, keys: ['pao_frances','paoIntegral','macarrao','aveia'] },
-            { pattern: /amendoim/, keys: ['amendoim','pastaAmendoim'] },
+            { pattern: /lactose|leite/, keys: ['iogurte','whey','leitedesnatado'] },
+            { pattern: /gluten|celiaca|celiaco/, keys: ['pao_frances','paointegral','macarrao','aveia'] },
+            { pattern: /amendoim/, keys: ['amendoim','pastaamendoim'] },
             { pattern: /ovo/, keys: ['ovo'] },
-            { pattern: /peixe|frutos do mar/, keys: ['tilapia','atumAgua'] },
+            { pattern: /peixe|frutos do mar/, keys: ['tilapia','atumagua'] },
             { pattern: /frango/, keys: ['frango'] },
             { pattern: /carne vermelha|carne bovina/, keys: ['patinhoMoido'] }
           ];
           for (const item of nextMeals.flatMap(meal => meal.items)) {
             const key = String(item.key || '').toLocaleLowerCase('pt-BR');
-            if (restrictedGroups.some(group => group.pattern.test(restrictionText) && group.keys.includes(key))) {
+            const normalizedName = String(item.name || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+            if (restrictedGroups.some(group => group.pattern.test(restrictionText) && group.keys.includes(key)) ||
+                (restrictionText && (restrictionText.includes(key) || (normalizedName.length > 3 && restrictionText.includes(normalizedName))))) {
               throw new Error('O alimento ' + item.name + ' conflita com uma restrição registrada na avaliação.');
             }
           }
