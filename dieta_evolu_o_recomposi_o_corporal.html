@@ -209,6 +209,15 @@
     nav[aria-label="Navegação principal"] .nav-btn.bg-emerald-500 { border-color:rgba(216,182,109,.4); color:#fff !important; background:linear-gradient(135deg,#7654a8,#4d376d) !important; box-shadow:0 5px 18px rgba(118,84,168,.25),inset 0 1px 0 rgba(255,255,255,.08); }
     .resumo-sub-btn { min-height:42px; }
     @media(max-width:380px){ nav[aria-label="Navegação principal"] > div { gap:4px; } nav[aria-label="Navegação principal"] .nav-btn { font-size:10px; padding-inline:2px; } }
+  
+    /* Atalhos internos da área Evolução: navegação por assunto */
+    .progress-section-nav { position:sticky; top:68px; z-index:20; display:flex; gap:7px; overflow-x:auto; padding:9px; margin:0 -2px 2px; border:1px solid rgba(180,164,198,.14); border-radius:16px; background:rgba(23,18,31,.94); backdrop-filter:blur(16px); scrollbar-width:none; }
+    .progress-section-nav::-webkit-scrollbar { display:none; }
+    .progress-section-nav a,.progress-section-nav button { flex:0 0 auto; min-height:36px; display:inline-flex; align-items:center; justify-content:center; padding:8px 12px; border-radius:11px; border:1px solid rgba(180,164,198,.16); background:rgba(48,37,63,.72); color:#e8dfef; font-size:11px; font-weight:700; text-decoration:none; white-space:nowrap; }
+    .progress-section-nav a:focus-visible,.progress-section-nav button:focus-visible { outline:2px solid #d8b66d; outline-offset:2px; }
+    .progress-section-nav button { color:#d8b66d; border-color:rgba(216,182,109,.3); }
+    #progressMetricsSection,#bodyGoalSection,#assessmentLaunchSection,#measurementHistorySection,#progressPhotosSection { scroll-margin-top:132px; }
+
   </style>
 </head>
 <body class="min-h-screen pb-28">
@@ -403,8 +412,16 @@
 
     <!-- ABA 3: PROGRESSO -->
     <section id="tab-progresso" class="hidden space-y-4">
+      <nav class="progress-section-nav" aria-label="Seções de evolução">
+        <a href="#progressMetricsSection">Visão geral</a>
+        <a href="#bodyGoalSection">Composição</a>
+        <a href="#assessmentLaunchSection">Medidas</a>
+        <a href="#measurementHistorySection">Histórico</a>
+        <a href="#progressPhotosSection">Fotos</a>
+        <button id="progressNavHevyButton" type="button">Treinos</button>
+      </nav>
       <div id="progressoOverview" class="space-y-4">
-        <section class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3" aria-labelledby="scoreHeading">
+        <section id="progressMetricsSection" class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3" aria-labelledby="scoreHeading">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Acompanhamento</p>
@@ -480,7 +497,7 @@
           </button>
         </section>
 
-      <div class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-3xl p-5 space-y-4">
+      <div id="bodyGoalSection" class="bg-gradient-to-br from-card to-cardElev border border-slate-800 rounded-3xl p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
           <div>
             <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Composição Corporal</p>
@@ -685,7 +702,7 @@
         </div>
       </div>
 
-      <section class="assessment-launch bg-gradient-to-br from-card to-cardElev border border-amber-400/30 rounded-3xl p-4 sm:p-5 space-y-3">
+      <section id="assessmentLaunchSection" class="assessment-launch bg-gradient-to-br from-card to-cardElev border border-amber-400/30 rounded-3xl p-4 sm:p-5 space-y-3">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="text-[11px] uppercase tracking-[.18em] text-amber-200 font-extrabold">Central de avaliação</p>
@@ -777,7 +794,7 @@
         <p class="text-[10px] leading-relaxed text-slate-400">Estimativas não são medições diretas nem diagnóstico. O método Army atual fornece WHtR para triagem e não percentual de gordura. Os resultados dependem da técnica, protocolo e população de referência.</p>
       </section>
 
-      <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
+      <div id="measurementHistorySection" class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-bold text-white">Histórico de Medições</h3>
           <span id="measurementsCount" class="text-xs text-slate-400">0 registros</span>
@@ -798,7 +815,7 @@
         </div>
       </div>
 
-      <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
+      <div id="progressPhotosSection" class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
         <div>
           <h3 class="text-base font-bold text-white">Fotos de Evolução Semanal</h3>
           <p class="text-[11px] text-amber-300/90 mt-0.5">Adicione até 4 fotos por avaliação; você pode selecionar várias de uma vez. As imagens são compactadas automaticamente para economizar espaço.</p>
@@ -847,10 +864,10 @@
       <!-- Sub-navegação da aba Resumo -->
       <div class="bg-card border border-slate-800 rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
         <button id="resumoSubVisaoBtn" type="button" class="resumo-sub-btn py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition">
-          Painel
+          Painel &amp; dados
         </button>
         <button id="resumoSubObsBtn" type="button" class="resumo-sub-btn py-2.5 px-3 rounded-xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition">
-          Nutrição &amp; referências
+          Nutrição &amp; exames
         </button>
       </div>
 
@@ -4269,6 +4286,7 @@
       });
 
       document.getElementById('openHevyWorkoutsButton').addEventListener('click', () => switchProgressoView('hevy'));
+      document.getElementById('progressNavHevyButton').addEventListener('click', () => { switchProgressoView('hevy'); document.getElementById('tab-progresso').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
       document.getElementById('backToProgressButton').addEventListener('click', () => switchProgressoView('overview'));
       document.getElementById('hevySyncButton').addEventListener('click', syncHevyWorkouts);
 
