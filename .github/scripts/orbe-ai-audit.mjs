@@ -68,7 +68,7 @@ async function openAiAudit(diff, pr) {
     "DIFF BEGIN",
     diff,
     "DIFF END",
-  ].join("\\n\\n");
+  ].join("\n\n");
 
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
@@ -78,7 +78,9 @@ async function openAiAudit(diff, pr) {
     },
     body: JSON.stringify({
       model: "gpt-6-luna",
-      instructions,\n      input,\n      store: false,
+      instructions,
+      input,
+      store: false,
       max_output_tokens: 3000,
       text: {
         format: {
