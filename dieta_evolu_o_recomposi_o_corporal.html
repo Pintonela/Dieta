@@ -2361,9 +2361,10 @@
     }
 
     function getLatestAssessmentEnergy() {
-      return (Array.isArray(state.measurements) ? state.measurements : [])
-        .filter(entry => entry.energy?.status === 'calculated' && Number(entry.energy.get) > 0 && entry.date)
-        .sort((a,b) => String(b.date).localeCompare(String(a.date)))[0] || null;
+      const latest = (Array.isArray(state.measurements) ? state.measurements : [])
+        .filter(entry => entry && entry.date)
+        .sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.id||'').localeCompare(String(a.id||'')))[0];
+      return latest?.energy?.status === 'calculated' && Number(latest.energy.get) > 0 ? latest : null;
     }
 
     function getMacroSettings(dayId, total) {
@@ -4572,6 +4573,7 @@
         }
         renderProgresso();
         renderResumo();
+        renderPlanning();
         closeAssessment();
         showToast(energy.status === 'calculated' ? `Avaliação salva · TMB ${energy.tmb} kcal · GET ${energy.get} kcal/dia` : result.bf !== null ? 'Avaliação salva com estimativa de gordura' : result.whtr !== null ? 'Avaliação salva com WHtR' : 'Medidas salvas; estimativas ainda incompletas');
       });
