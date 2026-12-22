@@ -27,9 +27,9 @@ export function buildAssessmentDietQuestion(payload = {}) {
   const lines = [
     "Quero uma análise nutricional inicial baseada na minha avaliação física e nos documentos da biblioteca ORBE Nutri.",
     "Objetivo principal: " + (focus.primary || "não informado; pergunte antes de propor uma estratégia específica."),
-    "Objetivo secundário: " + (focus.secondary || "não definido"),
+    "Objetivo secundário: " + (focus.secondary && focus.secondary !== focus.primary ? focus.secondary : "não definido"),
     "Horizonte: " + (focus.horizon || "não definido"),
-    "Treino: " + [focus.trainingType, focus.trainingFrequency].filter(Boolean).join(", ") .concat([focus.trainingType, focus.trainingFrequency].filter(Boolean).length ? "" : "não informado"),
+    "Treino: " + ([focus.trainingType, focus.trainingFrequency].filter(Boolean).join(", ") || "não informado"),
     "Preferência de refeições: " + (focus.mealCount ? focus.mealCount + " por dia" : "sem preferência definida"),
     "Preferências alimentares: " + (focus.foodPreferences || "não informadas"),
     "Restrições/alergias/alimentos evitados: " + (focus.foodRestrictions || "não informados"),
