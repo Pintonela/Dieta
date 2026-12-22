@@ -1813,13 +1813,28 @@
           if (nextMeals.flatMap(meal => meal.items).filter(item => item.key === 'iogurte').reduce((sum,item)=>sum+item.grams,0) > 170) throw new Error('Iogurte acima de 170 g/dia.');
           if (allDraftItems.filter(item => item.key === 'mamao').reduce((sum,item)=>sum+item.grams,0) > 160) throw new Error('Mamão acima de 160 g/dia.');
           const totalDraftKcal = allDraftItems.reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
-          const dinnerDraft = nextMeals.find(meal => meal.id === 'jantar');
-          const dinnerDraftKcal = (dinnerDraft?.items || []).reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
-          const breakfastLunchKcal = nextMeals.filter(meal => meal.id === 'cafe' || meal.id === 'almoco')
-            .flatMap(meal => meal.items).reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
-          if (totalDraftKcal > 0 && dinnerDraftKcal / totalDraftKcal > 0.25) throw new Error('O jantar ficou acima de 25% das calorias do dia.');
+          const mealDraftKcal = mealId => (nextMeals.find(meal => meal.id === mealId)?.items || [])
+            .reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
+          const breakfastShare = totalDraftKcal > 0 ? mealDraftKcal('cafe') / totalDraftKcal : 0;
+          const lunchShare = totalDraftKcal > 0 ? mealDraftKcal('almoco') / totalDraftKcal : 0;
+          const dinnerShare = totalDraftKcal > 0 ? mealDraftKcal('jantar') / totalDraftKcal : 0;
+          const breakfastLunchShare = breakfastShare + lunchShare;
+          if (totalDraftKcal > 0 && nextMeals.some(meal => meal.id === 'jantar') &&
+              (dinnerShare < 0.05 || dinnerShare > 0.27)) {
+            throw new Error('O jantar deve representar aproximadamente 15% das calorias (faixa operacional de 5% a 27%).');
+          }
+          if (totalDraftKcal > 0 && nextMeals.some(meal => meal.id === 'cafe') &&
+              (breakfastShare < 0.33 || breakfastShare > 0.57)) {
+            throw new Error('O café da manhã deve ficar próximo de 45% das calorias (faixa operacional de 33% a 57%).');
+          }
+          if (totalDraftKcal > 0 && nextMeals.some(meal => meal.id === 'almoco') &&
+              (lunchShare < 0.28 || lunchShare > 0.52)) {
+            throw new Error('O almoço deve ficar próximo de 40% das calorias (faixa operacional de 28% a 52%).');
+          }
           if (totalDraftKcal > 0 && nextMeals.some(meal => meal.id === 'cafe') && nextMeals.some(meal => meal.id === 'almoco') &&
-              breakfastLunchKcal / totalDraftKcal < 0.60) throw new Error('Concentre a maior parte das calorias no café da manhã e no almoço.');
+              breakfastLunchShare < 0.73) {
+            throw new Error('Café da manhã e almoço precisam concentrar ao menos 73% das calorias do dia.');
+          }
           const proteinKeys = new Set(['frango','ovo','tilapia','atumAgua','patinhoMoido']);
           for (const meal of nextMeals) {
             const limit = meal.id === 'almoco' ? 130 : meal.id === 'jantar' ? 100 : Infinity;
@@ -1834,10 +1849,16 @@
           const macroKcal = actualMacros.p*4 + actualMacros.c*4 + actualMacros.g*9;
           const fatPercent = macroKcal > 0 ? actualMacros.g*9/macroKcal*100 : 0;
           const proteinPerKg = actualMacros.p/weight;
+          const goal = String(context.focus?.primary || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+          const energyRange = goal.includes('emagrec') ? { min: 0.80, max: 0.90 }
+            : goal.includes('hipertrof') ? { min: 1.00, max: 1.08 }
+              : goal.includes('recompos') ? { min: 0.90, max: 1.00 }
+                : goal.includes('manutenc') ? { min: 0.95, max: 1.05 } : null;
+          if (!energyRange) throw new Error('O objetivo principal não está definido na avaliação mais recente. Atualize o objetivo antes de aplicar.');
           if (!Number.isFinite(weight) || !(macroKcal > 0) ||
-              macroKcal < Number(context.assessment.get)*0.75 || macroKcal > Number(context.assessment.get)*1.1 ||
+              macroKcal < Number(context.assessment.get)*energyRange.min || macroKcal > Number(context.assessment.get)*energyRange.max ||
               fatPercent < 15 || fatPercent > 30 || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
-            throw new Error('Os alimentos e porções revisados não passaram pela validação final de energia, gordura e proteína por kg.');
+            throw new Error('Os alimentos e porções revisados não passaram pela validação final de energia para o objetivo salvo, gordura e proteína por kg.');
           }
           state.mealsByDay[context.dayId] = nextMeals;
           state.macroSettingsByDay[context.dayId] = {
