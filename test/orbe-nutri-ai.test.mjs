@@ -22,6 +22,8 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(html, /assessmentWorkspace\.classList\.add\('is-leaving'\)/);
   assert.match(html, /switchTab\('progresso'\);/);
   assert.match(html, /id="evolutionNutriHost"/);
+  assert.match(html, /let orbeNutriFoodCatalogCache = null/);
+  assert.match(html, /if \(orbeNutriFoodCatalogCache\) return orbeNutriFoodCatalogCache/);
   assert.match(html, /id="skinfoldAssessmentFields"/);
   assert.match(html, /data-skinfold-site="midaxillary"/);
   assert.match(html, /getSkinfoldSites\(data\.method, data\.sex\)/);
