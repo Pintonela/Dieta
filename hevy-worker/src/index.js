@@ -393,10 +393,82 @@ async function handleWorkouts(request, env, origin, ctx) {
   }
 }
 
+
+function normalizeFdcFood(food) {
+  if (!food || typeof food !== "object" || !Number.isSafeInteger(food.fdcId)) return null;
+  const nutrients = Array.isArray(food.foodNutrients) ? food.foodNutrients : [];
+  const get = (number) => {
+    const entry = nutrients.find((item) => item.nutrientId === number || item.nutrient?.id === number);
+    const value = entry?.value ?? entry?.amount;
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  };
+  const kcal = get(1008);
+  const p = get(1003);
+  const g = get(1004);
+  const c = get(1005);
+  const f = get(1079);
+  if ([kcal, p, g, c, f].some((value) => value === null)) return null;
+  return {
+    id: String(food.fdcId),
+    name: firstString(food.description, food.lowercaseDescription, food.brandName) || "Alimento USDA",
+    brand: firstString(food.brandName, food.brandOwner),
+    kcal, p, g, c, f,
+    source: "USDA FoodData Central",
+    sourceId: food.fdcId,
+    dataType: firstString(food.dataType),
+  };
+}
+
+async function handleFoodSearch(request, env, origin) {
+  const cors = corsHeaders(origin);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, cors);
+  const url = new URL(request.url);
+  if (!hasSingleOrNoParameter(url.searchParams, "q")) {
+    return jsonResponse({ error: "Invalid search query" }, 400, cors);
+  }
+  const query = (url.searchParams.get("q") || "").trim();
+  if (query.length < 2 || query.length > 80 || /[\\r\\n\\u0000-\\u001f]/.test(query)) {
+    return jsonResponse({ error: "Search query must contain 2 to 80 valid characters" }, 400, cors);
+  }
+  if (!isConfigured(env.FDC_API_KEY) || /[\\r\\n]/.test(env.FDC_API_KEY)) {
+    return jsonResponse({ error: "USDA search is not configured; local food catalog remains available" }, 503, cors);
+  }
+  let response;
+  try {
+    response = await fetch("https://api.nal.usda.gov/fdc/v1/foods/search?api_key=" +
+      encodeURIComponent(env.FDC_API_KEY), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query, pageSize: 10, dataType: ["Foundation", "SR Legacy", "Branded"] }),
+      signal: AbortSignal.timeout(10000),
+      redirect: "manual",
+    });
+  } catch (error) {
+    console.error("food_catalog_upstream_fetch_exception", classifyFetchError(error));
+    return jsonResponse({ error: "Food database is temporarily unavailable" }, 502, cors);
+  }
+  if (response.status >= 300 && response.status < 400) {
+    return jsonResponse({ error: "Food database request failed" }, 502, cors);
+  }
+  if (!response.ok) {
+    console.error("food_catalog_upstream_http_error", response.status);
+    return jsonResponse({ error: response.status === 429 ? "USDA request limit reached" : "Food database request failed" },
+      response.status === 429 ? 429 : 502, cors);
+  }
+  try {
+    const payload = await response.json();
+    const foods = Array.isArray(payload.foods) ? payload.foods.slice(0, 10).map(normalizeFdcFood).filter(Boolean) : [];
+    return jsonResponse({ foods }, 200, cors);
+  } catch {
+    return jsonResponse({ error: "Food database returned an unsupported response" }, 502, cors);
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state") {
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && url.pathname !== "/api/foods/search") {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
@@ -409,6 +481,11 @@ export default {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
     if (url.pathname === "/api/state") return handleState(request, env, requestOrigin, ctx);
+    if (url.pathname === "/api/foods/search") {
+      if (!ctx?.access) return jsonResponse({ error: "Cloudflare Access authentication required" }, 401, corsHeaders(requestOrigin));
+      if (!(await isAuthorized(ctx, env))) return jsonResponse({ error: "Forbidden" }, 403, corsHeaders(requestOrigin));
+      return handleFoodSearch(request, env, requestOrigin);
+    }
     return handleWorkouts(request, env, requestOrigin, ctx);
   },
 };
