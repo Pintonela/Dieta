@@ -5,6 +5,7 @@ workers_dev = true
 
 [vars]
 ALLOWED_ORIGIN = "https://pintonela.github.io"
+GOOGLE_CLIENT_ID = "YOUR_GOOGLE_OAUTH_WEB_CLIENT_ID"
 
 [[d1_databases]]
 binding = "DB"
