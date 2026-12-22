@@ -189,3 +189,18 @@ export function validateDietDraft(draft, context) {
     totals
   };
 }
+
+
+export function parseDietDraftResponse(raw, context) {
+  const text = String(raw || "").trim().replace(/^\uFEFF/, "");
+  const candidates = [text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")];
+  const first = text.indexOf("{");
+  const last = text.lastIndexOf("}");
+  if (first >= 0 && last > first) candidates.push(text.slice(first, last + 1));
+  let parsed = null;
+  for (const candidate of candidates) {
+    try { parsed = JSON.parse(candidate); break; } catch {}
+  }
+  if (!parsed) return { ok: false, error: "A IA não retornou JSON válido para a dieta. Tente gerar novamente ou escolha o modelo maior." };
+  return validateDietDraft(parsed, context);
+}
