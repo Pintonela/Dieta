@@ -42,6 +42,7 @@ test("builds an assessment-based diet analysis request with selected goals and a
       foodRestrictions: "lactose"
     }
   });
+  assert.match(question, /comece a estruturar meu planejamento dietético/i);
   assert.match(question, /Objetivo principal: recomposição corporal/);
   assert.match(question, /Objetivo secundário: hipertrofia/);
   assert.match(question, /idade 29 anos/);
