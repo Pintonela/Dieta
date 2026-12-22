@@ -500,7 +500,7 @@ async function handleDriveIndexed(request, env, origin, ctx) {
   if (!ownerId) return jsonResponse({ error: "Forbidden" }, 403, cors);
   if (!env.DB || typeof env.DB.prepare !== "function") return jsonResponse({ error: "Cloudflare D1 is not configured" }, 503, cors);
   try {
-    const result = await env.DB.prepare("SELECT drive_file_id AS id, name, size_bytes AS size, modified_time AS modifiedTime, indexed_at AS indexedAt FROM orbe_nutri_documents WHERE owner_id = ?1 ORDER BY name COLLATE NOCASE").bind(ownerId).all();
+    const result = await env.DB.prepare("SELECT drive_file_id AS id, name, size_bytes AS size, modified_time AS modifiedTime, indexed_at AS indexedAt FROM orbe_nutri_documents WHERE owner_id = ?1 AND indexed_chunks = expected_chunks ORDER BY name COLLATE NOCASE").bind(ownerId).all();
     return jsonResponse({ documents: result.results || [] }, 200, cors);
   } catch {
     return jsonResponse({ error: "Apply the ORBE Nutri D1 migration before importing documents" }, 503, cors);
@@ -528,7 +528,8 @@ async function handleDriveIndex(request, env, origin, ctx) {
       !Array.isArray(chunks) || chunks.length > MAX_INDEX_CHUNKS || (chunks.length === 0 && payload.reset !== true) ||
       chunks.some((chunk) => typeof chunk !== "string" || !chunk.trim() || chunk.length > MAX_INDEX_CHUNK_CHARS) ||
       typeof payload.reset !== "boolean" ||
-      !Number.isSafeInteger(payload.startIndex) || payload.startIndex < 0) {
+      !Number.isSafeInteger(payload.startIndex) || payload.startIndex < 0 ||
+      !Number.isSafeInteger(payload.expectedChunks) || payload.expectedChunks < 1 || payload.expectedChunks > 100000) {
     return jsonResponse({ error: "Invalid ORBE Nutri index payload" }, 400, cors);
   }
   try {
@@ -540,11 +541,12 @@ async function handleDriveIndex(request, env, origin, ctx) {
       return jsonResponse({ indexed: 0, reset: true, removed: true }, 200, cors);
     }
     statements.push(env.DB.prepare(
-      "INSERT INTO orbe_nutri_documents (owner_id, drive_file_id, name, mime_type, size_bytes, modified_time, indexed_at) VALUES (?1, ?2, ?3, 'application/pdf', ?4, ?5, CURRENT_TIMESTAMP) ON CONFLICT(owner_id, drive_file_id) DO UPDATE SET name = excluded.name, size_bytes = excluded.size_bytes, modified_time = excluded.modified_time, indexed_at = CURRENT_TIMESTAMP",
-    ).bind(ownerId, doc.id, doc.name.trim(), doc.size, doc.modifiedTime || null));
+      "INSERT INTO orbe_nutri_documents (owner_id, drive_file_id, name, mime_type, size_bytes, modified_time, expected_chunks, indexed_chunks, indexed_at) VALUES (?1, ?2, ?3, 'application/pdf', ?4, ?5, ?6, 0, CURRENT_TIMESTAMP) ON CONFLICT(owner_id, drive_file_id) DO UPDATE SET name = excluded.name, size_bytes = excluded.size_bytes, modified_time = excluded.modified_time, expected_chunks = excluded.expected_chunks, indexed_at = CURRENT_TIMESTAMP",
+    ).bind(ownerId, doc.id, doc.name.trim(), doc.size, doc.modifiedTime || null, payload.expectedChunks));
     for (let i = 0; i < chunks.length; i += 1) {
       statements.push(env.DB.prepare("INSERT OR REPLACE INTO orbe_nutri_chunks (owner_id, drive_file_id, chunk_index, content) VALUES (?1, ?2, ?3, ?4)").bind(ownerId, doc.id, payload.startIndex + i, chunks[i].trim()));
     }
+    statements.push(env.DB.prepare("UPDATE orbe_nutri_documents SET indexed_chunks = (SELECT COUNT(*) FROM orbe_nutri_chunks WHERE owner_id = ?1 AND drive_file_id = ?2) WHERE owner_id = ?1 AND drive_file_id = ?2").bind(ownerId, doc.id));
     await env.DB.batch(statements);
     return jsonResponse({ indexed: chunks.length, reset: payload.reset }, 200, cors);
   } catch {
@@ -564,7 +566,7 @@ async function handleDriveSearch(request, env, origin, ctx) {
   if (!terms.length) return jsonResponse({ results: [] }, 200, cors);
   try {
     const conditions = terms.map(() => "lower(c.content) LIKE ?").join(" OR ");
-    const sql = "SELECT d.name, d.drive_file_id AS documentId, c.chunk_index AS chunkIndex, c.content FROM orbe_nutri_chunks c JOIN orbe_nutri_documents d ON d.owner_id = c.owner_id AND d.drive_file_id = c.drive_file_id WHERE c.owner_id = ? AND (" + conditions + ") ORDER BY d.name COLLATE NOCASE, c.chunk_index LIMIT 20";
+    const sql = "SELECT d.name, d.drive_file_id AS documentId, c.chunk_index AS chunkIndex, c.content FROM orbe_nutri_chunks c JOIN orbe_nutri_documents d ON d.owner_id = c.owner_id AND d.drive_file_id = c.drive_file_id WHERE c.owner_id = ? AND d.indexed_chunks = d.expected_chunks AND (" + conditions + ") ORDER BY d.name COLLATE NOCASE, c.chunk_index LIMIT 20";
     const result = await env.DB.prepare(sql).bind(ownerId, ...terms.map((term) => "%" + term + "%")).all();
     return jsonResponse({ results: result.results || [] }, 200, cors);
   } catch {
