@@ -199,6 +199,7 @@ test("connects the latest saved assessment to the in-app draft review and explic
   assert.match(html, /getLatestSavedAssessmentRecord/);
   assert.match(html, /entry\.id !== 'm-init'/);
   assert.match(html, /window\.ORBE_NUTRI_BRIDGE/);
+  assert.match(html, /draft\?\.assessmentId !== context\.assessment\.id/);
   assert.match(html, /applyDraft\(draft\)/);
   assert.match(assistant, /Criar dieta com a avaliação mais recente/);
   assert.match(assistant, /Aplicar dieta revisada/);
