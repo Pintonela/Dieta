@@ -176,7 +176,6 @@ async function openAiAudit(diff, pr) {
   }
   return audit;
 }
-}
 
 function markdown(audit) {
   const lines = [audit.summary || "Auditoria concluída.", "", `**Achados:** ${audit.findings.length}`];
