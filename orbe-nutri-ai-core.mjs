@@ -21,6 +21,32 @@ export function rankRetrievedChunks(results, query, limit = 5) {
     .slice(0, limit);
 }
 
+export function buildAssessmentDietQuestion(payload = {}) {
+  const assessment = payload.assessment || {};
+  const focus = payload.focus || {};
+  const lines = [
+    "Quero uma análise nutricional inicial baseada na minha avaliação física e nos documentos da biblioteca ORBE Nutri.",
+    "Objetivo principal: " + (focus.primary || "não informado; pergunte antes de propor uma estratégia específica."),
+    "Objetivo secundário: " + (focus.secondary || "não definido"),
+    "Horizonte: " + (focus.horizon || "não definido"),
+    "Treino: " + [focus.trainingType, focus.trainingFrequency].filter(Boolean).join(", ") .concat([focus.trainingType, focus.trainingFrequency].filter(Boolean).length ? "" : "não informado"),
+    "Preferência de refeições: " + (focus.mealCount ? focus.mealCount + " por dia" : "sem preferência definida"),
+    "Preferências alimentares: " + (focus.foodPreferences || "não informadas"),
+    "Restrições/alergias/alimentos evitados: " + (focus.foodRestrictions || "não informados"),
+    "Dados disponíveis da avaliação: " + [
+      assessment.date ? "data " + assessment.date : "",
+      Number.isFinite(Number(assessment.weight)) && Number(assessment.weight) > 0 ? "peso " + assessment.weight + " kg" : "",
+      Number.isFinite(Number(assessment.bodyFatPercent)) && Number(assessment.bodyFatPercent) > 0 ? "gordura corporal estimada " + assessment.bodyFatPercent + "%" : "",
+      Number.isFinite(Number(assessment.fatMass)) && Number(assessment.fatMass) > 0 ? "massa gorda " + assessment.fatMass + " kg" : "",
+      Number.isFinite(Number(assessment.leanMass)) && Number(assessment.leanMass) > 0 ? "massa livre de gordura estimada " + assessment.leanMass + " kg" : "",
+      Number.isFinite(Number(assessment.tmb)) && Number(assessment.tmb) > 0 ? "TMB estimada " + assessment.tmb + " kcal/dia" : "",
+      Number.isFinite(Number(assessment.get)) && Number(assessment.get) > 0 ? "GET estimado " + assessment.get + " kcal/dia" : ""
+    ].filter(Boolean).join("; ") || "dados antropométricos insuficientes para estimativas energéticas"
+  ];
+  return lines.join("\\n") +
+    "\\n\\nPesquise os PDFs indexados por evidências e orientações relevantes para esse objetivo. Compare recomendações entre fontes, diferencie opinião de autor de evidência científica e cite os documentos recuperados. Não invente dados ausentes nem trate estimativas como diagnóstico. Se faltar informação essencial, faça perguntas objetivas antes de sugerir a estrutura. Quando houver dados suficientes, apresente uma proposta inicial de calorias, proteínas, carboidratos, gorduras e distribuição das refeições com justificativas e ressalvas; não altere a dieta do aplicativo.";
+}
+
 export function buildGroundedPrompt(question, sources, history = []) {
   const context = sources.map((source, index) =>
     "[Fonte " + (index + 1) + "] " + source.name + "\n" +
