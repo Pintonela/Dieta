@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, getLatestSavedAssessment, buildDietDraftPrompt, validateDietDraft, parseDietDraftResponse, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
+import { rankRetrievedChunks, buildGroundedPrompt, buildEvidenceFallback, buildAssessmentDietQuestion, getLatestSavedAssessment, buildDietDraftPrompt, validateDietDraft, parseDietDraftResponse, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
 
 test("exports the shared chat history limit used by the assistant", () => {
-  assert.equal(MAX_HISTORY_MESSAGES, 6);
+  assert.equal(MAX_HISTORY_MESSAGES, 4);
 });
 
 test("connects saved assessment goals to the ORBE Nutri assistant", async () => {
@@ -30,6 +30,15 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(html, /autoStart: true/);
   assert.match(html, /orbeNutriAiCard.*scrollIntoView/);
   assert.match(assistant, /const host = document\.getElementById\("evolutionNutriHost"\)/);
+  assert.match(assistant, /send\.addEventListener\("click", \(event\) =>/);
+  assert.match(assistant, /typeof questionOverride === "string" \? questionOverride : input\.value/);
+  assert.match(assistant, /orbeAiWelcome/);
+  assert.match(assistant, /orbeAiWelcome"\)\?\.remove/);
+  assert.match(assistant, /constrainedDevice/);
+  assert.match(assistant, /modelSelect\.value = "small"/);
+  assert.match(assistant, /max_new_tokens: Math\.min\(maxNewTokens, 700\)/);
+  assert.match(assistant, /do_sample: false/);
+  assert.match(assistant, /buildEvidenceFallback/);
   const serviceWorker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(serviceWorker, /orbe-saude-mobile-v5/);
   assert.match(assistant, /buildAssessmentDietQuestion/);
@@ -87,6 +96,30 @@ test("ignores empty and malformed retrieval results safely", () => {
   assert.deepEqual(rankRetrievedChunks([{ name: "Vazio", content: "" }], "proteína"), []);
 });
 
+test("ranks relevant PDF chunks using accent-insensitive matching and ignores generic stop words", () => {
+  const ranked = rankRetrievedChunks([
+    { name: "Receitas.pdf", content: "Receitas simples para o dia." },
+    { name: "Treino.pdf", content: "A hipertrofia depende de estímulos progressivos." },
+    { name: "Nutrição.pdf", content: "A proteína participa da síntese muscular e apoia a recuperação." },
+  ], "qual a quantidade de proteina para hipertrofia");
+  assert.equal(ranked[0].name, "Nutrição.pdf");
+  assert.ok(ranked.some(item => item.name === "Treino.pdf"));
+  assert.equal(rankRetrievedChunks([{ name: "Doc", content: "texto de exemplo" }], "para com uma"), []);
+});
+
+test("returns source excerpts instead of exposing gibberish from a weak local model", () => {
+  const answer = buildEvidenceFallback("proteina hipertrofia", [
+    { name: "Guia de Nutrição.pdf", content: "A proteína participa da síntese muscular. A ingestão adequada apoia a recuperação após o exercício." },
+  ]);
+  assert.match(answer, /não consegui produzir uma síntese confiável/i);
+  assert.match(answer, /\\[Fonte 1\\] Guia de Nutrição.pdf/);
+  assert.match(answer, /síntese muscular/);
+});
+
+test("does not fabricate a response when the PDF library has no relevant evidence", () => {
+  assert.match(buildEvidenceFallback("assunto desconhecido", []), /não encontrei trechos relevantes/i);
+});
+
 test("grounds the prompt with source labels and safety instructions", () => {
   const prompt = buildGroundedPrompt("Qual o papel da proteína?", [
     { name: "Livro de Nutrição", content: "A proteína fornece aminoácidos." },
@@ -106,7 +139,8 @@ test("continues to the local AI when private library retrieval fails", async () 
   const assistant = await readFile(new URL("../orbe-nutri-ai.js", import.meta.url), "utf8");
   assert.match(assistant, /let sources = \[\];[\s\S]*try \{\s*sources = await searchLibrary\(question\);[\s\S]*catch \(libraryError\)/);
   assert.match(assistant, /Vou responder sem os PDFs/);
-  assert.match(assistant, /const answer = await generateAnswer\(question, sources, modelSelect\.value\)/);
+  assert.match(assistant, /let answer = await generateAnswer\(question, sources, modelSelect\.value, 180\)/);
+  assert.match(assistant, /if \(!isUsableLocalAnswer\(answer, sources\)\)/);
 });
 
 test("retries local inference on WASM if WebGPU generation fails", async () => {
@@ -160,6 +194,7 @@ test("builds a structured diet prompt with latest assessment, catalog and eviden
   const prompt = buildDietDraftPrompt(draftContext, [{ name: "PDF", content: "Proteína e dieta." }], [{ name: "Study", content: "Abstract." }]);
   assert.match(prompt, /AVALIAÇÃO MAIS RECENTE/);
   assert.match(prompt, /CATÁLOGO PERMITIDO/);
+  assert.ok(prompt.length < 15000, "diet prompt should stay compact for low-memory devices");
   assert.match(prompt, /rascunho/i);
   assert.match(prompt, /Nunca aplicar a dieta/);
   assert.match(prompt, /\[PDF 1\]/);
