@@ -130,9 +130,28 @@ let checkId;
 try {
   const pr = await github(`/pulls/${prNumber}`);
   const headSha = suppliedHeadSha || pr.head.sha;
+  if (pr.state !== "open" || pr.base.ref !== "main") {
+    throw new Error("The target must be an open pull request against main.");
+  }
   if (headSha !== pr.head.sha) {
     throw new Error("The pull request head changed; rerun the audit against the latest commit.");
   }
+
+  const check = await github("/check-runs", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "ORBE Auditor",
+      head_sha: headSha,
+      status: "in_progress",
+      started_at: new Date().toISOString(),
+      external_id: `orbe-audit-pr-${prNumber}-${headSha}`,
+      output: {
+        title: "Auditoria semântica em andamento",
+        summary: "O ORBE Auditor está analisando o diff desta pull request.",
+      },
+    }),
+  });
+  checkId = check.id;
 
   const diffResponse = await fetch(
     `${api}/repos/${owner}/${repository}/pulls/${prNumber}`,
@@ -142,21 +161,6 @@ try {
   if (!diffResponse.ok) throw new Error(`Unable to fetch PR diff: ${diffResponse.status} ${diff.slice(0, 1000)}`);
   if (!diff.trim()) throw new Error("The pull request diff is empty.");
   if (diff.length > 90000) throw new Error("Diff exceeds the 90,000-character audit limit. Split the PR into smaller changes.");
-
-  const check = await github("/check-runs", {
-    method: "POST",
-    body: JSON.stringify({
-      name: "ORBE Auditor",
-      head_sha: headSha,
-      status: "in_progress",
-      external_id: `orbe-audit-pr-${prNumber}-${headSha}`,
-      output: {
-        title: "Auditoria semântica em andamento",
-        summary: "O ORBE Auditor está analisando o diff desta pull request.",
-      },
-    }),
-  });
-  checkId = check.id;
 
   const audit = await openAiAudit(diff, pr);
   const conclusion = audit.verdict === "pass" ? "success" : "failure";
