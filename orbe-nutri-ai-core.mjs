@@ -142,6 +142,7 @@ export function validateDietDraft(draft, context) {
     }
     seenMeals.add(meal.id);
     const normalizedItems = [];
+    let animalGrams = 0;
     for (const item of meal.items) {
       const food = catalog.get(String(item?.key || ""));
       const grams = Number(item?.grams);
@@ -153,11 +154,13 @@ export function validateDietDraft(draft, context) {
       if (food.key === "iogurte") yogurtGrams += grams;
       if (food.key === "mamao") papayaGrams += grams;
       if (ANIMAL_PORTION_KEYS.has(food.key) && meal.id === "almoco" && grams > 130) return { ok: false, error: "A porção de proteína animal do almoço não pode ultrapassar 130 g." };
-      if (ANIMAL_PORTION_KEYS.has(food.key) && meal.id === "jantar" && grams > 100) return { ok: false, error: "A porção de proteína animal do jantar não pode ultrapassar 100 g." };
+      if (ANIMAL_PORTION_KEYS.has(food.key)) animalGrams += grams;
       const per100 = food.per100 || {};
       for (const key of Object.keys(totals)) totals[key] += (Number(per100[key]) || 0) * grams / 100;
       normalizedItems.push({ key: food.key, grams });
     }
+    if (meal.id === "almoco" && animalGrams > 130) return { ok: false, error: "A porção total de proteína animal do almoço não pode ultrapassar 130 g." };
+    if (meal.id === "jantar" && animalGrams > 100) return { ok: false, error: "A porção total de proteína animal do jantar não pode ultrapassar 100 g." };
     normalizedMeals.push({ id: meal.id, items: normalizedItems });
   }
   if (seenMeals.size !== slots.length) return { ok: false, error: "O rascunho não contém todas as refeições do dia." };
@@ -176,6 +179,18 @@ export function validateDietDraft(draft, context) {
   const targets = draft.targets || {};
   if (!numberOrNull(targets.kcal) || !numberOrNull(targets.protein) || !numberOrNull(targets.carbs) || !numberOrNull(targets.fat)) {
     return { ok: false, error: "A proposta não trouxe metas completas de calorias e macronutrientes." };
+  }
+  const macroKcal = Number(targets.protein) * 4 + Number(targets.carbs) * 4 + Number(targets.fat) * 9;
+  const fatPercent = Number(targets.fat) * 9 / Number(targets.kcal) * 100;
+  const proteinPerKg = Number(targets.protein) / Number(assessment.weight);
+  if (Math.abs(macroKcal - Number(targets.kcal)) > Math.max(10, Number(targets.kcal) * 0.02)) {
+    return { ok: false, error: "As metas de proteína, carboidratos e gorduras não fecham a meta calórica. Gere novamente para corrigir os cálculos." };
+  }
+  if (Number(targets.kcal) < Number(assessment.get) * 0.75 || Number(targets.kcal) > Number(assessment.get) * 1.1) {
+    return { ok: false, error: "A meta calórica proposta está fora da faixa de 75% a 110% do GET da avaliação mais recente. Revise a estratégia." };
+  }
+  if (fatPercent < 15 || fatPercent > 30 || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
+    return { ok: false, error: "As metas de gordura ou proteína por kg estão fora dos limites configurados no planejamento ORBE." };
   }
   return {
     ok: true,
