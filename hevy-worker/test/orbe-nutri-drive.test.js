@@ -7,6 +7,7 @@ const env = {
   ALLOWED_ORIGIN: origin,
   ALLOWED_EMAIL: "owner@example.com",
   GOOGLE_CLIENT_ID: "orbe-client-id.apps.googleusercontent.com",
+  GOOGLE_CLIENT_SECRET: "test-google-client-secret",
   DB: {
     prepare(sql) {
       return {
@@ -38,6 +39,68 @@ test("exposes only the public Google OAuth client ID to the allowed Access ident
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { clientId: env.GOOGLE_CLIENT_ID });
   assert.equal(response.headers.get("Cache-Control"), "no-store");
+});
+
+test("exchanges a one-time Google authorization code on the Worker", async () => {
+  let exchangeUrl = "";
+  let exchangeBody = "";
+  let exchangeHeaders = {};
+  globalThis.fetch = async (input, options) => {
+    exchangeUrl = String(input);
+    exchangeBody = String(options.body);
+    exchangeHeaders = options.headers;
+    return Response.json({
+      access_token: "google-access-token-123456789012345",
+      expires_in: 3600,
+      token_type: "Bearer",
+      scope: "https://www.googleapis.com/auth/drive.readonly",
+    });
+  };
+  const response = await worker.fetch(request("/api/drive/oauth/exchange", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Requested-With": "XmlHttpRequest",
+    },
+    body: JSON.stringify({ code: "one-time-authorization-code-123456" }),
+  }), env, context);
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.accessToken, "google-access-token-123456789012345");
+  assert.equal(payload.expiresIn, 3600);
+  assert.equal(payload.tokenType, "Bearer");
+  assert.equal(exchangeUrl, "https://oauth2.googleapis.com/token");
+  assert.match(exchangeBody, /grant_type=authorization_code/);
+  assert.match(exchangeBody, /client_secret=test-google-client-secret/);
+  assert.match(exchangeBody, /redirect_uri=https%3A%2F%2Fpintonela.github.io/);
+  assert.equal(exchangeHeaders["Content-Type"], "application/x-www-form-urlencoded");
+});
+
+test("rejects OAuth code exchange without the popup anti-CSRF header", async () => {
+  let called = false;
+  globalThis.fetch = async () => { called = true; return Response.json({}); };
+  const response = await worker.fetch(request("/api/drive/oauth/exchange", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "one-time-authorization-code-123456" }),
+  }), env, context);
+  assert.equal(response.status, 400);
+  assert.equal(called, false);
+});
+
+test("does not exchange OAuth codes when the client secret is missing", async () => {
+  let called = false;
+  globalThis.fetch = async () => { called = true; return Response.json({}); };
+  const response = await worker.fetch(request("/api/drive/oauth/exchange", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Requested-With": "XmlHttpRequest",
+    },
+    body: JSON.stringify({ code: "one-time-authorization-code-123456" }),
+  }), { ...env, GOOGLE_CLIENT_SECRET: "" }, context);
+  assert.equal(response.status, 503);
+  assert.equal(called, false);
 });
 
 test("fails closed when the Google OAuth client ID is not configured", async () => {
