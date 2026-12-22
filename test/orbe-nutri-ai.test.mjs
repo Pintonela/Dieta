@@ -23,7 +23,7 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(html, /id="evolutionNutriHost"/);
   assert.match(html, /id="skinfoldAssessmentFields"/);
   assert.match(html, /data-skinfold-site="midaxillary"/);
-  assert.match(html, /selectedSites = data\.method === 'jp7'/);
+  assert.match(html, /getSkinfoldSites\(data\.method, data\.sex\)/);
   assert.match(html, /Pollock 3 dobras masculino/);
   assert.match(html, /Pollock 3 dobras feminino/);
   assert.match(html, /autoStart: true/);
