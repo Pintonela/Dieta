@@ -156,7 +156,7 @@ test("builds a structured diet prompt with latest assessment, catalog and eviden
   assert.match(prompt, /AVALIAÇÃO MAIS RECENTE/);
   assert.match(prompt, /CATÁLOGO PERMITIDO/);
   assert.match(prompt, /rascunho/);
-  assert.match(prompt, /não aplicar a dieta/);
+  assert.match(prompt, /Nunca aplicar a dieta/);
   assert.match(prompt, /\[PDF 1\]/);
   assert.match(prompt, /\[ESTUDO 1\]/);
 });
