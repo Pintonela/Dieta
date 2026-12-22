@@ -191,7 +191,8 @@
     .primary-action { background:linear-gradient(110deg,#865fc0 0%,#68449c 52%,#3d806c 100%);border:1px solid rgba(216,182,109,.42);box-shadow:0 10px 26px rgba(104,68,156,.32),inset 0 1px 0 rgba(255,255,255,.16);transition:filter .18s,transform .18s,box-shadow .18s; }
     .primary-action:hover { filter:brightness(1.13);box-shadow:0 14px 34px rgba(104,68,156,.42); }
     .primary-action:active { transform:translateY(1px); }
-    .assessment-workspace { box-shadow:0 22px 54px rgba(0,0,0,.28); }
+    .assessment-workspace { box-shadow:0 22px 54px rgba(0,0,0,.28);opacity:1;transform:translateY(0) scale(1);transition:opacity .26s ease,transform .26s ease; }
+    .assessment-workspace.is-leaving { opacity:0;transform:translateY(-14px) scale(.985);pointer-events:none; }
     .assessment-group { border:1px solid rgba(197,161,91,.2);border-radius:18px;padding:14px;background:linear-gradient(145deg,rgba(48,36,61,.72),rgba(29,23,39,.86)); }
     .assessment-group-title { color:#f0d69c;font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase; }
     .field-label { display:block;color:#d8cfe0;font-size:11px;font-weight:700;margin-bottom:6px; }
@@ -4576,7 +4577,31 @@
       const assessmentWorkspace = document.getElementById('assessmentWorkspace');
       const openAssessment = () => { assessmentWorkspace.classList.remove('hidden'); assessmentWorkspace.scrollIntoView({behavior:'smooth',block:'start'}); };
       document.getElementById('openAssessmentBtn').addEventListener('click', openAssessment);
-      const closeAssessment = () => assessmentWorkspace.classList.add('hidden');
+      const closeAssessment = () => { assessmentWorkspace.classList.remove('is-leaving'); assessmentWorkspace.classList.add('hidden'); };
+      const transitionAssessmentToNutri = async (detail) => {
+        await new Promise(resolve => {
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            assessmentWorkspace.removeEventListener('transitionend', onTransitionEnd);
+            clearTimeout(fallback);
+            resolve();
+          };
+          const onTransitionEnd = event => {
+            if (event.target === assessmentWorkspace && event.propertyName === 'opacity') finish();
+          };
+          const fallback = setTimeout(finish, 360);
+          assessmentWorkspace.addEventListener('transitionend', onTransitionEnd);
+          assessmentWorkspace.classList.add('is-leaving');
+        });
+        assessmentWorkspace.classList.add('hidden');
+        assessmentWorkspace.classList.remove('is-leaving');
+        switchTab('resumo');
+        switchResumoSubTab('visao');
+        window.dispatchEvent(new CustomEvent('orbe:nutrition-assessment', { detail: { ...detail, autoStart: true } }));
+        requestAnimationFrame(() => document.getElementById('orbeNutriAiCard')?.scrollIntoView({behavior:'smooth', block:'start'}));
+      };
       document.getElementById('closeAssessmentBtn').addEventListener('click', closeAssessment);
       document.getElementById('cancelAssessmentBtn').addEventListener('click', closeAssessment);
       const readAssessmentInputs = () => Object.fromEntries(Array.from(document.querySelectorAll('[data-assessment-input]')).map(el => [el.dataset.assessmentInput, el.value]));
@@ -4648,24 +4673,18 @@
         renderProgresso();
         renderResumo();
         renderPlanning();
-        window.dispatchEvent(new CustomEvent('orbe:nutrition-assessment', {
-          detail: {
-            assessment: {
-              date: record.date, age: record.age, height: metrics.height, weight: record.weight,
-              waist: record.waist, bodyFatPercent: record.bf, bodyFatMethod: record.methodLabel,
-              whtr: record.whtr, fatMass: record.fatMass, leanMass: record.leanMass,
-              tmb: energy.status === 'calculated' ? energy.tmb : null,
-              get: energy.status === 'calculated' ? energy.get : null,
-              energyStatus: energy.status
-            },
-            focus: record.dietaryFocus
-          }
-        }));
-        // A navegação pertence ao app principal; não depende de um clique sintético no módulo de IA.
-        switchTab('resumo');
-        switchResumoSubTab('visao');
-        requestAnimationFrame(() => document.getElementById('orbeNutriAiCard')?.scrollIntoView({behavior:'smooth', block:'start'}));
-        closeAssessment();
+        // A transição visual termina antes de abrir o ORBE Nutri e iniciar a análise local.
+        transitionAssessmentToNutri({
+          assessment: {
+            date: record.date, age: record.age, height: metrics.height, weight: record.weight,
+            waist: record.waist, bodyFatPercent: record.bf, bodyFatMethod: record.methodLabel,
+            whtr: record.whtr, fatMass: record.fatMass, leanMass: record.leanMass,
+            tmb: energy.status === 'calculated' ? energy.tmb : null,
+            get: energy.status === 'calculated' ? energy.get : null,
+            energyStatus: energy.status
+          },
+          focus: record.dietaryFocus
+        });
         showToast(energy.status === 'calculated' ? `Avaliação salva · TMB ${energy.tmb} kcal · GET ${energy.get} kcal/dia` : result.bf !== null ? 'Avaliação salva com estimativa de gordura' : result.whtr !== null ? 'Avaliação salva com WHtR' : 'Medidas salvas; estimativas ainda incompletas');
       });
 

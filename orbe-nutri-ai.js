@@ -234,10 +234,15 @@ if (typeof window !== "undefined") {
     const question = buildAssessmentDietQuestion(event.detail || {});
     const input = document.getElementById("orbeAiQuestion");
     if (!input || !document.getElementById("orbeAiSend")) {
-      setStatus("Avaliação salva. Abra a aba Resumo para iniciar a análise no ORBE Nutri.", true);
+      setStatus("Não encontrei o orientador nesta tela. Atualize o aplicativo e abra novamente a avaliação.", true);
       return;
     }
     input.value = question;
-    setStatus("Avaliação recebida. Confira a pergunta e toque em “Perguntar ao ORBE Nutri” quando quiser iniciar a análise. O modelo só será carregado após sua confirmação.");
+    if (event.detail?.autoStart) {
+      setStatus("Avaliação recebida. Iniciando a análise dos documentos e preparando o planejamento da dieta…");
+      requestAnimationFrame(() => requestAnimationFrame(() => sendQuestion(question)));
+      return;
+    }
+    setStatus("Avaliação recebida. Confira a pergunta e toque em “Perguntar ao ORBE Nutri” quando quiser iniciar a análise.");
   });
 }

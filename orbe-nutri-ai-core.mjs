@@ -25,7 +25,7 @@ export function buildAssessmentDietQuestion(payload = {}) {
   const assessment = payload.assessment || {};
   const focus = payload.focus || {};
   const lines = [
-    "Quero uma análise nutricional inicial baseada na minha avaliação física e nos documentos da biblioteca ORBE Nutri.",
+    "Com base na minha avaliação física e nos documentos da biblioteca ORBE Nutri, analise meus dados e comece a estruturar meu planejamento dietético.",
     "Objetivo principal: " + (focus.primary || "não informado; pergunte antes de propor uma estratégia específica."),
     "Objetivo secundário: " + (focus.secondary && focus.secondary !== focus.primary ? focus.secondary : "não definido"),
     "Horizonte: " + (focus.horizon || "não definido"),
