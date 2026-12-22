@@ -1,9 +1,38 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankRetrievedChunks, buildGroundedPrompt, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
+import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
 
 test("exports the shared chat history limit used by the assistant", () => {
   assert.equal(MAX_HISTORY_MESSAGES, 6);
+});
+
+test("builds an assessment-based diet analysis request with selected goals and available metrics", () => {
+  const question = buildAssessmentDietQuestion({
+    assessment: { weight: 82, bodyFatPercent: 18.5, get: 2700 },
+    focus: {
+      primary: "recomposição corporal",
+      secondary: "hipertrofia",
+      trainingType: "musculação",
+      trainingFrequency: "5 a 6 dias por semana",
+      mealCount: "4",
+      foodPreferences: "arroz, feijão e frango",
+      foodRestrictions: "lactose"
+    }
+  });
+  assert.match(question, /Objetivo principal: recomposição corporal/);
+  assert.match(question, /Objetivo secundário: hipertrofia/);
+  assert.match(question, /peso 82 kg/);
+  assert.match(question, /GET estimado 2700 kcal\/dia/);
+  assert.match(question, /Restrições\/alergias\/alimentos evitados: lactose/);
+  assert.match(question, /não altere a dieta do aplicativo/i);
+});
+
+test("does not invent missing assessment metrics or an unselected goal", () => {
+  const question = buildAssessmentDietQuestion({});
+  assert.match(question, /Objetivo principal: não informado/);
+  assert.match(question, /dados antropométricos insuficientes/);
+  assert.doesNotMatch(question, /peso undefined/);
+  assert.doesNotMatch(question, /GET estimado/);
 });
 
 test("ranks matching ORBE Nutri chunks and prioritizes document title matches", () => {
