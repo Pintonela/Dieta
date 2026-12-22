@@ -12,7 +12,10 @@ test('assessment workspace exposes independent measurements and optional fields'
   assert.match(html, /data-assessment-input="neck"/);
   assert.match(html, /data-assessment-input="hip"/);
   assert.match(html, /data-assessment-input="triceps"/);
-  assert.match(html, /data-assessment-input="armRelaxed"/);\n  assert.match(html, /data-assessment-input="armyWaist1"/);\n  assert.match(html, /data-assessment-input="armyWaist2"/);\n  assert.match(html, /data-assessment-input="armyWaist3"/);
+  assert.match(html, /data-assessment-input="armRelaxed"/);
+  assert.match(html, /data-assessment-input="armyWaist1"/);
+  assert.match(html, /data-assessment-input="armyWaist2"/);
+  assert.match(html, /data-assessment-input="armyWaist3"/);
   assert.doesNotMatch(html.match(/<form id="measurementForm"[\s\S]*?<\/form>/)?.[0] || '', /\brequired\b/);
 });
 
