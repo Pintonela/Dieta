@@ -4651,8 +4651,9 @@
         window.dispatchEvent(new CustomEvent('orbe:nutrition-assessment', {
           detail: {
             assessment: {
-              date: record.date, weight: record.weight, bodyFatPercent: record.bf,
-              fatMass: record.fatMass, leanMass: record.leanMass,
+              date: record.date, age: record.age, height: metrics.height, weight: record.weight,
+              waist: record.waist, bodyFatPercent: record.bf, bodyFatMethod: record.methodLabel,
+              whtr: record.whtr, fatMass: record.fatMass, leanMass: record.leanMass,
               tmb: energy.status === 'calculated' ? energy.tmb : null,
               get: energy.status === 'calculated' ? energy.get : null,
               energyStatus: energy.status
