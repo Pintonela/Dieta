@@ -270,6 +270,9 @@ async function loadGenerator(modelKey, onProgress, forceWasm = false) {
     const { pipeline, env } = await import(TRANSFORMERS_URL);
     env.allowLocalModels = false;
     env.useBrowserCache = true;
+    if (env.backends?.onnx?.wasm) {
+      env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(2, Number(navigator.hardwareConcurrency || 2)));
+    }
     const memoryGb = Number(navigator.deviceMemory || 0);
     const cpuCores = Number(navigator.hardwareConcurrency || 0);
     const constrainedDevice = (memoryGb > 0 && memoryGb <= 4) || (cpuCores > 0 && cpuCores <= 4);
