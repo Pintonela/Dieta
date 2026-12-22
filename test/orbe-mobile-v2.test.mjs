@@ -7,7 +7,7 @@ test("ORBE Mobile v2 has a distinct install identity and opens the existing app 
   const manifest = JSON.parse(await readFile(new URL("../manifest-mobile.webmanifest", import.meta.url), "utf8"));
   assert.match(shell, /manifest-mobile\.webmanifest/);
   assert.match(shell, /dieta_evolu_o_recomposi_o_corporal\.html\?mobile=1/);
-  assert.match(shell, /location\\.assign\\(appUrl\\)/);
+  assert.ok(shell.includes("location.assign(appUrl)"));
   assert.doesNotMatch(shell, /<iframe/);
   assert.match(shell, /beforeinstallprompt/);
   assert.match(shell, /appinstalled/);
@@ -22,7 +22,7 @@ test("ORBE Mobile v2 has a distinct install identity and opens the existing app 
 test("mobile mode is opt-in and keeps the existing application logic and data source", async () => {
   const html = await readFile(new URL("../dieta_evolu_o_recomposi_o_corporal.html", import.meta.url), "utf8");
   assert.match(html, /get\("mobile"\) === "1"/);
-  assert.match(html, /setAttribute\\("href", "\.\\/manifest-mobile\\.webmanifest"\\)/);
+  assert.ok(html.includes('setAttribute("href", "./manifest-mobile.webmanifest")'));
   assert.match(html, /orbe-mobile\.css/);
   assert.match(html, /const STORAGE_KEY = 'dieta_evolucao_adensamento_v2'/);
   assert.match(html, /installNutritionEngine/);
