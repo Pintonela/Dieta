@@ -1812,6 +1812,14 @@
           if (fruitItems.some(item => fruitItems.filter(other => other.key === item.key).length > 2)) throw new Error('Uma mesma fruta não pode aparecer em mais de duas porções.');
           if (nextMeals.flatMap(meal => meal.items).filter(item => item.key === 'iogurte').reduce((sum,item)=>sum+item.grams,0) > 170) throw new Error('Iogurte acima de 170 g/dia.');
           if (allDraftItems.filter(item => item.key === 'mamao').reduce((sum,item)=>sum+item.grams,0) > 160) throw new Error('Mamão acima de 160 g/dia.');
+          const breakfastOats = (nextMeals.find(meal => meal.id === 'cafe')?.items || [])
+            .filter(item => item.key === 'aveia').reduce((sum,item)=>sum+item.grams,0);
+          if (breakfastOats > 0 && (breakfastOats < 30 || breakfastOats > 80)) throw new Error('Aveia no café da manhã deve ficar entre 30 g e 80 g.');
+          const vegetableKeys = new Set(['tomate','legumes']);
+          for (const key of vegetableKeys) {
+            const vegetableGrams = allDraftItems.filter(item => item.key === key).reduce((sum,item)=>sum+item.grams,0);
+            if (vegetableGrams > 200) throw new Error('Cada tipo de vegetal deve respeitar o limite de 200 g por dia.');
+          }
           const totalDraftKcal = allDraftItems.reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
           const mealDraftKcal = mealId => (nextMeals.find(meal => meal.id === mealId)?.items || [])
             .reduce((sum,item)=>sum+(Number(item.kcal)||0),0);
