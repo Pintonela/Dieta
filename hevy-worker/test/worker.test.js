@@ -247,3 +247,78 @@ test("returns only allowlisted workout fields from the fixed Hevy endpoint", asy
   assert.equal(calls[0].options.headers["api-key"], env.HEVY_API_KEY);
   assert.equal(calls[0].options.redirect, "manual");
 });
+
+
+test("USDA food search requires authenticated access and a private API key", async () => {
+  const calls = mockHevy();
+  const missingKey = await worker.fetch(
+    request("/api/foods/search", { query: "?q=banana" }),
+    env,
+    allowedContext,
+  );
+  assert.equal(missingKey.status, 503);
+  assert.match((await missingKey.json()).error, /not configured/);
+  assert.equal(calls.length, 0);
+
+  const unauthorized = await worker.fetch(
+    request("/api/foods/search", { query: "?q=banana" }),
+    { ...env, FDC_API_KEY: "private-key" },
+  );
+  assert.equal(unauthorized.status, 401);
+  assert.equal(calls.length, 0);
+});
+
+test("USDA food search validates query and returns normalized nutrient values", async () => {
+  const calls = [];
+  globalThis.fetch = async (input, options) => {
+    calls.push({ url: String(input), options });
+    return Response.json({ foods: [{
+      fdcId: 12345,
+      description: "Bananas, raw",
+      dataType: "Foundation",
+      foodNutrients: [
+        { nutrientId: 1008, value: 89 },
+        { nutrientId: 1003, value: 1.09 },
+        { nutrientId: 1004, value: 0.33 },
+        { nutrientId: 1005, value: 22.84 },
+        { nutrientId: 1079, value: 2.6 },
+      ],
+    }, {
+      fdcId: 999,
+      description: "Incomplete food",
+      foodNutrients: [{ nutrientId: 1008, value: 10 }],
+    }] });
+  };
+  const configuredEnv = { ...env, FDC_API_KEY: "private-key" };
+  for (const query of ["?q=a", "?q=" + "x".repeat(81), "?q=%0A"]) {
+    const invalid = await worker.fetch(request("/api/foods/search", { query }), configuredEnv, allowedContext);
+    assert.equal(invalid.status, 400);
+  }
+  assert.equal(calls.length, 0);
+
+  const response = await worker.fetch(
+    request("/api/foods/search", { query: "?q=banana" }),
+    configuredEnv,
+    allowedContext,
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    foods: [{
+      id: "12345",
+      name: "Bananas, raw",
+      brand: null,
+      kcal: 89,
+      p: 1.09,
+      g: 0.33,
+      c: 22.84,
+      f: 2.6,
+      source: "USDA FoodData Central",
+      sourceId: 12345,
+      dataType: "Foundation",
+    }],
+  });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /^https:\/\/api\.nal\.usda\.gov\/fdc\/v1\/foods\/search\?api_key=/);
+  assert.equal(calls[0].options.method, "POST");
+  assert.deepEqual(JSON.parse(calls[0].options.body).dataType, ["Foundation", "SR Legacy", "Branded"]);
+});
