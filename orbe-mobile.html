@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100d17">
+  <meta name="description" content="ORBE Saúde Mobile — sua rotina de nutrição e evolução em uma experiência feita para celular.">
+  <meta name="application-name" content="ORBE Saúde Mobile">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest-mobile.webmanifest">
+  <link rel="icon" href="./assets/orbe-icon.svg" type="image/svg+xml">
+  <title>ORBE Saúde Mobile</title>
+  <style>
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;background:#100d17;color:#f5effa;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+    #app{position:fixed;inset:0;display:grid;grid-template-rows:4px 1fr}
+    #loading{height:4px;background:linear-gradient(90deg,#8a65bf,#d8b675,#3d9b78);animation:load 1.2s ease-in-out infinite alternate}
+    @keyframes load{from{opacity:.45}to{opacity:1}}
+    iframe{display:block;width:100%;height:100%;border:0;background:#100d17}
+    #install{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));z-index:5;min-height:42px;padding:9px 13px;border:1px solid rgba(216,182,109,.45);border-radius:14px;background:rgba(36,28,48,.94);color:#f5e7c6;font-size:12px;font-weight:800;box-shadow:0 8px 24px #0005}
+    #install[hidden]{display:none}
+    #help{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:6;padding:15px;border:1px solid rgba(216,182,109,.25);border-radius:18px;background:rgba(25,19,35,.97);box-shadow:0 18px 48px #0009;font-size:12px;line-height:1.5}
+    #help strong{color:#e5c98f}
+    #help button{width:100%;min-height:44px;margin-top:10px;border:0;border-radius:13px;background:linear-gradient(120deg,#8964bd,#5c407e);color:white;font-weight:800}
+    #help[hidden]{display:none}
+    @media(prefers-reduced-motion:reduce){#loading{animation:none}}
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="loading" aria-hidden="true"></div>
+    <iframe id="orbeApp" title="ORBE Saúde Mobile" src="./dieta_evolu_o_recomposi_o_corporal.html?mobile=1" allow="clipboard-read; clipboard-write"></iframe>
+  </div>
+  <button id="install" type="button" hidden>＋ Instalar ORBE Mobile</button>
+  <aside id="help" hidden aria-live="polite">
+    <strong>Nova versão móvel do ORBE Saúde</strong><br>
+    Instale esta versão para abrir em tela cheia, com navegação e controles adaptados ao toque.
+    <div id="installHelpText">No Android, use “Instalar app” ou “Adicionar à tela inicial” no menu do navegador.</div>
+    <button id="dismissHelp" type="button">Continuar para o aplicativo</button>
+  </aside>
+  <script>
+    const installButton=document.getElementById("install");
+    const help=document.getElementById("help");
+    const helpText=document.getElementById("installHelpText");
+    const dismiss=document.getElementById("dismissHelp");
+    let installPrompt=null;
+    const isStandalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+    if(!isStandalone){
+      help.hidden=false;
+      if(/iPhone|iPad|iPod/i.test(navigator.userAgent)){
+        helpText.textContent='No Safari: toque em Compartilhar e escolha “Adicionar à Tela de Início”.';
+      }
+    }
+    window.addEventListener("beforeinstallprompt",event=>{
+      event.preventDefault();installPrompt=event;installButton.hidden=false;
+      helpText.textContent='Toque em “Instalar ORBE Mobile” para criar o novo ícone no celular.';
+    });
+    installButton.addEventListener("click",async()=>{
+      if(!installPrompt){help.hidden=false;return}
+      installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installButton.hidden=true;
+    });
+    window.addEventListener("appinstalled",()=>{installButton.hidden=true;help.hidden=true});
+    dismiss.addEventListener("click",()=>{help.hidden=true});
+    if("serviceWorker" in navigator && location.protocol==="https:"){
+      navigator.serviceWorker.register("./sw.js").catch(()=>{});
+    }
+    document.getElementById("orbeApp").addEventListener("load",()=>{document.getElementById("loading").style.display="none"});
+  </script>
+</body>
+</html>
