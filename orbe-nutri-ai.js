@@ -381,7 +381,10 @@ function isUsableLocalAnswer(answer, sources = []) {
   if (text.length < 45 || text.length > 2400 || words.length < 10) return false;
   const uniqueRatio = new Set(words.map(word => word.toLocaleLowerCase("pt-BR"))).size / words.length;
   if (uniqueRatio < 0.38) return false;
-  if (sources.length && !/\[Fonte\s+\d+\]/i.test(text)) return false;
+  if (sources.length) {
+    const citations = [...text.matchAll(/\[Fonte\s+(\d+)\]/gi)].map(match => Number(match[1]));
+    if (!citations.length || citations.some(index => !Number.isInteger(index) || index < 1 || index > sources.length)) return false;
+  }
   return true;
 }
 
