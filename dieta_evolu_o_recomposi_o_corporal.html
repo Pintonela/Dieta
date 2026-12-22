@@ -1468,9 +1468,7 @@
         cardio: {},
         water: {},
         mealsByDay,
-        measurements: [
-          { id: 'm-init', date: new Date().toISOString().slice(0, 10), weight: 81.0, bf: 19.0, waist: 88.0 }
-        ],
+        measurements: [],
         photos: [],
         exams: [],
         projection: {
@@ -1502,7 +1500,7 @@
         cardio: parsed.cardio || {},
         water: parsed.water || {},
         mealsByDay: parsed.mealsByDay || def.mealsByDay,
-        measurements: Array.isArray(parsed.measurements) ? parsed.measurements : def.measurements,
+        measurements: Array.isArray(parsed.measurements) ? parsed.measurements.filter(entry => !(entry && entry.id === 'm-init' && Number(entry.weight) === 81 && Number(entry.bf) === 19 && Number(entry.waist) === 88)) : def.measurements,
         photos: Array.isArray(parsed.photos) ? parsed.photos : [],
         exams: Array.isArray(parsed.exams) ? parsed.exams : [],
         projection: {
