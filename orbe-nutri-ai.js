@@ -238,6 +238,7 @@ if (typeof window !== "undefined") {
       return;
     }
     input.value = question;
+    document.querySelector('[data-tab="resumo"]')?.click();
     document.getElementById("orbeNutriAiCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
     sendQuestion(question);
   });
