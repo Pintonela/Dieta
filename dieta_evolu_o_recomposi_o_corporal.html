@@ -3,7 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Dieta &amp; Evolução — Recomposição Corporal</title>
+  <title>ORBE Saúde — Seu centro pessoal de saúde</title>
+  <meta name="description" content="ORBE Saúde: acompanhe nutrição, planejamento, treinos e evolução corporal em um só lugar." />
+  <meta name="application-name" content="ORBE Saúde" />
+  <meta name="apple-mobile-web-app-title" content="ORBE Saúde" />
+  <meta name="theme-color" content="#17121f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/orbe-icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/orbe-icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -272,11 +281,13 @@
   <header class="sticky top-0 z-30 glass-bar border-b border-slate-800/80">
     <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
       <div>
-        <div class="flex items-center gap-2">
-          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Dieta &amp; Evolução</h1>
+        <div class="flex items-center gap-2.5">
+          <img src="./assets/orbe-icon.svg" alt="" width="38" height="38" class="orbe-brand-mark" />
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-[.06em] text-white">ORBE <span class="orbe-brand-accent">SAÚDE</span></h1>
+            <p class="text-[10px] sm:text-[11px] text-slate-300 tracking-wide">Seu centro pessoal de saúde e evolução</p>
+          </div>
         </div>
-        <p class="text-[11px] sm:text-xs text-slate-300">Sua rotina de nutrição, treino e evolução corporal</p>
       </div>
       <button id="headerResetDayBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/70 transition">
         Limpar dia
@@ -1080,10 +1091,10 @@
   <!-- Navegação Inferior Fixa -->
   <nav aria-label="Navegação principal" class="fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-slate-800/90">
     <div class="max-w-3xl mx-auto grid grid-cols-4 p-2 gap-1">
-      <button type="button" data-tab="plano" aria-label="Hoje: acompanhar a dieta do dia" class="nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-[10px] sm:text-sm transition">Hoje</button>
-      <button type="button" data-tab="planejamento" aria-label="Planejar: metas, distribuição e modelos de dieta" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Planejar</button>
-      <button type="button" data-tab="progresso" aria-label="Evolução: medidas, gráficos, fotos e treinos" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Evolução</button>
-      <button type="button" data-tab="resumo" aria-label="Mais: visão geral, nutrição e dados" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Mais</button>
+      <button type="button" data-tab="plano" aria-label="Hoje: acompanhar a dieta do dia" class="nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-[10px] sm:text-sm transition"><span class="orbe-nav-icon" aria-hidden="true">⌂</span><span>Hoje</span></button>
+      <button type="button" data-tab="planejamento" aria-label="Planejar: metas, distribuição e modelos de dieta" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition"><span class="orbe-nav-icon" aria-hidden="true">◷</span><span>Planejar</span></button>
+      <button type="button" data-tab="progresso" aria-label="Evolução: medidas, gráficos, fotos e treinos" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition"><span class="orbe-nav-icon" aria-hidden="true">↗</span><span>Evolução</span></button>
+      <button type="button" data-tab="resumo" aria-label="Mais: visão geral, nutrição e dados" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition"><span class="orbe-nav-icon" aria-hidden="true">✧</span><span>Mais</span></button>
     </div>
   </nav>
 
@@ -4759,6 +4770,15 @@
         }
       });
     });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(error => {
+          console.warn('ORBE: não foi possível ativar o modo instalável/offline.', error);
+        });
+      });
+    }
   </script>
 </body>
 </html>
