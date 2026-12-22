@@ -1711,6 +1711,21 @@
       const latest = getLatestSavedAssessmentRecord();
       const dayId = state.planningDay || state.selectedDay || 'seg';
       const meals = getDayMeals(dayId);
+      const mealSlots = meals.map(meal => ({ id: meal.id, title: meal.title, time: meal.time || '' }));
+      const requestedMeals = Math.max(mealSlots.length, Math.min(6, Number.parseInt(latest?.dietaryFocus?.mealCount, 10) || mealSlots.length));
+      while (mealSlots.length < requestedMeals) {
+        const snackNumber = mealSlots.filter(meal => /^lanche(?:-|$)/.test(meal.id)).length + 1;
+        const snack = {
+          id: snackNumber === 1 ? 'lanche' : 'lanche-' + snackNumber,
+          title: snackNumber === 1 ? 'Lanche' : 'Lanche ' + snackNumber,
+          time: requestedMeals >= 5 && snackNumber === 1 ? '10:00' : '16:00'
+        };
+        const dinnerIndex = mealSlots.findIndex(meal => meal.id === 'jantar');
+        const insertAt = requestedMeals >= 5 && snackNumber === 1
+          ? Math.min(1, mealSlots.length)
+          : dinnerIndex >= 0 ? dinnerIndex : mealSlots.length;
+        mealSlots.splice(insertAt, 0, snack);
+      }
       const assessment = latest ? {
         id: latest.id, date: latest.date, age: latest.age, sex: latest.sex,
         height: latest.metrics?.height ?? null, weight: latest.weight, waist: latest.waist,
@@ -1722,7 +1737,7 @@
       } : null;
       return {
         assessment, focus: latest?.dietaryFocus || {}, dayId,
-        mealSlots: meals.map(meal => ({ id: meal.id, title: meal.title, time: meal.time || '' })),
+        mealSlots,
         catalog: buildOrbeNutriFoodCatalog()
       };
     }
@@ -1755,7 +1770,9 @@
         const previousDayPriorities = state.priorityFoodsByDay?.[context.dayId] ? JSON.parse(JSON.stringify(state.priorityFoodsByDay[context.dayId])) : null;
         const previousDayBase = state.macroDietBaseByDay?.[context.dayId] ? JSON.parse(JSON.stringify(state.macroDietBaseByDay[context.dayId])) : null;
         try {
-          const nextMeals = previousMeals.map(meal => {
+          const nextMeals = context.mealSlots.map(slot => {
+            const existingMeal = previousMeals.find(meal => meal.id === slot.id);
+            const meal = existingMeal || { id: slot.id, title: slot.title, time: slot.time, items: [] };
             const proposed = draft.meals.find(entry => entry.id === meal.id);
             if (!proposed || !Array.isArray(proposed.items) || !proposed.items.length) throw new Error('Cada refeição precisa conter alimentos.');
             const items = proposed.items.map(entry => {
