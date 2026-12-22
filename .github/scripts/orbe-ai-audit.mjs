@@ -130,8 +130,8 @@ let checkId;
 try {
   const pr = await github(`/pulls/${prNumber}`);
   const headSha = suppliedHeadSha || pr.head.sha;
-  if (pr.state !== "open" || pr.base.ref !== "main") {
-    throw new Error("The target must be an open pull request against main.");
+  if (pr.base.ref !== "main") {
+    throw new Error("The target pull request must use main as its base branch.");
   }
   if (headSha !== pr.head.sha) {
     throw new Error("The pull request head changed; rerun the audit against the latest commit.");
