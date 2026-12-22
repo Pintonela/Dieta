@@ -17,13 +17,16 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(html, /value="manutenção"/);
   assert.match(html, /id="assessmentGoalSecondary"/);
   assert.match(html, /orbe:nutrition-assessment/);
-  assert.doesNotMatch(html, /switchTab\('resumo'\);[\s\S]*?switchResumoSubTab\('visao'\);/);
-  assert.match(html, /assessmentNutriHost[\s\S]*?scrollIntoView/);
-  assert.match(assistant, /const host = document\.getElementById\("assessmentNutriHost"\)/);
+  assert.match(html, /transitionAssessmentToNutri/);
+  assert.match(html, /assessmentWorkspace\.classList\.add\('is-leaving'\)/);
+  assert.match(html, /switchTab\('resumo'\);[\s\S]*?switchResumoSubTab\('visao'\);/);
+  assert.match(html, /autoStart: true/);
+  assert.match(html, /orbeNutriAiCard.*scrollIntoView/);
+  assert.match(assistant, /const host = document\.getElementById\("resumo-visao"\)/);
   assert.match(assistant, /buildAssessmentDietQuestion/);
   assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
-  assert.match(assistant, /Confira a pergunta e toque em/);
-  assert.doesNotMatch(assistant, /sendQuestion\(question\);/);
+  assert.match(assistant, /event\.detail\?\.autoStart/);
+  assert.match(assistant, /requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => sendQuestion\(question\)\)\)/);
 });
 
 test("builds an assessment-based diet analysis request with selected goals and available metrics", () => {
