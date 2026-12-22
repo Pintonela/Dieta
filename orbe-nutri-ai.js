@@ -8,6 +8,7 @@ const MAX_QUESTION_CHARS = 3000;
 
 let generatorPromise = null;
 let activeModelKey = null;
+let activeDevice = null;
 let chatHistory = [];
 let busy = false;
 
@@ -37,6 +38,7 @@ async function searchLibrary(question) {
     method: "GET",
     credentials: "include",
     cache: "no-store",
+    signal: AbortSignal.timeout(12000),
     headers: { Accept: "application/json" },
   });
   if (!response.ok) {
@@ -49,8 +51,8 @@ async function searchLibrary(question) {
   return rankRetrievedChunks(payload.results, question, 5);
 }
 
-async function loadGenerator(modelKey, onProgress) {
-  if (generatorPromise && activeModelKey === modelKey) return generatorPromise;
+async function loadGenerator(modelKey, onProgress, forceWasm = false) {
+  if (generatorPromise && activeModelKey === modelKey && (!forceWasm || activeDevice === "wasm")) return generatorPromise;
   generatorPromise = null;
   activeModelKey = modelKey;
   const model = MODELS[modelKey] || MODELS.small;
@@ -59,7 +61,8 @@ async function loadGenerator(modelKey, onProgress) {
     const { pipeline, env } = await import(TRANSFORMERS_URL);
     env.allowLocalModels = false;
     env.useBrowserCache = true;
-    let device = navigator.gpu ? "webgpu" : "wasm";
+    let device = forceWasm ? "wasm" : (navigator.gpu ? "webgpu" : "wasm");
+    activeDevice = device;
     try {
       onProgress("Preparando o modelo " + model.label + ". O primeiro download pode ser grande…");
       return await pipeline("text-generation", model.id, {
@@ -77,18 +80,20 @@ async function loadGenerator(modelKey, onProgress) {
       if (device !== "webgpu") throw error;
       onProgress("Acelerador gráfico indisponível; tentando modo compatível…");
       device = "wasm";
+      activeDevice = device;
       return pipeline("text-generation", model.id, { dtype: "q4", device });
     }
   })().catch((error) => {
     generatorPromise = null;
     activeModelKey = null;
+    activeDevice = null;
     throw error;
   });
   return generatorPromise;
 }
 
 async function generateAnswer(question, sources, modelKey) {
-  const model = await loadGenerator(modelKey, setStatus);
+  let model = await loadGenerator(modelKey, setStatus);
   const prompt = buildGroundedPrompt(question, sources, chatHistory);
   let formattedPrompt = prompt;
   try {
@@ -99,13 +104,25 @@ async function generateAnswer(question, sources, modelKey) {
       ], { tokenize: false, add_generation_prompt: true });
     }
   } catch {}
-  const output = await model(formattedPrompt, {
+  const generationOptions = {
     max_new_tokens: 280,
     do_sample: true,
     temperature: 0.25,
     repetition_penalty: 1.12,
     return_full_text: false,
-  });
+  };
+  let output;
+  try {
+    output = await model(formattedPrompt, generationOptions);
+  } catch (error) {
+    if (activeDevice !== "webgpu") throw error;
+    setStatus("O acelerador gráfico falhou durante a resposta. Mudando para o modo compatível…");
+    generatorPromise = null;
+    activeModelKey = null;
+    activeDevice = null;
+    model = await loadGenerator(modelKey, setStatus, true);
+    output = await model(formattedPrompt, generationOptions);
+  }
   const answer = output?.[0]?.generated_text;
   if (typeof answer !== "string" || !answer.trim()) {
     throw new Error("O modelo não conseguiu gerar uma resposta. Tente novamente.");
@@ -151,11 +168,16 @@ async function sendQuestion(questionOverride = null) {
   renderMessage("user", question);
   input.value = "";
   try {
-    setStatus("Pesquisando nos documentos indexados…");
-    const sources = await searchLibrary(question);
-    setStatus(sources.length
-      ? sources.length + " trechos relevantes encontrados. Preparando resposta local…"
-      : "Nenhum trecho relevante encontrado. A resposta será baseada no conhecimento geral do modelo.");
+    setStatus("Recebendo sua mensagem e consultando a biblioteca…");
+    let sources = [];
+    try {
+      sources = await searchLibrary(question);
+      setStatus(sources.length
+        ? sources.length + " trechos relevantes encontrados. Preparando a IA local…"
+        : "Nenhum trecho relevante encontrado. A IA responderá com seu conhecimento geral.");
+    } catch (libraryError) {
+      setStatus("A biblioteca está indisponível (" + (libraryError?.message || "falha de conexão") + "). Vou responder sem os PDFs.");
+    }
     const answer = await generateAnswer(question, sources, modelSelect.value);
     renderMessage("assistant", answer, sources);
     chatHistory.push({ role: "user", content: question }, { role: "assistant", content: answer });
@@ -223,6 +245,7 @@ function mountAssistant() {
     if (activeModelKey !== modelSelect.value) {
       generatorPromise = null;
       activeModelKey = null;
+      activeDevice = null;
       setStatus("Modelo alterado. O novo modelo será carregado quando você enviar a próxima pergunta.");
     }
   });
