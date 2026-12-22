@@ -35,7 +35,12 @@ export function buildAssessmentDietQuestion(payload = {}) {
     "Restrições/alergias/alimentos evitados: " + (focus.foodRestrictions || "não informados"),
     "Dados disponíveis da avaliação: " + ([
       assessment.date ? "data " + assessment.date : "",
+      Number.isFinite(Number(assessment.age)) && Number(assessment.age) > 0 ? "idade " + assessment.age + " anos" : "",
+      Number.isFinite(Number(assessment.height)) && Number(assessment.height) > 0 ? "altura " + assessment.height + " cm" : "",
       Number.isFinite(Number(assessment.weight)) && Number(assessment.weight) > 0 ? "peso " + assessment.weight + " kg" : "",
+      Number.isFinite(Number(assessment.waist)) && Number(assessment.waist) > 0 ? "circunferência de cintura " + assessment.waist + " cm" : "",
+      assessment.bodyFatMethod ? "método de composição corporal " + assessment.bodyFatMethod : "",
+      Number.isFinite(Number(assessment.whtr)) && Number(assessment.whtr) > 0 ? "relação cintura/altura (WHtR) " + assessment.whtr : "",
       Number.isFinite(Number(assessment.bodyFatPercent)) && Number(assessment.bodyFatPercent) > 0 ? "gordura corporal estimada " + assessment.bodyFatPercent + "%" : "",
       Number.isFinite(Number(assessment.fatMass)) && Number(assessment.fatMass) > 0 ? "massa gorda " + assessment.fatMass + " kg" : "",
       Number.isFinite(Number(assessment.leanMass)) && Number(assessment.leanMass) > 0 ? "massa livre de gordura estimada " + assessment.leanMass + " kg" : "",
