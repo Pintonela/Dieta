@@ -232,8 +232,9 @@ test("searches only the authenticated owner's indexed text and ranks the most re
   const results = (await response.json()).results;
   assert.equal(results.length, 2);
   assert.equal(results[0].name, "Nutrição esportiva.pdf");
-  assert.equal(bound.length, 3);
+  assert.equal(bound.length, 5);
   assert.match(bound[1], /hiper/);
+  assert.match(bound[2], /hiper/);
 });
 
 test("ignores stop-word-only searches instead of scanning the whole library", async () => {
