@@ -22,7 +22,7 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(assistant, /buildAssessmentDietQuestion/);
   assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
   assert.match(assistant, /Confira a pergunta e toque em/);
-  assert.doesNotMatch(assistant, /data-tab=\\?['"]resumo/);
+  assert.doesNotMatch(assistant, /data-tab/);
   assert.doesNotMatch(assistant, /sendQuestion\(question\);/);
 });
 
