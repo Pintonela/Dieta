@@ -11,19 +11,19 @@ if (!token || !apiKey || !Number.isInteger(prNumber) || prNumber < 1) {
 }
 
 const headers = {
-  Authorization: \`Bearer \${token}\`,
+  Authorization: `Bearer ${token}`,
   Accept: "application/vnd.github+json",
   "X-GitHub-Api-Version": "2022-11-28",
   "Content-Type": "application/json",
 };
 
 async function github(path, options = {}) {
-  const response = await fetch(\`\${api}/repos/\${owner}/\${repository}\${path}\`, {
+  const response = await fetch(`${api}/repos/${owner}/${repository}${path}`, {
     ...options,
     headers: { ...headers, ...(options.headers || {}) },
   });
   const body = await response.text();
-  if (!response.ok) throw new Error(\`GitHub API \${response.status}: \${body.slice(0, 1500)}\`);
+  if (!response.ok) throw new Error(`GitHub API ${response.status}: ${body.slice(0, 1500)}`);
   return body ? JSON.parse(body) : {};
 }
 
@@ -61,8 +61,8 @@ async function openAiAudit(diff, pr) {
     "Não invente contexto nem problemas. Relacione cada achado a evidência concreta no diff. Se não houver contexto suficiente para avaliar um risco importante, reprove e explique a incerteza.",
     "Use severity critical/high/medium/low. O veredito deve ser fail se houver qualquer achado critical ou high, ou se houver incerteza relevante que impeça uma avaliação segura. Caso contrário, pass. Achados medium/low podem acompanhar pass.",
     "Responda exclusivamente no formato JSON solicitado.",
-    \`PR #\${pr.number}: \${pr.title}\`,
-    \`Base: \${pr.base.ref}; head SHA: \${pr.head.sha}\`,
+    `PR #${pr.number}: ${pr.title}`,
+    `Base: ${pr.base.ref}; head SHA: ${pr.head.sha}`,
     "DIFF BEGIN",
     diff,
     "DIFF END",
@@ -71,7 +71,7 @@ async function openAiAudit(diff, pr) {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
-      Authorization: \`Bearer \${apiKey}\`,
+      Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -90,7 +90,7 @@ async function openAiAudit(diff, pr) {
   });
 
   const raw = await response.text();
-  if (!response.ok) throw new Error(\`OpenAI API \${response.status}: \${raw.slice(0, 2000)}\`);
+  if (!response.ok) throw new Error(`OpenAI API ${response.status}: ${raw.slice(0, 2000)}`);
   const payload = JSON.parse(raw);
   const output = (payload.output || [])
     .flatMap((item) => item.content || [])
@@ -110,13 +110,13 @@ async function openAiAudit(diff, pr) {
 }
 
 function markdown(audit) {
-  const lines = [audit.summary || "Auditoria concluída.", "", \`**Achados:** \${audit.findings.length}\`];
+  const lines = [audit.summary || "Auditoria concluída.", "", `**Achados:** ${audit.findings.length}`];
   for (const finding of audit.findings) {
     lines.push(
       "",
-      \`- **[\${finding.severity.toUpperCase()}] \${finding.title}** — \${finding.file}\${finding.line ? \`:\${finding.line}\` : ""}\`,
-      \`  - Evidência: \${finding.evidence}\`,
-      \`  - Recomendação: \${finding.recommendation}\`,
+      `- **[${finding.severity.toUpperCase()}] ${finding.title}** — ${finding.file}${finding.line ? `:${finding.line}` : ""}`,
+      `  - Evidência: ${finding.evidence}`,
+      `  - Recomendação: ${finding.recommendation}`,
     );
   }
   return lines.join("\n").slice(0, 60000);
@@ -124,18 +124,18 @@ function markdown(audit) {
 
 let checkId;
 try {
-  const pr = await github(\`/pulls/\${prNumber}\`);
+  const pr = await github(`/pulls/${prNumber}`);
   const headSha = suppliedHeadSha || pr.head.sha;
   if (headSha !== pr.head.sha) {
     throw new Error("The pull request head changed; rerun the audit against the latest commit.");
   }
 
   const diffResponse = await fetch(
-    \`\${api}/repos/\${owner}/\${repository}/pulls/\${prNumber}\`,
+    `${api}/repos/${owner}/${repository}/pulls/${prNumber}`,
     { headers: { ...headers, Accept: "application/vnd.github.v3.diff" } },
   );
   const diff = await diffResponse.text();
-  if (!diffResponse.ok) throw new Error(\`Unable to fetch PR diff: \${diffResponse.status} \${diff.slice(0, 1000)}\`);
+  if (!diffResponse.ok) throw new Error(`Unable to fetch PR diff: ${diffResponse.status} ${diff.slice(0, 1000)}`);
   if (!diff.trim()) throw new Error("The pull request diff is empty.");
   if (diff.length > 90000) throw new Error("Diff exceeds the 90,000-character audit limit. Split the PR into smaller changes.");
 
@@ -145,7 +145,7 @@ try {
       name: "ORBE Auditor",
       head_sha: headSha,
       status: "in_progress",
-      external_id: \`orbe-audit-pr-\${prNumber}-\${headSha}\`,
+      external_id: `orbe-audit-pr-${prNumber}-${headSha}`,
       output: {
         title: "Auditoria semântica em andamento",
         summary: "O ORBE Auditor está analisando o diff desta pull request.",
@@ -156,7 +156,7 @@ try {
 
   const audit = await openAiAudit(diff, pr);
   const conclusion = audit.verdict === "pass" ? "success" : "failure";
-  await github(\`/check-runs/\${checkId}\`, {
+  await github(`/check-runs/${checkId}`, {
     method: "PATCH",
     body: JSON.stringify({
       status: "completed",
@@ -169,12 +169,12 @@ try {
     }),
   });
 
-  console.log(\`ORBE Auditor verdict: \${audit.verdict}\`);
+  console.log(`ORBE Auditor verdict: ${audit.verdict}`);
   if (conclusion !== "success") process.exitCode = 1;
 } catch (error) {
   if (checkId) {
     try {
-      await github(\`/check-runs/\${checkId}\`, {
+      await github(`/check-runs/${checkId}`, {
         method: "PATCH",
         body: JSON.stringify({
           status: "completed",
