@@ -134,6 +134,7 @@ const draftContext = {
   mealSlots: [{ id: "cafe" }, { id: "almoco" }, { id: "jantar" }],
   catalog: [
     { key: "aveia", name: "Aveia", per100: { kcal: 394, p: 13.9, c: 66.6, g: 8.5 } },
+    { key: "ovo", name: "Ovo", per100: { kcal: 146, p: 13.3, c: 0.6, g: 9.5 } },
     { key: "iogurte", name: "Iogurte", per100: { kcal: 42, p: 3.7, c: 6.9, g: 0 } },
     { key: "morango", name: "Morango", per100: { kcal: 30, p: 0.9, c: 6.8, g: 0.3 } },
     { key: "frango", name: "Frango", per100: { kcal: 159, p: 32, c: 0, g: 2.5 } },
@@ -149,7 +150,7 @@ const validDraft = {
   rationale: "Baseado nas fontes recuperadas.",
   targets: { kcal: 2100, protein: 150, carbs: 217.5, fat: 70 },
   meals: [
-    { id: "cafe", items: [{ key: "aveia", grams: 150 }, { key: "iogurte", grams: 170 }, { key: "morango", grams: 50 }, { key: "whey", grams: 30 }] },
+    { id: "cafe", items: [{ key: "aveia", grams: 80 }, { key: "iogurte", grams: 170 }, { key: "morango", grams: 50 }, { key: "whey", grams: 50 }, { key: "ovo", grams: 160 }] },
     { id: "almoco", items: [{ key: "frango", grams: 130 }, { key: "arroz", grams: 500 }, { key: "tomate", grams: 100 }, { key: "azeite", grams: 30 }] },
     { id: "jantar", items: [{ key: "frango", grams: 100 }, { key: "arroz", grams: 150 }, { key: "tomate", grams: 100 }, { key: "azeite", grams: 5 }] },
   ],
