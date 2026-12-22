@@ -15,7 +15,8 @@ const TACO_FOODS = {
   azeite: { kcal: 884, p: 0, g: 100, c: 0, f: 0, source: 'TACO 4a ed., azeite de oliva extra virgem' },
   pao_frances: { kcal: 300, p: 8, g: 3.1, c: 58.6, f: 2.3, source: 'TACO 4a ed., pão francês' },
   morango: { kcal: 30, p: 0.9, g: 0.3, c: 6.8, f: 1.7, source: 'TACO 4a ed., morango cru' },
-  legumes: { kcal: 27.5, p: 1.45, g: 0.35, c: 5.55, f: 3, source: 'TACO 4a ed., referência composta de vegetais cozidos' }
+  legumes: { kcal: 27.5, p: 1.45, g: 0.35, c: 5.55, f: 3, source: 'TACO 4a ed., referência composta de vegetais cozidos' },
+  tomate: { kcal: 15, p: 1.1, g: 0.2, c: 3.1, f: 1.2, source: 'TACO 4a ed., tomate cru' }
 };
 
 function makeEngine(meals) {
