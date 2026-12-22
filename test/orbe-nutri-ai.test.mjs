@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import vm from "node:vm";
 import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, getLatestSavedAssessment, buildDietDraftPrompt, validateDietDraft, parseDietDraftResponse, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
 
 test("exports the shared chat history limit used by the assistant", () => {
@@ -30,7 +32,7 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(html, /orbeNutriAiCard.*scrollIntoView/);
   assert.match(assistant, /const host = document\.getElementById\("evolutionNutriHost"\)/);
   const serviceWorker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(serviceWorker, /orbe-saude-mobile-v4/);
+  assert.match(serviceWorker, /orbe-saude-mobile-v5/);
   assert.match(assistant, /buildAssessmentDietQuestion/);
   assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
   assert.match(assistant, /event\.detail\?\.autoStart/);
@@ -247,4 +249,23 @@ test("uses structured JSON generation for diet creation and waits for cloud asse
   assert.match(assistant, /modelKey, 1200, true/);
   assert.match(assistant, /if \(bridge\.ready\) await bridge\.ready/);
   assert.match(assistant, /assessmentId: assessment\.id/);
+});
+
+
+test("parses every inline application script and the ORBE Nutri ES module", async () => {
+  const html = await readFile(new URL("../dieta_evolu_o_recomposi_o_corporal.html", import.meta.url), "utf8");
+  const inlineScripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+    .map(match => match[1])
+    .filter(source => source.trim());
+  assert.ok(inlineScripts.length >= 2, "application should contain its inline scripts");
+  inlineScripts.forEach((source, index) => new vm.Script(source, { filename: "inline-script-" + index }));
+  const assistant = await readFile(new URL("../orbe-nutri-ai.js", import.meta.url), "utf8");
+  execFileSync(process.execPath, ["--check", "--input-type=module"], { input: assistant, encoding: "utf8" });
+});
+
+test("normalizes accented restriction text before rejecting restricted foods", () => {
+  const context = { ...draftContext, focus: { foodRestrictions: "glúten" } };
+  const glutenDraft = structuredClone(validDraft);
+  glutenDraft.meals[0].items.push({ key: "aveia", grams: 20 });
+  assert.equal(validateDietDraft(glutenDraft, context).ok, false);
 });
