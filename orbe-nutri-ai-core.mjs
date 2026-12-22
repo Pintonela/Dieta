@@ -146,7 +146,8 @@ export function validateDietDraft(draft, context) {
   if (!Array.isArray(draft.meals) || draft.meals.length !== slots.length) return { ok: false, error: "O rascunho precisa conter todas as refeições disponíveis no dia selecionado." };
   const seenMeals = new Set();
   const fruitCounts = new Map();
-  let fruitGrams = 0, yogurtGrams = 0, papayaGrams = 0;
+  let fruitGrams = 0, yogurtGrams = 0, papayaGrams = 0, breakfastOatsGrams = 0;
+  const vegetableGrams = new Map();
   const totals = { kcal: 0, p: 0, c: 0, g: 0 };
   const normalizedMeals = [];
   for (const meal of draft.meals) {
@@ -184,6 +185,10 @@ export function validateDietDraft(draft, context) {
       }
       if (food.key === "iogurte") yogurtGrams += grams;
       if (food.key === "mamao") papayaGrams += grams;
+      if (meal.id === "cafe" && food.key === "aveia") breakfastOatsGrams += grams;
+      if (["tomate", "legumes"].includes(food.key)) {
+        vegetableGrams.set(food.key, (vegetableGrams.get(food.key) || 0) + grams);
+      }
       if (ANIMAL_PORTION_KEYS.has(food.key) && meal.id === "almoco" && grams > 130) return { ok: false, error: "A porção de proteína animal do almoço não pode ultrapassar 130 g." };
       if (ANIMAL_PORTION_KEYS.has(food.key)) animalGrams += grams;
       const per100 = food.per100 || {};
@@ -199,6 +204,12 @@ export function validateDietDraft(draft, context) {
   if ([...fruitCounts.values()].some((count) => count > 2)) return { ok: false, error: "Uma mesma fruta não pode aparecer em mais de duas porções." };
   if (yogurtGrams > 170) return { ok: false, error: "O iogurte ultrapassa o limite diário de 170 g." };
   if (papayaGrams > 160) return { ok: false, error: "O mamão ultrapassa o limite diário de 160 g." };
+  if (breakfastOatsGrams > 0 && (breakfastOatsGrams < 30 || breakfastOatsGrams > 80)) {
+    return { ok: false, error: "A aveia no café da manhã deve ficar entre 30 g e 80 g." };
+  }
+  if ([...vegetableGrams.values()].some(grams => grams > 200)) {
+    return { ok: false, error: "Cada tipo de vegetal deve respeitar o limite de 200 g por dia." };
+  }
   const dinner = normalizedMeals.find((meal) => meal.id === "jantar");
   const mealCalories = normalizedMeals.map(meal => ({
     id: meal.id,
