@@ -158,15 +158,25 @@ async function extractPdfText(file) {
   const pdfjs = await loadPdfJs();
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjs.getDocument({ data }).promise;
-  if (pdf.numPages > 80) throw new Error("PDF com mais de 80 páginas; arquivo ignorado nesta versão.");
-  const pages = [];
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-    const page = await pdf.getPage(pageNumber);
-    const content = await page.getTextContent();
-    const text = content.items.map((item) => typeof item.str === "string" ? item.str : "").filter(Boolean).join(" ");
-    if (text.trim()) pages.push("[Página " + pageNumber + "] " + text);
+  if (pdf.numPages > 1000) {
+    await pdf.destroy();
+    throw new Error("PDF com mais de 1.000 páginas; arquivo ignorado nesta versão.");
   }
-  return { text: pages.join("\n\n"), pageCount: pdf.numPages };
+  const pages = [];
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      if (pageNumber === 1 || pageNumber % 25 === 0) {
+        setStatus("Extraindo texto: página " + pageNumber + " de " + pdf.numPages + " de " + file.name);
+      }
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const text = content.items.map((item) => typeof item.str === "string" ? item.str : "").filter(Boolean).join(" ");
+      if (text.trim()) pages.push("[Página " + pageNumber + "] " + text);
+    }
+    return { text: pages.join("\n\n"), pageCount: pdf.numPages };
+  } finally {
+    await pdf.destroy();
+  }
 }
 
 async function listDriveFiles(folderId) {
