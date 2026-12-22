@@ -237,6 +237,7 @@ async function createDietFromLatestAssessment(question, modelKey) {
   activeDietDraft = {
     ...parsed.draft,
     dayId: context.dayId,
+    assessmentId: assessment.id,
     assessmentDate: assessment.date,
   };
   renderDietDraftCard(activeDietDraft, context);
