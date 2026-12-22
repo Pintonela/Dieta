@@ -69,8 +69,8 @@ function corsHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Credentials": "true",
-    "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "600",
     Vary: "Origin",
   };
@@ -393,10 +393,188 @@ async function handleWorkouts(request, env, origin, ctx) {
   }
 }
 
+
+const MAX_DRIVE_PDF_BYTES = 25 * 1024 * 1024;
+const MAX_INDEX_CHUNKS = 40;
+const MAX_INDEX_CHUNK_CHARS = 2000;
+
+function getBearerToken(request) {
+  const value = request.headers.get("Authorization") || "";
+  const match = /^Bearer ([A-Za-z0-9._~-]{20,4096})$/.exec(value);
+  return match ? match[1] : null;
+}
+
+async function googleDriveFetch(url, token, accept = "application/json") {
+  return fetch(url, {
+    headers: { Authorization: "Bearer " + token, Accept: accept },
+    signal: AbortSignal.timeout(20000),
+  });
+}
+
+async function handleDriveConfig(request, env, origin, ctx) {
+  const cors = corsHeaders(origin);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, cors);
+  if (!(await isAuthorized(ctx, env))) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  if (!isConfigured(env.GOOGLE_CLIENT_ID)) return jsonResponse({ error: "Google Drive OAuth is not configured" }, 503, cors);
+  return jsonResponse({ clientId: env.GOOGLE_CLIENT_ID }, 200, cors);
+}
+
+async function handleDriveFiles(request, env, origin, ctx) {
+  const cors = corsHeaders(origin);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, cors);
+  if (!(await isAuthorized(ctx, env))) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  const token = getBearerToken(request);
+  if (!token) return jsonResponse({ error: "Google authorization required" }, 401, cors);
+  const url = new URL(request.url);
+  const folderId = url.searchParams.get("folderId") || "";
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(folderId) || !hasSingleOrNoParameter(url.searchParams, "folderId")) {
+    return jsonResponse({ error: "Invalid Google Drive folder ID" }, 400, cors);
+  }
+  const pageToken = url.searchParams.get("pageToken");
+  if (pageToken && (pageToken.length > 2048 || /[\r\n]/.test(pageToken))) return jsonResponse({ error: "Invalid page token" }, 400, cors);
+  const driveUrl = new URL("https://www.googleapis.com/drive/v3/files");
+  driveUrl.searchParams.set("q", "'" + folderId + "' in parents and trashed = false and mimeType = 'application/pdf'");
+  driveUrl.searchParams.set("pageSize", "100");
+  driveUrl.searchParams.set("orderBy", "name");
+  driveUrl.searchParams.set("fields", "nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)");
+  if (pageToken) driveUrl.searchParams.set("pageToken", pageToken);
+  try {
+    const response = await googleDriveFetch(driveUrl, token);
+    if (!response.ok) {
+      console.error("google_drive_list_failed", response.status);
+      return jsonResponse({ error: response.status === 401 || response.status === 403
+        ? "Google authorization expired or does not include Drive read access"
+        : "Google Drive could not list this folder" }, response.status === 401 ? 401 : 502, cors);
+    }
+    const payload = await response.json();
+    if (!payload || !Array.isArray(payload.files)) return jsonResponse({ error: "Google Drive returned an unsupported response" }, 502, cors);
+    const files = payload.files.filter((file) =>
+      file && typeof file.id === "string" && typeof file.name === "string" &&
+      file.mimeType === "application/pdf" && Number.isSafeInteger(Number(file.size)) &&
+      Number(file.size) >= 0 && Number(file.size) <= MAX_DRIVE_PDF_BYTES
+    ).map((file) => ({
+      id: file.id, name: file.name.slice(0, 240), mimeType: file.mimeType,
+      size: Number(file.size), modifiedTime: typeof file.modifiedTime === "string" ? file.modifiedTime : null,
+      webViewLink: typeof file.webViewLink === "string" ? file.webViewLink : null,
+    }));
+    return jsonResponse({ files, nextPageToken: payload.nextPageToken || null }, 200, cors);
+  } catch {
+    return jsonResponse({ error: "Google Drive request failed" }, 502, cors);
+  }
+}
+
+async function handleDriveFile(request, env, origin, ctx, fileId) {
+  const cors = corsHeaders(origin);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, cors);
+  if (!(await isAuthorized(ctx, env))) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  const token = getBearerToken(request);
+  if (!token) return jsonResponse({ error: "Google authorization required" }, 401, cors);
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) return jsonResponse({ error: "Invalid Google Drive file ID" }, 400, cors);
+  try {
+    const metaResponse = await googleDriveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?fields=id,mimeType,size", token);
+    if (!metaResponse.ok) return jsonResponse({ error: "Google Drive file could not be verified" }, metaResponse.status === 401 ? 401 : 404, cors);
+    const metadata = await metaResponse.json();
+    if (metadata.id !== fileId || metadata.mimeType !== "application/pdf" ||
+        !Number.isSafeInteger(Number(metadata.size)) || Number(metadata.size) > MAX_DRIVE_PDF_BYTES) {
+      return jsonResponse({ error: "Only PDF files up to 25 MB can be imported" }, 413, cors);
+    }
+    const response = await googleDriveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?alt=media", token, "application/pdf");
+    if (!response.ok || !response.body) return jsonResponse({ error: "Google Drive could not download this PDF" }, 502, cors);
+    return new Response(response.body, { status: 200, headers: {
+      ...cors, "Content-Type": "application/pdf", "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff", "Content-Disposition": "attachment",
+    }});
+  } catch {
+    return jsonResponse({ error: "Google Drive download failed" }, 502, cors);
+  }
+}
+
+async function handleDriveIndexed(request, env, origin, ctx) {
+  const cors = corsHeaders(origin);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, cors);
+  const ownerId = await getOwnerId(ctx, env);
+  if (!ownerId) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  if (!env.DB || typeof env.DB.prepare !== "function") return jsonResponse({ error: "Cloudflare D1 is not configured" }, 503, cors);
+  try {
+    const result = await env.DB.prepare("SELECT drive_file_id AS id, name, size_bytes AS size, modified_time AS modifiedTime, indexed_at AS indexedAt FROM orbe_nutri_documents WHERE owner_id = ?1 ORDER BY name COLLATE NOCASE").bind(ownerId).all();
+    return jsonResponse({ documents: result.results || [] }, 200, cors);
+  } catch {
+    return jsonResponse({ error: "Apply the ORBE Nutri D1 migration before importing documents" }, 503, cors);
+  }
+}
+
+async function handleDriveIndex(request, env, origin, ctx) {
+  const cors = corsHeaders(origin);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405, cors);
+  const ownerId = await getOwnerId(ctx, env);
+  if (!ownerId) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  if (!env.DB || typeof env.DB.prepare !== "function") return jsonResponse({ error: "Cloudflare D1 is not configured" }, 503, cors);
+  const parsed = await readJsonBody(request);
+  if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status, cors);
+  const payload = parsed.value;
+  const doc = payload && payload.document;
+  const chunks = payload && payload.chunks;
+  if (!doc || typeof doc !== "object" || Array.isArray(doc) ||
+      !/^[A-Za-z0-9_-]{10,200}$/.test(doc.id || "") ||
+      typeof doc.name !== "string" || !doc.name.trim() || doc.name.length > 240 ||
+      doc.mimeType !== "application/pdf" || !Number.isSafeInteger(doc.size) ||
+      doc.size < 0 || doc.size > MAX_DRIVE_PDF_BYTES ||
+      (doc.modifiedTime != null && (typeof doc.modifiedTime !== "string" || doc.modifiedTime.length > 64)) ||
+      !Array.isArray(chunks) || chunks.length < 1 || chunks.length > MAX_INDEX_CHUNKS ||
+      chunks.some((chunk) => typeof chunk !== "string" || !chunk.trim() || chunk.length > MAX_INDEX_CHUNK_CHARS) ||
+      typeof payload.reset !== "boolean" ||
+      !Number.isSafeInteger(payload.startIndex) || payload.startIndex < 0) {
+    return jsonResponse({ error: "Invalid ORBE Nutri index payload" }, 400, cors);
+  }
+  try {
+    const statements = [];
+    if (payload.reset) statements.push(env.DB.prepare("DELETE FROM orbe_nutri_chunks WHERE owner_id = ?1 AND drive_file_id = ?2").bind(ownerId, doc.id));
+    statements.push(env.DB.prepare(
+      "INSERT INTO orbe_nutri_documents (owner_id, drive_file_id, name, mime_type, size_bytes, modified_time, indexed_at) VALUES (?1, ?2, ?3, 'application/pdf', ?4, ?5, CURRENT_TIMESTAMP) ON CONFLICT(owner_id, drive_file_id) DO UPDATE SET name = excluded.name, size_bytes = excluded.size_bytes, modified_time = excluded.modified_time, indexed_at = CURRENT_TIMESTAMP",
+    ).bind(ownerId, doc.id, doc.name.trim(), doc.size, doc.modifiedTime || null));
+    for (let i = 0; i < chunks.length; i += 1) {
+      statements.push(env.DB.prepare("INSERT OR REPLACE INTO orbe_nutri_chunks (owner_id, drive_file_id, chunk_index, content) VALUES (?1, ?2, ?3, ?4)").bind(ownerId, doc.id, payload.startIndex + i, chunks[i].trim()));
+    }
+    await env.DB.batch(statements);
+    return jsonResponse({ indexed: chunks.length, reset: payload.reset }, 200, cors);
+  } catch {
+    return jsonResponse({ error: "Could not save the ORBE Nutri index; verify the D1 migration" }, 503, cors);
+  }
+}
+
+async function handleDriveSearch(request, env, origin, ctx) {
+  const cors = corsHeaders(origin);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, cors);
+  const ownerId = await getOwnerId(ctx, env);
+  if (!ownerId) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  if (!env.DB || typeof env.DB.prepare !== "function") return jsonResponse({ error: "Cloudflare D1 is not configured" }, 503, cors);
+  const query = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 160);
+  const terms = [...new Set(query.toLocaleLowerCase("pt-BR").split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 3))].slice(0, 5);
+  if (!terms.length) return jsonResponse({ results: [] }, 200, cors);
+  try {
+    const conditions = terms.map(() => "lower(c.content) LIKE ?").join(" OR ");
+    const sql = "SELECT d.name, d.drive_file_id AS documentId, c.chunk_index AS chunkIndex, c.content FROM orbe_nutri_chunks c JOIN orbe_nutri_documents d ON d.owner_id = c.owner_id AND d.drive_file_id = c.drive_file_id WHERE c.owner_id = ? AND (" + conditions + ") ORDER BY d.name COLLATE NOCASE, c.chunk_index LIMIT 20";
+    const result = await env.DB.prepare(sql).bind(ownerId, ...terms.map((term) => "%" + term + "%")).all();
+    return jsonResponse({ results: result.results || [] }, 200, cors);
+  } catch {
+    return jsonResponse({ error: "Apply the ORBE Nutri D1 migration before searching" }, 503, cors);
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state") {
+    const driveRoute = url.pathname === "/api/drive/config" ||
+      url.pathname === "/api/drive/files" || url.pathname === "/api/drive/indexed" ||
+      url.pathname === "/api/drive/index" || url.pathname === "/api/drive/search" ||
+      /^\/api\/drive\/file\/[A-Za-z0-9_-]{10,200}$/.test(url.pathname);
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute) {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
