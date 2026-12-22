@@ -125,17 +125,57 @@ async function openAiAudit(diff, pr) {
 
   let audit;
   try {
-    audit = JSON.parse(output);
+    let candidate = output.trim();
+    candidate = candidate.replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "");
+    try {
+      audit = JSON.parse(candidate);
+    } catch {
+      // Some model responses wrap the schema-constrained object in brief prose.
+      // Recover only one complete JSON object; the schema is validated below.
+      const start = candidate.indexOf("{");
+      const end = candidate.lastIndexOf("}");
+      if (start < 0 || end <= start) throw new Error("No JSON object found.");
+      audit = JSON.parse(candidate.slice(start, end + 1));
+    }
   } catch {
-    throw new Error("OpenAI returned output_text that was not valid JSON.");
+    throw new Error(
+      `OpenAI returned an unreadable structured response (status=${payload.status || "unknown"}, output_chars=${output.length}).`,
+    );
   }
-  if (!["pass", "fail"].includes(audit.verdict) || !Array.isArray(audit.findings)) {
-    throw new Error("Invalid audit response.");
+
+  const validFinding = (item) =>
+    item &&
+    typeof item === "object" &&
+    !Array.isArray(item) &&
+    Object.keys(item).length === 6 &&
+    ["severity", "file", "line", "title", "evidence", "recommendation"].every((key) =>
+      Object.hasOwn(item, key),
+    ) &&
+    ["critical", "high", "medium", "low"].includes(item.severity) &&
+    typeof item.file === "string" &&
+    (Number.isInteger(item.line) || item.line === null) &&
+    typeof item.title === "string" &&
+    typeof item.evidence === "string" &&
+    typeof item.recommendation === "string";
+
+  if (
+    !audit ||
+    typeof audit !== "object" ||
+    Array.isArray(audit) ||
+    Object.keys(audit).length !== 3 ||
+    !["verdict", "summary", "findings"].every((key) => Object.hasOwn(audit, key)) ||
+    !["pass", "fail"].includes(audit.verdict) ||
+    typeof audit.summary !== "string" ||
+    !Array.isArray(audit.findings) ||
+    !audit.findings.every(validFinding)
+  ) {
+    throw new Error("OpenAI returned JSON that does not match the required audit schema.");
   }
   if (audit.findings.some((item) => ["critical", "high"].includes(item.severity))) {
     audit.verdict = "fail";
   }
   return audit;
+}
 }
 
 function markdown(audit) {
