@@ -400,7 +400,7 @@ const MAX_INDEX_CHUNK_CHARS = 2000;
 
 function getBearerToken(request) {
   const value = request.headers.get("Authorization") || "";
-  const match = /^Bearer ([A-Za-z0-9._~-]{20,4096})$/.exec(value);
+  const match = /^Bearer ([A-Za-z0-9._~+/=-]{20,4096})$/.exec(value);
   return match ? match[1] : null;
 }
 
@@ -525,7 +525,7 @@ async function handleDriveIndex(request, env, origin, ctx) {
       doc.mimeType !== "application/pdf" || !Number.isSafeInteger(doc.size) ||
       doc.size < 0 || doc.size > MAX_DRIVE_PDF_BYTES ||
       (doc.modifiedTime != null && (typeof doc.modifiedTime !== "string" || doc.modifiedTime.length > 64)) ||
-      !Array.isArray(chunks) || chunks.length < 1 || chunks.length > MAX_INDEX_CHUNKS ||
+      !Array.isArray(chunks) || chunks.length > MAX_INDEX_CHUNKS || (chunks.length === 0 && payload.reset !== true) ||
       chunks.some((chunk) => typeof chunk !== "string" || !chunk.trim() || chunk.length > MAX_INDEX_CHUNK_CHARS) ||
       typeof payload.reset !== "boolean" ||
       !Number.isSafeInteger(payload.startIndex) || payload.startIndex < 0) {
@@ -534,6 +534,11 @@ async function handleDriveIndex(request, env, origin, ctx) {
   try {
     const statements = [];
     if (payload.reset) statements.push(env.DB.prepare("DELETE FROM orbe_nutri_chunks WHERE owner_id = ?1 AND drive_file_id = ?2").bind(ownerId, doc.id));
+    if (chunks.length === 0 && payload.reset) {
+      statements.push(env.DB.prepare("DELETE FROM orbe_nutri_documents WHERE owner_id = ?1 AND drive_file_id = ?2").bind(ownerId, doc.id));
+      await env.DB.batch(statements);
+      return jsonResponse({ indexed: 0, reset: true, removed: true }, 200, cors);
+    }
     statements.push(env.DB.prepare(
       "INSERT INTO orbe_nutri_documents (owner_id, drive_file_id, name, mime_type, size_bytes, modified_time, indexed_at) VALUES (?1, ?2, ?3, 'application/pdf', ?4, ?5, CURRENT_TIMESTAMP) ON CONFLICT(owner_id, drive_file_id) DO UPDATE SET name = excluded.name, size_bytes = excluded.size_bytes, modified_time = excluded.modified_time, indexed_at = CURRENT_TIMESTAMP",
     ).bind(ownerId, doc.id, doc.name.trim(), doc.size, doc.modifiedTime || null));
