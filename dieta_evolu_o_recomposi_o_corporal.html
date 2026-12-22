@@ -2501,6 +2501,8 @@
         const currentBase = state.macroDietBaseByDay?.[dayId];
         const currentChecks = JSON.parse(JSON.stringify(state.checks || {}));
         const currentCheckDates = JSON.parse(JSON.stringify(state.checkDates || {}));
+        const currentPlanningDay = state.planningDay;
+        const currentSelectedDay = state.selectedDay;
         state.mealsByDay[dayId] = JSON.parse(JSON.stringify(undo.meals));
         if (Object.prototype.hasOwnProperty.call(undo, 'macroDietBase')) {
           if (undo.macroDietBase) state.macroDietBaseByDay[dayId] = JSON.parse(JSON.stringify(undo.macroDietBase));
@@ -2536,6 +2538,8 @@
           else delete state.macroDietBaseByDay[dayId];
           state.checks = currentChecks;
           state.checkDates = currentCheckDates;
+          if (currentPlanningDay) state.planningDay = currentPlanningDay; else delete state.planningDay;
+          if (currentSelectedDay) state.selectedDay = currentSelectedDay; else delete state.selectedDay;
           state.macroDietUndoByDay[dayId] = undo;
           return;
         }
