@@ -19,7 +19,13 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(html, /orbe:nutrition-assessment/);
   assert.match(html, /transitionAssessmentToNutri/);
   assert.match(html, /assessmentWorkspace\.classList\.add\('is-leaving'\)/);
-  assert.match(html, /switchTab\('resumo'\);[\s\S]*?switchResumoSubTab\('visao'\);/);
+  assert.match(html, /switchTab\('progresso'\);/);
+  assert.match(html, /id="evolutionNutriHost"/);
+  assert.match(html, /id="skinfoldAssessmentFields"/);
+  assert.match(html, /data-skinfold-site="midaxillary"/);
+  assert.match(html, /selectedSites = data\.method === 'jp7'/);
+  assert.match(html, /Pollock 3 dobras masculino/);
+  assert.match(html, /Pollock 3 dobras feminino/);
   assert.match(html, /autoStart: true/);
   assert.match(html, /orbeNutriAiCard.*scrollIntoView/);
   assert.match(assistant, /const host = document\.getElementById\("resumo-visao"\)/);
