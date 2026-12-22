@@ -1858,7 +1858,6 @@
           state.planningDay = context.dayId;
           state.checks = Object.fromEntries(Object.entries(state.checks || {}).filter(([key]) => !key.startsWith(context.dayId + ':')));
           delete state.checkDates?.[context.dayId];
-          delete state.macroDietUndoByDay?.[context.dayId];
           delete state.macroDietBaseByDay?.[context.dayId];
           if (!saveState()) throw new Error('Não foi possível salvar a dieta. O rascunho foi preservado.');
           renderPlano();
