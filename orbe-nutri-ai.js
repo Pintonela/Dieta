@@ -101,14 +101,16 @@ function renderDietDraftCard(draft, context) {
   card.append(heading);
   const catalog = context.catalog || [];
   const refreshTotals = () => {
-    const totals = { kcal: 0, p: 0, c: 0, g: 0 };
+    const totals = { sourceKcal: 0, p: 0, c: 0, g: 0 };
     for (const meal of draft.meals) for (const item of meal.items) {
       const food = catalog.find(entry => entry.key === item.key);
       if (!food) continue;
-      for (const key of Object.keys(totals)) totals[key] += (Number(food.per100?.[key]) || 0) * Number(item.grams || 0) / 100;
+      totals.sourceKcal += (Number(food.per100?.kcal) || 0) * Number(item.grams || 0) / 100;
+      for (const key of ["p","c","g"]) totals[key] += (Number(food.per100?.[key]) || 0) * Number(item.grams || 0) / 100;
     }
+    const macroKcal = totals.p * 4 + totals.c * 4 + totals.g * 9;
     const summary = card.querySelector("[data-draft-totals]");
-    if (summary) summary.textContent = Math.round(totals.kcal) + " kcal · P " + totals.p.toFixed(1) + " g · C " + totals.c.toFixed(1) + " g · G " + totals.g.toFixed(1) + " g";
+    if (summary) summary.textContent = Math.round(macroKcal) + " kcal (4/4/9) · P " + totals.p.toFixed(1) + " g · C " + totals.c.toFixed(1) + " g · G " + totals.g.toFixed(1) + " g";
   };
   for (const meal of draft.meals) {
     const section = makeElement("section", "rounded-xl border border-slate-700/70 p-2 space-y-2");
@@ -203,7 +205,7 @@ async function searchLibraryForDiet(context) {
 async function createDietFromLatestAssessment(question, modelKey) {
   const bridge = window.ORBE_NUTRI_BRIDGE;
   if (!bridge?.getContext) throw new Error("Não consegui acessar os dados salvos do ORBE Saúde. Atualize o aplicativo e tente novamente.");
-  const context = bridge.getContext();
+  if (bridge.ready) await bridge.ready;\n  const context = bridge.getContext();
   const assessment = context.assessment;
   if (!assessment) throw new Error("Não encontrei uma avaliação física salva. Você não precisa fazer uma nova se já houver uma registrada; verifique o histórico de avaliações.");
   const missing = [];
@@ -226,11 +228,11 @@ async function createDietFromLatestAssessment(question, modelKey) {
   if (!documents.length && !literature.length) setStatus("As fontes externas estão indisponíveis; vou tentar criar o rascunho apenas com a avaliação e a base nutricional local.");
   else setStatus(documents.length + " trechos dos PDFs e " + literature.length + " estudos recuperados. Gerando proposta revisável…");
   const prompt = buildDietDraftPrompt(context, documents, literature);
-  let raw = await generateAnswer(prompt, [...documents, ...literature], modelKey, 760);
+  let raw = await generateAnswer(prompt, [...documents, ...literature], modelKey, 1200, true);
   let parsed = parseDietDraftResponse(raw, context);
   if (!parsed.ok && !parsed.needsInformation) {
     setStatus("A primeira proposta não passou na validação. Pedindo à IA local uma correção antes de mostrar o rascunho…");
-    raw = await generateAnswer(prompt + "\\n\\nA resposta anterior falhou nesta validação: " + parsed.error + " Corrija os cálculos e as regras. Retorne somente o JSON solicitado.", [...documents, ...literature], modelKey, 760);
+    raw = await generateAnswer(prompt + "\\n\\nA resposta anterior falhou nesta validação: " + parsed.error + " Corrija os cálculos e as regras. Retorne somente o JSON solicitado.", [...documents, ...literature], modelKey, 1200, true);
     parsed = parseDietDraftResponse(raw, context);
   }
   if (!parsed.ok) throw new Error(parsed.error || "A IA não conseguiu produzir um rascunho validável.");
@@ -287,9 +289,9 @@ async function loadGenerator(modelKey, onProgress, forceWasm = false) {
   return generatorPromise;
 }
 
-async function generateAnswer(question, sources, modelKey, maxNewTokens = 280) {
+async function generateAnswer(question, sources, modelKey, maxNewTokens = 280, structuredOutput = false) {
   let model = await loadGenerator(modelKey, setStatus);
-  const prompt = buildGroundedPrompt(question, sources, chatHistory);
+  const prompt = structuredOutput ? String(question) : buildGroundedPrompt(question, sources, chatHistory);
   let formattedPrompt = prompt;
   try {
     if (typeof model.tokenizer?.apply_chat_template === "function") {
