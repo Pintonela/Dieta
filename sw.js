@@ -4,7 +4,7 @@ const APP_ENTRY = './dieta_evolu_o_recomposi_o_corporal.html';
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll([APP_ENTRY, './manifest.webmanifest', './assets/orbe-icon.svg']);
+    await cache.addAll([APP_ENTRY, './manifest.webmanifest', './assets/orbe-icon.svg', './assets/orbe-icon-192.png']);
     await self.skipWaiting();
   })());
 });
