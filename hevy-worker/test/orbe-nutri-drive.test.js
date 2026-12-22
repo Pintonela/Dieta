@@ -141,14 +141,16 @@ test("stores bounded document chunks in the authenticated owner's D1 namespace",
       chunks: ["Trecho de conhecimento nutricional."],
       reset: true,
       startIndex: 0,
+      expectedChunks: 1,
     }),
   }), testEnv, context);
   assert.equal(response.status, 200);
   assert.equal((await response.json()).indexed, 1);
-  assert.equal(statements.length, 3);
+  assert.equal(statements.length, 4);
   assert.match(statements[0].sql, /DELETE FROM orbe_nutri_chunks/);
   assert.match(statements[1].sql, /INSERT INTO orbe_nutri_documents/);
   assert.match(statements[2].sql, /INSERT OR REPLACE INTO orbe_nutri_chunks/);
+  assert.match(statements[3].sql, /SET indexed_chunks/);
 });
 
 test("searches only the authenticated owner's indexed text", async () => {
