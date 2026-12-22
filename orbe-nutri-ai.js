@@ -173,7 +173,7 @@ async function sendQuestion(questionOverride = null) {
 }
 
 function mountAssistant() {
-  const host = document.getElementById("resumo-visao");
+  const host = document.getElementById("assessmentNutriHost");
   if (!host || document.getElementById("orbeNutriAiCard")) return;
   const card = makeElement("section", "mt-4 bg-card border border-violet-400/20 rounded-3xl p-4 sm:p-5 space-y-4");
   card.id = "orbeNutriAiCard";
@@ -234,7 +234,7 @@ if (typeof window !== "undefined") {
     const question = buildAssessmentDietQuestion(event.detail || {});
     const input = document.getElementById("orbeAiQuestion");
     if (!input || !document.getElementById("orbeAiSend")) {
-      setStatus("Avaliação salva. Abra a aba Resumo para iniciar a análise no ORBE Nutri.", true);
+      setStatus("Não encontrei o orientador nesta tela. Atualize o aplicativo e abra novamente a avaliação.", true);
       return;
     }
     input.value = question;
