@@ -15,7 +15,8 @@ const TACO_FOODS = {
   azeite: { kcal: 884, p: 0, g: 100, c: 0, f: 0, source: 'TACO 4a ed., azeite de oliva extra virgem' },
   pao_frances: { kcal: 300, p: 8, g: 3.1, c: 58.6, f: 2.3, source: 'TACO 4a ed., pão francês' },
   morango: { kcal: 30, p: 0.9, g: 0.3, c: 6.8, f: 1.7, source: 'TACO 4a ed., morango cru' },
-  legumes: { kcal: 27.5, p: 1.45, g: 0.35, c: 5.55, f: 3, source: 'TACO 4a ed., referência composta de vegetais cozidos' }
+  legumes: { kcal: 27.5, p: 1.45, g: 0.35, c: 5.55, f: 3, source: 'TACO 4a ed., referência composta de vegetais cozidos' },
+  tomate: { kcal: 15, p: 1.1, g: 0.2, c: 3.1, f: 1.2, source: 'TACO 4a ed., tomate cru' }
 };
 
 function makeEngine(meals) {
@@ -49,6 +50,23 @@ test('normalizes legacy Quaker oats to generic TACO oats', () => {
   assert.ok(Math.abs(item.c - 29.97) < 1e-9);
   assert.ok(Math.abs(item.g - 3.825) < 1e-9);
   assert.ok(Math.abs(item.kcal - 177.3) < 1e-9);
+});
+
+test('editing a zero-gram food loads its reference macros and calories', () => {
+  const meals = [{ id: 'almoco', items: [
+    { name: 'Frango', key: 'frango', grams: 0, kcal: 0, p: 0, c: 0, g: 0 }
+  ]}];
+  const engine = makeEngine(meals);
+  const changed = engine.updateFoodGrams('seg', 'almoco', 0, 100);
+  const item = meals[0].items[0];
+
+  assert.equal(changed, true);
+  assert.equal(item.grams, 100);
+  assert.equal(item.kcal, 159);
+  assert.equal(item.p, 32);
+  assert.equal(item.c, 0);
+  assert.equal(item.g, 2.5);
+  assert.equal(item.nutritionSourceType, 'TACO');
 });
 
 test('preview keeps every food inside its configured expansion limit', () => {
@@ -145,6 +163,34 @@ test('distributes meal carbs and caps repeated fruit and vegetables', () => {
   assert.ok(vegetableTotal <= 200 + 1e-8);
 });
 
+
+test('uses half-portions for fruit and vegetables and caps animal protein by meal', () => {
+  const meals = [
+    { id: 'cafe', title: 'Café da Manhã', items: [
+      { name: 'Morango', key: 'morango', grams: 100 },
+      { name: 'Tomate', key: 'tomate', grams: 100 }
+    ]},
+    { id: 'almoco', title: 'Almoço', items: [
+      { name: 'Frango', key: 'frango', grams: 120 },
+      { name: 'Arroz', key: 'arroz', grams: 100 }
+    ]},
+    { id: 'jantar', title: 'Jantar', items: [
+      { name: 'Frango', key: 'frango', grams: 120 },
+      { name: 'Arroz', key: 'arroz', grams: 100 }
+    ]}
+  ];
+  const engine = makeEngine(meals);
+  const result = engine.buildMacroAdjustmentPreview('seg', { kcal: 2200, p: 180, c: 230, g: 60, valid: true });
+  assert.equal(result.error, undefined);
+  for (const change of result.changes.filter(entry => /morango|tomate/i.test(entry.name))) {
+    assert.equal(change.adjustmentStep, 50, 'fruit and vegetables should move in 50 g increments');
+    assert.equal(change.to % 50, 0, 'fruit and vegetable portions should be multiples of 50 g');
+  }
+  const lunchProtein = result.changes.filter(entry => entry.mealId === 'almoco' && /frango/i.test(entry.name)).reduce((sum, entry) => sum + entry.to, 0);
+  const dinnerProtein = result.changes.filter(entry => entry.mealId === 'jantar' && /frango/i.test(entry.name)).reduce((sum, entry) => sum + entry.to, 0);
+  assert.ok(lunchProtein <= 130 + 1e-8, 'lunch animal protein portions should not exceed 130 g');
+  assert.ok(dinnerProtein <= 100 + 1e-8, 'dinner animal protein portions should not exceed 100 g');
+});
 
 test('adds French bread only when breakfast has no carbohydrate source', () => {
   const meals = [{ id: 'cafe', title: 'Café da Manhã', items: [

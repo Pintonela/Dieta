@@ -136,13 +136,21 @@ export function installNutritionEngine(deps) {
   function updateFoodGrams(dayId,mealId,itemIdx,newGrams) {
     const state=getState(), meals=getDayMeals(dayId), meal=meals.find(m=>m.id===mealId), item=meal?.items?.[itemIdx];
     const previousGrams=Number(item?.grams);
-    if(!item||!Number.isFinite(newGrams)||newGrams<0||!Number.isFinite(previousGrams)||previousGrams<=0)return false;
-    const factor=newGrams/previousGrams;
-    ['kcal','p','c','f','cl','g'].forEach(key=>{item[key]=(Number(item[key])||0)*factor;});
-    if(item.nutritionProfile)Object.keys(item.nutritionProfile).forEach(key=>{
-      if(Number.isFinite(item.nutritionProfile[key]))item.nutritionProfile[key]*=factor;
-    });
-    item.grams=newGrams; item.qty=formatFoodQuantity(item,newGrams);
+    if(!item||!Number.isFinite(newGrams)||newGrams<0||!Number.isFinite(previousGrams)||previousGrams<0)return false;
+    if(previousGrams===0&&newGrams>0){
+      // Um alimento que estava zerado precisa receber a composição da referência
+      // nutricional, não uma multiplicação de valores que também eram zero.
+      item.grams=newGrams;
+      applyVerifiedFoodComposition(item);
+    } else {
+      const factor=previousGrams>0?newGrams/previousGrams:0;
+      ['kcal','p','c','f','cl','g'].forEach(key=>{item[key]=(Number(item[key])||0)*factor;});
+      if(item.nutritionProfile)Object.keys(item.nutritionProfile).forEach(key=>{
+        if(Number.isFinite(item.nutritionProfile[key]))item.nutritionProfile[key]*=factor;
+      });
+      item.grams=newGrams;
+    }
+    item.qty=formatFoodQuantity(item,newGrams);
     if(state.macroDietBaseByDay)delete state.macroDietBaseByDay[dayId];
     return true;
   }
@@ -154,9 +162,11 @@ export function installNutritionEngine(deps) {
     return FRUIT_KEYS.has(key)||/abacaxi|morango|mam[aã]o|uva|ma[cç][aã]|banana|laranja|pera|melancia|mel[aã]o|goiaba|manga|ameixa|kiwi|tangerina/.test(name);
   }
   function getAdjustmentStep(item) {
-    if(isFruitItem(item))return 50;
+    if(isFruitItem(item)||isVegetableItem(item))return 50;
     const portion=getFoodUnitConfig(item);
-    return portion?.grams||1;
+    if(portion?.grams)return Math.max(1,portion.grams/2);
+    const grams=Number(item?.grams)||0;
+    return grams>=100&&grams%100===0?50:1;
   }
   function nutrientMetricScales(targets,before) {
     return {
@@ -275,6 +285,7 @@ export function installNutritionEngine(deps) {
     const variables=[];
     const yogurtGroup={items:[],priority:false,mobility:0.25,maxScale:1};
     const portionGroups=new Map();
+    const animalProteinMealGroups=new Map();
     const nutKeys=new Set(['amendoim','nozes','pastaAmendoim','castanhaCaju','amendoas','castanhaPara','chia']);
     const proteinKeys=new Set(['whey','ovo','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado']);
     const carbKeys=new Set(['arroz','feijao','aveia','lentilha','graoDeBico','batataDoce','macarrao','paoIntegral','pao_frances']);
@@ -294,14 +305,26 @@ export function installNutritionEngine(deps) {
       const isProteinSource=proteinKeys.has(key);
       // As prioridades agora favorecem ajustes moderados em proteínas, aveia e
       // gorduras, sem deixar arroz/feijão absorverem a maior parte do aumento.
-      const mobility=entry.priority?2.5:isProteinSource?2.0:key==='aveia'?2.8:fruit?1.5:vegetable?1.2:isStapleCarb?0.65:carbKeys.has(key)?2.0:isFatSource?1.0:0.7;
+      const mobility=entry.priority?2.5:isProteinSource?1.8:key==='aveia'?2.8:fruit?1.5:vegetable?1.2:isStapleCarb?0.65:carbKeys.has(key)?2.0:isFatSource?1.0:0.7;
       if(fruit||vegetable){const groupKey=(fruit?'fruit:':'vegetable:')+(key||String(entry.item.name||'').toLowerCase());if(!portionGroups.has(groupKey))portionGroups.set(groupKey,{items:[],priority:false,mobility, maxScale:1,portionCap:fruit?(key==='mamao'?160:200):200});const group=portionGroups.get(groupKey);group.items.push(entry);group.priority=group.priority||entry.priority;return;}
+      const meal=meals.find(candidate=>candidate.id===entry.mealId);
+      const mealTitle=String(meal?.title||'');
+      const isLunch=entry.mealId==='almoco'||/almoço|almoco/i.test(mealTitle);
+      const isDinner=entry.mealId==='jantar'||/jantar|ceia/i.test(mealTitle);
+      if(isProteinSource&&(isLunch||isDinner)){
+        const groupKey=entry.mealId;
+        if(!animalProteinMealGroups.has(groupKey))animalProteinMealGroups.set(groupKey,{items:[],priority:false,mobility:1.8,portionCap:isLunch?130:100});
+        const group=animalProteinMealGroups.get(groupKey);
+        group.items.push(entry);group.priority=group.priority||entry.priority;
+        return;
+      }
       const maxScale=isStapleCarb?1.5:key==='aveia'?Math.min(80/Math.max(1,entry.solverBaseGrams||entry.item.grams),2.5):isProteinSource?2.0:carbKeys.has(key)?2.0:isFatSource?1.5:2.0;
       const oatsFloor=entry.mealId==='cafe'?30:0;
       const minScale=key==='aveia'?oatsFloor/Math.max(1,entry.solverBaseGrams||entry.item.grams):0;
       variables.push({items:[entry],priority:entry.priority,mobility,maxScale,minScale});
     });
     portionGroups.forEach(group=>{const totalGrams=group.items.reduce((sum,entry)=>sum+(Number(entry.solverBaseGrams)||Number(entry.item.grams)||0),0);group.maxScale=totalGrams>0?group.portionCap/totalGrams:1;variables.push(group);});
+    animalProteinMealGroups.forEach(group=>{const totalGrams=group.items.reduce((sum,entry)=>sum+(Number(entry.solverBaseGrams)||Number(entry.item.grams)||0),0);group.maxScale=totalGrams>0?group.portionCap/totalGrams:1;variables.push(group);});
     if(yogurtGroup.items.length){
       const totalYogurtGrams=yogurtGroup.items.reduce((sum,entry)=>sum+(Number(entry.item.grams)||0),0);
       yogurtGroup.maxScale=totalYogurtGrams>0?Math.min(10,170/totalYogurtGrams):1;
@@ -326,7 +349,7 @@ export function installNutritionEngine(deps) {
       const portion=getFoodUnitConfig(entry.item);
       const step=getAdjustmentStep(entry.item);
       let finalGrams=step>1?Math.max(0,Math.round(raw/step))*step:raw;
-      if(isFruitItem(entry.item)&&finalGrams>0)finalGrams=Math.max(100,finalGrams);
+      if((isFruitItem(entry.item)||isVegetableItem(entry.item))&&finalGrams>0)finalGrams=Math.max(50,finalGrams);
       if(step>1&&finalGrams>maxGrams)finalGrams=Math.floor(maxGrams/step)*step;
       return {mealId:entry.mealId,itemIdx:entry.itemIdx,name:entry.item.name,isRefeed:false,isNewFood:Boolean(entry.item._macroAddedByOptimizer),newFood:entry.item._macroAddedByOptimizer?JSON.parse(JSON.stringify(entry.item)):undefined,
         from:Number(entry.originalGrams)||0,to:finalGrams,maxGrams,solverBaseGrams,
@@ -349,7 +372,7 @@ export function installNutritionEngine(deps) {
       const active=group.filter(change=>change.to>0).sort((a,b)=>b.to-a.to||b.from-a.from);
       active.slice(2).forEach(change=>{change.to=0;});
       const kept=active.slice(0,2);
-      kept.forEach(change=>{if(change.to>0&&change.to<100)change.to=100;change.maxGrams=Math.max(change.maxGrams,change.to);});
+      kept.forEach(change=>{if(change.to>0&&change.to<50)change.to=50;change.maxGrams=Math.max(change.maxGrams,change.to);});
       let total=kept.reduce((sum,change)=>sum+change.to,0);
       while(total>cap+1e-8){
         const reducible=kept.filter(change=>change.to>=150).sort((a,b)=>b.to-a.to)[0];
@@ -360,9 +383,9 @@ export function installNutritionEngine(deps) {
     vegetableGroups.forEach(group=>{
       let total=group.reduce((sum,change)=>sum+change.to,0);
       while(total>200+1e-8){
-        const largest=group.filter(change=>change.to>0).sort((a,b)=>b.to-a.to)[0];
+        const largest=group.filter(change=>change.to>=100).sort((a,b)=>b.to-a.to)[0];
         if(!largest)break;
-        const reduction=Math.min(largest.to,total-200);
+        const reduction=Math.min(50,largest.to);
         largest.to-=reduction;total-=reduction;
       }
     });
@@ -440,7 +463,7 @@ export function installNutritionEngine(deps) {
     return {dayId,before,after,targets,changes,settings,deviations,
       optimization:{method:'balanceamento simultâneo por composição nutricional e distribuição por refeição',metrics:['kcal','proteína','carboidratos','gorduras','calorias por refeição','carboidratos por refeição'],mealCalorieDistribution:{cafe:0.45,almoco:0.40,jantar:0.15},mealCarbDistribution:{cafe:0.45,almoco:0.40,jantar:0.15},
         source:'TACO/TBCA/USDA/rótulos cadastrados; composição aplicada por alimento antes do ajuste',
-        proteinIncludesPlant:true,yogurtDailyLimitGrams:170,fruitAdjustmentStepGrams:50,fruitMinimumPositivePortionGrams:100,fruitDailyLimitGrams:200,vegetableDailyLimitGrams:200,papayaDailyLimitGrams:160,maxFruitPortionsPerType:2,oatsBreakfastRangeGrams:[30,80],breakfastBreadAddedOnlyWhenNoCarbSource:true,
+        proteinIncludesPlant:true,yogurtDailyLimitGrams:170,fruitAdjustmentStepGrams:50,fruitMinimumPositivePortionGrams:50,vegetableAdjustmentStepGrams:50,fruitDailyLimitGrams:200,vegetableDailyLimitGrams:200,lunchAnimalProteinLimitGrams:130,dinnerAnimalProteinLimitGrams:100,papayaDailyLimitGrams:160,maxFruitPortionsPerType:2,oatsBreakfastRangeGrams:[30,80],breakfastBreadAddedOnlyWhenNoCarbSource:true,
         fatSourcePreference:['oleaginosas e sementes','abacate','azeite'],
         note:'Calorias e carboidratos ajustáveis são distribuídos entre café da manhã (45%), almoço (40%) e jantar (15%), respeitando itens fixos. A aveia pode variar de 30 a 80 g no café; pão francês só é incluído quando não há outra fonte de carboidrato na refeição. Frutas têm no máximo duas porções por tipo e teto diário; vegetais também respeitam o teto por tipo.'}};
   }
