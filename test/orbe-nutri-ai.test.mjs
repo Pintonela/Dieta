@@ -1,9 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, MAX_HISTORY_MESSAGES } from "../orbe-nutri-ai-core.mjs";
 
 test("exports the shared chat history limit used by the assistant", () => {
   assert.equal(MAX_HISTORY_MESSAGES, 6);
+});
+
+test("connects saved assessment goals to the ORBE Nutri assistant", async () => {
+  const html = await readFile(new URL("../dieta_evolu_o_recomposi_o_corporal.html", import.meta.url), "utf8");
+  const assistant = await readFile(new URL("../orbe-nutri-ai.js", import.meta.url), "utf8");
+  assert.match(html, /id="assessmentGoalPrimary"/);
+  assert.match(html, /value="emagrecimento"/);
+  assert.match(html, /value="hipertrofia"/);
+  assert.match(html, /value="recomposição corporal"/);
+  assert.match(html, /value="manutenção"/);
+  assert.match(html, /id="assessmentGoalSecondary"/);
+  assert.match(html, /orbe:nutrition-assessment/);
+  assert.match(assistant, /buildAssessmentDietQuestion/);
+  assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
 });
 
 test("builds an assessment-based diet analysis request with selected goals and available metrics", () => {
