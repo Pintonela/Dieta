@@ -200,6 +200,15 @@
     .bg-gradient-to-br.from-card.to-cardElev { background-image:linear-gradient(135deg,#332541 0%,#241c30 58%,#1c3029 100%) !important;border-color:rgba(216,182,109,.3) !important;box-shadow:0 16px 38px rgba(0,0,0,.24); }
     #tab-plano #daySummaryCard { border-color:rgba(216,182,109,.34) !important;box-shadow:0 18px 42px rgba(0,0,0,.28),0 0 28px rgba(134,95,192,.12); }
     .glass-bar { background:rgba(18,14,25,.94) !important; }
+
+    /* Navegação principal: quatro áreas orientadas por tarefa */
+    nav[aria-label="Navegação principal"] { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+    nav[aria-label="Navegação principal"] > div { gap: 7px; }
+    nav[aria-label="Navegação principal"] .nav-btn { min-width:0; min-height:50px; padding:10px 5px; border:1px solid rgba(180,164,198,.12); line-height:1.2; white-space:nowrap; }
+    nav[aria-label="Navegação principal"] .nav-btn:not(.bg-emerald-500) { background:rgba(36,28,48,.62); }
+    nav[aria-label="Navegação principal"] .nav-btn.bg-emerald-500 { border-color:rgba(216,182,109,.4); color:#fff !important; background:linear-gradient(135deg,#7654a8,#4d376d) !important; box-shadow:0 5px 18px rgba(118,84,168,.25),inset 0 1px 0 rgba(255,255,255,.08); }
+    .resumo-sub-btn { min-height:42px; }
+    @media(max-width:380px){ nav[aria-label="Navegação principal"] > div { gap:4px; } nav[aria-label="Navegação principal"] .nav-btn { font-size:10px; padding-inline:2px; } }
   </style>
 </head>
 <body class="min-h-screen pb-28">
@@ -250,7 +259,7 @@
           <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
           <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Dieta &amp; Evolução</h1>
         </div>
-        <p class="text-[11px] sm:text-xs text-slate-300">Nutrição · Treino · Composição corporal · Evolução</p>
+        <p class="text-[11px] sm:text-xs text-slate-300">Sua rotina de nutrição, treino e evolução corporal</p>
       </div>
       <button id="headerResetDayBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/70 transition">
         Limpar dia
@@ -838,10 +847,10 @@
       <!-- Sub-navegação da aba Resumo -->
       <div class="bg-card border border-slate-800 rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
         <button id="resumoSubVisaoBtn" type="button" class="resumo-sub-btn py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition">
-          Visão geral e backup
+          Painel
         </button>
         <button id="resumoSubObsBtn" type="button" class="resumo-sub-btn py-2.5 px-3 rounded-xl bg-slate-800/80 text-slate-300 font-semibold text-xs sm:text-sm transition">
-          Observações &amp; Macros
+          Nutrição &amp; referências
         </button>
       </div>
 
@@ -873,7 +882,7 @@
         <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-4">
           <div>
             <p class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Cálculo Dinâmico Semanal</p>
-            <h2 class="text-lg font-bold text-white">Metas &amp; Adensamento Calórico</h2>
+            <h2 class="text-lg font-bold text-white">Resumo semanal e consistência</h2>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
@@ -964,7 +973,7 @@
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Variações Calóricas</p>
-              <h2 class="text-lg font-bold text-white">Observações &amp; Macros da Dieta</h2>
+              <h2 class="text-lg font-bold text-white">Nutrição e referências</h2>
             </div>
             <span id="obsWeightBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">Base: 81,0 kg</span>
           </div>
@@ -1031,12 +1040,12 @@
   </main>
 
   <!-- Navegação Inferior Fixa -->
-  <nav class="fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-slate-800/90">
+  <nav aria-label="Navegação principal" class="fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-slate-800/90">
     <div class="max-w-3xl mx-auto grid grid-cols-4 p-2 gap-1">
-      <button type="button" data-tab="plano" class="nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-[10px] sm:text-sm transition">Plano</button>
-      <button type="button" data-tab="planejamento" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Planejamento</button>
-      <button type="button" data-tab="progresso" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Progresso</button>
-      <button type="button" data-tab="resumo" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Resumo</button>
+      <button type="button" data-tab="plano" aria-label="Hoje: acompanhar a dieta do dia" class="nav-btn py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-[10px] sm:text-sm transition">Hoje</button>
+      <button type="button" data-tab="planejamento" aria-label="Planejar: metas, distribuição e modelos de dieta" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Planejar</button>
+      <button type="button" data-tab="progresso" aria-label="Evolução: medidas, gráficos, fotos e treinos" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Evolução</button>
+      <button type="button" data-tab="resumo" aria-label="Mais: visão geral, nutrição e dados" class="nav-btn py-2.5 rounded-2xl bg-slate-800/80 text-slate-300 font-semibold text-[10px] sm:text-sm transition">Mais</button>
     </div>
   </nav>
 
