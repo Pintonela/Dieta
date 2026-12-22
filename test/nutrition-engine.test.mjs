@@ -146,6 +146,34 @@ test('distributes meal carbs and caps repeated fruit and vegetables', () => {
 });
 
 
+test('uses half-portions for fruit and vegetables and caps animal protein by meal', () => {
+  const meals = [
+    { id: 'cafe', title: 'Café da Manhã', items: [
+      { name: 'Morango', key: 'morango', grams: 100 },
+      { name: 'Tomate', key: 'tomate', grams: 100 }
+    ]},
+    { id: 'almoco', title: 'Almoço', items: [
+      { name: 'Frango', key: 'frango', grams: 120 },
+      { name: 'Arroz', key: 'arroz', grams: 100 }
+    ]},
+    { id: 'jantar', title: 'Jantar', items: [
+      { name: 'Frango', key: 'frango', grams: 120 },
+      { name: 'Arroz', key: 'arroz', grams: 100 }
+    ]}
+  ];
+  const engine = makeEngine(meals);
+  const result = engine.buildMacroAdjustmentPreview('seg', { kcal: 2200, p: 180, c: 230, g: 60, valid: true });
+  assert.equal(result.error, undefined);
+  for (const change of result.changes.filter(entry => /morango|tomate/i.test(entry.name))) {
+    assert.equal(change.adjustmentStep, 50, 'fruit and vegetables should move in 50 g increments');
+    assert.equal(change.to % 50, 0, 'fruit and vegetable portions should be multiples of 50 g');
+  }
+  const lunchProtein = result.changes.filter(entry => entry.mealId === 'almoco' && /frango/i.test(entry.name)).reduce((sum, entry) => sum + entry.to, 0);
+  const dinnerProtein = result.changes.filter(entry => entry.mealId === 'jantar' && /frango/i.test(entry.name)).reduce((sum, entry) => sum + entry.to, 0);
+  assert.ok(lunchProtein <= 130 + 1e-8, 'lunch animal protein portions should not exceed 130 g');
+  assert.ok(dinnerProtein <= 100 + 1e-8, 'dinner animal protein portions should not exceed 100 g');
+});
+
 test('adds French bread only when breakfast has no carbohydrate source', () => {
   const meals = [{ id: 'cafe', title: 'Café da Manhã', items: [
     { name: 'Frango', key: 'frango', grams: 100 }
