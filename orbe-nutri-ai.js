@@ -13,49 +13,7 @@ let activeModelKey = null;
 let chatHistory = [];
 let busy = false;
 
-export function rankRetrievedChunks(results, query, limit = 5) {
-  const terms = [...new Set(String(query || "").toLocaleLowerCase("pt-BR")
-    .split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 3))];
-  return (Array.isArray(results) ? results : [])
-    .map((item) => {
-      const content = String(item?.content || "");
-      const name = String(item?.name || "Documento");
-      const haystack = (name + " " + content).toLocaleLowerCase("pt-BR");
-      const score = terms.reduce((total, term) => {
-        const inTitle = name.toLocaleLowerCase("pt-BR").includes(term) ? 3 : 0;
-        const occurrences = haystack.split(term).length - 1;
-        return total + inTitle + Math.min(occurrences, 5);
-      }, 0);
-      return { ...item, name, content, score };
-    })
-    .filter((item) => item.score > 0 && item.content.trim())
-    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "pt-BR"))
-    .slice(0, limit);
-}
-
-export function buildGroundedPrompt(question, sources, history = []) {
-  const context = sources.map((source, index) =>
-    "[Fonte " + (index + 1) + "] " + source.name + "\n" +
-    String(source.content).slice(0, 1500)
-  ).join("\n\n").slice(0, MAX_CONTEXT_CHARS);
-  const recent = history.slice(-MAX_HISTORY_MESSAGES)
-    .map((message) => (message.role === "assistant" ? "ORBE Nutri: " : "Usuário: ") + message.content)
-    .join("\n");
-  return [
-    "Você é ORBE Nutri, um assistente de nutrição esportiva e saúde. Você não é nem representa autores dos documentos.",
-    "Responda em português brasileiro, com clareza, precisão e prudência. Priorize os trechos recuperados quando forem pertinentes.",
-    "Não invente citações, números, estudos ou recomendações. Cite documentos usados como [Fonte 1], [Fonte 2] etc.",
-    "Se os trechos não responderem à pergunta, diga claramente que a biblioteca não trouxe evidência suficiente; separe conhecimento geral de conteúdo dos documentos.",
-    "Explique incertezas e diferenças entre evidência científica, opinião de autor e hipótese. Não trate um único e-book como consenso científico.",
-    "Não diagnostique nem prescreva medicamentos, hormônios, esteroides, ciclos ou doses. Explique riscos em nível educativo e recomende profissional habilitado para decisões clínicas.",
-    "Não altere dieta, metas ou dados do aplicativo. Esta conversa é apenas informativa.",
-    context ? "TRECHOS DA BIBLIOTECA:\n" + context : "BIBLIOTECA: nenhum trecho relevante foi recuperado para esta pergunta.",
-    recent ? "CONTEXTO RECENTE:\n" + recent : "",
-    "PERGUNTA ATUAL: " + question,
-    "Responda de forma útil e objetiva. Quando usar a biblioteca, inclua uma seção curta 'Fontes consultadas' com os nomes dos documentos e as referências [Fonte N].",
-    "ORBE Nutri:",
-  ].filter(Boolean).join("\n\n");
-}
+import { rankRetrievedChunks, buildGroundedPrompt } from './orbe-nutri-ai-core.mjs';
 
 function makeElement(tag, className, text) {
   const node = document.createElement(tag);
