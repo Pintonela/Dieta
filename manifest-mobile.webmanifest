@@ -1,0 +1,36 @@
+{
+  "id": "./orbe-mobile.html",
+  "name": "ORBE Saúde Mobile — Nova experiência",
+  "short_name": "ORBE Mobile",
+  "description": "Nutrição, planejamento, evolução corporal e ORBE Nutri em uma experiência otimizada para celular.",
+  "lang": "pt-BR",
+  "start_url": "./orbe-mobile.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
+  "background_color": "#100d17",
+  "theme_color": "#100d17",
+  "categories": [
+    "health",
+    "fitness",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "./assets/orbe-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/orbe-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
