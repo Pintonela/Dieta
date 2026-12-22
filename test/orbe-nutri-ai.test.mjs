@@ -8,7 +8,7 @@ test("exports the shared chat history limit used by the assistant", () => {
 
 test("builds an assessment-based diet analysis request with selected goals and available metrics", () => {
   const question = buildAssessmentDietQuestion({
-    assessment: { weight: 82, bodyFatPercent: 18.5, get: 2700 },
+    assessment: { age: 29, height: 178, weight: 82, waist: 84, bodyFatPercent: 18.5, get: 2700 },
     focus: {
       primary: "recomposição corporal",
       secondary: "hipertrofia",
@@ -21,7 +21,10 @@ test("builds an assessment-based diet analysis request with selected goals and a
   });
   assert.match(question, /Objetivo principal: recomposição corporal/);
   assert.match(question, /Objetivo secundário: hipertrofia/);
+  assert.match(question, /idade 29 anos/);
+  assert.match(question, /altura 178 cm/);
   assert.match(question, /peso 82 kg/);
+  assert.match(question, /circunferência de cintura 84 cm/);
   assert.match(question, /GET estimado 2700 kcal\/dia/);
   assert.match(question, /Restrições\/alergias\/alimentos evitados: lactose/);
   assert.match(question, /não altere a dieta do aplicativo/i);
