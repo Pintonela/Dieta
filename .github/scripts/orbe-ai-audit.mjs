@@ -226,6 +226,14 @@ try {
   if (!diff.trim()) throw new Error("The pull request diff is empty.");
   if (diff.length > 90000) throw new Error("Diff exceeds the 90,000-character audit limit. Split the PR into smaller changes.");
 
+  // Re-read the PR after downloading the diff. If its head moved at any point
+  // between the initial metadata read and the diff request, fail closed rather
+  // than attaching an audit of one revision to another revision's check.
+  const verifiedPr = await github(`/pulls/${prNumber}`);
+  if (verifiedPr.base.ref !== "main" || verifiedPr.head.sha !== headSha) {
+    throw new Error("The pull request head or base changed while fetching the diff; rerun the audit against the latest commit.");
+  }
+
   const audit = await openAiAudit(diff, pr);
   const conclusion = audit.verdict === "pass" ? "success" : "failure";
   await github(`/check-runs/${checkId}`, {
