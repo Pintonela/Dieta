@@ -10,7 +10,8 @@ let generatorPromise = null;
 let activeModelKey = null;
 let activeDevice = null;
 let chatHistory = [];
-let busy = false;\nlet activeDietDraft = null;
+let busy = false;
+let activeDietDraft = null;
 
 import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, buildDietDraftPrompt, parseDietDraftResponse, MAX_HISTORY_MESSAGES } from './orbe-nutri-ai-core.mjs';
 
