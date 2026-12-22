@@ -1,10 +1,10 @@
-const CACHE_NAME = 'orbe-saude-shell-v2';
+const CACHE_NAME = 'orbe-saude-mobile-v3';
 const APP_ENTRY = './dieta_evolu_o_recomposi_o_corporal.html';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll([APP_ENTRY, './manifest.webmanifest', './assets/orbe-icon.svg', './assets/orbe-icon-192.png']);
+    await cache.addAll([APP_ENTRY, './orbe-mobile.html', './orbe-mobile.css', './manifest-mobile.webmanifest', './manifest.webmanifest', './assets/orbe-icon.svg', './assets/orbe-icon-192.png']);
     await self.skipWaiting();
   })());
 });
