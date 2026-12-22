@@ -52,6 +52,23 @@ test('normalizes legacy Quaker oats to generic TACO oats', () => {
   assert.ok(Math.abs(item.kcal - 177.3) < 1e-9);
 });
 
+test('editing a zero-gram food loads its reference macros and calories', () => {
+  const meals = [{ id: 'almoco', items: [
+    { name: 'Frango', key: 'frango', grams: 0, kcal: 0, p: 0, c: 0, g: 0 }
+  ]}];
+  const engine = makeEngine(meals);
+  const changed = engine.updateFoodGrams('seg', 'almoco', 0, 100);
+  const item = meals[0].items[0];
+
+  assert.equal(changed, true);
+  assert.equal(item.grams, 100);
+  assert.equal(item.kcal, 159);
+  assert.equal(item.p, 32);
+  assert.equal(item.c, 0);
+  assert.equal(item.g, 2.5);
+  assert.equal(item.nutritionSourceType, 'TACO');
+});
+
 test('preview keeps every food inside its configured expansion limit', () => {
   const meals = [{
     id: 'cafe',
