@@ -81,7 +81,8 @@ async function openAiAudit(diff, pr) {
       instructions,
       input,
       store: false,
-      max_output_tokens: 12000,
+      reasoning: { effort: "low" },
+      max_output_tokens: 25000,
       text: {
         format: {
           type: "json_schema",
