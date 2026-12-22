@@ -3771,7 +3771,7 @@
       if (!container) return;
 
       const sorted = [...state.measurements].sort((a, b) => b.date.localeCompare(a.date));
-      const weight = Number(sorted[0]?.weight) || 81.0;
+      const weight = Number(sorted.find(entry => Number(entry.weight) > 0)?.weight) || 81.0;
       const badge = document.getElementById('obsWeightBadge');
       if (badge) badge.textContent = `Base: ${fmt(weight, 1)} kg`;
 
