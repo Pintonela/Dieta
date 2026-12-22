@@ -96,14 +96,38 @@ async function openAiAudit(diff, pr) {
   const raw = await response.text();
   if (!response.ok) throw new Error(`OpenAI API ${response.status}: ${raw.slice(0, 2000)}`);
   const payload = JSON.parse(raw);
-  const output = (payload.output || [])
-    .flatMap((item) => item.content || [])
-    .filter((item) => item.type === "output_text")
+  const outputItems = Array.isArray(payload.output) ? payload.output : [];
+  const contentItems = outputItems.flatMap((item) =>
+    Array.isArray(item.content) ? item.content : [],
+  );
+  const output = contentItems
+    .filter((item) => item.type === "output_text" && typeof item.text === "string")
     .map((item) => item.text)
     .join("\n");
-  if (!output) throw new Error("OpenAI returned no structured audit output.");
 
-  const audit = JSON.parse(output);
+  if (!output) {
+    const refusal = contentItems.find((item) => item.type === "refusal");
+    const diagnostics = {
+      response_id: payload.id || null,
+      status: payload.status || "unknown",
+      incomplete_details: payload.incomplete_details || null,
+      error_code: payload.error?.code || null,
+      error_type: payload.error?.type || null,
+      output_item_types: outputItems.map((item) => item.type || "unknown"),
+      content_item_types: contentItems.map((item) => item.type || "unknown"),
+      refusal: refusal?.refusal ? String(refusal.refusal).slice(0, 500) : null,
+    };
+    throw new Error(
+      `OpenAI returned no structured audit output: ${JSON.stringify(diagnostics)}`,
+    );
+  }
+
+  let audit;
+  try {
+    audit = JSON.parse(output);
+  } catch {
+    throw new Error("OpenAI returned output_text that was not valid JSON.");
+  }
   if (!["pass", "fail"].includes(audit.verdict) || !Array.isArray(audit.findings)) {
     throw new Error("Invalid audit response.");
   }
