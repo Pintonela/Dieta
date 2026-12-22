@@ -203,6 +203,12 @@ test("connects the latest saved assessment to the in-app draft review and explic
   assert.match(html, /window\.ORBE_NUTRI_BRIDGE/);
   assert.match(html, /draft\?\.assessmentId !== context\.assessment\.id/);
   assert.match(html, /applyDraft\(draft\)/);
+  assert.match(html, /buildOrbeNutriFoodCatalog/);
+  assert.match(html, /Object\\.keys\\(TACO_FOODS\\)/);
+  assert.match(html, /Object\\.keys\\(TBCA_FOODS\\)/);
+  assert.match(html, /Object\\.keys\\(USDA_FOODS\\)/);
+  assert.match(html, /ORBE_NUTRI_BRIDGE\\.ready = initializeCloudSync/);
+  assert.match(html, /actualMacros\\.p\\*4 \\+ actualMacros\\.c\\*4 \\+ actualMacros\\.g\\*9/);
   assert.match(assistant, /Criar dieta com a avaliação mais recente/);
   assert.match(assistant, /Aplicar dieta revisada/);
   assert.match(assistant, /parseDietDraftResponse/);
@@ -228,4 +234,13 @@ test("rejects a dinner above one quarter of daily calories and underweighted bre
   const lowDayMeals = structuredClone(validDraft);
   lowDayMeals.meals.push({ id: "lanche", items: [{ key: "azeite", grams: 100 }] });
   assert.match(validateDietDraft(lowDayMeals, lowContext).error, /maior parte das calorias/i);
+});
+
+test("uses structured JSON generation for diet creation and waits for cloud assessment restore", async () => {
+  const assistant = await readFile(new URL("../orbe-nutri-ai.js", import.meta.url), "utf8");
+  assert.match(assistant, /structuredOutput = false/);
+  assert.match(assistant, /structuredOutput \\? String\\(question\\) : buildGroundedPrompt/);
+  assert.match(assistant, /modelKey, 1200, true/);
+  assert.match(assistant, /if \\(bridge\\.ready\\) await bridge\\.ready/);
+  assert.match(assistant, /assessmentId: assessment\\.id/);
 });
