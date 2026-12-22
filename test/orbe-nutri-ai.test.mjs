@@ -48,7 +48,6 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(assistant, /event\.detail\?\.autoStart/);
   assert.match(assistant, /nunca deve iniciar download\/inferência sem ação do usuário/);
   assert.doesNotMatch(assistant, /requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => sendQuestion\(question\)\)\)/);
-  assert.match(assistant, /requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => sendQuestion\(question\)\)\)/);
 });
 
 test("builds an assessment-based diet analysis request with selected goals and available metrics", () => {
