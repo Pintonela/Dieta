@@ -2521,8 +2521,16 @@
           if (undo.priorityFoods) state.priorityFoodsByDay[dayId] = JSON.parse(JSON.stringify(undo.priorityFoods));
           else delete state.priorityFoodsByDay[dayId];
         }
-        if (Object.prototype.hasOwnProperty.call(undo, 'checks')) state.checks = JSON.parse(JSON.stringify(undo.checks || {}));
-        if (Object.prototype.hasOwnProperty.call(undo, 'checkDates')) state.checkDates = JSON.parse(JSON.stringify(undo.checkDates || {}));
+        if (Object.prototype.hasOwnProperty.call(undo, 'checks')) {
+          state.checks = { ...(state.checks || {}) };
+          Object.keys(state.checks).forEach(key => { if (key.startsWith(dayId + ':')) delete state.checks[key]; });
+          Object.assign(state.checks, JSON.parse(JSON.stringify(undo.checks || {})));
+        }
+        if (Object.prototype.hasOwnProperty.call(undo, 'checkDates')) {
+          state.checkDates = { ...(state.checkDates || {}) };
+          Object.keys(state.checkDates).forEach(key => { if (key.startsWith(dayId + ':')) delete state.checkDates[key]; });
+          Object.assign(state.checkDates, JSON.parse(JSON.stringify(undo.checkDates || {})));
+        }
         if (Object.prototype.hasOwnProperty.call(undo, 'planningDay')) state.planningDay = undo.planningDay;
         if (Object.prototype.hasOwnProperty.call(undo, 'selectedDay')) state.selectedDay = undo.selectedDay;
         delete state.macroDietUndoByDay[dayId];
@@ -3876,8 +3884,8 @@
           priorityFoods: state.priorityFoodsByDay?.[targetDay] ? JSON.parse(JSON.stringify(state.priorityFoodsByDay[targetDay])) : null,
           macroDietBase: state.macroDietBaseByDay?.[targetDay] ? JSON.parse(JSON.stringify(state.macroDietBaseByDay[targetDay])) : null,
           macroDietUndo: state.macroDietUndoByDay?.[targetDay] ? JSON.parse(JSON.stringify(state.macroDietUndoByDay[targetDay])) : null,
-          checks: JSON.parse(JSON.stringify(state.checks || {})),
-          checkDates: JSON.parse(JSON.stringify(state.checkDates || {})),
+          checks: Object.fromEntries(Object.entries(state.checks || {}).filter(([key]) => key.startsWith(targetDay + ':'))),
+          checkDates: Object.fromEntries(Object.entries(state.checkDates || {}).filter(([key]) => key.startsWith(targetDay + ':'))),
           planningDay: state.planningDay || null,
           selectedDay: state.selectedDay || null
         };
