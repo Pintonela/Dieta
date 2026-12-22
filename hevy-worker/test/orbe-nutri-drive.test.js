@@ -238,7 +238,8 @@ test("searches only the authenticated owner's indexed text and ranks the most re
   assert.match(searchSql, /ORDER BY relevance_score DESC/);
   assert.match(bound[0], /hiper/);
   assert.match(bound[1], /hiper/);
-  assert.match(bound[2], /hiper/);
+  assert.match(bound[2], /prote/);
+  assert.match(bound[3], /prote/);
 });
 
 test("ignores stop-word-only searches instead of scanning the whole library", async () => {
