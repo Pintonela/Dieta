@@ -70,7 +70,7 @@ function corsHeaders(origin) {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With",
     "Access-Control-Max-Age": "600",
     Vary: "Origin",
   };
@@ -416,8 +416,59 @@ async function handleDriveConfig(request, env, origin, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, cors);
   if (!(await isAuthorized(ctx, env))) return jsonResponse({ error: "Forbidden" }, 403, cors);
-  if (!isConfigured(env.GOOGLE_CLIENT_ID)) return jsonResponse({ error: "Google Drive OAuth is not configured" }, 503, cors);
+  if (!isConfigured(env.GOOGLE_CLIENT_ID) || !isConfigured(env.GOOGLE_CLIENT_SECRET)) return jsonResponse({ error: "Google Drive OAuth is not configured" }, 503, cors);
   return jsonResponse({ clientId: env.GOOGLE_CLIENT_ID }, 200, cors);
+}
+
+async function handleDriveOAuthExchange(request, env, origin, ctx) {
+  const cors = corsHeaders(origin);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405, cors);
+  if (!(await isAuthorized(ctx, env))) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  if (!isConfigured(env.GOOGLE_CLIENT_ID) || !isConfigured(env.GOOGLE_CLIENT_SECRET)) {
+    return jsonResponse({ error: "Google OAuth client credentials are not configured" }, 503, cors);
+  }
+  if (request.headers.get("X-Requested-With") !== "XmlHttpRequest") {
+    return jsonResponse({ error: "Invalid OAuth popup request" }, 400, cors);
+  }
+  const parsed = await readJsonBody(request);
+  if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status, cors);
+  const code = parsed.value?.code;
+  if (typeof code !== "string" || code.length < 10 || code.length > 4096 || /[\r\n]/.test(code)) {
+    return jsonResponse({ error: "Invalid Google authorization code" }, 400, cors);
+  }
+  try {
+    const body = new URLSearchParams({
+      code,
+      client_id: env.GOOGLE_CLIENT_ID,
+      client_secret: env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: origin,
+      grant_type: "authorization_code",
+    });
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body,
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) {
+      console.error("google_oauth_exchange_failed", response.status);
+      return jsonResponse({ error: "Google could not complete authorization. Please connect again." }, 401, cors);
+    }
+    const payload = await response.json();
+    if (!payload || typeof payload.access_token !== "string" ||
+        !/^[A-Za-z0-9._~+/=-]{20,4096}$/.test(payload.access_token) ||
+        !Number.isFinite(payload.expires_in) || payload.expires_in < 1 || payload.expires_in > 7200) {
+      return jsonResponse({ error: "Google returned an unsupported authorization response" }, 502, cors);
+    }
+    return jsonResponse({
+      accessToken: payload.access_token,
+      expiresIn: payload.expires_in,
+      tokenType: payload.token_type === "Bearer" ? "Bearer" : null,
+    }, 200, cors);
+  } catch {
+    return jsonResponse({ error: "Google authorization service is unavailable" }, 502, cors);
+  }
 }
 
 async function handleDriveFiles(request, env, origin, ctx) {
@@ -579,6 +630,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const driveRoute = url.pathname === "/api/drive/config" ||
+      url.pathname === "/api/drive/oauth/exchange" ||
       url.pathname === "/api/drive/files" || url.pathname === "/api/drive/indexed" ||
       url.pathname === "/api/drive/index" || url.pathname === "/api/drive/search" ||
       /^\/api\/drive\/file\/[A-Za-z0-9_-]{10,200}$/.test(url.pathname);
@@ -596,6 +648,7 @@ export default {
     }
     if (url.pathname === "/api/state") return handleState(request, env, requestOrigin, ctx);
     if (url.pathname === "/api/drive/config") return handleDriveConfig(request, env, requestOrigin, ctx);
+    if (url.pathname === "/api/drive/oauth/exchange") return handleDriveOAuthExchange(request, env, requestOrigin, ctx);
     if (url.pathname === "/api/drive/files") return handleDriveFiles(request, env, requestOrigin, ctx);
     if (url.pathname === "/api/drive/indexed") return handleDriveIndexed(request, env, requestOrigin, ctx);
     if (url.pathname === "/api/drive/index") return handleDriveIndex(request, env, requestOrigin, ctx);
