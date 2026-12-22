@@ -1388,7 +1388,7 @@
       const brandRef = key === 'whey' ? BRAND_FOODS.darklab_whey
         : key === 'iogurte' ? BRAND_FOODS.fazenda_iogurte
         : key === 'chocolate' ? BRAND_FOODS.lindt_70 : null;
-      const ref = brandRef || TBCA_FOODS[key] || TACO_FOODS[key];
+      const ref = brandRef || TBCA_FOODS[key] || TACO_FOODS[key] || USDA_FOODS[key];
       if (!ref || !(Number(item.grams) >= 0)) return item;
       const factor = Number(item.grams) / 100;
       item.p = ref.p * factor;
