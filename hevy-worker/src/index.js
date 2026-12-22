@@ -592,6 +592,13 @@ export default {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
     if (url.pathname === "/api/state") return handleState(request, env, requestOrigin, ctx);
+    if (url.pathname === "/api/drive/config") return handleDriveConfig(request, env, requestOrigin, ctx);
+    if (url.pathname === "/api/drive/files") return handleDriveFiles(request, env, requestOrigin, ctx);
+    if (url.pathname === "/api/drive/indexed") return handleDriveIndexed(request, env, requestOrigin, ctx);
+    if (url.pathname === "/api/drive/index") return handleDriveIndex(request, env, requestOrigin, ctx);
+    if (url.pathname === "/api/drive/search") return handleDriveSearch(request, env, requestOrigin, ctx);
+    const driveFileMatch = /^\/api\/drive\/file\/([A-Za-z0-9_-]{10,200})$/.exec(url.pathname);
+    if (driveFileMatch) return handleDriveFile(request, env, requestOrigin, ctx, driveFileMatch[1]);
     return handleWorkouts(request, env, requestOrigin, ctx);
   },
 };
