@@ -172,6 +172,34 @@
       button:active { transform: translateY(1px); }
     }
 
+
+    /* High-impact hierarchy: clearer actions, stronger contrast and purposeful surfaces */
+    :root { --app-purple: #865fc0; --app-purple-bright: #a987e4; --app-gold: #d8b66d; --app-jade: #3d9b78; --app-border: rgba(216,182,109,.28); }
+    body { background-image: radial-gradient(ellipse at 8% -8%,rgba(134,95,192,.28),transparent 34rem),radial-gradient(ellipse at 100% 18%,rgba(61,155,120,.13),transparent 32rem),linear-gradient(180deg,#17121f 0%,#120f19 100%); }
+    .assessment-launch { position:relative; overflow:hidden; box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.035); }
+    .assessment-launch:before { content:''; position:absolute; width:190px;height:190px;right:-70px;top:-100px;border-radius:50%;background:radial-gradient(circle,rgba(216,182,109,.23),transparent 68%);pointer-events:none; }
+    .assessment-emblem { display:grid;place-items:center;width:48px;height:48px;border-radius:16px;color:#f4d99a;font-size:25px;background:linear-gradient(145deg,rgba(134,95,192,.42),rgba(216,182,109,.18));border:1px solid rgba(216,182,109,.45);box-shadow:0 8px 24px rgba(134,95,192,.2); }
+    .primary-action { background:linear-gradient(110deg,#865fc0 0%,#68449c 52%,#3d806c 100%);border:1px solid rgba(216,182,109,.42);box-shadow:0 10px 26px rgba(104,68,156,.32),inset 0 1px 0 rgba(255,255,255,.16);transition:filter .18s,transform .18s,box-shadow .18s; }
+    .primary-action:hover { filter:brightness(1.13);box-shadow:0 14px 34px rgba(104,68,156,.42); }
+    .primary-action:active { transform:translateY(1px); }
+    .assessment-workspace { box-shadow:0 22px 54px rgba(0,0,0,.28); }
+    .assessment-group { border:1px solid rgba(197,161,91,.2);border-radius:18px;padding:14px;background:linear-gradient(145deg,rgba(48,36,61,.72),rgba(29,23,39,.86)); }
+    .assessment-group-title { color:#f0d69c;font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase; }
+    .field-label { display:block;color:#d8cfe0;font-size:11px;font-weight:700;margin-bottom:6px; }
+    .field-hint { color:#a99ab5;font-size:10px; }
+    .assessment-input { width:100%;min-width:0;border:1px solid rgba(180,164,198,.26);border-radius:11px;background:#17121f;color:#fff;padding:11px 12px;font-size:13px; }
+    .assessment-input:focus { border-color:#a987e4;box-shadow:0 0 0 3px rgba(169,135,228,.18);outline:none; }
+    .assessment-preview { border:1px solid rgba(216,182,109,.34);border-radius:16px;padding:14px;background:linear-gradient(120deg,rgba(134,95,192,.18),rgba(61,155,120,.12)); }
+    .nav-btn { min-height:48px; }
+    .nav-btn.bg-emerald-500 { background:linear-gradient(125deg,#865fc0,#68449c) !important;box-shadow:0 7px 22px rgba(134,95,192,.34); }
+    #tab-progresso > #progressoOverview > section { scroll-margin-top:90px; }
+    @media(max-width:420px){ .assessment-group{padding:11px}.assessment-input{padding:10px;font-size:12px}.assessment-launch{padding:15px} }
+
+    .bg-card { background:linear-gradient(145deg,#2a2037 0%,#211a2d 100%) !important;border-color:rgba(216,182,109,.2) !important; }
+    .bg-surface { background-color:#181320 !important; }
+    .bg-gradient-to-br.from-card.to-cardElev { background-image:linear-gradient(135deg,#332541 0%,#241c30 58%,#1c3029 100%) !important;border-color:rgba(216,182,109,.3) !important;box-shadow:0 16px 38px rgba(0,0,0,.24); }
+    #tab-plano #daySummaryCard { border-color:rgba(216,182,109,.34) !important;box-shadow:0 18px 42px rgba(0,0,0,.28),0 0 28px rgba(134,95,192,.12); }
+    .glass-bar { background:rgba(18,14,25,.94) !important; }
   </style>
 </head>
 <body class="min-h-screen pb-28">
@@ -222,7 +250,7 @@
           <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
           <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Dieta &amp; Evolução</h1>
         </div>
-        <p class="text-[11px] sm:text-xs text-slate-400">175 cm · 81 kg · TMB ~1.700 · GET ~2.700 kcal</p>
+        <p class="text-[11px] sm:text-xs text-slate-300">Nutrição · Treino · Composição corporal · Evolução</p>
       </div>
       <button id="headerResetDayBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/70 transition">
         Limpar dia
@@ -648,30 +676,97 @@
         </div>
       </div>
 
-      <form id="measurementForm" class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
-        <h3 class="text-base font-bold text-white">Registrar Nova Medição</h3>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="block">
-            <span class="text-xs text-slate-400">Data</span>
-            <input id="mDate" type="date" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
-          </label>
-          <label class="block">
-            <span class="text-xs text-slate-400">Peso (kg)</span>
-            <input id="mWeight" type="number" step="0.1" min="40" max="220" placeholder="81.0" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
-          </label>
-          <label class="block">
-            <span class="text-xs text-slate-400">% de Gordura (% BF)</span>
-            <input id="mBf" type="number" step="0.1" min="4" max="55" placeholder="19.0" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
-          </label>
-          <label class="block">
-            <span class="text-xs text-slate-400">Cintura (cm)</span>
-            <input id="mWaist" type="number" step="0.1" min="45" max="170" placeholder="88.0" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-surface border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500" />
-          </label>
+      <section class="assessment-launch bg-gradient-to-br from-card to-cardElev border border-amber-400/30 rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[11px] uppercase tracking-[.18em] text-amber-200 font-extrabold">Central de avaliação</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-1">Composição corporal</h2>
+            <p class="text-sm text-slate-300 mt-1">Registre suas medidas, escolha um método e acompanhe sua evolução.</p>
+          </div>
+          <span class="assessment-emblem shrink-0" aria-hidden="true">✦</span>
         </div>
-        <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
-          Salvar Medição
+        <button id="openAssessmentBtn" type="button" class="primary-action w-full py-3.5 px-4 rounded-2xl text-sm font-extrabold text-white">
+          <span class="text-lg mr-2">＋</span> Nova avaliação
         </button>
-      </form>
+        <p class="text-[11px] text-slate-400">Você não precisa preencher tudo. Cada método utiliza somente os dados necessários para ele.</p>
+      </section>
+
+      <section id="assessmentWorkspace" class="assessment-workspace hidden bg-card border border-amber-400/30 rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-[11px] uppercase tracking-[.16em] text-amber-200 font-extrabold">Nova avaliação · dados individuais</p>
+            <h3 class="text-lg sm:text-xl font-extrabold text-white mt-1">Suas medidas</h3>
+            <p class="text-xs text-slate-400 mt-1">Preencha somente o que tiver disponível. Os campos não usados pelo método escolhido podem ficar vazios.</p>
+          </div>
+          <button id="closeAssessmentBtn" type="button" class="shrink-0 w-10 h-10 rounded-xl bg-slate-800 text-slate-200 font-bold" aria-label="Fechar avaliação">✕</button>
+        </div>
+
+        <form id="measurementForm" novalidate class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block"><span class="field-label">Data da avaliação</span><input id="mDate" data-assessment-input="date" type="date" class="assessment-input" /></label>
+            <label class="block"><span class="field-label">Categoria da equação</span><select id="mSex" data-assessment-input="sex" class="assessment-input"><option value="">Selecione se aplicável</option><option value="male">Masculina</option><option value="female">Feminina</option></select></label>
+            <label class="block"><span class="field-label">Idade (anos) · para dobras</span><input id="mAge" data-assessment-input="age" type="number" min="18" max="100" step="1" inputmode="numeric" placeholder="Ex.: 30" class="assessment-input" /></label>
+            <label class="block"><span class="field-label">Peso corporal (kg)</span><input id="mWeight" data-assessment-input="weight" type="number" min="1" max="400" step="0.1" inputmode="decimal" placeholder="Ex.: 81,0" class="assessment-input" /></label>
+            <label class="block"><span class="field-label">Altura (cm)</span><input id="mHeight" data-assessment-input="height" type="number" min="80" max="250" step="0.1" inputmode="decimal" placeholder="Ex.: 175" class="assessment-input" /></label>
+          </div>
+
+          <div class="assessment-group">
+            <div class="flex items-center justify-between gap-2"><h4 class="assessment-group-title">Circunferências</h4><span class="field-hint">cm · fita sem comprimir</span></div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <label><span class="field-label">Abdômen / umbigo</span><input data-assessment-input="abdomen" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Cintura natural</span><input data-assessment-input="waist" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Pescoço</span><input data-assessment-input="neck" type="number" min="15" max="100" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Quadril</span><input data-assessment-input="hip" type="number" min="30" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Tórax</span><input data-assessment-input="chestCirc" type="number" min="30" max="200" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Braço relaxado</span><input data-assessment-input="armRelaxed" type="number" min="10" max="100" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Braço contraído</span><input data-assessment-input="armFlexed" type="number" min="10" max="100" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Antebraço</span><input data-assessment-input="forearm" type="number" min="10" max="100" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Coxa</span><input data-assessment-input="calfThigh" type="number" min="20" max="150" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Panturrilha</span><input data-assessment-input="calf" type="number" min="15" max="100" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+            </div>
+          </div>
+
+          <div class="assessment-group">
+            <div class="flex items-center justify-between gap-2"><h4 class="assessment-group-title">Dobras cutâneas</h4><span class="field-hint">mm · adipômetro</span></div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <label><span class="field-label">Peitoral</span><input data-assessment-input="chest" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label><span class="field-label">Axilar média</span><input data-assessment-input="midaxillary" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label><span class="field-label">Tríceps</span><input data-assessment-input="triceps" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label><span class="field-label">Subescapular</span><input data-assessment-input="subscapular" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label><span class="field-label">Abdominal</span><input data-assessment-input="abdomenFold" type="number" min="1" max="100" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label><span class="field-label">Suprailíaca</span><input data-assessment-input="suprailiac" type="number" min="1" max="80" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+              <label><span class="field-label">Coxa (dobra)</span><input data-assessment-input="thigh" type="number" min="1" max="100" step="0.1" inputmode="decimal" placeholder="mm" class="assessment-input" /></label>
+            </div>
+            <p class="text-[10px] text-slate-400">3 dobras: homens = peitoral, abdominal e coxa; mulheres = tríceps, suprailíaca e coxa. 7 dobras: todos os sete locais acima. As equações têm faixas etárias específicas.</p>
+          </div>
+
+          <div class="assessment-group">
+            <h4 class="assessment-group-title">Escolha como deseja estimar</h4>
+            <label class="block"><span class="field-label">Método de avaliação</span><select id="mMethod" data-assessment-input="method" class="assessment-input"><option value="navy">Navy / DoD · circunferências (% gordura estimado)</option><option value="army">Army · cintura/altura (WHtR, não é % gordura)</option><option value="jp3">Jackson–Pollock · 3 dobras cutâneas</option><option value="jp7">Jackson–Pollock · 7 dobras cutâneas</option><option value="manual">Resultado manual / exame DXA</option></select></label>
+            <div id="armyAssessmentFields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+              <label><span class="field-label">Cintura no umbigo · medida 1 (cm)</span><input data-assessment-input="armyWaist1" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Cintura no umbigo · medida 2 (cm)</span><input data-assessment-input="armyWaist2" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <label><span class="field-label">Cintura no umbigo · medida 3 (cm)</span><input data-assessment-input="armyWaist3" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="cm" class="assessment-input" /></label>
+              <p class="sm:col-span-3 text-[10px] text-slate-400">O cálculo usa a média das três medidas, conforme a ficha do Army. A altura e as três medidas precisam estar preenchidas.</p>
+            </div>
+            <div id="manualAssessmentFields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+              <label><span class="field-label">% de gordura do laudo</span><input data-assessment-input="manualBf" type="number" min="1" max="74.9" step="0.1" inputmode="decimal" placeholder="Ex.: 18,5" class="assessment-input" /></label>
+              <label><span class="field-label">Origem do resultado</span><select data-assessment-input="manualSource" class="assessment-input"><option value="dxa">Exame DXA</option><option value="professional">Avaliação profissional</option><option value="other">Outro método externo</option></select></label>
+            </div>
+            <div id="assessmentPreview" class="assessment-preview mt-3" aria-live="polite">
+              <p class="text-[10px] uppercase tracking-wider text-amber-200 font-extrabold">Prévia do resultado</p>
+              <p id="assessmentPreviewValue" class="text-2xl font-black text-white mt-1">Aguardando medidas</p>
+              <p id="assessmentPreviewMessage" class="text-xs text-slate-300 mt-1">Preencha apenas os dados necessários para o método escolhido.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button type="submit" class="primary-action flex-1 py-3.5 rounded-2xl text-sm font-extrabold text-white">Salvar avaliação</button>
+            <button id="cancelAssessmentBtn" type="button" class="px-4 py-3 rounded-2xl bg-slate-800 text-slate-200 text-sm font-bold">Cancelar</button>
+          </div>
+        </form>
+        <p class="text-[10px] leading-relaxed text-slate-400">Estimativas não são medições diretas nem diagnóstico. O método Army atual fornece WHtR para triagem e não percentual de gordura. Os resultados dependem da técnica, protocolo e população de referência.</p>
+      </section>
 
       <div class="bg-card border border-slate-800 rounded-3xl p-5 space-y-3">
         <div class="flex items-center justify-between">
@@ -953,6 +1048,7 @@
       getWeekdayId
     } from './scoring.mjs';
     import { installNutritionEngine } from './nutrition-engine.js';
+    import { calculateBodyAssessment } from './body-assessment-engine.mjs';
 
     /**
      * Aplicativo de Dieta, Ciclagem de Carboidratos e Evolução Corporal.
@@ -3086,7 +3182,7 @@
 
     function renderChart(sortedMeasurements) {
       const svg = document.getElementById('progressChart');
-      const pts = [...sortedMeasurements].reverse();
+      const pts = [...sortedMeasurements].filter(p => Number(p.weight) > 0 && Number(p.waist) > 0).reverse();
       if (pts.length < 2) {
         svg.innerHTML = '<text x="300" y="95" text-anchor="middle" fill="#64748b" font-size="14">Adicione 2+ medições para ver o gráfico</text>';
         return;
@@ -3336,13 +3432,13 @@
 
     function renderProgresso() {
       renderScoring();
-      const sorted = [...state.measurements].sort((a, b) => b.date.localeCompare(a.date));
-      const latest = sorted[0];
-      if (latest) {
-        document.getElementById('statWeight').textContent = `${fmt(latest.weight, 1)} kg`;
-        document.getElementById('statBf').textContent = `${fmt(latest.bf, 1)}%`;
-        document.getElementById('statWaist').textContent = `${fmt(latest.waist, 1)} cm`;
-      }
+      const sorted = [...state.measurements].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const latestWeight = sorted.find(m => Number(m.weight) > 0);
+      const latestBf = sorted.find(m => Number(m.bf) > 0);
+      const latestWaist = sorted.find(m => Number(m.waist) > 0);
+      document.getElementById('statWeight').textContent = latestWeight ? `${fmt(latestWeight.weight, 1)} kg` : '—';
+      document.getElementById('statBf').textContent = latestBf ? `${fmt(latestBf.bf, 1)}%` : '—';
+      document.getElementById('statWaist').textContent = latestWaist ? `${fmt(latestWaist.waist, 1)} cm` : '—';
       renderChart(sorted);
 
       document.getElementById('measurementsCount').textContent = `${sorted.length} ${sorted.length === 1 ? 'registro' : 'registros'}`;
@@ -3351,11 +3447,12 @@
         ? '<tr><td colspan="5" class="py-4 text-center text-slate-500">Sem registros.</td></tr>'
         : sorted.map(m => `
           <tr>
-            <td class="py-2.5 pr-2 text-slate-300">${m.date.split('-').reverse().join('/')}</td>
-            <td class="py-2.5 px-2 font-semibold text-white">${fmt(m.weight, 1)} kg</td>
-            <td class="py-2.5 px-2 text-amber-300">${fmt(m.bf, 1)}%</td>
-            <td class="py-2.5 px-2 text-sky-300">${fmt(m.waist, 1)} cm</td>
+            <td class="py-2.5 pr-2 text-slate-300">${String(m.date || '').split('-').reverse().join('/')}</td>
+            <td class="py-2.5 px-2 font-semibold text-white">${Number(m.weight) > 0 ? fmt(m.weight, 1)+' kg' : '—'}</td>
+            <td class="py-2.5 px-2 text-amber-300">${Number(m.bf) > 0 ? fmt(m.bf, 1)+'%' : Number(m.whtr) > 0 ? 'WHtR '+fmt(m.whtr,3) : '—'}</td>
+            <td class="py-2.5 px-2 text-sky-300">${Number(m.waist) > 0 ? fmt(m.waist, 1)+' cm' : '—'}</td>
             <td class="py-2.5 pl-2 text-right">
+              <span class="block text-[9px] text-slate-400 mb-1">${m.methodLabel || 'Registro anterior'}</span>
               <button type="button" data-id="${m.id}" class="del-m-btn px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-semibold">Excluir</button>
             </td>
           </tr>
@@ -3569,8 +3666,8 @@
     }
 
     function renderProjection(weeklyTotalKcal) {
-      const sorted = [...state.measurements].sort((a, b) => b.date.localeCompare(a.date));
-      const latest = sorted[0] || { weight: 81.0, bf: 19.0, waist: 88.0 };
+      const sorted = [...state.measurements].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const latest = sorted.find(m => Number(m.weight) > 0 && Number(m.bf) > 0) || { weight: 81.0, bf: 19.0, waist: 88.0 };
       const currentWeight = Number(latest.weight) || 81.0;
       const currentBf = Number(latest.bf) || 19.0;
 
@@ -3679,7 +3776,7 @@
       if (!container) return;
 
       const sorted = [...state.measurements].sort((a, b) => b.date.localeCompare(a.date));
-      const weight = Number(sorted[0]?.weight) || 81.0;
+      const weight = Number(sorted.find(entry => Number(entry.weight) > 0)?.weight) || 81.0;
       const badge = document.getElementById('obsWeightBadge');
       if (badge) badge.textContent = `Base: ${fmt(weight, 1)} kg`;
 
@@ -4346,21 +4443,65 @@
 
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById('mDate').value = today;
+      const assessmentWorkspace = document.getElementById('assessmentWorkspace');
+      const openAssessment = () => { assessmentWorkspace.classList.remove('hidden'); assessmentWorkspace.scrollIntoView({behavior:'smooth',block:'start'}); };
+      document.getElementById('openAssessmentBtn').addEventListener('click', openAssessment);
+      const closeAssessment = () => assessmentWorkspace.classList.add('hidden');
+      document.getElementById('closeAssessmentBtn').addEventListener('click', closeAssessment);
+      document.getElementById('cancelAssessmentBtn').addEventListener('click', closeAssessment);
+      const readAssessmentInputs = () => Object.fromEntries(Array.from(document.querySelectorAll('[data-assessment-input]')).map(el => [el.dataset.assessmentInput, el.value]));
+      const refreshAssessmentPreview = () => {
+        const data = readAssessmentInputs();
+        const result = calculateBodyAssessment(data);
+        const manualFields = document.getElementById('manualAssessmentFields');
+        manualFields.classList.toggle('hidden', data.method !== 'manual');
+        document.getElementById('armyAssessmentFields').classList.toggle('hidden', data.method !== 'army');
+        const value = document.getElementById('assessmentPreviewValue');
+        value.textContent = result.bf !== null ? `${result.bf.toFixed(1).replace('.', ',')}% de gordura estimada` : result.whtr !== null ? `WHtR ${result.whtr.toFixed(3).replace('.', ',')}` : result.status === 'invalid' ? 'Não foi possível calcular' : 'Aguardando medidas';
+        document.getElementById('assessmentPreviewMessage').textContent = result.message;
+        return result;
+      };
+      document.querySelectorAll('[data-assessment-input]').forEach(el => el.addEventListener('input', refreshAssessmentPreview));
+      document.querySelectorAll('[data-assessment-input]').forEach(el => el.addEventListener('change', refreshAssessmentPreview));
+      refreshAssessmentPreview();
       document.getElementById('photoDate').value = today;
 
       document.getElementById('measurementForm').addEventListener('submit', e => {
         e.preventDefault();
-        state.measurements.push({
+        const data = readAssessmentInputs();
+        const result = calculateBodyAssessment(data);
+        const metrics = result.metrics || {};
+        const entered = Object.entries(metrics).some(([key, value]) => key !== 'age' && Number.isFinite(value) && value > 0);
+        if (!entered && !(Number(data.manualBf) > 0)) {
+          showToast('Informe ao menos uma medida para salvar a avaliação.');
+          return;
+        }
+        const record = {
           id: `m-${Date.now()}`,
-          date: document.getElementById('mDate').value,
-          weight: parseFloat(document.getElementById('mWeight').value),
-          bf: parseFloat(document.getElementById('mBf').value),
-          waist: parseFloat(document.getElementById('mWaist').value)
-        });
-        saveState();
+          date: data.date || today,
+          weight: Number.isFinite(metrics.weight) ? metrics.weight : null,
+          bf: result.bf,
+          waist: Number.isFinite(metrics.armyWaistAverage) ? metrics.armyWaistAverage : Number.isFinite(metrics.abdomen) ? metrics.abdomen : Number.isFinite(metrics.waist) ? metrics.waist : null,
+          method: result.method,
+          methodLabel: result.methodLabel,
+          sex: result.sex,
+          age: metrics.age,
+          metrics,
+          whtr: result.whtr,
+          fatMass: result.fatMass,
+          leanMass: result.leanMass,
+          source: result.method === 'manual' ? data.manualSource : result.method === 'navy' ? 'circumference-equation' : result.method.startsWith('jp') ? 'skinfold-equation' : result.method
+        };
+        state.measurements.push(record);
+        if (!saveState()) {
+          state.measurements.pop();
+          showToast('Não foi possível salvar. Verifique o espaço disponível.');
+          return;
+        }
         renderProgresso();
         renderResumo();
-        showToast('Medição salva');
+        closeAssessment();
+        showToast(result.bf !== null ? 'Avaliação salva com estimativa de gordura' : result.whtr !== null ? 'Avaliação salva com WHtR' : 'Medidas salvas; estimativa ainda incompleta');
       });
 
       document.getElementById('photoInput').addEventListener('change', async e => {
