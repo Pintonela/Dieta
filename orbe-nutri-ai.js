@@ -13,7 +13,7 @@ let chatHistory = [];
 let busy = false;
 let activeDietDraft = null;
 
-import { rankRetrievedChunks, buildGroundedPrompt, buildAssessmentDietQuestion, buildDietDraftPrompt, parseDietDraftResponse, MAX_HISTORY_MESSAGES } from './orbe-nutri-ai-core.mjs';
+import { rankRetrievedChunks, buildGroundedPrompt, buildEvidenceFallback, buildAssessmentDietQuestion, buildDietDraftPrompt, parseDietDraftResponse, MAX_HISTORY_MESSAGES } from './orbe-nutri-ai-core.mjs';
 
 function makeElement(tag, className, text) {
   const node = document.createElement(tag);
@@ -49,7 +49,7 @@ async function searchLibrary(question) {
     throw new Error("Não foi possível consultar a biblioteca (" + response.status + ").");
   }
   const payload = await response.json();
-  return rankRetrievedChunks(payload.results, question, 5);
+  return rankRetrievedChunks(payload.results, question, 4);
 }
 
 
@@ -240,7 +240,7 @@ async function createDietFromLatestAssessment(question, modelKey) {
   if (!documents.length && !literature.length) setStatus("As fontes externas estão indisponíveis; vou tentar criar o rascunho apenas com a avaliação e a base nutricional local.");
   else setStatus(documents.length + " trechos dos PDFs e " + literature.length + " estudos recuperados. Gerando proposta revisável…");
   const prompt = buildDietDraftPrompt(context, documents, literature);
-  let raw = await generateAnswer(prompt, [...documents, ...literature], modelKey, 1200, true);
+  let raw = await generateAnswer(prompt, [...documents, ...literature], modelKey, 700, true);
   let parsed = parseDietDraftResponse(raw, context);
   if (!parsed.ok && !parsed.needsInformation) {
     setStatus("A primeira proposta não passou na validação. Pedindo à IA local uma correção antes de mostrar o rascunho…");
@@ -270,7 +270,10 @@ async function loadGenerator(modelKey, onProgress, forceWasm = false) {
     const { pipeline, env } = await import(TRANSFORMERS_URL);
     env.allowLocalModels = false;
     env.useBrowserCache = true;
-    let device = forceWasm ? "wasm" : (navigator.gpu ? "webgpu" : "wasm");
+    const memoryGb = Number(navigator.deviceMemory || 0);
+    const cpuCores = Number(navigator.hardwareConcurrency || 0);
+    const constrainedDevice = (memoryGb > 0 && memoryGb <= 4) || (cpuCores > 0 && cpuCores <= 4);
+    let device = forceWasm || constrainedDevice ? "wasm" : (navigator.gpu ? "webgpu" : "wasm");
     activeDevice = device;
     try {
       onProgress("Preparando o modelo " + model.label + ". O primeiro download pode ser grande…");
@@ -314,10 +317,9 @@ async function generateAnswer(question, sources, modelKey, maxNewTokens = 280, s
     }
   } catch {}
   const generationOptions = {
-    max_new_tokens: maxNewTokens,
-    do_sample: true,
-    temperature: 0.25,
-    repetition_penalty: 1.12,
+    max_new_tokens: Math.min(maxNewTokens, 700),
+    do_sample: false,
+    repetition_penalty: 1.08,
     return_full_text: false,
   };
   let output;
@@ -370,12 +372,23 @@ function renderMessage(role, content, sources = []) {
   list.scrollTop = list.scrollHeight;
 }
 
+function isUsableLocalAnswer(answer, sources = []) {
+  const text = String(answer || "").trim();
+  const words = text.match(/[\\p{L}]{2,}/gu) || [];
+  if (text.length < 45 || text.length > 2400 || words.length < 10) return false;
+  const uniqueRatio = new Set(words.map(word => word.toLocaleLowerCase("pt-BR"))).size / words.length;
+  if (uniqueRatio < 0.38) return false;
+  if (sources.length && !/\\[Fonte\\s+\\d+\\]/i.test(text)) return false;
+  return true;
+}
+
 async function sendQuestion(questionOverride = null) {
   if (busy) return;
   const input = document.getElementById("orbeAiQuestion");
   const send = document.getElementById("orbeAiSend");
   const modelSelect = document.getElementById("orbeAiModel");
-  const question = String(questionOverride ?? input.value).trim().slice(0, MAX_QUESTION_CHARS);
+  // Eventos de clique não são texto: converte somente mensagens explícitas e lê o textarea nos demais casos.
+  const question = (typeof questionOverride === "string" ? questionOverride : input.value || "").trim().slice(0, MAX_QUESTION_CHARS);
   if (question.length < 3) {
     setStatus("Escreva uma pergunta com pelo menos três caracteres.", true);
     return;
@@ -383,6 +396,7 @@ async function sendQuestion(questionOverride = null) {
   busy = true;
   send.disabled = true;
   input.disabled = true;
+  document.getElementById("orbeAiWelcome")?.remove();
   renderMessage("user", question);
   input.value = "";
   try {
@@ -400,7 +414,11 @@ async function sendQuestion(questionOverride = null) {
       } catch (libraryError) {
         setStatus("A biblioteca está indisponível (" + (libraryError?.message || "falha de conexão") + "). Vou responder sem os PDFs.");
       }
-      const answer = await generateAnswer(question, sources, modelSelect.value);
+      let answer = await generateAnswer(question, sources, modelSelect.value, 180);
+      if (!isUsableLocalAnswer(answer, sources)) {
+        setStatus("A resposta do modelo não passou na checagem de clareza e referências. Vou priorizar os trechos reais da biblioteca…");
+        answer = buildEvidenceFallback(question, sources);
+      }
       renderMessage("assistant", answer, sources);
       chatHistory.push({ role: "user", content: question }, { role: "assistant", content: answer });
       setStatus("Resposta gerada no seu dispositivo. Nenhuma API paga foi utilizada.");
@@ -436,15 +454,29 @@ function mountAssistant() {
   modelLabel.textContent = "Modelo local";
   const modelSelect = makeElement("select", "w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-sm text-white");
   modelSelect.id = "orbeAiModel";
+  const memoryGb = Number(navigator.deviceMemory || 0);
+  const cpuCores = Number(navigator.hardwareConcurrency || 0);
+  const constrainedDevice = (memoryGb > 0 && memoryGb <= 4) || (cpuCores > 0 && cpuCores <= 4);
   for (const [value, model] of Object.entries(MODELS)) {
     const option = makeElement("option", "", model.label);
     option.value = value;
+    if (value === "standard" && constrainedDevice) {
+      option.disabled = true;
+      option.textContent += " · indisponível neste aparelho";
+    }
     modelSelect.append(option);
   }
+  modelSelect.value = "small";
   const privacy = makeElement("p", "text-[10px] text-slate-500", "O modelo responde localmente. Para buscar fontes, sua pergunta é enviada ao Worker privado do ORBE. O primeiro download pode consumir centenas de MB ou mais; desempenho depende do aparelho e do navegador.");
   const messages = makeElement("div", "max-h-[420px] min-h-[96px] overflow-y-auto space-y-3 rounded-2xl bg-slate-950/50 p-3");
   messages.id = "orbeAiMessages";
-  messages.append(makeElement("p", "text-xs text-slate-400", "Olá! Sou o ORBE Nutri. Posso ajudar a interpretar conteúdos da biblioteca e explicar conceitos de nutrição. Faça uma pergunta para começar."));
+  const welcome = makeElement("div", "space-y-2 rounded-xl border border-slate-800 bg-slate-900/50 p-3");
+  welcome.id = "orbeAiWelcome";
+  welcome.append(
+    makeElement("p", "text-sm font-semibold text-slate-200", "Olá! Sou o ORBE Nutri."),
+    makeElement("p", "text-xs text-slate-400", "Faça sua primeira pergunta. Depois disso, esta tela inicial desaparece e fica somente a conversa.")
+  );
+  messages.append(welcome);
   const question = makeElement("textarea", "w-full min-h-[88px] rounded-xl bg-slate-900 border border-slate-700 p-3 text-sm text-white placeholder:text-slate-500");
   question.id = "orbeAiQuestion";
   question.maxLength = MAX_QUESTION_CHARS;
@@ -464,7 +496,10 @@ function mountAssistant() {
   card.append(header, createDietButton, content);
   host.append(card);
   createDietButton.addEventListener("click", () => sendQuestion("Crie uma dieta usando minha avaliação física mais recente salva, consulte os PDFs e estudos científicos e prepare um rascunho para eu revisar antes de aplicar."));
-  send.addEventListener("click", sendQuestion);
+  send.addEventListener("click", (event) => {
+    event.preventDefault();
+    sendQuestion();
+  });
   question.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
