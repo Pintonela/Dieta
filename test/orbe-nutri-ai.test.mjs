@@ -112,7 +112,7 @@ test("returns source excerpts instead of exposing gibberish from a weak local mo
     { name: "Guia de Nutrição.pdf", content: "A proteína participa da síntese muscular. A ingestão adequada apoia a recuperação após o exercício." },
   ]);
   assert.match(answer, /não consegui produzir uma síntese confiável/i);
-  assert.match(answer, /\\[Fonte 1\\] Guia de Nutrição.pdf/);
+  assert.ok(answer.includes("[Fonte 1] Guia de Nutrição.pdf"));
   assert.match(answer, /síntese muscular/);
 });
 
