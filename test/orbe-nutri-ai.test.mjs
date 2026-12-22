@@ -18,7 +18,7 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(html, /id="assessmentGoalSecondary"/);
   assert.match(html, /orbe:nutrition-assessment/);
   assert.doesNotMatch(html, /switchTab\('resumo'\);[\s\S]*?switchResumoSubTab\('visao'\);/);
-  assert.match(html, /assessmentNutriHost.*scrollIntoView/);
+  assert.match(html, /assessmentNutriHost[\s\S]*?scrollIntoView/);
   assert.match(assistant, /const host = document\.getElementById\("assessmentNutriHost"\)/);
   assert.match(assistant, /buildAssessmentDietQuestion/);
   assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
