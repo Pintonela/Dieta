@@ -19,11 +19,11 @@ permissions:
 
 concurrency:
   group: orbe-ai-audit-${{ github.event.pull_request.number || inputs.pr_number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   semantic-audit:
-    name: ORBE Auditor
+    name: Run semantic audit
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
