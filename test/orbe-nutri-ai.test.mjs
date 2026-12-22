@@ -205,3 +205,21 @@ test("connects the latest saved assessment to the in-app draft review and explic
   assert.match(assistant, /parseDietDraftResponse/);
   assert.match(assistant, /searchScientificLiterature/);
 });
+
+
+test("rejects foods that conflict with allergies or restrictions saved in the latest assessment", () => {
+  const context = { ...draftContext, focus: { foodRestrictions: "intolerância à lactose" } };
+  const result = validateDietDraft(validDraft, context);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /Iogurte/);
+});
+
+test("rejects a dinner above one quarter of daily calories and underweighted breakfast plus lunch", () => {
+  const heavyDinner = structuredClone(validDraft);
+  heavyDinner.meals[2].items[1].grams = 200;
+  assert.match(validateDietDraft(heavyDinner, draftContext).error, /jantar.*25%/i);
+  const lowDayMeals = structuredClone(validDraft);
+  lowDayMeals.meals[0].items.forEach(item => { item.grams = 1; });
+  lowDayMeals.meals[1].items.forEach(item => { item.grams = 1; });
+  assert.match(validateDietDraft(lowDayMeals, draftContext).error, /maior parte das calorias/i);
+});
