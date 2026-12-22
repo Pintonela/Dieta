@@ -36,11 +36,17 @@ export function calculateBodyAssessment(input = {}) {
     if (ready) {
       const hIn = height / CM_PER_INCH;
       const cIn = circumference / CM_PER_INCH;
-      bf = sex === 'male'
+      const estimate = sex === 'male'
         ? 86.010 * log10(cIn) - 70.041 * log10(hIn) + 36.76
         : 163.205 * log10(cIn) - 97.684 * log10(hIn) - 78.387;
-      status = 'calculated';
-      message = 'Estimativa por equação de circunferências. Não equivale a uma medição direta.';
+      if (estimate > 0 && estimate < 75) {
+        bf = estimate;
+        status = 'calculated';
+        message = 'Estimativa pela equação clássica de circunferências Navy/DoD. Não equivale a uma medição direta nem ao protocolo oficial atual da Marinha.';
+      } else {
+        status = 'invalid';
+        message = 'As medidas informadas produziram um resultado fora da faixa válida da equação.';
+      }
     } else {
       message = sex ? (sex === 'male'
         ? 'Para estimar: altura, abdômen na altura do umbigo e pescoço.'
@@ -60,7 +66,8 @@ export function calculateBodyAssessment(input = {}) {
     const keys = method === 'jp3'
       ? (sex === 'male' ? ['chest','abdomenFold','thigh'] : ['triceps','suprailiac','thigh'])
       : ['chest','midaxillary','triceps','subscapular','abdomenFold','suprailiac','thigh'];
-    const ready = sex && Number.isFinite(age) && age >= 18 && age <= 100 && keys.every(key => finitePositive(skin[key]));
+    const maxAge = sex === 'male' ? 61 : 55;
+    const ready = sex && Number.isFinite(age) && age >= 18 && age <= maxAge && keys.every(key => finitePositive(skin[key]));
     if (ready) {
       const sum = keys.reduce((total, key) => total + skin[key], 0);
       const density = method === 'jp3'
@@ -80,7 +87,7 @@ export function calculateBodyAssessment(input = {}) {
         message = 'As medidas informadas produziram um resultado fora da faixa válida da equação.';
       }
     } else {
-      message = 'Informe categoria da equação, idade (18–100 anos) e todas as dobras exigidas pelo protocolo.';
+      message = 'Informe categoria da equação, idade dentro da faixa validada (homens: 18–61; mulheres: 18–55) e todas as dobras exigidas pelo protocolo.';
     }
   } else if (method === 'manual') {
     const manualBf = num(input.manualBf);
