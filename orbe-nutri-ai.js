@@ -11,7 +11,7 @@ let activeModelKey = null;
 let chatHistory = [];
 let busy = false;
 
-import { rankRetrievedChunks, buildGroundedPrompt } from './orbe-nutri-ai-core.mjs';
+import { rankRetrievedChunks, buildGroundedPrompt, MAX_HISTORY_MESSAGES } from './orbe-nutri-ai-core.mjs';
 
 function makeElement(tag, className, text) {
   const node = document.createElement(tag);
