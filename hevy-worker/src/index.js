@@ -478,7 +478,7 @@ async function handleDriveFile(request, env, origin, ctx, fileId) {
     if (!metaResponse.ok) return jsonResponse({ error: "Google Drive file could not be verified" }, metaResponse.status === 401 ? 401 : 404, cors);
     const metadata = await metaResponse.json();
     if (metadata.id !== fileId || metadata.mimeType !== "application/pdf" ||
-        !Number.isSafeInteger(Number(metadata.size)) || Number(metadata.size) > MAX_DRIVE_PDF_BYTES) {
+        !Number.isSafeInteger(Number(metadata.size)) || Number(metadata.size) < 0 || Number(metadata.size) > MAX_DRIVE_PDF_BYTES) {
       return jsonResponse({ error: "Only PDF files up to 25 MB can be imported" }, 413, cors);
     }
     const response = await googleDriveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?alt=media", token, "application/pdf");
