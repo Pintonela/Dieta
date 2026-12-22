@@ -1905,6 +1905,8 @@
           state.priorityFoodsByDay = previousState.priorityFoodsByDay;
           state.macroDietUndoByDay = previousState.macroDietUndoByDay;
           state.macroDietBaseByDay = previousState.macroDietBaseByDay;
+          // Se a falha ocorrer depois da gravação local, persiste também o rollback.
+          saveState();
           return { success: false, error: error?.message || 'Não foi possível aplicar o rascunho.' };
         }
       }
