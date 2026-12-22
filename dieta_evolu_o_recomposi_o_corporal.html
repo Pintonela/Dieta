@@ -1849,7 +1849,7 @@
           const macroKcal = actualMacros.p*4 + actualMacros.c*4 + actualMacros.g*9;
           const fatPercent = macroKcal > 0 ? actualMacros.g*9/macroKcal*100 : 0;
           const proteinPerKg = actualMacros.p/weight;
-          const goal = String(context.focus?.primary || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+          const goal = String(context.focus?.primary || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           const energyRange = goal.includes('emagrec') ? { min: 0.80, max: 0.90 }
             : goal.includes('hipertrof') ? { min: 1.00, max: 1.08 }
               : goal.includes('recompos') ? { min: 0.90, max: 1.00 }
