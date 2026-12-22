@@ -176,6 +176,7 @@ function renderDietDraftCard(draft, context) {
   actions.append(discard, apply);
   card.append(actions);
   document.getElementById("orbeAiCardContent")?.append(card);
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 async function createDietFromLatestAssessment(question, modelKey) {
