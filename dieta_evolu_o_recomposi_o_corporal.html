@@ -1725,7 +1725,7 @@
       applyDraft(draft) {
         const context = getOrbeNutriContext();
         if (!context.assessment) return { success: false, error: 'Não há avaliação física salva. Faça uma avaliação para iniciar a dieta.' };
-        if (draft?.assessmentDate !== context.assessment.date || draft?.dayId !== context.dayId) {
+        if (draft?.assessmentId !== context.assessment.id || draft?.assessmentDate !== context.assessment.date || draft?.dayId !== context.dayId) {
           return { success: false, error: 'A avaliação ou o dia de planejamento mudou. Gere um novo rascunho antes de aplicar.' };
         }
         if (!Array.isArray(draft?.meals) || draft.meals.length !== context.mealSlots.length) {
