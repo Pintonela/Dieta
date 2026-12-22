@@ -28,7 +28,9 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(html, /Pollock 3 dobras feminino/);
   assert.match(html, /autoStart: true/);
   assert.match(html, /orbeNutriAiCard.*scrollIntoView/);
-  assert.match(assistant, /const host = document\.getElementById\("resumo-visao"\)/);
+  assert.match(assistant, /const host = document\.getElementById\("evolutionNutriHost"\)/);
+  const serviceWorker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  assert.match(serviceWorker, /orbe-saude-shell-v2/);
   assert.match(assistant, /buildAssessmentDietQuestion/);
   assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
   assert.match(assistant, /event\.detail\?\.autoStart/);
