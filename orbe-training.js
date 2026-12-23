@@ -137,7 +137,8 @@ async function loadTraining({ append = false } = {}) {
     const incoming = workouts.items || [];
     state.workouts = append ? [...state.workouts, ...incoming] : incoming;
     state.page = nextPage;
-    state.pageCount = Number.isSafeInteger(workouts.pageCount) ? workouts.pageCount : null;
+    state.pageCount = Number.isSafeInteger(workouts.pageCount) ? workouts.pageCount :
+      (incoming.length === 20 ? nextPage + 1 : nextPage);
     if (!append) {
       state.exercises = exercises.items || [];
       state.routines = routines.items || [];
