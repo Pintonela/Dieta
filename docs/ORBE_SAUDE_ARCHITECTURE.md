@@ -1,7 +1,7 @@
 # ORBE Saúde — Arquitetura de Produto e Plano de Integração
 
-**Status:** proposta de arquitetura baseada na inspeção do repositório em 23/12/2026.  
-**Repositório principal:** `Pintonela/Dieta` (aplicação já identificada no código como ORBE Saúde).  
+**Status:** proposta de arquitetura baseada na inspeção do repositório em 23/12/2026.
+**Repositório principal:** `Pintonela/Dieta` (aplicação já identificada no código como ORBE Saúde).
 **Princípio:** evoluir a aplicação existente; não criar um segundo produto paralelo.
 
 ## 1. Visão do produto
