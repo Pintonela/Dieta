@@ -3,7 +3,7 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { CloudWriter } from '@/components/cloud-writer';
 import { describeFailure, type WriteResult } from '@/data/cloud-write';
 import { deleteSnapshot, pickBackupText, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
-import { createMarks, queueMarks, removeSent, withMarks, type Mark } from '@/domain/marks';
+import { assertCanClear, createMarks, queueMarks, removeSent, withMarks, type Mark } from '@/domain/marks';
 import { parseBackup, parseCloudState, type OrbeSnapshot } from '@/domain/orbe-state';
 
 type SyncStatus = 'idle' | 'sending' | 'login' | 'failed';
@@ -22,7 +22,7 @@ type OrbeData = {
   loadFromCloud: (body: string) => Promise<void>;
   setConsumed: (mealId: string, indexes: number[], done: boolean) => void;
   retrySync: () => void;
-  clear: () => Promise<void>;
+  clear: (discardPending?: boolean) => Promise<void>;
 };
 
 const OrbeContext = createContext<OrbeData | null>(null);
@@ -134,9 +134,10 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function clear() {
+  async function clear(discardPending = false) {
     setError(null);
     try {
+      assertCanClear(latest.current?.pending ?? [], discardPending);
       setSyncStatus('idle');
       setSyncMessage(null);
       await store(null);

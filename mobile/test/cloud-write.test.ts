@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import worker from '../../hevy-worker/src/index.js';
 import { buildWriteScript } from '../src/data/cloud-write.ts';
-import { createMarks, queueMarks, removeSent, withMarks, type Mark } from '../src/domain/marks.ts';
+import { assertCanClear, createMarks, queueMarks, removeSent, withMarks, type Mark } from '../src/domain/marks.ts';
 import { consumedForDate, parseCloudState } from '../src/domain/orbe-state.ts';
 
 const ORIGIN = 'https://dieta-hevy-proxy.example.workers.dev';
@@ -132,4 +132,12 @@ test('fila guarda a última intenção e toques feitos durante o envio', () => {
   const snapshot = parseCloudState(JSON.stringify({ state: sample() }), wednesday);
   assert.equal(consumedForDate(withMarks(snapshot, sent), wednesday).kcal, 100);
   assert.equal(consumedForDate(withMarks(withMarks(snapshot, sent), undone), wednesday).kcal, 0);
+});
+
+test('só remove marcações não enviadas com aceite explícito', () => {
+  const pending = createMarks(parseCloudState(JSON.stringify({ state: sample() })), 'cafe', [0], true, wednesday);
+  assert.equal(pending.length, 1);
+  assert.throws(() => assertCanClear(pending, false), /Nada foi removido/);
+  assert.doesNotThrow(() => assertCanClear(pending, true));
+  assert.doesNotThrow(() => assertCanClear([], false));
 });

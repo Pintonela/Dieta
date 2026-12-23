@@ -6,7 +6,7 @@ import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, localDateKey } from '@/domain/orbe-state';
 
 export default function MoreScreen() {
-  const { importBackup, clear, pendingCount } = useOrbe();
+  const { importBackup, clear, pendingCount, retrySync } = useOrbe();
   const [confirming, setConfirming] = useState(false);
   return (
     <Screen title="Mais" subtitle="Dados deste aparelho">
@@ -22,14 +22,27 @@ export default function MoreScreen() {
             </Muted>
             <Button label="Atualizar da nuvem" onPress={() => router.push('/conectar')} />
             <Button variant="quiet" label="Importar backup" onPress={importBackup} />
-            <Button
-              variant="quiet"
-              label={confirming ? (pendingCount ? 'Há marcações não enviadas. Remover mesmo assim' : 'Toque de novo para remover') : 'Remover dados deste aparelho'}
-              onPress={() => {
-                if (confirming) void clear();
-                setConfirming(!confirming);
-              }}
-            />
+            {confirming ? (
+              <>
+                <Muted>
+                  {pendingCount
+                    ? `${pendingCount} ${pendingCount === 1 ? 'marcação ainda não chegou' : 'marcações ainda não chegaram'} à nuvem. Se você remover os dados agora, ${pendingCount === 1 ? 'ela será perdida' : 'elas serão perdidas'}.`
+                    : 'Os dados saem deste aparelho. A nuvem não muda.'}
+                </Muted>
+                <Button label="Cancelar" onPress={() => setConfirming(false)} />
+                {pendingCount ? <Button variant="quiet" label="Enviar marcações agora" onPress={retrySync} /> : null}
+                <Button
+                  variant="quiet"
+                  label={pendingCount ? 'Perder as marcações e remover' : 'Remover dados'}
+                  onPress={() => {
+                    setConfirming(false);
+                    void clear(pendingCount > 0);
+                  }}
+                />
+              </>
+            ) : (
+              <Button variant="quiet" label="Remover dados deste aparelho" onPress={() => setConfirming(true)} />
+            )}
             <ErrorMessage />
           </Card>
         )}

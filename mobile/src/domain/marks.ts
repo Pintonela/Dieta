@@ -33,6 +33,11 @@ export function removeSent(pending: Mark[], sent: Mark[]): Mark[] {
   return pending.filter((mark) => !done.has(JSON.stringify(mark)));
 }
 
+/** Apagar os dados só descarta marcações não enviadas se quem usa o app aceitou perdê-las. */
+export function assertCanClear(pending: Mark[], discardPending: boolean) {
+  if (pending.length && !discardPending) throw new Error('Há marcações que ainda não chegaram à nuvem. Nada foi removido.');
+}
+
 /** O que a tela mostra: dados da nuvem mais as marcações que ainda vão subir. */
 export function withMarks(snapshot: OrbeSnapshot, pending: Mark[]): OrbeSnapshot {
   if (!pending.length) return snapshot;
