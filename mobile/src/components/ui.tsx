@@ -73,7 +73,7 @@ export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
       <Text style={styles.value}>{value}</Text>
     </Pressable>
     {onEdit ? (
-      <Pressable accessibilityRole="button" accessibilityLabel={`Editar quantidade de ${label}`} onPress={onEdit} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${label}`} onPress={onEdit} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
         <SymbolView name={{ ios: 'pencil', android: 'edit', web: 'edit' }} tintColor={colors.purpleBright} size={20} />
       </Pressable>
     ) : null}

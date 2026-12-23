@@ -17,6 +17,7 @@ App pessoal de nutrição, treino e evolução corporal. Trabalhe em **portuguê
 node --test test/*.test.mjs        # app
 npm test --prefix hevy-worker      # Worker
 npm test --prefix mobile           # app Expo (também: npm run typecheck e npm run lint)
+npm run teste --prefix mobile      # app na web com nuvem simulada (jeito padrão de testar)
 npm start --prefix mobile          # QR code para o Expo Go
 ```
 
@@ -56,7 +57,7 @@ O app será feito em **React Native com Expo SDK 58**, testado pelo **Expo Go** 
 - Em 23/12/2026: `expo` 58.1.5, React Native 0.88.2, Expo Go 58.0.7 na Play Store (compatível). O SDK 59 está em beta: não usar `expo@next`. Conferir de novo antes de atualizar, pois o Expo Go da loja abre só um SDK.
 - **Limite do Expo Go:** não carrega módulos nativos de terceiros, como Samsung Health Data SDK e Health Connect. Essa parte exigirá um *development build* do Expo.
 - Módulos de cálculo sem DOM são candidatos a reuso no React Native. O HTML e a IA local no navegador, não.
-- `mobile/` importa o backup JSON (só leitura) ou lê a nuvem após login no Cloudflare Access (WebView). As únicas gravações são marcar consumo e mudar quantidades em Hoje, em `/api/state`; o Worker já aceita a própria origem nessa rota (PR 61, na `main` e em produção, coberto por `hevy-worker/test/state.test.js`). Fotos e exames não vão para o celular. Treinos ainda é uma tela vazia.
+- `mobile/` importa o backup JSON (só leitura) ou lê a nuvem após login no Cloudflare Access (WebView). Grava em `/api/state` marcações, quantidades, trocas de alimento e novas avaliações; o Worker já aceita a própria origem nessa rota (PR 61, na `main` e em produção, coberto por `hevy-worker/test/state.test.js`). Fotos e exames não vão para o celular. Treinos mostra os do Hevy, só leitura, por `/api/workouts`.
 - Em aberto: demais edições pelo app, armazenamento local e migração dos dados.
 
 A tentativa em Capacitor está só na máquina do usuário, em `~/StudioProjects/Dieta` (branch `feat/orbe-android-health-bridge`, arquivos não commitados). Não apagar sem autorização.

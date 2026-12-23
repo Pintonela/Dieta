@@ -1,6 +1,26 @@
-import type { BridgeFailure } from '@/data/cloud';
+import { useEffect, useRef, useState } from 'react';
 
-/** Na prévia do navegador não há sessão do Access: nada é enviado nem buscado. */
-export function CloudBridge<T>(_: { script: string; onResult: (result: T | BridgeFailure) => void }) {
+import { PREVIEW_CLOUD, type BridgeFailure } from '@/data/cloud';
+
+/** No navegador roda o mesmo script do celular, mas só contra a nuvem simulada de `npm run teste`. */
+export function CloudBridge<T>({ script, onResult }: { script: string; onResult: (result: T | BridgeFailure) => void }) {
+  const [task] = useState(script);
+  const latest = useRef(onResult);
+  useEffect(() => {
+    latest.current = onResult;
+  });
+  useEffect(() => {
+    let active = true;
+    const finish = (result: T | BridgeFailure) => {
+      if (active) latest.current(result);
+      active = false;
+    };
+    const send = (path: string, { mode: _, ...options }: RequestInit) =>
+      PREVIEW_CLOUD ? fetch(PREVIEW_CLOUD + path, options) : Promise.reject(new Error('Sem nuvem no navegador.'));
+    new Function('fetch', 'window', task)(send, { ReactNativeWebView: { postMessage: (text: string) => finish(JSON.parse(text)) } });
+    return () => {
+      active = false;
+    };
+  }, [task]);
   return null;
 }

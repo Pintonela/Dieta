@@ -4,7 +4,10 @@ export type DayId = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
 
 export type Macros = { kcal: number; protein: number; carbs: number; fat: number };
 /** `grams` e `key` faltam em dados salvos por versões antigas do app: buscar da nuvem os completa. */
-export type FoodItem = Macros & { name: string; quantity: string; grams?: number | null; key?: string };
+export type FoodItem = Macros & { name: string; quantity: string; grams?: number | null; key?: string;
+  /** Presente quando o alimento foi trocado: é o que volta em "Voltar ao original". */
+  original?: FoodItem;
+};
 export type Meal = { id: string; title: string; time: string; items: FoodItem[] };
 export type Measurement = {
   id: string;
@@ -92,6 +95,21 @@ export function parseCloudState(body: string, now = new Date()): OrbeSnapshot {
   return { ...parseState(raw.state, now), source: 'cloud' };
 }
 
+function parseFood(entry: unknown): FoodItem {
+  const item = isDict(entry) ? entry : {};
+  return {
+    name: text(item.name, 'Alimento sem nome'),
+    quantity: text(item.qty),
+    grams: measured(item.grams),
+    key: text(item.key),
+    kcal: amount(item.kcal),
+    protein: amount(item.p),
+    carbs: amount(item.c),
+    fat: amount(item.g),
+    ...(isDict(item._original) && item._original.name !== item.name ? { original: parseFood({ ...item._original, _original: null }) } : {}),
+  };
+}
+
 function parseState(raw: unknown, now: Date): OrbeSnapshot {
   if (!isDict(raw) || !isDict(raw.mealsByDay)) {
     throw new Error('Este arquivo não é um backup do ORBE.');
@@ -106,19 +124,7 @@ function parseState(raw: unknown, now: Date): OrbeSnapshot {
       title: text(meal.title, 'Refeição'),
       time: text(meal.time),
       // Itens inválidos são mantidos zerados: o índice identifica a marcação de consumo.
-      items: (Array.isArray(meal.items) ? meal.items : []).map((entry) => {
-        const item = isDict(entry) ? entry : {};
-        return {
-          name: text(item.name, 'Alimento sem nome'),
-          quantity: text(item.qty),
-          grams: measured(item.grams),
-          key: text(item.key),
-          kcal: amount(item.kcal),
-          protein: amount(item.p),
-          carbs: amount(item.c),
-          fat: amount(item.g),
-        };
-      }),
+      items: (Array.isArray(meal.items) ? meal.items : []).map(parseFood),
     }));
   }
 

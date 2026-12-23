@@ -18,3 +18,6 @@ export function isCloudStateUrl(url: string) {
 }
 
 export type BridgeFailure = { type: 'login' } | { type: 'failed'; status: number; error: string };
+
+/** Nuvem simulada de `npm run teste`: só no navegador e só em desenvolvimento. */
+export const PREVIEW_CLOUD = typeof __DEV__ !== 'undefined' && __DEV__ ? 'http://localhost:8787' : null;

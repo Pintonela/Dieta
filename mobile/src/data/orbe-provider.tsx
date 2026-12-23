@@ -7,7 +7,10 @@ import { buildWriteScript, describeFailure, type WriteResult } from '@/data/clou
 import { deleteSnapshot, pickBackupText, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
 import { assertCanClear, createMarks, queueChanges, removeSent, withChanges, type Change } from '@/domain/marks';
 import { parseBackup, parseCloudState, type OrbeSnapshot } from '@/domain/orbe-state';
+import { createAssessment } from '@/domain/assessment';
 import { createQuantityEdit, type FoodTarget } from '@/domain/quantity';
+import type { SwapOption } from '@/domain/swap-table';
+import { createSwap } from '@/domain/swaps';
 import { parseTraining, type Training } from '@/domain/workouts';
 
 type SyncStatus = 'idle' | 'sending' | 'login' | 'failed';
@@ -31,6 +34,9 @@ type OrbeData = {
   setConsumed: (mealId: string, indexes: number[], done: boolean) => void;
   /** Lança um erro com a explicação quando a quantidade digitada não serve. */
   setQuantity: (target: FoodTarget, input: string) => void;
+  /** `null` devolve o alimento original; `all` vale para a semana inteira. */
+  swapFood: (target: FoodTarget, option: SwapOption | null, all: boolean) => void;
+  addAssessment: (form: Record<string, string>) => void;
   retrySync: () => void;
   training: Training | null;
   trainingStatus: TrainingStatus;
@@ -130,10 +136,24 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   }
 
   function setQuantity(target: FoodTarget, input: string) {
-    const current = latest.current;
-    if (!current || current.snapshot.source !== 'cloud') throw new Error('Busque os dados da nuvem em Mais antes de editar.');
+    const current = editable();
     const edit = createQuantityEdit(withChanges(current.snapshot, current.pending), target, input);
     if (edit) enqueue(current, [edit]);
+  }
+
+  function swapFood(target: FoodTarget, option: SwapOption | null, all: boolean) {
+    const current = editable();
+    enqueue(current, [createSwap(withChanges(current.snapshot, current.pending), target, option, all)]);
+  }
+
+  function addAssessment(form: Record<string, string>) {
+    enqueue(editable(), [createAssessment(form)]);
+  }
+
+  function editable() {
+    const current = latest.current;
+    if (!current || current.snapshot.source !== 'cloud') throw new Error('Busque os dados da nuvem em Mais antes de editar.');
+    return current;
   }
 
   function enqueue(current: Saved, changes: Change[]) {
@@ -161,7 +181,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       store({ ...current, snapshot: parseCloudState(result.body), pending }).catch(() => setError('Não foi possível salvar neste aparelho.'));
       if (pending.length) send();
       else setSyncStatus('idle');
-      setSyncMessage(result.skipped ? 'A dieta mudou no site e uma alteração não foi aplicada: confira os alimentos de hoje.' : null);
+      setSyncMessage(result.skipped ? 'A dieta mudou no site e uma alteração não foi aplicada: confira os alimentos.' : null);
     } catch (cause) {
       setSyncStatus('failed');
       setSyncMessage(messageOf(cause));
@@ -213,6 +233,8 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     loadFromCloud,
     setConsumed,
     setQuantity,
+    swapFood,
+    addAssessment,
     retrySync: send,
     training: saved?.training ?? null,
     trainingStatus,
