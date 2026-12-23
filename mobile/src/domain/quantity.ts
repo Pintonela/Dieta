@@ -29,7 +29,7 @@ export const UNIT_PORTIONS: Record<string, { label: string; grams: number }> = {
 
 const MAX_GRAMS = 5000;
 
-export const unitOf = (item: FoodItem) => (item.key ? UNIT_PORTIONS[item.key] : undefined);
+export const unitOf = (item: FoodItem) => (item.key && !item.original ? UNIT_PORTIONS[item.key] : undefined);
 
 /** Sem gramas não há de onde partir a proporção; a refeição livre não tem peso real. */
 export const canEditQuantity = (item: FoodItem) => (item.grams ?? 0) > 0 && item.key !== 'refeed';

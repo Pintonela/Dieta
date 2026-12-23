@@ -1,5 +1,7 @@
-import { dayIdOf, localDateKey, type DayId, type OrbeSnapshot } from './orbe-state.ts';
+import { toMeasurement, type AssessmentAdd } from './assessment.ts';
+import { dayIdOf, localDateKey, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
 import { withGrams, type QuantityEdit } from './quantity.ts';
+import { applySwap, type FoodSwap } from './swaps.ts';
 
 /** Marcação de consumo feita no celular, ainda não confirmada pela nuvem. */
 export type Mark = {
@@ -13,10 +15,14 @@ export type Mark = {
 };
 
 /** Tudo o que espera na fila. Marcações salvas por versões antigas não têm `kind`. */
-export type Change = Mark | QuantityEdit;
+export type Change = Mark | QuantityEdit | FoodSwap | AssessmentAdd;
 
-const isEdit = (change: Change): change is QuantityEdit => 'kind' in change;
-const queueKey = (change: Change) => `${isEdit(change) ? 'q' : 'm'}:${markKey(change)}`;
+const isEdit = (change: Change): change is QuantityEdit => 'kind' in change && change.kind === 'quantity';
+/** Com o nome, uma troca no meio da fila não apaga o que veio antes dela para o outro alimento. */
+const queueKey = (change: Change) => {
+  if ('kind' in change && change.kind !== 'quantity') return JSON.stringify(change);
+  return `${isEdit(change) ? 'q' : 'm'}:${markKey(change)}:${change.name}`;
+};
 
 export const markKey = (mark: Pick<Mark, 'day' | 'mealId' | 'index'>) => `${mark.day}:${mark.mealId}:${mark.index}`;
 
@@ -34,7 +40,7 @@ export function queueChanges(pending: Change[], added: Change[]): Change[] {
   // A edição substituída pode já estar a caminho da nuvem: a nova aceita partir dela também.
   const next = added.map((change) => {
     const before = isEdit(change) ? pending.find((entry) => queueKey(entry) === queueKey(change)) : undefined;
-    if (!isEdit(change) || !before || !isEdit(before) || before.name !== change.name) return change;
+    if (!isEdit(change) || !before || !isEdit(before)) return change;
     return { ...change, from: [...new Set([...before.from, before.grams, ...change.from])] };
   });
   return [...pending.filter((change) => !replaced.has(queueKey(change))), ...next];
@@ -55,9 +61,12 @@ export function assertCanClear(pending: Change[], discardPending: boolean) {
 export function withChanges(snapshot: OrbeSnapshot, pending: Change[]): OrbeSnapshot {
   if (!pending.length) return snapshot;
   const consumedOn = { ...snapshot.consumedOn };
-  const mealsByDay = { ...snapshot.mealsByDay };
+  let mealsByDay = { ...snapshot.mealsByDay };
+  const added: Measurement[] = [];
   for (const change of pending) {
-    if (isEdit(change)) {
+    if ('kind' in change && change.kind === 'swap') mealsByDay = applySwap(mealsByDay, change);
+    else if ('kind' in change && change.kind === 'assessment') added.push(toMeasurement(change.record));
+    else if (isEdit(change)) {
       mealsByDay[change.day] = mealsByDay[change.day]?.map((meal) => meal.id !== change.mealId ? meal : {
         ...meal,
         items: meal.items.map((item, index) => index === change.index && item.name === change.name ? withGrams(item, change.grams) : item),
@@ -65,5 +74,7 @@ export function withChanges(snapshot: OrbeSnapshot, pending: Change[]): OrbeSnap
     } else if (change.done) consumedOn[markKey(change)] = change.date;
     else delete consumedOn[markKey(change)];
   }
-  return { ...snapshot, mealsByDay, consumedOn };
+  const measurements = [...added, ...snapshot.measurements.filter(({ id }) => !added.some((entry) => entry.id === id))]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  return { ...snapshot, mealsByDay, consumedOn, measurements };
 }

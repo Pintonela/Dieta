@@ -20,7 +20,7 @@ export default function MoreScreen() {
             <SyncStatus />
             <Muted>
               {snapshot.source === 'cloud'
-                ? 'As marcações e quantidades que você muda em Hoje vão para a nuvem; o resto ainda é só leitura.'
+                ? 'O que você marca, muda e registra aqui vai para a nuvem.'
                 : 'Um backup é só leitura: busque da nuvem para marcar e editar.'}{' '}
               Fotos e exames não são copiados.
             </Muted>

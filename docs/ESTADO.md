@@ -16,13 +16,22 @@ O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub blo
 
 ## App Expo (`mobile/`)
 
+- Versão 1.2.0 (`versionCode` 3), visual novo em todas as telas, publicada em partes em 23/12/2026: anel em órbita (`src/components/orbit.tsx`, usa `react-native-svg`, que o Expo Go já traz), barras de macros e fundo mais escuro em todas as telas. Só mostra dados que existem; passos, sono e energia entram com o relógio. Cores dos macros em gráficos conferidas para daltonismo.
+  - Planejar: calorias por dia e refeições do dia tocado (só leitura). Evolução: gráfico de peso, gordura e cintura, só com medidas informadas.
+  - Treinos: Hevy por `GET /api/workouts`, só leitura, até 3 páginas de 5 (o tamanho que o site usa), no máximo a cada 15 minutos. Testado com o código do Worker e um Hevy simulado; **falta confirmar no aparelho**. `cloud-bridge.tsx` é a ponte comum de leitura e gravação.
+  - Trocar alimento (`src/domain/swaps.ts`, no lápis de Hoje): mesmas opções e regra do site, só naquela refeição ou na semana toda, com volta ao original. O site não adiciona nem remove alimentos; a troca mantém a posição e por isso não desloca as marcações.
+  - Nova avaliação (`src/app/avaliar.tsx`, em Evolução): grava o mesmo registro do formulário do site. `src/domain/body-assessment-engine.mjs` é cópia do motor da raiz e `swap-table.ts` é cópia da tabela do site: testes acusam diferença.
+  - O APK 1.2.0 gerado em 23/12/2026 **não tem** troca nem avaliação.
+- **Decisão do usuário (23/12/2026):** testar tudo na web e só gerar o próximo APK na versão final.
+- `npm run teste --prefix mobile` abre o app em `http://localhost:8090` com nuvem simulada (Worker real, banco em memória, Hevy inventado). Nunca toca na nuvem de verdade.
+- Erro do site corrigido (cache v9): ao reabrir, o alimento trocado recebia a composição do original (tilápia no lugar do frango ia de 166 para 207 kcal). `getSwapReference` usa a opção escolhida e conserta trocas já salvas; `test/food-swap.test.mjs`.
 - Versão 1.0.0 na `main` pela PR 62 (merge `75a9fa2`, 23/12/2026).
-- Versão 1.1.0 (`versionCode` 2) na branch `feat/editar-quantidade`:
+- Versão 1.1.0 (`versionCode` 2) na `main` pela PR 63 (merge `e6e0d5f`, 23/12/2026). Mudança de quantidade confirmada pelo usuário no aparelho e no site no mesmo dia:
   - Muda a quantidade dos alimentos de hoje (`src/domain/quantity.ts`, tela `src/app/editar.tsx`), com a mesma conta e as mesmas unidades do site; os testes comparam com o motor do próprio site. Vale para toda semana naquele dia, como no site.
   - Usa a fila e o `cloud-write.ts` das marcações. Se a quantidade mudou no site nesse meio-tempo, a do site fica e o app avisa.
   - Não edita alimento zerado (o celular não tem as tabelas nutricionais) nem refeição livre. Adicionar e remover alimentos ficou para depois: `checks` usa o índice do item e as marcações se deslocariam.
   - `allowBackup: false`: dieta e medidas não vão para o backup do Google.
-- **Publicar o site antes de usar a edição no celular.** Ao abrir, `nutrition-engine.js` refaz as contas e muda a última casa decimal; o site via isso como mudança local e pedia escolha de versão, mesmo em edições dele próprio. `comparableState` passou a ignorar esse ruído (cache v8, na mesma branch).
+- Conflito falso no site, corrigido na mesma PR: ao abrir, `nutrition-engine.js` refaz as contas e muda a última casa decimal; o site via isso como mudança local e pedia escolha de versão, mesmo em edições dele próprio. `comparableState` passou a ignorar esse ruído (cache v8).
 - `mobile/package-lock.json` e `.claude/` existem só na máquina do usuário: passam do limite de 90.000 caracteres do auditor. Decidir como publicar.
 
 - Abre no Expo Go do usuário (Android) por `npm start --prefix mobile`, na mesma rede. A porta 8081 precisou ser liberada no firewall do Windows.
@@ -35,7 +44,7 @@ O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub blo
   - Site: guarda a impressão digital da última sincronização e aceita a nuvem sozinho quando não há mudança local. Sem isso, cada gravação do celular viraria conflito.
   - Testado com Worker real em memória e em navegador com nuvem fictícia. Marcação confirmada pelo usuário no aparelho em 23/12/2026: apareceu no site com algum atraso, de causa não apurada. Desmarcar ainda não foi confirmado.
 - Fora de casa: `npx expo start --tunnel` em `mobile/` (exige `npx expo login`, já feito nesta máquina). Funcionou nos dados móveis.
-- **APK de teste** gerado localmente em 23/12/2026 (1.0.0, 34,5 MB, só arm64, assinatura de teste pública; instalado no aparelho do usuário no mesmo dia, falta confirmar login e marcação nele): `mobile/dist/ORBE-Saude-teste.apk`; a 1.1.0 está em `mobile/dist/ORBE-Saude-1.1.0-teste.apk`, ainda não instalada. Ignorados pelo Git. Para gerar de novo:
+- **APK de teste** gerado localmente em 23/12/2026 (1.0.0, 34,5 MB, só arm64, assinatura de teste pública; instalado no aparelho do usuário no mesmo dia, falta confirmar login e marcação nele): `mobile/dist/ORBE-Saude-teste.apk`; a 1.1.0 está em `mobile/dist/ORBE-Saude-1.1.0-teste.apk`, instalada no aparelho. Ignorados pelo Git. Para gerar de novo:
   - Java 21 em `~/.jdks`, SDK em `%LOCALAPPDATA%/Android/Sdk`. `npx expo prebuild --platform android --no-install` cria `android/` e altera os scripts `android`/`ios` do `package.json` (desfazer).
   - O caminho do projeto é longo demais para o ninja no Windows: compilar em uma cópia em `C:/ob`, sem as pastas `.cxx` e `android/build`.
   - `gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a` com um `--init-script` que passa `-DCMAKE_OBJECT_PATH_MAX=240` em `defaultConfig.externalNativeBuild.cmake.arguments` de cada módulo Android. O padrão (1024) falha, e 170 também.
@@ -44,9 +53,9 @@ O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub blo
 ## Próximos passos
 
 1. Comparar os números da nuvem com o ORBE atual.
-2. Publicar a branch `feat/editar-quantidade`, instalar o APK 1.1.0 e confirmar marcar, desmarcar e mudar quantidade no aparelho.
-3. Adicionar e remover alimentos; registrar avaliação.
-4. Ajustar o visual da tela Hoje com as imagens que o usuário vai enviar.
-5. Treinos do Hevy.
+2. Confirmar no aparelho que desmarcar um alimento chega ao site.
+3. Refeição livre, alimento zerado e exclusão de avaliação ainda só no site.
+4. Testar no aparelho o APK 1.2.0, principalmente Treinos.
+5. Detalhes dos treinos (cargas e repetições), que o Worker ainda não entrega.
 6. Separar o estado único do D1 em tabelas com data e origem, sem apagar o antigo.
 7. Relógio (*development build*), IA e visual definitivo.

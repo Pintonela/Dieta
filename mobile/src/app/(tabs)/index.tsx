@@ -7,6 +7,7 @@ import { Button, Card, CheckRow, formatNumber, MacroProgress, Muted, Row, Screen
 import { useOrbe } from '@/data/orbe-provider';
 import { consumedForDate, dayIdOf, DAYS, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros } from '@/domain/orbe-state';
 import { canEditQuantity } from '@/domain/quantity';
+import { canSwap } from '@/domain/swaps';
 import { colors, spacing } from '@/theme';
 
 export default function TodayScreen() {
@@ -70,7 +71,7 @@ export default function TodayScreen() {
                         key={index}
                         {...row}
                         checked={isDone(index)} onPress={() => setConsumed(meal.id, [index], !isDone(index))}
-                        onEdit={canEditQuantity(item) ? () => router.push({ pathname: '/editar', params: { day, mealId: meal.id, index } }) : undefined}
+                        onEdit={canEditQuantity(item) || canSwap(item) ? () => router.push({ pathname: '/editar', params: { day, mealId: meal.id, index } }) : undefined}
                       />
                     ) : (
                       <Row key={index} {...row} label={`${isDone(index) ? '✓ ' : ''}${item.name}`} />

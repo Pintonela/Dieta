@@ -1,8 +1,9 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TrendChart } from '@/components/trend-chart';
-import { Card, formatNumber, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
+import { Button, Card, formatNumber, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { formatDate } from '@/domain/orbe-state';
 import { changeOf, seriesOf, type Metric } from '@/domain/progress';
 import { colors, radius, spacing } from '@/theme';
@@ -21,8 +22,9 @@ export default function ProgressScreen() {
   return (
     <Screen title="Evolução" subtitle="Avaliações e medidas">
       <WithSnapshot>
-        {({ measurements }) => {
-          if (!measurements.length) return <Card><Muted>Nenhuma avaliação registrada ainda.</Muted></Card>;
+        {({ measurements, source }) => {
+          const add = source === 'cloud' ? <Button label="Nova avaliação" onPress={() => router.push('/avaliar')} /> : null;
+          if (!measurements.length) return <Card><Muted>Nenhuma avaliação registrada ainda.</Muted>{add}</Card>;
           const [latest] = measurements;
           const points = seriesOf(measurements, selected);
           const change = changeOf(measurements, selected);
@@ -50,6 +52,8 @@ export default function ProgressScreen() {
                     {Math.abs(change.difference) < 0.05 ? 'Igual a' : `${change.difference > 0 ? '+' : '−'}${show(Math.abs(change.difference), selected === 'bodyFat' ? 'pontos' : metric.unit)} desde`} {formatDate(change.since)}
                   </Text>
                 ) : null}
+                {add}
+                {add ? <SyncStatus /> : null}
               </Card>
               <Card title={metric.label}>
                 {points.length > 1
