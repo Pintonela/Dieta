@@ -36,6 +36,19 @@ test('conserta uma troca salva com os valores do alimento que saiu', () => {
   near(item.p, 67.6, 'proteína');
 });
 
+test('opção de troca incompleta não altera a composição salva', () => {
+  const { matchKey, options: [option] } = site.SUBSTITUTIONS_DATA[0].items[0];
+  const original = { ...option };
+  for (const [field, value] of [['grams', 0], ['grams', undefined], ['grams', Infinity], ['kcal', NaN], ['p', undefined], ['g', null], ['c', '10'], ['f', -1], ['cl', undefined]]) {
+    const item = swapped(matchKey, original, 100);
+    option[field] = value;
+    engine.applyVerifiedFoodComposition(item);
+    Object.assign(option, original);
+    for (const macro of ['kcal', 'p', 'c', 'f', 'cl', 'g']) assert.equal(item[macro], original[macro], `${field}=${value}: ${macro}`);
+    assert.equal(item.nutritionVerified, false);
+  }
+});
+
 test('o alimento trocado não usa a unidade do original', () => {
   const item = swapped('ovo', { name: 'Queijo minas frescal', grams: 60 });
   assert.equal(site.formatFoodQuantity(item), '60 g');

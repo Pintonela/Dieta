@@ -27,6 +27,7 @@ export function installNutritionEngine(deps) {
   function getReference(item) {
     // Alimento trocado guarda a chave do original: sem isto, receberia a composição do alimento que saiu.
     const swapped=getSwapReference?.(item);
+    if(swapped===false)return null;
     if(swapped){
       item.nutritionResolvedKey='troca';
       return swapped;
