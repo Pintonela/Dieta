@@ -1,15 +1,20 @@
 /** Paleta atual do ORBE. A identidade visual definitiva é uma etapa posterior. */
 export const colors = {
-  background: '#17121f',
-  surface: '#1d1727',
-  card: '#241c30',
-  cardElevated: '#30243d',
+  background: '#0f0b16',
+  surface: '#15101e',
+  card: '#1b1526',
+  cardElevated: '#2a2038',
   border: 'rgba(197, 161, 91, 0.17)',
   purple: '#7654a8',
   purpleBright: '#a98bd6',
   gold: '#c5a15b',
   goldSoft: '#e0c78f',
-  jade: '#55a987',
+  /** Trilho dos anéis e barras. */
+  track: '#30263f',
+  /** Cores dos macros em gráficos, conferidas para daltonismo sobre `card`. */
+  protein: '#2fa87c',
+  carbs: '#a07de0',
+  fat: '#c08a2a',
   text: '#f4eff8',
   muted: '#b8acbf',
   danger: '#f0a3a3',

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -40,11 +41,11 @@ export function Muted({ children }: { children: ReactNode }) {
   return <Text style={styles.muted}>{children}</Text>;
 }
 
-export function Row({ label, detail, value }: { label: string; detail?: string; value: string }) {
+export function Row({ label, detail, value, strong }: { label: string; detail?: string; value: string; strong?: boolean }) {
   return (
     <View style={styles.row}>
       <View style={styles.rowLabel}>
-        <Text style={styles.body}>{label}</Text>
+        <Text style={strong ? styles.cardTitle : styles.body}>{label}</Text>
         {detail ? <Text style={styles.small}>{detail}</Text> : null}
       </View>
       <Text style={styles.value}>{value}</Text>
@@ -73,7 +74,7 @@ export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
     </Pressable>
     {onEdit ? (
       <Pressable accessibilityRole="button" accessibilityLabel={`Editar quantidade de ${label}`} onPress={onEdit} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
-        <Text style={styles.editLabel}>Editar</Text>
+        <SymbolView name={{ ios: 'pencil', android: 'edit', web: 'edit' }} tintColor={colors.purpleBright} size={20} />
       </Pressable>
     ) : null}
     </View>
@@ -95,16 +96,41 @@ export function SyncStatus() {
 
 export function MacroRow({ macros }: { macros: Macros }) {
   const entries = [
-    { label: 'Proteína', value: macros.protein, color: colors.jade },
-    { label: 'Carboidratos', value: macros.carbs, color: colors.purpleBright },
-    { label: 'Gorduras', value: macros.fat, color: colors.goldSoft },
+    { label: 'Proteína', value: macros.protein, color: colors.protein },
+    { label: 'Carboidratos', value: macros.carbs, color: colors.carbs },
+    { label: 'Gorduras', value: macros.fat, color: colors.fat },
   ];
   return (
     <View style={styles.macros}>
       {entries.map((entry) => (
         <View key={entry.label} style={styles.macro}>
-          <Text style={[styles.small, { color: entry.color }]}>{entry.label}</Text>
+          <View style={[styles.macroMark, { backgroundColor: entry.color }]} />
+          <Text style={styles.small}>{entry.label}</Text>
           <Text style={styles.value}>{formatNumber(entry.value)} g</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Consumido e planejado de cada macro, com uma barra por macro. */
+export function MacroProgress({ consumed, planned }: { consumed: Macros; planned: Macros }) {
+  const entries = [
+    { label: 'Proteína', eaten: consumed.protein, total: planned.protein, color: colors.protein },
+    { label: 'Carboidratos', eaten: consumed.carbs, total: planned.carbs, color: colors.carbs },
+    { label: 'Gorduras', eaten: consumed.fat, total: planned.fat, color: colors.fat },
+  ];
+  return (
+    <View style={styles.bars}>
+      {entries.map((entry) => (
+        <View key={entry.label} accessible accessibilityLabel={`${entry.label}: ${formatNumber(entry.eaten)} de ${formatNumber(entry.total)} gramas`} style={styles.bar}>
+          <View style={styles.barHeader}>
+            <Text style={styles.barLabel}>{entry.label}</Text>
+            <Text style={styles.value}>{formatNumber(entry.eaten)}<Text style={styles.small}> / {formatNumber(entry.total)} g</Text></Text>
+          </View>
+          <View style={styles.barTrack}>
+            <View style={[styles.barFill, { backgroundColor: entry.color, width: `${entry.total > 0 ? Math.min(100, (entry.eaten / entry.total) * 100) : 0}%` }]} />
+          </View>
         </View>
       ))}
     </View>
@@ -166,13 +192,22 @@ export const styles = StyleSheet.create({
   rowLabel: { flex: 1 },
   checkRow: { minHeight: 48 },
   edit: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
-  editLabel: { color: colors.purpleBright, fontSize: 14, fontWeight: '700' },
   input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.purpleBright, backgroundColor: colors.surface, color: colors.text, fontSize: 24, fontWeight: '700', paddingHorizontal: spacing.md },
-  check: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
-  checkOn: { backgroundColor: colors.purple, borderColor: colors.purple },
-  checkMark: { color: colors.text, fontSize: 15, fontWeight: '800', lineHeight: 18 },
+  check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
+  checkOn: { backgroundColor: colors.goldSoft, borderColor: colors.goldSoft },
+  checkMark: { color: colors.background, fontSize: 15, fontWeight: '800', lineHeight: 18 },
+  macroMark: { width: 24, height: 4, borderRadius: 2 },
+  big: { color: colors.text, fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  unit: { color: colors.muted, fontSize: 15, fontWeight: '400' },
+  section: { gap: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border },
   macros: { flexDirection: 'row', gap: spacing.sm },
   macro: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.sm, alignItems: 'center', gap: 2 },
+  bars: { gap: spacing.md },
+  bar: { gap: spacing.xs },
+  barHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between' },
+  barLabel: { color: colors.muted, fontSize: 14 },
+  barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.track, overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3 },
   button: { minHeight: 48, borderRadius: radius.md, backgroundColor: colors.purple, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
   buttonQuiet: { backgroundColor: colors.cardElevated },
   buttonLabel: { color: colors.text, fontSize: 15, fontWeight: '700' },

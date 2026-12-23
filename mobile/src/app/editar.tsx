@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, TextInput } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
 import { Button, Card, formatNumber, MacroRow, Muted, Screen, styles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
@@ -72,7 +72,10 @@ function QuantityForm({ item, target }: { item: FoodItem; target: FoodTarget }) 
       />
       <Muted>{unit ? `Unidades (cada uma conta como ${unit.grams} g)` : 'Gramas'}</Muted>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      <Text style={styles.cardTitle}>{preview.quantity}: {formatNumber(preview.kcal)} kcal</Text>
+      <View>
+        <Text style={styles.big}>{formatNumber(preview.kcal)} <Text style={styles.unit}>kcal</Text></Text>
+        <Muted>com {preview.quantity}</Muted>
+      </View>
       <MacroRow macros={preview} />
       <Muted>A mudança vale para a dieta de toda {dayName}, como no site, e não só para hoje.</Muted>
       <Button label="Salvar" onPress={save} />

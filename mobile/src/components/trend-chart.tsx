@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+
+import { formatNumber, styles as ui } from '@/components/ui';
+import { formatDate } from '@/domain/orbe-state';
+import type { Point } from '@/domain/progress';
+import { colors, spacing } from '@/theme';
+
+const HEIGHT = 150;
+const EDGE = 12;
+
+/** Linha no tempo. Tocar ou arrastar mostra o valor mais próximo; a lista da tela traz todos. */
+export function TrendChart({ points, unit, label }: { points: Point[]; unit: string; label: string }) {
+  const [width, setWidth] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const times = points.map((point) => Date.parse(point.date));
+  const values = points.map((point) => point.value);
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const span = times[times.length - 1] - times[0];
+  const x = (index: number) => EDGE + (span > 0 ? (times[index] - times[0]) / span : index / Math.max(1, points.length - 1)) * (width - 2 * EDGE);
+  const y = (value: number) => (high > low ? EDGE + ((high - value) / (high - low)) * (HEIGHT - 2 * EDGE) : HEIGHT / 2);
+  const current = picked !== null && picked < points.length ? picked : points.length - 1;
+  const pick = (at: number) =>
+    setPicked(points.reduce((best, _, index) => (Math.abs(x(index) - at) < Math.abs(x(best) - at) ? index : best), 0));
+
+  return (
+    <View style={local.chart}>
+      <Text style={ui.small}>
+        {formatDate(points[current].date)}: <Text style={ui.value}>{formatNumber(points[current].value, 1)} {unit}</Text>
+      </Text>
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={`${label}: de ${formatNumber(values[0], 1)} para ${formatNumber(values[values.length - 1], 1)} ${unit} entre ${formatDate(points[0].date)} e ${formatDate(points[points.length - 1].date)}`}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        onStartShouldSetResponder={() => true}
+        onResponderGrant={(event) => pick(event.nativeEvent.locationX)}
+        onResponderMove={(event) => pick(event.nativeEvent.locationX)}
+        style={local.plot}>
+        {width > 0 ? (
+          <Svg pointerEvents="none" width={width} height={HEIGHT}>
+            {[EDGE, HEIGHT - EDGE].map((at) => <Line key={at} x1={0} x2={width} y1={at} y2={at} stroke={colors.track} strokeWidth={1} />)}
+            <Line x1={x(current)} x2={x(current)} y1={0} y2={HEIGHT} stroke={colors.purple} strokeWidth={1} />
+            <Polyline points={points.map((point, index) => `${x(index)},${y(point.value)}`).join(' ')} fill="none" stroke={colors.goldSoft} strokeWidth={2} strokeLinejoin="round" />
+            {points.length <= 20 ? points.map((point, index) => <Circle key={index} cx={x(index)} cy={y(point.value)} r={3} fill={colors.goldSoft} />) : null}
+            <Circle cx={x(current)} cy={y(points[current].value)} r={7} fill={colors.goldSoft} stroke={colors.card} strokeWidth={3} />
+          </Svg>
+        ) : null}
+      </View>
+      <View style={local.ends}>
+        <Text style={ui.small}>{formatDate(points[0].date)}</Text>
+        <Text style={ui.small}>{high > low ? `mín. ${formatNumber(low, 1)} · máx. ${formatNumber(high, 1)}` : 'sem variação'}</Text>
+        <Text style={ui.small}>{formatDate(points[points.length - 1].date)}</Text>
+      </View>
+    </View>
+  );
+}
+
+const local = StyleSheet.create({
+  chart: { gap: spacing.sm },
+  plot: { height: HEIGHT },
+  ends: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.sm },
+});
