@@ -37,6 +37,7 @@ async function openAiAudit(diff, pr) {
       summary: { type: "string" },
       findings: {
         type: "array",
+        maxItems: 10,
         items: {
           type: "object",
           additionalProperties: false,
@@ -60,7 +61,7 @@ async function openAiAudit(diff, pr) {
     "Procure bugs, regressões, falhas de autorização/autenticação, exposição de segredos, injeção, validação insuficiente, problemas de dados, concorrência, desempenho, compatibilidade e testes ausentes.",
     "Não invente contexto nem problemas. Relacione cada achado a evidência concreta no diff. Se faltar contexto para avaliar um risco importante, reprove e explique a incerteza.",
     "Use severity critical/high/medium/low. Reprove se houver qualquer achado critical ou high, ou incerteza relevante que impeça avaliação segura. Caso contrário, aprove; medium/low podem acompanhar pass.",
-    "Não revele segredos nem reproduza valores sensíveis encontrados no diff. Responda exclusivamente no JSON schema solicitado, de forma objetiva e concisa; limite summary a 3 frases e cada campo textual de achado a 2 frases.",
+    "Não revele segredos nem reproduza valores sensíveis encontrados no diff. Responda exclusivamente no JSON schema solicitado, de forma objetiva e concisa; limite summary a 3 frases, retorne no máximo 10 achados e limite cada campo textual de achado a 2 frases.",
   ].join(" ");
   const input = [
     `PR #${pr.number}: ${pr.title}`,
@@ -82,7 +83,7 @@ async function openAiAudit(diff, pr) {
       input,
       store: false,
       reasoning: { effort: "low" },
-      max_output_tokens: 25000,
+      max_output_tokens: 6000,
       text: {
         format: {
           type: "json_schema",
@@ -174,11 +175,19 @@ async function openAiAudit(diff, pr) {
   if (audit.findings.some((item) => ["critical", "high"].includes(item.severity))) {
     audit.verdict = "fail";
   }
-  return audit;
+  const usage = {
+    input_tokens: Number.isSafeInteger(payload.usage?.input_tokens) ? payload.usage.input_tokens : null,
+    output_tokens: Number.isSafeInteger(payload.usage?.output_tokens) ? payload.usage.output_tokens : null,
+    total_tokens: Number.isSafeInteger(payload.usage?.total_tokens) ? payload.usage.total_tokens : null,
+  };
+  return { audit, usage };
 }
 
-function markdown(audit) {
-  const lines = [audit.summary || "Auditoria concluída.", "", `**Achados:** ${audit.findings.length}`];
+function markdown(audit, usage) {
+  const usageLine = usage?.total_tokens === null
+    ? "**Consumo de tokens:** não informado pela API."
+    : `**Consumo de tokens:** ${usage.total_tokens} total (${usage.input_tokens ?? "?"} entrada · ${usage.output_tokens ?? "?"} saída).`;
+  const lines = [audit.summary || "Auditoria concluída.", "", `**Achados:** ${audit.findings.length}`, "", usageLine];
   for (const finding of audit.findings) {
     lines.push(
       "",
@@ -234,7 +243,7 @@ try {
     throw new Error("The pull request head or base changed while fetching the diff; rerun the audit against the latest commit.");
   }
 
-  const audit = await openAiAudit(diff, pr);
+  const { audit, usage } = await openAiAudit(diff, pr);
   const conclusion = audit.verdict === "pass" ? "success" : "failure";
   await github(`/check-runs/${checkId}`, {
     method: "PATCH",
@@ -244,12 +253,13 @@ try {
       completed_at: new Date().toISOString(),
       output: {
         title: conclusion === "success" ? "ORBE Auditor: aprovado" : "ORBE Auditor: reprovado",
-        summary: markdown(audit),
+        summary: markdown(audit, usage),
       },
     }),
   });
 
   console.log(`ORBE Auditor verdict: ${audit.verdict}`);
+  console.log(`ORBE Auditor token usage: ${JSON.stringify(usage)}`);
   if (conclusion !== "success") process.exitCode = 1;
 } catch (error) {
   if (checkId) {
