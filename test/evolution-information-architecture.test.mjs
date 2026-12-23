@@ -20,7 +20,8 @@ test('evolution workspace exposes clear shortcuts for each subject', () => {
   }
   assert.match(nav, /id="progressNavHevyButton"/);
   assert.match(nav, />Treinos<\/button>/);
-  assert.match(html, /progressNavHevyButton'\)\.addEventListener\('click', \(\) => \{ switchProgressoView\('hevy'\)/);
+  assert.match(html, /progressNavHevyButton'\)\.addEventListener\('click', \(\) => switchTab\('treinos'\)/);
+  assert.match(html, /id="tab-treinos"/);
 });
 
 test('evolution shortcuts keep the existing overview and Hevy view containers', () => {
