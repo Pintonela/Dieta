@@ -1,3 +1,5 @@
+import { handleTrainingApi } from "./training-api.js";
+
 const HEVY_API_URL = "https://api.hevyapp.com/v1/workouts";
 const MAX_PAGE = 5;
 const MAX_PAGE_SIZE = 20;
@@ -659,7 +661,11 @@ export default {
       url.pathname === "/api/drive/files" || url.pathname === "/api/drive/indexed" ||
       url.pathname === "/api/drive/index" || url.pathname === "/api/drive/search" ||
       /^\/api\/drive\/file\/[A-Za-z0-9_-]{10,200}$/.test(url.pathname);
-    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute) {
+    const trainingRoute = url.pathname === "/api/training/workouts" ||
+      url.pathname === "/api/training/exercises" ||
+      url.pathname === "/api/training/routines" ||
+      /^\/api\/training\/(?:workouts|routines|exercise-history)\/[A-Za-z0-9_-]{1,200}$/.test(url.pathname);
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute) {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
@@ -670,6 +676,9 @@ export default {
     }
     if (request.method === "OPTIONS" && requestOrigin !== allowedOrigin) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
+    }
+    if (trainingRoute) {
+      return handleTrainingApi(request, env, ctx, { corsHeaders, jsonResponse, isAuthorized });
     }
     if (url.pathname === "/api/state") return handleState(request, env, requestOrigin, ctx);
     if (url.pathname === "/api/drive/config") return handleDriveConfig(request, env, requestOrigin, ctx);
