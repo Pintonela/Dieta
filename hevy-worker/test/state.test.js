@@ -144,3 +144,21 @@ test("allows only the configured origin for state preflight", async () => {
   ), environment(), context());
   assert.equal(rejected.status, 403);
 });
+
+test("accepts same-origin state writes from the mobile app and still rejects other origins", async () => {
+  const env = environment();
+  const self = "https://dieta-hevy-proxy.example.workers.dev";
+  const body = JSON.stringify({ state: initialState, version: 0 });
+  const put = (originHeader, email) => worker.fetch(
+    request("PUT", body, { "Content-Type": "application/json", Origin: originHeader }), env,
+    email === null ? undefined : context(email));
+  assert.equal((await put("https://attacker.example")).status, 403);
+  assert.equal((await put(`${self}.attacker.example`)).status, 403);
+  assert.equal((await put("null")).status, 403);
+  assert.equal((await put(self, null)).status, 401);
+  assert.equal((await put(self, otherEmail)).status, 403);
+  assert.equal(env.DB.rows.size, 0);
+  assert.equal((await put(self)).status, 200);
+  const workouts = await worker.fetch(new Request(`${self}/api/workouts`, { headers: { Origin: self } }), env, context());
+  assert.equal(workouts.status, 403);
+});

@@ -2043,6 +2043,56 @@
       } finally {
         cloudSync.restoring = false;
       }
+      markCloudSynced();
+    }
+
+    // Marca o conteúdo da última sincronização para saber se este navegador tem mudanças próprias.
+    const CLOUD_SYNC_MARK_KEY = 'dieta_nuvem_ultima_sincronizacao_v1';
+
+    function cloudStateFingerprint(value) {
+      const text = JSON.stringify(normalizeState(value));
+      let h1 = 0xdeadbeef;
+      let h2 = 0x41c6ce57;
+      for (let i = 0; i < text.length; i++) {
+        const code = text.charCodeAt(i);
+        h1 = Math.imul(h1 ^ code, 2654435761);
+        h2 = Math.imul(h2 ^ code, 1597334677);
+      }
+      return `${text.length}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`;
+    }
+
+    function markCloudSynced() {
+      try {
+        localStorage.setItem(CLOUD_SYNC_MARK_KEY, cloudStateFingerprint(state));
+      } catch (e) {
+        // Sem a marca, uma diferença futura apenas volta a pedir a escolha da versão.
+      }
+    }
+
+    function hasUnsyncedLocalChanges() {
+      try {
+        return localStorage.getItem(CLOUD_SYNC_MARK_KEY) !== cloudStateFingerprint(state);
+      } catch (e) {
+        return true;
+      }
+    }
+
+    // Ao voltar para esta tela, traz o que foi gravado em outro aparelho, se nada mudou aqui.
+    async function refreshFromCloudIfUnchanged() {
+      const busy = () => !cloudSync.initialized || cloudSync.syncing || cloudSync.conflict || hasUnsyncedLocalChanges();
+      if (busy()) return;
+      try {
+        const response = await fetchCloudState();
+        if (!response.ok) return;
+        const remote = await response.json();
+        if (!Number.isSafeInteger(remote.version) || remote.version <= cloudSync.version ||
+            !remote.state || typeof remote.state !== 'object' || busy()) return;
+        cloudSync.version = remote.version;
+        restoreCloudState(remote.state);
+        setCloudSyncStatus('Atualizado com as mudanças de outro aparelho.');
+      } catch (e) {
+        // Sem conexão: a próxima gravação informa o problema.
+      }
     }
 
     function showCloudConflict(remoteState, version) {
@@ -2088,6 +2138,7 @@
         const result = await response.json();
         cloudSync.version = result.version;
         if (JSON.stringify(state) === snapshot) {
+          markCloudSynced();
           setCloudSyncStatus('Backup sincronizado com a nuvem.');
         } else {
           scheduleCloudSync();
@@ -2145,7 +2196,13 @@
           return;
         }
         if (JSON.stringify(normalizeState(state)) === JSON.stringify(normalizeState(remote.state))) {
+          markCloudSynced();
           setCloudSyncStatus('Backup sincronizado com a nuvem.');
+          return;
+        }
+        if (!changedDuringCheck && !hasUnsyncedLocalChanges()) {
+          restoreCloudState(remote.state);
+          setCloudSyncStatus('Atualizado com as mudanças de outro aparelho.');
           return;
         }
         showCloudConflict(remote.state, remote.version);
@@ -5151,6 +5208,9 @@
         () => switchTab(state.activeTab || 'plano')
       ]);
       window.ORBE_NUTRI_BRIDGE.ready = initializeCloudSync();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshFromCloudIfUnchanged();
+      });
       syncHevyWorkouts();
       setInterval(() => {
         if (document.visibilityState === 'visible' && hevyLastAttemptAt &&
