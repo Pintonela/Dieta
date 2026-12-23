@@ -16,8 +16,8 @@ export default function MoreScreen() {
             <Muted>
               {snapshot.source === 'cloud' ? 'Buscados' : 'Importados'} em {formatDate(localDateKey(new Date(snapshot.importedAt)))}.{' '}
               {snapshot.source === 'cloud'
-                ? 'O que você marca em Hoje é enviado à nuvem; o resto ainda é só leitura.'
-                : 'Um backup é só leitura: busque da nuvem para marcar o que comeu.'}{' '}
+                ? 'As marcações e quantidades que você muda em Hoje vão para a nuvem; o resto ainda é só leitura.'
+                : 'Um backup é só leitura: busque da nuvem para marcar e editar.'}{' '}
               Fotos e exames não são copiados.
             </Muted>
             <Button label="Atualizar da nuvem" onPress={() => router.push('/conectar')} />
@@ -26,14 +26,14 @@ export default function MoreScreen() {
               <>
                 <Muted>
                   {pendingCount
-                    ? `${pendingCount} ${pendingCount === 1 ? 'marcação ainda não chegou' : 'marcações ainda não chegaram'} à nuvem. Se você remover os dados agora, ${pendingCount === 1 ? 'ela será perdida' : 'elas serão perdidas'}.`
+                    ? `${pendingCount} ${pendingCount === 1 ? 'alteração ainda não chegou' : 'alterações ainda não chegaram'} à nuvem. Se você remover os dados agora, ${pendingCount === 1 ? 'ela será perdida' : 'elas serão perdidas'}.`
                     : 'Os dados saem deste aparelho. A nuvem não muda.'}
                 </Muted>
                 <Button label="Cancelar" onPress={() => setConfirming(false)} />
-                {pendingCount ? <Button variant="quiet" label="Enviar marcações agora" onPress={retrySync} /> : null}
+                {pendingCount ? <Button variant="quiet" label="Enviar alterações agora" onPress={retrySync} /> : null}
                 <Button
                   variant="quiet"
-                  label={pendingCount ? 'Perder as marcações e remover' : 'Remover dados'}
+                  label={pendingCount ? 'Perder as alterações e remover' : 'Remover dados'}
                   onPress={() => {
                     setConfirming(false);
                     void clear(pendingCount > 0);

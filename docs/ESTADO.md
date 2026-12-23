@@ -14,8 +14,15 @@ PRs em rascunho, sem conflito entre si:
 
 O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub bloqueia `pull_request_target` em repositórios públicos. Ele é obrigatório para o merge na `main`; inicie manualmente em Actions → ORBE AI Auditor → Run workflow, com o número da PR (gasta crédito da OpenAI, pedir autorização). Limite de 90.000 caracteres de diff. Existe ainda o repositório privado `Pintonela/ORBE-Treinos`, não analisado.
 
-## App Expo (`mobile/`, branch `feat/app-expo`)
+## App Expo (`mobile/`)
 
+- Versão 1.0.0 na `main` pela PR 62 (merge `75a9fa2`, 23/12/2026).
+- Versão 1.1.0 (`versionCode` 2) na branch `feat/editar-quantidade`:
+  - Muda a quantidade dos alimentos de hoje (`src/domain/quantity.ts`, tela `src/app/editar.tsx`), com a mesma conta e as mesmas unidades do site; os testes comparam com o motor do próprio site. Vale para toda semana naquele dia, como no site.
+  - Usa a fila e o `cloud-write.ts` das marcações. Se a quantidade mudou no site nesse meio-tempo, a do site fica e o app avisa.
+  - Não edita alimento zerado (o celular não tem as tabelas nutricionais) nem refeição livre. Adicionar e remover alimentos ficou para depois: `checks` usa o índice do item e as marcações se deslocariam.
+  - `allowBackup: false`: dieta e medidas não vão para o backup do Google.
+- **Publicar o site antes de usar a edição no celular.** Ao abrir, `nutrition-engine.js` refaz as contas e muda a última casa decimal; o site via isso como mudança local e pedia escolha de versão, mesmo em edições dele próprio. `comparableState` passou a ignorar esse ruído (cache v8, na mesma branch).
 - `mobile/package-lock.json` e `.claude/` existem só na máquina do usuário: passam do limite de 90.000 caracteres do auditor. Decidir como publicar.
 
 - Abre no Expo Go do usuário (Android) por `npm start --prefix mobile`, na mesma rede. A porta 8081 precisou ser liberada no firewall do Windows.
@@ -28,7 +35,7 @@ O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub blo
   - Site: guarda a impressão digital da última sincronização e aceita a nuvem sozinho quando não há mudança local. Sem isso, cada gravação do celular viraria conflito.
   - Testado com Worker real em memória e em navegador com nuvem fictícia. Marcação confirmada pelo usuário no aparelho em 23/12/2026: apareceu no site com algum atraso, de causa não apurada. Desmarcar ainda não foi confirmado.
 - Fora de casa: `npx expo start --tunnel` em `mobile/` (exige `npx expo login`, já feito nesta máquina). Funcionou nos dados móveis.
-- **APK de teste** gerado localmente em 23/12/2026 (34,5 MB, só arm64, assinatura de teste pública; instalado no aparelho do usuário no mesmo dia, falta confirmar login e marcação nele): `mobile/dist/ORBE-Saude-teste.apk`, ignorado pelo Git. Para gerar de novo:
+- **APK de teste** gerado localmente em 23/12/2026 (1.0.0, 34,5 MB, só arm64, assinatura de teste pública; instalado no aparelho do usuário no mesmo dia, falta confirmar login e marcação nele): `mobile/dist/ORBE-Saude-teste.apk`; a 1.1.0 está em `mobile/dist/ORBE-Saude-1.1.0-teste.apk`, ainda não instalada. Ignorados pelo Git. Para gerar de novo:
   - Java 21 em `~/.jdks`, SDK em `%LOCALAPPDATA%/Android/Sdk`. `npx expo prebuild --platform android --no-install` cria `android/` e altera os scripts `android`/`ios` do `package.json` (desfazer).
   - O caminho do projeto é longo demais para o ninja no Windows: compilar em uma cópia em `C:/ob`, sem as pastas `.cxx` e `android/build`.
   - `gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a` com um `--init-script` que passa `-DCMAKE_OBJECT_PATH_MAX=240` em `defaultConfig.externalNativeBuild.cmake.arguments` de cada módulo Android. O padrão (1024) falha, e 170 também.
@@ -37,8 +44,9 @@ O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub blo
 ## Próximos passos
 
 1. Comparar os números da nuvem com o ORBE atual.
-2. Confirmar login e marcação no APK; depois editar refeições e registrar avaliação.
-3. Ajustar o visual da tela Hoje com as imagens que o usuário vai enviar.
-4. Treinos do Hevy.
-5. Separar o estado único do D1 em tabelas com data e origem, sem apagar o antigo.
-6. Relógio (*development build*), IA e visual definitivo.
+2. Publicar a branch `feat/editar-quantidade`, instalar o APK 1.1.0 e confirmar marcar, desmarcar e mudar quantidade no aparelho.
+3. Adicionar e remover alimentos; registrar avaliação.
+4. Ajustar o visual da tela Hoje com as imagens que o usuário vai enviar.
+5. Treinos do Hevy.
+6. Separar o estado único do D1 em tabelas com data e origem, sem apagar o antigo.
+7. Relógio (*development build*), IA e visual definitivo.

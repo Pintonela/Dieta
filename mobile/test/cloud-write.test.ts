@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import worker from '../../hevy-worker/src/index.js';
 import { buildWriteScript } from '../src/data/cloud-write.ts';
-import { assertCanClear, createMarks, queueMarks, removeSent, withMarks, type Mark } from '../src/domain/marks.ts';
+import { assertCanClear, createMarks, queueChanges, removeSent, withChanges, type Change } from '../src/domain/marks.ts';
 import { consumedForDate, parseCloudState } from '../src/domain/orbe-state.ts';
 
 const ORIGIN = 'https://dieta-hevy-proxy.example.workers.dev';
@@ -40,7 +40,7 @@ function cloud(state: unknown, { access = true, beforePut = () => {} }: { access
     if (options.method === 'PUT') { headers.set('Origin', ORIGIN); puts++; beforePut(row); }
     return worker.fetch(new Request(ORIGIN + path, { method: options.method, body: options.body, headers }), env, ctx);
   };
-  const write = (marks: Mark[]) => new Promise<any>((resolve) => {
+  const write = (marks: Change[]) => new Promise<any>((resolve) => {
     new Function('fetch', 'window', buildWriteScript(marks))(fetchFromPage, {
       ReactNativeWebView: { postMessage: (text: string) => resolve(JSON.parse(text)) },
     });
@@ -126,12 +126,12 @@ test('sem sessão pede login e não altera nada', async () => {
 test('fila guarda a última intenção e toques feitos durante o envio', () => {
   const sent = marksFor([0]);
   const undone = marksFor([0], false);
-  assert.deepEqual(queueMarks(sent, undone), undone);
-  assert.deepEqual(removeSent(queueMarks(sent, undone), sent), undone);
+  assert.deepEqual(queueChanges(sent, undone), undone);
+  assert.deepEqual(removeSent(queueChanges(sent, undone), sent), undone);
   assert.deepEqual(removeSent(sent, sent), []);
   const snapshot = parseCloudState(JSON.stringify({ state: sample() }), wednesday);
-  assert.equal(consumedForDate(withMarks(snapshot, sent), wednesday).kcal, 100);
-  assert.equal(consumedForDate(withMarks(withMarks(snapshot, sent), undone), wednesday).kcal, 0);
+  assert.equal(consumedForDate(withChanges(snapshot, sent), wednesday).kcal, 100);
+  assert.equal(consumedForDate(withChanges(withChanges(snapshot, sent), undone), wednesday).kcal, 0);
 });
 
 test('só remove marcações não enviadas com aceite explícito', () => {

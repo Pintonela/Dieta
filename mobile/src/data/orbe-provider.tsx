@@ -3,15 +3,16 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { CloudWriter } from '@/components/cloud-writer';
 import { describeFailure, type WriteResult } from '@/data/cloud-write';
 import { deleteSnapshot, pickBackupText, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
-import { assertCanClear, createMarks, queueMarks, removeSent, withMarks, type Mark } from '@/domain/marks';
+import { assertCanClear, createMarks, queueChanges, removeSent, withChanges, type Change } from '@/domain/marks';
 import { parseBackup, parseCloudState, type OrbeSnapshot } from '@/domain/orbe-state';
+import { createQuantityEdit, type FoodTarget } from '@/domain/quantity';
 
 type SyncStatus = 'idle' | 'sending' | 'login' | 'failed';
-type Saved = { snapshot: OrbeSnapshot; pending: Mark[] };
+type Saved = { snapshot: OrbeSnapshot; pending: Change[] };
 
 type OrbeData = {
   loading: boolean;
-  /** Já inclui as marcações que ainda não subiram. */
+  /** Já inclui as alterações que ainda não subiram. */
   snapshot: OrbeSnapshot | null;
   error: string | null;
   pendingCount: number;
@@ -21,6 +22,8 @@ type OrbeData = {
   /** Recebe o texto de GET /api/state. Em caso de erro, mantém os dados que já estavam no aparelho. */
   loadFromCloud: (body: string) => Promise<void>;
   setConsumed: (mealId: string, indexes: number[], done: boolean) => void;
+  /** Lança um erro com a explicação quando a quantidade digitada não serve. */
+  setQuantity: (target: FoodTarget, input: string) => void;
   retrySync: () => void;
   clear: (discardPending?: boolean) => Promise<void>;
 };
@@ -45,7 +48,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     readSnapshot()
       .then((content) => {
         if (!active || !content) return;
-        const { pending, ...stored } = JSON.parse(content) as OrbeSnapshot & { pending?: Mark[] };
+        const { pending, ...stored } = JSON.parse(content) as OrbeSnapshot & { pending?: Change[] };
         if (stored.schema !== 1) return;
         latest.current = { snapshot: stored, pending: pending ?? [] };
         setSaved(latest.current);
@@ -78,7 +81,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   async function importBackup() {
     setError(null);
     try {
-      if (latest.current?.pending.length) throw new Error('Há marcações aguardando envio. Atualize da nuvem antes de importar.');
+      if (latest.current?.pending.length) throw new Error('Há alterações aguardando envio. Atualize da nuvem antes de importar.');
       const content = await pickBackupText();
       if (content !== null) await store({ snapshot: parseBackup(content), pending: [] });
     } catch (cause) {
@@ -102,19 +105,29 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     const current = latest.current;
     if (!current || current.snapshot.source !== 'cloud') return;
     const marks = createMarks(current.snapshot, mealId, indexes, done);
-    if (!marks.length) return;
-    store({ ...current, pending: queueMarks(current.pending, marks) }).catch(() =>
-      setError('Não foi possível guardar a marcação neste aparelho.'),
+    if (marks.length) enqueue(current, marks);
+  }
+
+  function setQuantity(target: FoodTarget, input: string) {
+    const current = latest.current;
+    if (!current || current.snapshot.source !== 'cloud') throw new Error('Busque os dados da nuvem em Mais antes de editar.');
+    const edit = createQuantityEdit(withChanges(current.snapshot, current.pending), target, input);
+    if (edit) enqueue(current, [edit]);
+  }
+
+  function enqueue(current: Saved, changes: Change[]) {
+    store({ ...current, pending: queueChanges(current.pending, changes) }).catch(() =>
+      setError('Não foi possível guardar a alteração neste aparelho.'),
     );
     if (syncStatus !== 'sending') send();
   }
 
-  function handleResult(sent: Mark[], result: WriteResult) {
+  function handleResult(sent: Change[], result: WriteResult) {
     const current = latest.current;
     if (!current) return;
     if (result.type === 'login') {
       setSyncStatus('login');
-      setSyncMessage('Sua sessão terminou. Entre de novo para enviar as marcações.');
+      setSyncMessage('Sua sessão terminou. Entre de novo para enviar as alterações.');
       return;
     }
     if (result.type === 'failed') {
@@ -127,7 +140,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       store({ snapshot: parseCloudState(result.body), pending }).catch(() => setError('Não foi possível salvar neste aparelho.'));
       if (pending.length) send();
       else setSyncStatus('idle');
-      setSyncMessage(result.skipped ? 'A dieta mudou no site: confira as marcações de hoje.' : null);
+      setSyncMessage(result.skipped ? 'A dieta mudou no site e uma alteração não foi aplicada: confira os alimentos de hoje.' : null);
     } catch (cause) {
       setSyncStatus('failed');
       setSyncMessage(messageOf(cause));
@@ -149,7 +162,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   const pending = saved?.pending ?? [];
   const value: OrbeData = {
     loading,
-    snapshot: saved ? withMarks(saved.snapshot, pending) : null,
+    snapshot: saved ? withChanges(saved.snapshot, pending) : null,
     error,
     pendingCount: pending.length,
     syncStatus,
@@ -157,13 +170,14 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     importBackup,
     loadFromCloud,
     setConsumed,
+    setQuantity,
     retrySync: send,
     clear,
   };
   return (
     <OrbeContext value={value}>
       {children}
-      {syncStatus === 'sending' && pending.length ? <CloudWriter key={batch} marks={pending} onResult={handleResult} /> : null}
+      {syncStatus === 'sending' && pending.length ? <CloudWriter key={batch} changes={pending} onResult={handleResult} /> : null}
     </OrbeContext>
   );
 }

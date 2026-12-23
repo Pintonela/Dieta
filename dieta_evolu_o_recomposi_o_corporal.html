@@ -2049,8 +2049,13 @@
     // Marca o conteúdo da última sincronização para saber se este navegador tem mudanças próprias.
     const CLOUD_SYNC_MARK_KEY = 'dieta_nuvem_ultima_sincronizacao_v1';
 
-    function cloudStateFingerprint(value) {
-      const text = JSON.stringify(normalizeState(value));
+    // Ao abrir, o motor nutricional refaz as contas e a última casa decimal pode mudar: isso não é edição.
+    function comparableState(value) {
+      return JSON.stringify(normalizeState(value), (key, entry) =>
+        typeof entry === 'number' && !Number.isInteger(entry) ? Number(entry.toPrecision(9)) : entry);
+    }
+
+    function cloudStateFingerprint(value, text = comparableState(value)) {
       let h1 = 0xdeadbeef;
       let h2 = 0x41c6ce57;
       for (let i = 0; i < text.length; i++) {
@@ -2071,7 +2076,10 @@
 
     function hasUnsyncedLocalChanges() {
       try {
-        return localStorage.getItem(CLOUD_SYNC_MARK_KEY) !== cloudStateFingerprint(state);
+        const mark = localStorage.getItem(CLOUD_SYNC_MARK_KEY);
+        // A segunda forma é a marca gravada por versões anteriores, sem arredondamento.
+        return mark !== cloudStateFingerprint(state) &&
+          mark !== cloudStateFingerprint(state, JSON.stringify(normalizeState(state)));
       } catch (e) {
         return true;
       }
@@ -2195,7 +2203,7 @@
           setCloudSyncStatus('Backup restaurado da nuvem.');
           return;
         }
-        if (JSON.stringify(normalizeState(state)) === JSON.stringify(normalizeState(remote.state))) {
+        if (comparableState(state) === comparableState(remote.state)) {
           markCloudSynced();
           setCloudSyncStatus('Backup sincronizado com a nuvem.');
           return;
