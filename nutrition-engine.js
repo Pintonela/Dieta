@@ -3,7 +3,7 @@
  * Valores ausentes permanecem null; proxies são identificados explicitamente.
  */
 export function installNutritionEngine(deps) {
-  const {getState,getDayMeals,calcDayMacros,calculateMacroGramTargets,getFoodUnitConfig,formatFoodQuantity,originalSumMacros,nutritionReferences} = deps;
+  const {getState,getDayMeals,calcDayMacros,calculateMacroGramTargets,getFoodUnitConfig,formatFoodQuantity,originalSumMacros,nutritionReferences,getSwapReference} = deps;
   const DETAIL_FIELDS = [
     'proteinAnimal','proteinPlant','carbsAvailable','fiber',
     'fatSaturated','fatMonounsaturated','fatPolyunsaturated','fatTrans',
@@ -25,6 +25,13 @@ export function installNutritionEngine(deps) {
     return 'UNVERIFIED';
   }
   function getReference(item) {
+    // Alimento trocado guarda a chave do original: sem isto, receberia a composição do alimento que saiu.
+    const swapped=getSwapReference?.(item);
+    if(swapped===false)return null;
+    if(swapped){
+      item.nutritionResolvedKey='troca';
+      return swapped;
+    }
     // Normaliza o antigo item de marca para o alimento genérico da TACO,
     // inclusive no nome exibido e na chave usada pelo otimizador.
     if(/quaker.*aveia|aveia.*quaker/i.test(String(item?.name||''))){

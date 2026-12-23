@@ -42,7 +42,7 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(assistant, /do_sample: false/);
   assert.match(assistant, /buildEvidenceFallback/);
   const serviceWorker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(serviceWorker, /orbe-saude-mobile-v8/);
+  assert.match(serviceWorker, /orbe-saude-mobile-v9/);
   assert.match(assistant, /buildAssessmentDietQuestion/);
   assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
   assert.match(assistant, /event\.detail\?\.autoStart/);

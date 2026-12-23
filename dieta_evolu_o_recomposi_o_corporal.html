@@ -1332,6 +1332,21 @@
       return { group: null, sub: null, options: [] };
     }
 
+    // O item trocado mantém a chave do original; a composição e a medida são as da opção escolhida.
+    function getSwapOption(item) {
+      if (!item?.originalKey || !item.originalName || item.name === item.originalName) return null;
+      return findSwapOptionsForItem(item).options.find(option => option.name === item.name) || null;
+    }
+    function getSwapReference(item) {
+      const option = getSwapOption(item);
+      if (!option) return null;
+      // Opção incompleta: false avisa o motor para manter a composição salva.
+      if (!(option.grams > 0) || ![option.grams, ...['kcal', 'p', 'g', 'c', 'f', 'cl'].map(field => option[field])].every(value => Number.isFinite(value) && value >= 0)) return false;
+      const per100 = field => option[field] * 100 / option.grams;
+      return { kcal: per100('kcal'), p: per100('p'), g: per100('g'), c: per100('c'), f: per100('f'), availableCarbs: per100('cl'),
+        source: 'Tabela de substituições do ORBE (proxy: valor aproximado)' };
+    }
+
     // Base auditada TACO 4a ed. (NEPA/UNICAMP), por 100 g de parte comestível.
     // c = carboidrato total informado pela TACO; cl = carboidrato disponível estimado (c - fibra).
     // A energia operacional do planejador segue a regra solicitada: 4P + 4 carboidrato total + 9G.
@@ -1536,7 +1551,7 @@
       ovo:{label:'ovo',grams:60}, maca:{label:'maçã',grams:130}, banana:{label:'banana',grams:80},
       laranja:{label:'laranja',grams:130}, pera:{label:'pera',grams:130}, pao_frances:{label:'pão francês',grams:50}
     };
-    function getFoodUnitConfig(item) { return UNIT_PORTIONS[item?.key] || null; }
+    function getFoodUnitConfig(item) { return getSwapOption(item) ? null : UNIT_PORTIONS[item?.key] || null; }
     function formatFoodQuantity(item, grams = item?.grams) {
       const amount = Math.max(0, Number(grams) || 0);
       const portion = getFoodUnitConfig(item);
@@ -1650,6 +1665,7 @@
 
     let state = loadState();
     const nutritionEngine = installNutritionEngine({
+      getSwapReference,
       getState: () => state,
       getDayMeals,
       calcDayMacros,
