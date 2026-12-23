@@ -1,6 +1,6 @@
 # ORBE Saúde — Auditoria inicial de custo dos agentes de IA
 
-**Data:** 23/12/2026  
+**Data:** 23/12/2026
 **Escopo:** código atualmente em `main`, antes da integração desta branch.
 
 ## Inventário encontrado
