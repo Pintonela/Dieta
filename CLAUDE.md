@@ -16,6 +16,8 @@ App pessoal de nutrição, treino e evolução corporal. Trabalhe em **portuguê
 ```sh
 node --test test/*.test.mjs        # app
 npm test --prefix hevy-worker      # Worker
+npm test --prefix mobile           # app Expo (também: npm run typecheck e npm run lint)
+npm start --prefix mobile          # QR code para o Expo Go
 ```
 
 A `main` não tem `package.json` na raiz nem etapa de build. Para abrir o app, sirva a pasta por HTTP (módulos ES não abrem via `file://`). Localmente o Worker recusa a origem: CORS só aceita `https://pintonela.github.io`.
@@ -32,6 +34,7 @@ A `main` não tem `package.json` na raiz nem etapa de build. Para abrir o app, s
 | `orbe-nutri-ai.js` | Interface da IA; Qwen 2.5 local no navegador via Transformers.js |
 | `orbe-nutri-drive.js` | Biblioteca de PDFs do Google Drive |
 | `sw.js`, `orbe-mobile.*`, `manifest*` | PWA. Ao mudar assets, subir a versão de `CACHE_NAME` |
+| `mobile/` | App React Native (Expo SDK 58). Ler `mobile/AGENTS.md` antes de editar |
 | `hevy-worker/` | Cloudflare Worker + D1: `/api/workouts`, `/api/state`, `/api/drive/*` |
 
 - Estado em `localStorage`, chave `dieta_evolucao_adensamento_v2`; depois sincroniza com o D1 usando versão otimista (`409` = conflito, o usuário escolhe a cópia).
@@ -53,18 +56,16 @@ O app será feito em **React Native com Expo SDK 58**, testado pelo **Expo Go** 
 - Em 23/12/2026: `expo` 58.1.5, React Native 0.88.2, Expo Go 58.0.7 na Play Store (compatível). O SDK 59 está em beta: não usar `expo@next`. Conferir de novo antes de atualizar, pois o Expo Go da loja abre só um SDK.
 - **Limite do Expo Go:** não carrega módulos nativos de terceiros, como Samsung Health Data SDK e Health Connect. Essa parte exigirá um *development build* do Expo.
 - Módulos de cálculo sem DOM são candidatos a reuso no React Native. O HTML e a IA local no navegador, não.
-- Em aberto: pasta do app, login no Cloudflare Access a partir do app nativo, armazenamento local e migração dos dados.
+- `mobile/` importa o backup JSON (só leitura) ou lê a nuvem após login no Cloudflare Access (WebView). A única gravação é marcar consumo em Hoje; ela depende do Worker aceitar a própria origem. Fotos e exames não vão para o celular. Treinos ainda é uma tela vazia.
+- Em aberto: demais edições pelo app, armazenamento local e migração dos dados.
 
 A tentativa em Capacitor está só na máquina do usuário, em `~/StudioProjects/Dieta` (branch `feat/orbe-android-health-bridge`, arquivos não commitados). Não apagar sem autorização.
 
-## Estado em 23/12/2026
+## Economia de contexto
 
-**Backup que não iniciava:** um erro em `renderObsMacroDistribution` interrompia o `DOMContentLoaded` antes de `initializeCloudSync()` e `syncHevyWorkouts()`. Corrigido no branch `fix/backup-inicializacao`; confira se já chegou à `main`. Na inicialização, toda renderização deve passar por `runRenderSteps`, para que falha de tela não bloqueie a sincronização (`test/startup-sync.test.mjs`).
-
-PRs em rascunho, sem conflito entre si:
-
-- #57 `feat/orbe-training-integrated-module`: aba Treinos e rotas `/api/training/*`. Falta validar com dados reais.
-- #58 `chore/orbe-ai-cost-optimization`: caches e limites da IA; tenta corrigir o gatilho do auditor.
-- #59 `feat/orbe-wearables-foundation`: contrato de dados de wearables. Não há sincronização real.
-
-O workflow **ORBE AI Auditor** (API da OpenAI) falha com `startup_failure` nas PRs #58 e #59; causa não confirmada. Existe ainda o repositório privado `Pintonela/ORBE-Treinos`, não analisado.
+- Estado, PRs abertas e auditor: ler `docs/ESTADO.md` só quando precisar.
+- Não ler inteiro o HTML principal (cerca de 330 KB): localizar a função com Grep e ler só o trecho.
+- Filtrar a saída dos testes para falhas e totais.
+- Resolver com código e scripts antes de usar IA. Subagentes só quando o usuário pedir.
+- As skills em `.claude/skills` são guias gerais: as regras deste arquivo e a paleta em `mobile/src/theme.ts` prevalecem. O foco é Android.
+- Uma conversa por tarefa. Ao terminar, atualizar `docs/ESTADO.md` e sugerir uma conversa nova.

@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import worker from '../../hevy-worker/src/index.js';
+import { buildWriteScript } from '../src/data/cloud-write.ts';
+import { createMarks, queueMarks, removeSent, withMarks, type Mark } from '../src/domain/marks.ts';
+import { consumedForDate, parseCloudState } from '../src/domain/orbe-state.ts';
+
+const ORIGIN = 'https://dieta-hevy-proxy.example.workers.dev';
+const wednesday = new Date(2026, 11, 23, 12);
+const sample = () => ({
+  mealsByDay: { qua: [{ id: 'cafe', title: 'Café', time: '07:30', items: [
+    { name: 'Aveia', qty: '45 g', kcal: 100, p: 1, c: 1, g: 1 },
+    { name: 'Ovo', qty: '2', kcal: 50, p: 1, c: 1, g: 1 },
+  ] }] },
+  checks: { 'ter:x:0': true } as Record<string, boolean>,
+  checkDates: {} as Record<string, string>,
+  photos: [{ id: 'f1', data: 'data:image/jpeg;base64,AAAA' }],
+  exams: [{ id: 'e1', valor: 1.25 }],
+  measurements: [{ id: 'm1', date: '2026-12-01', weight: 80, photo: 'grande' }],
+});
+
+/** Worker real sobre um banco em memória, chamado como o navegador chama a partir da própria página. */
+function cloud(state: unknown, { access = true, beforePut = () => {} }: { access?: boolean; beforePut?: (row: any) => void } = {}) {
+  const row = { state_json: JSON.stringify(state), version: 5 };
+  const DB = { prepare: (sql: string) => ({ bind: (_: string, json: string, version: number) => ({
+    first: async () => ({ ...row }),
+    run: async () => {
+      assert.match(sql, /^INSERT INTO app_state/);
+      if (row.version !== version) return { meta: { changes: 0 } };
+      row.state_json = json; row.version++;
+      return { meta: { changes: 1 } };
+    },
+  }) }) };
+  const env = { ALLOWED_ORIGIN: 'https://pintonela.github.io', ALLOWED_EMAIL: 'dono@example.com', DB };
+  const ctx = access ? { access: { getIdentity: async () => ({ email: 'dono@example.com' }) } } : {};
+  let puts = 0;
+  const fetchFromPage = async (path: string, options: any = {}) => {
+    const headers = new Headers(options.headers);
+    if (options.method === 'PUT') { headers.set('Origin', ORIGIN); puts++; beforePut(row); }
+    return worker.fetch(new Request(ORIGIN + path, { method: options.method, body: options.body, headers }), env, ctx);
+  };
+  const write = (marks: Mark[]) => new Promise<any>((resolve) => {
+    new Function('fetch', 'window', buildWriteScript(marks))(fetchFromPage, {
+      ReactNativeWebView: { postMessage: (text: string) => resolve(JSON.parse(text)) },
+    });
+  });
+  return { write, row, get state() { return JSON.parse(row.state_json); }, get puts() { return puts; } };
+}
+const marksFor = (indexes: number[], done = true) =>
+  createMarks(parseCloudState(JSON.stringify({ state: sample() }), wednesday), 'cafe', indexes, done, wednesday);
+
+test('grava a marcação como o site e preserva fotos, exames e o resto', async () => {
+  const server = cloud(sample());
+  const result = await server.write(marksFor([0]));
+  assert.equal(result.type, 'saved');
+  const expected = sample();
+  expected.checks['qua:cafe:0'] = true;
+  expected.checkDates['qua:cafe:0'] = '2026-12-23';
+  assert.deepEqual(server.state, expected);
+  assert.equal(consumedForDate(parseCloudState(result.body), wednesday).kcal, 100);
+  assert.ok(!result.body.includes('base64') && !result.body.includes('grande'));
+});
+
+test('desmarca como o site: falso com a data de hoje', async () => {
+  const server = cloud(sample());
+  await server.write(marksFor([0, 1]));
+  await server.write(marksFor([1], false));
+  assert.equal(server.state.checks['qua:cafe:0'], true);
+  assert.equal(server.state.checks['qua:cafe:1'], false);
+  assert.equal(server.state.checkDates['qua:cafe:1'], '2026-12-23');
+});
+
+test('se o site grava no meio, mantém as duas mudanças', async () => {
+  let raced = false;
+  const server = cloud(sample(), { beforePut: (row) => {
+    if (raced) return;
+    raced = true;
+    const other = JSON.parse(row.state_json);
+    other.checks['qua:cafe:1'] = true; other.exams.push({ id: 'novo' });
+    row.state_json = JSON.stringify(other); row.version++;
+  } });
+  assert.equal((await server.write(marksFor([0]))).type, 'saved');
+  assert.equal(server.puts, 2);
+  assert.equal(server.state.checks['qua:cafe:0'], true);
+  assert.equal(server.state.checks['qua:cafe:1'], true);
+  assert.equal(server.state.exams.length, 2);
+});
+
+test('desiste sem gravar se a nuvem não para de mudar', async () => {
+  const server = cloud(sample(), { beforePut: (row) => { row.version++; } });
+  assert.deepEqual(await server.write(marksFor([0])), { type: 'failed', status: 409, error: 'busy' });
+  assert.deepEqual(server.state, sample());
+});
+
+test('não marca outro alimento se a dieta mudou', async () => {
+  const changed = sample();
+  changed.mealsByDay.qua[0].items[0].name = 'Pão';
+  const server = cloud(changed);
+  const result = await server.write(marksFor([0]));
+  assert.equal(result.skipped, 1);
+  assert.equal(server.puts, 0);
+});
+
+test('marcação atrasada não substitui uma mais nova', async () => {
+  const later = sample();
+  later.checks['qua:cafe:0'] = false; later.checkDates['qua:cafe:0'] = '2026-12-30';
+  const server = cloud(later);
+  await server.write(marksFor([0]));
+  assert.deepEqual(server.state, later);
+});
+
+test('repetir o mesmo envio não grava de novo', async () => {
+  const server = cloud(sample());
+  await server.write(marksFor([0]));
+  await server.write(marksFor([0]));
+  assert.equal(server.puts, 1);
+});
+
+test('sem sessão pede login e não altera nada', async () => {
+  const server = cloud(sample(), { access: false });
+  assert.deepEqual(await server.write(marksFor([0])), { type: 'login' });
+  assert.deepEqual(server.state, sample());
+});
+
+test('fila guarda a última intenção e toques feitos durante o envio', () => {
+  const sent = marksFor([0]);
+  const undone = marksFor([0], false);
+  assert.deepEqual(queueMarks(sent, undone), undone);
+  assert.deepEqual(removeSent(queueMarks(sent, undone), sent), undone);
+  assert.deepEqual(removeSent(sent, sent), []);
+  const snapshot = parseCloudState(JSON.stringify({ state: sample() }), wednesday);
+  assert.equal(consumedForDate(withMarks(snapshot, sent), wednesday).kcal, 100);
+  assert.equal(consumedForDate(withMarks(withMarks(snapshot, sent), undone), wednesday).kcal, 0);
+});
