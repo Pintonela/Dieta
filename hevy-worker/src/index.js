@@ -665,7 +665,10 @@ export default {
 
     const allowedOrigin = getAllowedOrigin(env);
     const requestOrigin = request.headers.get("Origin");
-    if (!allowedOrigin || (requestOrigin !== null && requestOrigin !== allowedOrigin)) {
+    // O app do celular grava a partir de uma página deste próprio Worker, já autenticada no Access.
+    const sameOriginState = url.pathname === "/api/state" && requestOrigin === url.origin;
+    if (!allowedOrigin ||
+        (requestOrigin !== null && requestOrigin !== allowedOrigin && !sameOriginState)) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
     if (request.method === "OPTIONS" && requestOrigin !== allowedOrigin) {
