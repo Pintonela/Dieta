@@ -24,4 +24,8 @@ test("semantic auditor caps output and exposes usage telemetry without retaining
   assert.match(auditor, /payload\.usage\?\.output_tokens/);
   assert.match(auditor, /payload\.usage\?\.total_tokens/);
   assert.match(auditor, /ORBE Auditor token usage/);
+  const workflow = await readFile(new URL("../.github/workflows/orbe-ai-audit.yml", import.meta.url), "utf8");
+  assert.match(workflow, /github\.event\.pull_request\.number \|\| github\.event\.inputs\.pr_number \|\| github\.run_id/);
+  assert.match(workflow, /PR_NUMBER: \$\{\{ github\.event\.pull_request\.number \|\| github\.event\.inputs\.pr_number \}\}/);
+  assert.doesNotMatch(workflow, /\|\| inputs\.pr_number/);
 });
