@@ -4711,8 +4711,8 @@
         renderPlano();
       });
 
-      document.getElementById('openHevyWorkoutsButton').addEventListener('click', () => switchProgressoView('hevy'));
-      document.getElementById('progressNavHevyButton').addEventListener('click', () => { switchProgressoView('hevy'); document.getElementById('tab-progresso').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      document.getElementById('openHevyWorkoutsButton').addEventListener('click', () => switchTab('treinos'));
+      document.getElementById('progressNavHevyButton').addEventListener('click', () => switchTab('treinos'));
       document.getElementById('backToProgressButton').addEventListener('click', () => switchProgressoView('overview'));
       document.getElementById('hevySyncButton').addEventListener('click', syncHevyWorkouts);
 
