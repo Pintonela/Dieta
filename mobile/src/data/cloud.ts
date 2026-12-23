@@ -16,3 +16,5 @@ export const CLOUD_BRIDGE_URL = `${CLOUD_ORIGIN}/app`;
 export function isCloudStateUrl(url: string) {
   return /^https:\/\/dieta-hevy-proxy\.lukaobr45\.workers\.dev\/api\/state(?:[?#]|$)/.test(url);
 }
+
+export type BridgeFailure = { type: 'login' } | { type: 'failed'; status: number; error: string };

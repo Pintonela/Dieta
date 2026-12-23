@@ -2,23 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
-import { CLOUD_BRIDGE_URL, isCloudOrigin } from '@/data/cloud';
-import { buildWriteScript, type WriteResult } from '@/data/cloud-write';
-import type { Change } from '@/domain/marks';
+import { CLOUD_BRIDGE_URL, isCloudOrigin, type BridgeFailure } from '@/data/cloud';
 
 const TIMEOUT_MS = 30_000;
 
-/** WebView invisível que envia um lote de alterações e avisa o resultado uma única vez. */
-export function CloudWriter({ changes, onResult }: { changes: Change[]; onResult: (sent: Change[], result: WriteResult) => void }) {
+/** WebView invisível que roda um script com a sessão do Access e avisa o resultado uma única vez. */
+export function CloudBridge<T>({ script, onResult }: { script: string; onResult: (result: T | BridgeFailure) => void }) {
   const webView = useRef<WebView<object>>(null);
   const finished = useRef(false);
-  // O lote é fixado na montagem: mudanças feitas durante o envio ficam para o próximo.
-  const [batch] = useState(changes);
+  // Fixado na montagem: o que mudar depois fica para a próxima ponte.
+  const [task] = useState(script);
 
-  const finish = (result: WriteResult) => {
+  const finish = (result: T | BridgeFailure) => {
     if (finished.current) return;
     finished.current = true;
-    onResult(batch, result);
+    onResult(result);
   };
   const latestFinish = useRef(finish);
   useEffect(() => {
@@ -37,14 +35,14 @@ export function CloudWriter({ changes, onResult }: { changes: Change[]; onResult
         originWhitelist={['https://*', 'about:*']}
         setSupportMultipleWindows={false}
         onLoadEnd={({ nativeEvent }) => {
-          if (nativeEvent.url.startsWith(CLOUD_BRIDGE_URL)) webView.current?.injectJavaScript(buildWriteScript(batch));
+          if (nativeEvent.url.startsWith(CLOUD_BRIDGE_URL)) webView.current?.injectJavaScript(task);
           // Fora do Worker, a página é a de login: a sessão terminou.
           else if (nativeEvent.url.startsWith('https://') && !isCloudOrigin(nativeEvent.url)) finish({ type: 'login' });
         }}
         onMessage={({ nativeEvent }) => {
           if (!isCloudOrigin(nativeEvent.url)) return;
           try {
-            finish(JSON.parse(nativeEvent.data) as WriteResult);
+            finish(JSON.parse(nativeEvent.data) as T | BridgeFailure);
           } catch {
             finish({ type: 'failed', status: 0, error: 'invalid' });
           }
