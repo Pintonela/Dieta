@@ -3,7 +3,8 @@
 export type DayId = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
 
 export type Macros = { kcal: number; protein: number; carbs: number; fat: number };
-export type FoodItem = Macros & { name: string; quantity: string };
+/** `grams` e `key` faltam em dados salvos por versões antigas do app: buscar da nuvem os completa. */
+export type FoodItem = Macros & { name: string; quantity: string; grams?: number | null; key?: string };
 export type Meal = { id: string; title: string; time: string; items: FoodItem[] };
 export type Measurement = {
   id: string;
@@ -110,6 +111,8 @@ function parseState(raw: unknown, now: Date): OrbeSnapshot {
         return {
           name: text(item.name, 'Alimento sem nome'),
           quantity: text(item.qty),
+          grams: measured(item.grams),
+          key: text(item.key),
           kcal: amount(item.kcal),
           protein: amount(item.p),
           carbs: amount(item.c),

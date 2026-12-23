@@ -1,10 +1,11 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 
 import { Button, Card, CheckRow, formatNumber, MacroRow, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { consumedForDate, dayIdOf, DAYS, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros } from '@/domain/orbe-state';
+import { canEditQuantity } from '@/domain/quantity';
 
 export default function TodayScreen() {
   const { setConsumed } = useOrbe();
@@ -43,7 +44,12 @@ export default function TodayScreen() {
                   {meal.items.map((item, index) => {
                     const row = { label: item.name, detail: item.quantity, value: `${formatNumber(item.kcal)} kcal` };
                     return editable ? (
-                      <CheckRow key={index} {...row} checked={isDone(index)} onPress={() => setConsumed(meal.id, [index], !isDone(index))} />
+                      <CheckRow
+                        key={index}
+                        {...row}
+                        checked={isDone(index)} onPress={() => setConsumed(meal.id, [index], !isDone(index))}
+                        onEdit={canEditQuantity(item) ? () => router.push({ pathname: '/editar', params: { day, mealId: meal.id, index } }) : undefined}
+                      />
                     ) : (
                       <Row key={index} {...row} label={`${isDone(index) ? '✓ ' : ''}${item.name}`} />
                     );

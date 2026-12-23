@@ -16,7 +16,7 @@ export const formatNumber = (value: number, digits = 0) => {
 export function Screen({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}>
       <View>
         <Text style={styles.brand}>ORBE SAÚDE</Text>
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
@@ -52,17 +52,18 @@ export function Row({ label, detail, value }: { label: string; detail?: string; 
   );
 }
 
-/** Linha de alimento que marca ou desmarca o consumo. */
-export function CheckRow({ label, detail, value, checked, onPress }: {
-  label: string; detail?: string; value: string; checked: boolean; onPress: () => void;
+/** Linha de alimento que marca ou desmarca o consumo e, com `onEdit`, abre a edição da quantidade. */
+export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
+  label: string; detail?: string; value: string; checked: boolean; onPress: () => void; onEdit?: () => void;
 }) {
   return (
+    <View style={styles.row}>
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={`${label}${detail ? `, ${detail}` : ''}, ${value}`}
       accessibilityState={{ checked }}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, styles.checkRow, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.row, styles.rowLabel, styles.checkRow, pressed && styles.pressed]}>
       <View style={[styles.check, checked && styles.checkOn]}>{checked ? <Text style={styles.checkMark}>✓</Text> : null}</View>
       <View style={styles.rowLabel}>
         <Text style={styles.body}>{label}</Text>
@@ -70,16 +71,22 @@ export function CheckRow({ label, detail, value, checked, onPress }: {
       </View>
       <Text style={styles.value}>{value}</Text>
     </Pressable>
+    {onEdit ? (
+      <Pressable accessibilityRole="button" accessibilityLabel={`Editar quantidade de ${label}`} onPress={onEdit} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+        <Text style={styles.editLabel}>Editar</Text>
+      </Pressable>
+    ) : null}
+    </View>
   );
 }
 
-/** Situação do envio das marcações. */
+/** Situação do envio das alterações. */
 export function SyncStatus() {
   const { pendingCount, syncStatus, syncMessage, retrySync } = useOrbe();
   if (!pendingCount) return syncMessage ? <Muted>{syncMessage}</Muted> : null;
   return (
     <>
-      <Muted>{syncMessage ?? `Enviando ${pendingCount} ${pendingCount === 1 ? 'marcação' : 'marcações'}…`}</Muted>
+      <Muted>{syncMessage ?? `Enviando ${pendingCount} ${pendingCount === 1 ? 'alteração' : 'alterações'}…`}</Muted>
       {syncStatus === 'login' ? <Button label="Entrar de novo" onPress={() => router.push('/conectar')} /> : null}
       {syncStatus === 'failed' ? <Button variant="quiet" label="Tentar enviar de novo" onPress={retrySync} /> : null}
     </>
@@ -158,6 +165,9 @@ export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowLabel: { flex: 1 },
   checkRow: { minHeight: 48 },
+  edit: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
+  editLabel: { color: colors.purpleBright, fontSize: 14, fontWeight: '700' },
+  input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.purpleBright, backgroundColor: colors.surface, color: colors.text, fontSize: 24, fontWeight: '700', paddingHorizontal: spacing.md },
   check: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.purple, borderColor: colors.purple },
   checkMark: { color: colors.text, fontSize: 15, fontWeight: '800', lineHeight: 18 },

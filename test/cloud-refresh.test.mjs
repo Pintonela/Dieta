@@ -98,3 +98,46 @@ test('tela aberta com mudança pendente não é substituída', async () => {
   assert.equal(browser.state.checks.site, true);
   assert.equal(browser.state.checks.celular, undefined);
 });
+
+// O motor nutricional refaz as contas ao abrir o site: 45 * (60 / 45) e 60 diferem na última casa.
+const noisy = 59.99999999999999;
+
+test('diferença de arredondamento não é mudança local nem conflito', async () => {
+  const cloud = { state: { kcal: noisy, checks: {} }, version: 3 };
+  const storage = new Map([['estado', JSON.stringify(cloud.state)]]);
+  await openBrowser(cloud, storage).init();
+  storage.set('estado', JSON.stringify({ kcal: 60, checks: {} }));
+  const reopened = openBrowser(cloud, storage);
+  await reopened.init();
+  assert.equal(reopened.cloudSync.conflict, null);
+  phoneWrites(cloud, 'celular');
+  storage.set('estado', JSON.stringify({ kcal: 60, checks: {} }));
+  const updated = openBrowser(cloud, storage);
+  await updated.init();
+  assert.equal(updated.cloudSync.conflict, null);
+});
+
+test('edição real e números inteiros longos continuam sendo mudança', async () => {
+  for (const [before, after] of [[60.5, 60.6], [1798064632125, 1798064632126]]) {
+    const cloud = { state: { valor: before, checks: {} }, version: 3 };
+    const storage = new Map([['estado', JSON.stringify(cloud.state)]]);
+    await openBrowser(cloud, storage).init();
+    storage.set('estado', JSON.stringify({ valor: after, checks: {} }));
+    phoneWrites(cloud, 'celular');
+    const again = openBrowser(cloud, storage);
+    await again.init();
+    assert.ok(again.cloudSync.conflict);
+  }
+});
+
+test('aceita a marca gravada pela versão anterior do site', async () => {
+  const cloud = { state: { kcal: noisy, checks: {} }, version: 3 };
+  const storage = new Map([['estado', JSON.stringify(cloud.state)]]);
+  const fingerprint = new Function('normalizeState', slice('    function cloudStateFingerprint(', '    function markCloudSynced(') + 'return cloudStateFingerprint;')(value => value);
+  storage.set('dieta_nuvem_ultima_sincronizacao_v1', fingerprint(null, JSON.stringify(cloud.state)));
+  phoneWrites(cloud, 'celular');
+  const browser = openBrowser(cloud, storage);
+  await browser.init();
+  assert.equal(browser.cloudSync.conflict, null);
+  assert.equal(browser.state.checks.celular, true);
+});

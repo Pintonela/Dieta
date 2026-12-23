@@ -2,13 +2,15 @@
   "expo": {
     "name": "ORBE Saúde",
     "slug": "orbe-saude",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/orbe-icon.png",
     "scheme": "orbesaude",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "com.orbe.saude",
+      "versionCode": 2,
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#17121f",
         "foregroundImage": "./assets/images/orbe-icon.png"
