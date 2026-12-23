@@ -13,3 +13,15 @@ test("AI retrieval caches are bounded, short-lived for private library results, 
   assert.match(assistant, /writeRetrievalCache\(literatureSearchCache, normalized, studies, LITERATURE_CACHE_TTL_MS\)/);
   assert.doesNotMatch(assistant, /localStorage\.(?:setItem|getItem).*?(?:librarySearchCache|literatureSearchCache)/s);
 });
+
+test("semantic auditor caps output and exposes usage telemetry without retaining responses", async () => {
+  const auditor = await readFile(new URL("../.github/scripts/orbe-ai-audit.mjs", import.meta.url), "utf8");
+  assert.match(auditor, /store: false/);
+  assert.match(auditor, /reasoning: \{ effort: "low" \}/);
+  assert.match(auditor, /max_output_tokens: 6000/);
+  assert.match(auditor, /maxItems: 10/);
+  assert.match(auditor, /payload\.usage\?\.input_tokens/);
+  assert.match(auditor, /payload\.usage\?\.output_tokens/);
+  assert.match(auditor, /payload\.usage\?\.total_tokens/);
+  assert.match(auditor, /ORBE Auditor token usage/);
+});
