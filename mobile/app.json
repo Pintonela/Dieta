@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "ORBE Saúde",
+    "slug": "orbe-saude",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/orbe-icon.png",
+    "scheme": "orbesaude",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.orbe.saude",
+      "adaptiveIcon": {
+        "backgroundColor": "#17121f",
+        "foregroundImage": "./assets/images/orbe-icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/orbe-icon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#17121f",
+          "image": "./assets/images/orbe-icon.png",
+          "imageWidth": 120
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "backgroundColor": "#17121f"
+  }
+}
