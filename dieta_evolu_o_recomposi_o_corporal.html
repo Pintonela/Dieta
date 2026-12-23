@@ -2009,12 +2009,25 @@
       });
     }
 
+    // Uma falha ao desenhar uma tela não pode impedir as demais nem a sincronização.
+    function runRenderSteps(steps) {
+      steps.forEach(step => {
+        try {
+          step();
+        } catch (error) {
+          console.error('ORBE: falha ao renderizar uma seção.', error);
+        }
+      });
+    }
+
     function renderStateAfterCloudRestore() {
-      renderPlano();
-      renderProgresso();
-      renderResumo();
-      initializeCompactPanels();
-      switchTab(state.activeTab || 'plano');
+      runRenderSteps([
+        renderPlano,
+        renderProgresso,
+        renderResumo,
+        initializeCompactPanels,
+        () => switchTab(state.activeTab || 'plano')
+      ]);
     }
 
     function restoreCloudState(remoteState) {
@@ -3924,12 +3937,15 @@
         const meals=getDayMeals(day.id), actual=calcDayMacros(meals), settings=getMacroSettings(day.id,actual);
         const targets=calculateMacroGramTargets(settings), energy=(actual.p*4)+(actual.c*4)+(actual.g*9);
         const actualPct=macroEnergyDistribution(actual);
+        // A proteína é definida em g/kg: sem peso registrado, a meta é desconhecida, não zero.
+        const hasProteinTarget=settings.assessmentWeight>0;
+        const proteinPercent=settings.kcal>0?targets.p*4/settings.kcal*100:0;
         return `<div class="bg-surface border border-slate-800 rounded-xl p-3 space-y-2">
           <div class="flex items-center justify-between gap-2"><strong class="text-xs text-white">${day.name}</strong><span class="text-[10px] text-slate-400">Meta: ${Math.round(settings.kcal).toLocaleString('pt-BR')} kcal</span></div>
           <div class="grid grid-cols-3 gap-2 text-center">
-            <div><p class="text-[10px] text-emerald-300">Proteína</p><p class="text-xs font-bold text-white">${fmt(targets.p,1)} g</p><p class="text-[10px] text-slate-400">${fmt(settings.percentages.p,1)}%</p><p class="text-[9px] text-slate-500">Atual: ${fmt(actual.p,1)} g · ${fmt(actualPct.protein,1)}%</p></div>
-            <div><p class="text-[10px] text-sky-300">Carboidratos</p><p class="text-xs font-bold text-white">${fmt(targets.c,1)} g</p><p class="text-[10px] text-slate-400">${fmt(settings.percentages.c,1)}%</p><p class="text-[9px] text-slate-500">Atual: ${fmt(actual.c,1)} g · ${fmt(actualPct.carbs,1)}%</p></div>
-            <div><p class="text-[10px] text-amber-300">Gorduras</p><p class="text-xs font-bold text-white">${fmt(targets.g,1)} g</p><p class="text-[10px] text-slate-400">${fmt(settings.percentages.g,1)}%</p><p class="text-[9px] text-slate-500">Atual: ${fmt(actual.g,1)} g · ${fmt(actualPct.fat,1)}%</p></div>
+            <div><p class="text-[10px] text-emerald-300">Proteína</p><p class="text-xs font-bold text-white">${hasProteinTarget?`${fmt(targets.p,1)} g`:'—'}</p><p class="text-[10px] text-slate-400">${hasProteinTarget?`${fmt(proteinPercent,1)}%`:'Sem peso registrado'}</p><p class="text-[9px] text-slate-500">Atual: ${fmt(actual.p,1)} g · ${fmt(actualPct.protein,1)}%</p></div>
+            <div><p class="text-[10px] text-sky-300">Carboidratos</p><p class="text-xs font-bold text-white">${fmt(targets.c,1)} g</p><p class="text-[10px] text-slate-400">${fmt(settings.carbsPercent,1)}%</p><p class="text-[9px] text-slate-500">Atual: ${fmt(actual.c,1)} g · ${fmt(actualPct.carbs,1)}%</p></div>
+            <div><p class="text-[10px] text-amber-300">Gorduras</p><p class="text-xs font-bold text-white">${fmt(targets.g,1)} g</p><p class="text-[10px] text-slate-400">${fmt(settings.fatPercent,1)}%</p><p class="text-[9px] text-slate-500">Atual: ${fmt(actual.g,1)} g · ${fmt(actualPct.fat,1)}%</p></div>
           </div>
           <p class="text-[10px] text-slate-500 text-right">Cardápio atual: ${Math.round(actual.kcal)} kcal · macros: ${Math.round(energy)} kcal</p>
         </div>`;
@@ -5127,11 +5143,13 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       bindEvents();
-      initializeCompactPanels();
-      renderPlano();
-      renderProgresso();
-      renderResumo();
-      switchTab(state.activeTab || 'plano');
+      runRenderSteps([
+        initializeCompactPanels,
+        renderPlano,
+        renderProgresso,
+        renderResumo,
+        () => switchTab(state.activeTab || 'plano')
+      ]);
       window.ORBE_NUTRI_BRIDGE.ready = initializeCloudSync();
       syncHevyWorkouts();
       setInterval(() => {
