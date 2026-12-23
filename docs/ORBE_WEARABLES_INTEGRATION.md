@@ -1,6 +1,6 @@
 # ORBE Saúde — Integração de wearables
 
-**Status:** contrato de dados e arquitetura inicial; ainda não há sincronização com dispositivo implementada.  
+**Status:** contrato de dados e arquitetura inicial; ainda não há sincronização com dispositivo implementada.
 **Objetivo:** incorporar dados do Samsung Health/Galaxy Watch e, depois, de outras fontes compatíveis sem duplicar medições ou misturar métricas diferentes.
 
 ## 1. Descoberta técnica
