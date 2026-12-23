@@ -5,6 +5,28 @@ const MODELS = {
   standard: { id: "onnx-community/Qwen2.5-1.5B-Instruct", label: "Qwen 1.5B · melhor qualidade" },
 };
 const MAX_QUESTION_CHARS = 3000;
+const LIBRARY_CACHE_TTL_MS = 5 * 60 * 1000;
+const LITERATURE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const MAX_RETRIEVAL_CACHE_ENTRIES = 32;
+const librarySearchCache = new Map();
+const literatureSearchCache = new Map();
+
+function readRetrievalCache(cache, key) {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    cache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function writeRetrievalCache(cache, key, value, ttlMs) {
+  if (cache.size >= MAX_RETRIEVAL_CACHE_ENTRIES && !cache.has(key)) {
+    cache.delete(cache.keys().next().value);
+  }
+  cache.set(key, { value, expiresAt: Date.now() + ttlMs });
+}
 
 let generatorPromise = null;
 let activeModelKey = null;
@@ -35,6 +57,9 @@ function workerUrl(path) {
 }
 
 async function searchLibrary(question) {
+  const cacheKey = String(question || "").trim().toLocaleLowerCase("pt-BR");
+  const cached = readRetrievalCache(librarySearchCache, cacheKey);
+  if (cached) return cached;
   const response = await fetch(workerUrl("/api/drive/search?q=" + encodeURIComponent(question)), {
     method: "GET",
     credentials: "include",
@@ -49,7 +74,9 @@ async function searchLibrary(question) {
     throw new Error("Não foi possível consultar a biblioteca (" + response.status + ").");
   }
   const payload = await response.json();
-  return rankRetrievedChunks(payload.results, question, 4);
+  const ranked = rankRetrievedChunks(payload.results, question, 4);
+  writeRetrievalCache(librarySearchCache, cacheKey, ranked, LIBRARY_CACHE_TTL_MS);
+  return ranked;
 }
 
 
@@ -58,7 +85,9 @@ function isDietCreationRequest(question) {
 }
 
 async function searchScientificLiterature(goal) {
-  const normalized = String(goal || "").toLocaleLowerCase("pt-BR");
+  const normalized = String(goal || "").trim().toLocaleLowerCase("pt-BR");
+  const cached = readRetrievalCache(literatureSearchCache, normalized);
+  if (cached) return cached;
   const topic = normalized.includes("emagrec") || normalized.includes("perda de peso")
     ? '("weight loss" OR "energy restriction") AND (diet OR protein OR "resistance training")'
     : normalized.includes("hipertrof")
@@ -75,7 +104,7 @@ async function searchScientificLiterature(goal) {
   });
   if (!response.ok) throw new Error("A pesquisa científica externa respondeu " + response.status + ".");
   const payload = await response.json();
-  return (payload?.resultList?.result || []).slice(0, 4).map((entry) => {
+  const studies = (payload?.resultList?.result || []).slice(0, 4).map((entry) => {
     const title = String(entry.title || "Estudo sem título");
     const journal = [entry.journalTitle, entry.pubYear].filter(Boolean).join(" · ");
     const id = entry.pmid ? "https://europepmc.org/article/MED/" + encodeURIComponent(entry.pmid)
@@ -87,6 +116,8 @@ async function searchScientificLiterature(goal) {
       sourceType: "literature",
     };
   });
+  writeRetrievalCache(literatureSearchCache, normalized, studies, LITERATURE_CACHE_TTL_MS);
+  return studies;
 }
 
 function renderDietDraftCard(draft, context) {
