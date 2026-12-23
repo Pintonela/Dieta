@@ -11,6 +11,7 @@ test('primary navigation groups the app by user task', () => {
     ['plano', 'Hoje'],
     ['planejamento', 'Planejar'],
     ['progresso', 'Evolução'],
+    ['treinos', 'Treinos'],
     ['resumo', 'Mais']
   ]) {
     assert.match(nav, new RegExp('data-tab="' + tab + '"'));
@@ -18,7 +19,9 @@ test('primary navigation groups the app by user task', () => {
     assert.match(nav, new RegExp('aria-label="[^"]+'));
     assert.match(html, new RegExp('id="tab-' + tab + '"'));
   }
-  assert.equal((nav.match(/data-tab=/g) || []).length, 4, 'navigation should remain focused on four primary destinations');
+  assert.equal((nav.match(/data-tab=/g) || []).length, 5, 'navigation should expose the five primary ORBE destinations');
+  assert.match(nav, /grid-cols-5/);
+  assert.match(html, /id="trainingWorkoutList"/);
 });
 
 test('secondary navigation clarifies the content grouped under More', () => {
