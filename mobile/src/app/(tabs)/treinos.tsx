@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, formatNumber, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { DAYS, dayIdOf, formatDate, localDateKey } from '@/domain/orbe-state';
-import { lastSevenDays, setsOf, type Training, type Workout } from '@/domain/workouts';
+import { describeSet, type Exercise, lastSevenDays, previousTop, setsOf, topSet, type Training, type Workout } from '@/domain/workouts';
 import { colors, spacing } from '@/theme';
 
 const minutes = (seconds: number | null) => (seconds === null ? '—' : `${formatNumber(Math.floor(seconds / 60))} min`);
@@ -30,7 +30,7 @@ export default function TrainingScreen() {
                 : trainingStatus !== 'loading' ? <Button variant="quiet" label="Atualizar treinos" onPress={() => refreshTraining(true)} /> : null}
             </Card>
             {training && !training.workouts.length ? <Card><Muted>Nenhum treino encontrado no Hevy.</Muted></Card> : null}
-            {training?.workouts.map((workout) => <WorkoutCard key={workout.id} workout={workout} />)}
+            {training?.workouts.map((workout) => <WorkoutCard key={workout.id} training={training} workout={workout} />)}
             {training?.more && training.workouts.length ? <Muted>Estes são os {training.workouts.length} treinos mais recentes.</Muted> : null}
           </>
         )}
@@ -72,7 +72,7 @@ function Week({ training }: { training: Training }) {
   );
 }
 
-function WorkoutCard({ workout }: { workout: Workout }) {
+function WorkoutCard({ training, workout }: { training: Training; workout: Workout }) {
   const [open, setOpen] = useState(false);
   const start = new Date(workout.startTime);
   const sets = setsOf(workout);
@@ -98,9 +98,30 @@ function WorkoutCard({ workout }: { workout: Workout }) {
         {count ? <Text style={local.toggle}>{open ? 'Fechar' : 'Ver'}</Text> : null}
       </Pressable>
       {open ? workout.exercises.map((exercise, index) => (
-        <Row key={index} label={exercise.title} value={exercise.sets === null ? '—' : `${exercise.sets} ${exercise.sets === 1 ? 'série' : 'séries'}`} />
+        <ExerciseSets key={index} exercise={exercise} previous={previousTop(training, workout, exercise.title)} />
       )) : null}
     </Card>
+  );
+}
+
+const SET_NAMES = { warmup: 'Aquecimento', dropset: 'Drop set', failure: 'Até a falha' };
+
+function ExerciseSets({ exercise, previous }: { exercise: Exercise; previous: ReturnType<typeof previousTop> }) {
+  const count = exercise.sets === null ? '—' : `${exercise.sets} ${exercise.sets === 1 ? 'série' : 'séries'}`;
+  const best = topSet(exercise);
+  return (
+    <View style={styles.section}>
+      <Row strong label={exercise.title} value={count} />
+      {exercise.details?.map((set, index) => (
+        <Row
+          key={index}
+          label={`Série ${index + 1}`}
+          detail={[set.type && set.type !== 'normal' ? SET_NAMES[set.type] : null, set.rpe === null ? null : `esforço ${String(set.rpe).replace('.', ',')} de 10`].filter(Boolean).join(' · ') || undefined}
+          value={describeSet(set) ?? '—'}
+        />
+      ))}
+      {best && previous ? <Text style={styles.small}>Maior carga: {describeSet(best)}. Antes, em {formatDate(localDateKey(new Date(previous.startTime)))}: {describeSet(previous.set)}.</Text> : null}
+    </View>
   );
 }
 

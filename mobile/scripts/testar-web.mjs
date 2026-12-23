@@ -41,9 +41,16 @@ const DB = { prepare: () => ({ bind: (_owner, json, version) => ({
 const env = { ALLOWED_ORIGIN: 'https://pintonela.github.io', ALLOWED_EMAIL: 'teste@example.com', HEVY_API_KEY: 'teste', DB };
 const ctx = { access: { getIdentity: async () => ({ email: 'teste@example.com' }) } };
 
+const set = (type, weight_kg, reps, rpe = null) => ({ type, weight_kg, reps, rpe });
 const workouts = ['Peito e tríceps', 'Costas e bíceps', 'Pernas', 'Ombros', 'Peito', 'Costas', 'Pernas'].map((title, index) => ({
   id: `treino-${index}`, title, start_time: ago(1 + index * 2).toISOString(), end_time: new Date(ago(1 + index * 2).getTime() + 3_600_000).toISOString(),
-  exercises: [{ title: 'Supino reto com barra', sets: [{}, {}, {}, {}] }, { title: 'Crucifixo inclinado', sets: [{}, {}, {}] }],
+  exercises: [
+    { title: 'Supino reto com barra', sets: [set('warmup', 40, 15), set('normal', 82.5 - index * 2.5, 10), set('normal', 82.5 - index * 2.5, 8, 8.5), set('failure', 82.5 - index * 2.5, 6, 10)] },
+    { title: 'Barra fixa', sets: [set('normal', null, 12), set('normal', null, 1)] },
+    { title: 'Prancha', sets: [{ type: 'normal', duration_seconds: 45 }, { type: 'normal', duration_seconds: 90 }] },
+    { title: 'Esteira', sets: [{ type: 'normal', distance_meters: 5250, duration_seconds: 1830 }] },
+    { title: 'Exercício sem registro', sets: [{ type: 'normal' }] },
+  ],
 }));
 globalThis.fetch = async (input) => {
   const { searchParams } = new URL(String(input));

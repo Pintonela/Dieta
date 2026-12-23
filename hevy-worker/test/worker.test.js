@@ -223,7 +223,11 @@ test("returns only allowlisted workout fields from the fixed Hevy endpoint", asy
       title: "<b>Treino</b>",
       start_time: "2026-12-19T13:00:00Z",
       end_time: "2026-12-19T14:00:00Z",
-      exercises: [{ title: "Agachamento", sets: [{ weight_kg: 100 }, { weight_kg: 105 }] }],
+      exercises: [{ title: "Agachamento", sets: [
+        { index: 0, type: "warmup", weight_kg: 100, reps: 10, distance_meters: null, duration_seconds: null, rpe: 7.5, custom_metric: 3 },
+        { type: "<script>", weight_kg: "105", reps: -1, distance_meters: 1e9, duration_seconds: 30, rpe: 11 },
+        null,
+      ], notes: "must not be returned" }, { title: "Sem séries" }],
       private_note: "must not be returned",
     }],
   });
@@ -239,7 +243,11 @@ test("returns only allowlisted workout fields from the fixed Hevy endpoint", asy
       startTime: "2026-12-19T13:00:00.000Z",
       title: "<b>Treino</b>",
       durationSeconds: 3600,
-      exercises: [{ title: "Agachamento", sets: 2 }],
+      exercises: [{ title: "Agachamento", sets: 3, setDetails: [
+        { type: "warmup", weightKg: 100, reps: 10, distanceMeters: null, durationSeconds: null, rpe: 7.5 },
+        { type: null, weightKg: null, reps: null, distanceMeters: null, durationSeconds: 30, rpe: null },
+        { type: null, weightKg: null, reps: null, distanceMeters: null, durationSeconds: null, rpe: null },
+      ] }, { title: "Sem séries", sets: null, setDetails: null }],
     }],
   });
   assert.equal(calls.length, 1);

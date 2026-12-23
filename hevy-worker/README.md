@@ -1,6 +1,6 @@
 # Proxy privado da Hevy
 
-Este Worker encaminha somente `GET /api/workouts` para o endpoint informado, `https://api.hevyapp.com/v1/workouts`, usando o header `api-key`. A documentação oficial da Hevy não pôde ser consultada durante esta implementação; portanto, autenticação upstream, limites oficiais, paginação e esquema de resposta continuam **não verificados**. Não foram feitas chamadas reais à Hevy. A normalização aceita somente um objeto com `workouts` como array e campos allowlist; uma resposta diferente falha de forma fechada com `502`. Os testes usam respostas simuladas.
+Este Worker encaminha somente `GET /api/workouts` para o endpoint informado, `https://api.hevyapp.com/v1/workouts`, usando o header `api-key`. Os campos seguem a documentação oficial (`https://developers.hevy.com/docs`, consultada em 23/12/2026), que limita `pageSize` a 10. Cada exercício traz `sets` (quantidade) e `setDetails` (tipo, carga em kg, repetições, distância, duração e RPE de cada série); valor ausente ou fora da faixa vira `null`, e anotações não são repassadas. A normalização aceita somente um objeto com `workouts` como array e campos allowlist; uma resposta diferente falha de forma fechada com `502`. Os testes usam respostas simuladas.
 
 O Worker limita `page` a 1–5 e `pageSize` a 1–20 (padrão 5), usa URL upstream fixa, rejeita redirects, aplica timeout e não retorna o corpo de erros upstream. Nenhum treino é persistido no Worker. Configure também uma regra de rate limiting para `/api/workouts` no Cloudflare.
 
