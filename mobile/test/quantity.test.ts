@@ -9,8 +9,11 @@ import { parseCloudState, plannedForDay } from '../src/domain/orbe-state.ts';
 import { canEditQuantity, createQuantityEdit, findFood, formatQuantity, parseAmount, UNIT_PORTIONS } from '../src/domain/quantity.ts';
 
 const html = readFileSync(new URL('../../dieta_evolu_o_recomposi_o_corporal.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-/** Porções, texto da quantidade e tabelas extraídos do próprio site. */
+/** Porções, trocas, texto da quantidade e tabelas extraídos do próprio site. */
 const site = new Function(`${html.match(/const UNIT_PORTIONS = \{[\s\S]*?\n    \};/)![0]}
+${html.match(/const SUBSTITUTIONS_DATA = \[[\s\S]*?\n    \];/)![0]}
+${html.match(/function findSwapOptionsForItem[\s\S]*?\n    \}/)![0]}
+${html.match(/function getSwapOption[\s\S]*?\n    \}/)![0]}
 ${html.match(/function getFoodUnitConfig[^\n]*/)![0]}
 ${html.match(/function formatFoodQuantity[\s\S]*?\n    \}/)![0]}
 ${html.match(/const TACO_FOODS = \{[\s\S]*?const USDA_FOODS = \{[\s\S]*?\n    \};/)![0]}
