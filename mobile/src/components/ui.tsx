@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -41,7 +41,18 @@ export function Muted({ children }: { children: ReactNode }) {
   return <Text style={styles.muted}>{children}</Text>;
 }
 
-export function Row({ label, detail, value, strong }: { label: string; detail?: string; value: string; strong?: boolean }) {
+/** Com `onPress`, a linha inteira abre o que ela mostra. */
+export function Row({ label, detail, value, strong, onPress, hint }: {
+  label: string; detail?: string; value: string; strong?: boolean; onPress?: () => void; hint?: string;
+}) {
+  if (onPress) {
+    return (
+      <Pressable accessibilityRole="button" accessibilityHint={hint} onPress={onPress} style={({ pressed }) => [styles.checkRow, styles.pressRow, pressed && styles.pressed]}>
+        <View style={styles.rowLabel}><Row label={label} detail={detail} value={value} strong={strong} /></View>
+        <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={colors.purpleBright} size={20} />
+      </Pressable>
+    );
+  }
   return (
     <View style={styles.row}>
       <View style={styles.rowLabel}>
@@ -148,6 +159,21 @@ export function Button({ label, onPress, variant = 'primary' }: { label: string;
   );
 }
 
+/** Ação que substitui ou apaga dados: o primeiro toque explica, o segundo confirma. */
+export function ConfirmButton({ label, explanation, confirm, onConfirm }: { label: string; explanation: string; confirm: string; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <Button variant="quiet" label={label} onPress={() => setAsking(true)} />;
+  return (
+    <View style={styles.section}>
+      <Muted>{explanation}</Muted>
+      <Button label={confirm} onPress={() => { setAsking(false); onConfirm(); }} />
+      <Button variant="quiet" label="Cancelar" onPress={() => setAsking(false)} />
+    </View>
+  );
+}
+
+export const Alert = ({ children }: { children: string | null }) => (children ? <Text accessibilityRole="alert" style={styles.error}>{children}</Text> : null);
+
 export function ErrorMessage() {
   const { error } = useOrbe();
   return error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null;
@@ -191,6 +217,7 @@ export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowLabel: { flex: 1 },
   checkRow: { minHeight: 48 },
+  pressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   edit: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.purpleBright, backgroundColor: colors.surface, color: colors.text, fontSize: 24, fontWeight: '700', paddingHorizontal: spacing.md },
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },

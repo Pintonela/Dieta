@@ -3,10 +3,12 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Orbit } from '@/components/orbit';
-import { Button, Card, CheckRow, formatNumber, MacroProgress, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, MacroProgress, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { consumedForDate, dayIdOf, DAYS, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros } from '@/domain/orbe-state';
+import { hasUnknownFood, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
+import { consumedForDate, dayIdOf, DAYS, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros, type OrbeSnapshot } from '@/domain/orbe-state';
 import { canEditQuantity } from '@/domain/quantity';
+import { nutritionScore } from '@/domain/score';
 import { canSwap } from '@/domain/swaps';
 import { colors, spacing } from '@/theme';
 
@@ -43,6 +45,7 @@ export default function TodayScreen() {
                   </Orbit>
                   <Text style={local.left}>{complete ? 'Tudo do plano de hoje foi marcado' : left < 0.5 ? 'Calorias do plano completas' : `Faltam ${formatNumber(left)} kcal do plano`}</Text>
                 </View>
+                {hasUnknownFood(meals) ? <Muted>A refeição livre fica fora desta conta: as calorias dela não são conhecidas.</Muted> : null}
                 <MacroProgress consumed={consumed} planned={planned} />
                 <Muted>
                   {editable ? 'Dados da nuvem' : 'Dados do backup'} de{' '}
@@ -50,6 +53,8 @@ export default function TodayScreen() {
                 </Muted>
                 {editable ? <SyncStatus /> : <Muted>Para marcar o que comeu, busque os dados da nuvem em Mais.</Muted>}
               </Card>
+              <Card><Row label="Resumo da semana" detail="Dieta, cargas e medidas em uma tela" value="" onPress={() => router.push('/resumo')} /></Card>
+              {editable ? <DayScore snapshot={snapshot} now={now} /> : null}
               {meals.map((meal) => {
                 const isDone = (index: number) => isConsumed(snapshot, day, meal.id, index, dateKey);
                 const total = sumMacros(meal.items).kcal;
@@ -61,11 +66,11 @@ export default function TodayScreen() {
                     <Orbit progress={allDone ? 1 : eaten / total} size={44} stroke={4} />
                     <View style={styles.rowLabel}>
                       <Text accessibilityRole="header" style={styles.cardTitle}>{meal.title}</Text>
-                      <Text style={styles.small}>{meal.time ? `${meal.time} · ` : ''}{formatNumber(eaten)} de {formatNumber(total)} kcal</Text>
+                      <Text style={styles.small}>{meal.time ? `${meal.time} · ` : ''}{hasUnknownFood([meal]) && !total ? 'calorias desconhecidas' : `${formatNumber(eaten)} de ${formatNumber(total)} kcal`}</Text>
                     </View>
                   </View>
                   {meal.items.map((item, index) => {
-                    const row = { label: item.name, detail: item.quantity, value: `${formatNumber(item.kcal)} kcal` };
+                    const row = { label: item.name, detail: item.quantity, value: isUnknownFood(item) ? '— kcal' : `${formatNumber(item.kcal)} kcal` };
                     return editable ? (
                       <CheckRow
                         key={index}
@@ -84,6 +89,7 @@ export default function TodayScreen() {
                       onPress={() => setConsumed(meal.id, meal.items.map((_, index) => index), !allDone)}
                     />
                   ) : null}
+                  {editable && meal.items.length ? <Button variant="quiet" label={isFreeMeal(meal) ? 'Desfazer refeição livre' : 'Refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day, mealId: meal.id } })} /> : null}
                 </Card>
                 );
               })}
@@ -92,6 +98,46 @@ export default function TodayScreen() {
         }}
       </WithSnapshot>
     </Screen>
+  );
+}
+
+/** Só pontua com o dia inteiro registrado: o que falta marcar não conta como "não comi". */
+function DayScore({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
+  const { finishDay } = useOrbe();
+  const [error, setError] = useState<string | null>(null);
+  const day = dayIdOf(now);
+  const today = localDateKey(now);
+  const score = nutritionScore(snapshot, now);
+  const finish = () => {
+    try {
+      finishDay(day, (snapshot.mealsByDay[day] ?? []).map((meal) => ({
+        mealId: meal.id, indexes: meal.items.flatMap((_, index) => (snapshot.loggedOn?.[`${day}:${meal.id}:${index}`] === today ? [] : [index])),
+      })));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir o dia.');
+    }
+  };
+  return (
+    <Card title="Qualidade do dia">
+      {score.status === 'scored' ? (
+        <>
+          <Text style={styles.big}>{score.score} <Text style={styles.unit}>de 100</Text></Text>
+          <Row label="Frutas e hortaliças" detail={`${formatNumber(score.fruitVegetableGrams ?? 0)} g de 400 g por dia`} value={`${score.fruitVegetablePoints} de 50`} />
+          <Row label="Feijões e outras leguminosas" detail={score.beansObserved ? 'Presentes hoje' : 'Nenhum hoje'} value={`${score.beansPoints} de 50`} />
+          <Muted>Olha só esses dois hábitos, pelo que você marcou. Não avalia calorias nem saúde.</Muted>
+        </>
+      ) : score.status === 'unavailable' ? (
+        <Muted>Sem nota hoje: você marcou {score.unknownCount ? 'uma refeição livre, sem lista de alimentos' : 'uma fruta ou hortaliça sem peso'}.</Muted>
+      ) : score.logged === score.total ? (
+        <Muted>Dia concluído sem nenhum alimento marcado. Não há o que pontuar.</Muted>
+      ) : (
+        <>
+          <Muted>{score.logged} de {score.total} alimentos registrados. Quando terminar de comer, conclua o dia para ver a nota de frutas, hortaliças e feijões.</Muted>
+          {score.logged ? <ConfirmButton label="Concluir o dia" explanation="O que não está marcado será registrado como não consumido hoje. Você ainda pode marcar depois." confirm="Concluir" onConfirm={finish} /> : null}
+        </>
+      )}
+      <Alert>{error}</Alert>
+    </Card>
   );
 }
 

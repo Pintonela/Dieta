@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TrendChart } from '@/components/trend-chart';
-import { Button, Card, formatNumber, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
-import { formatDate } from '@/domain/orbe-state';
+import { Alert, Button, Card, ConfirmButton, formatNumber, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { useOrbe } from '@/data/orbe-provider';
+import { formatDate, type Measurement, type OrbeSnapshot } from '@/domain/orbe-state';
+import { missingReason, project } from '@/domain/projection';
 import { changeOf, seriesOf, type Metric } from '@/domain/progress';
 import { colors, radius, spacing } from '@/theme';
 
@@ -22,7 +24,8 @@ export default function ProgressScreen() {
   return (
     <Screen title="Evolução" subtitle="Avaliações e medidas">
       <WithSnapshot>
-        {({ measurements, source }) => {
+        {(snapshot) => {
+          const { measurements, source } = snapshot;
           const add = source === 'cloud' ? <Button label="Nova avaliação" onPress={() => router.push('/avaliar')} /> : null;
           if (!measurements.length) return <Card><Muted>Nenhuma avaliação registrada ainda.</Muted>{add}</Card>;
           const [latest] = measurements;
@@ -55,26 +58,79 @@ export default function ProgressScreen() {
                 {add}
                 {add ? <SyncStatus /> : null}
               </Card>
+              <Card><Row label="Resumo da semana" detail="Dieta, cargas e medidas em uma tela" value="" onPress={() => router.push('/resumo')} />
+              <Row label="Relatório em PDF" detail="Para levar ao nutricionista ou médico" value="" onPress={() => router.push('/relatorio')} /></Card>
+              <GoalCard snapshot={snapshot} />
               <Card title={metric.label}>
                 {points.length > 1
                   ? <TrendChart key={selected} points={points} unit={metric.unit} label={metric.label} />
                   : <Muted>{points.length ? 'O gráfico aparece a partir da segunda avaliação com esta medida.' : 'Nenhuma avaliação tem esta medida.'}</Muted>}
               </Card>
               <Card title="Histórico">
-                {measurements.map((entry, index) => (
-                  <Row
-                    key={`${entry.id}-${index}`}
-                    label={formatDate(entry.date)}
-                    detail={`Gordura ${show(entry.bodyFat, '%')} · Cintura ${show(entry.waist, 'cm')}`}
-                    value={show(entry.weight, 'kg')}
-                  />
-                ))}
+                {measurements.map((entry, index) => <HistoryRow key={`${entry.id}-${index}`} entry={entry} editable={source === 'cloud'} />)}
               </Card>
             </>
           );
         }}
       </WithSnapshot>
     </Screen>
+  );
+}
+
+function GoalCard({ snapshot }: { snapshot: OrbeSnapshot }) {
+  const goal = project(snapshot);
+  if (!goal) return <Card title="Sua meta"><Muted>A previsão aparece quando houver uma avaliação com peso e gordura.</Muted></Card>;
+  return (
+    <Card title={`Meta de ${formatNumber(goal.targetBf, 1)}% de gordura`}>
+      <View>
+        <Text style={styles.big}>
+          {goal.fatToLose <= 0 ? 'Atingida' : goal.weeks === null ? 'Sem previsão' : goal.weeks}
+          {goal.fatToLose > 0 && goal.weeks !== null ? <Text style={styles.unit}> {goal.weeks === 1 ? 'semana' : 'semanas'}</Text> : null}
+        </Text>
+        <Muted>
+          {goal.fatToLose <= 0 ? `Pela avaliação de ${formatDate(goal.basis.date)}.`
+            : missingReason(goal) ?? `Faltam ${formatNumber(goal.fatToLose, 1)} kg de gordura, se a dieta planejada for seguida.`}
+        </Muted>
+      </View>
+      <Button variant="quiet" label="Ver a conta e mudar a meta" onPress={() => router.push('/meta')} />
+    </Card>
+  );
+}
+
+function HistoryRow({ entry, editable }: { entry: Measurement; editable: boolean }) {
+  const { deleteAssessment } = useOrbe();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const remove = () => {
+    try {
+      deleteAssessment(entry.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível excluir.');
+    }
+  };
+  return (
+    <>
+      <Row
+        label={formatDate(entry.date)}
+        detail={`Gordura ${show(entry.bodyFat, '%')} · Cintura ${show(entry.waist, 'cm')}`}
+        value={show(entry.weight, 'kg')}
+        hint={open ? 'Fecha os detalhes' : 'Abre os detalhes'}
+        onPress={() => setOpen(!open)}
+      />
+      {open ? (
+        <View style={styles.section}>
+          {entry.method ? <Row label="Método" value={entry.method} /> : null}
+          <Row label="Massa magra" value={show(entry.leanMass ?? null, 'kg')} />
+          <Row label="Massa de gordura" value={show(entry.fatMass ?? null, 'kg')} />
+          <Row label="Gasto diário estimado" detail={entry.tmb ? `Metabolismo basal de ${formatNumber(entry.tmb)} kcal` : undefined} value={entry.get ? `${formatNumber(entry.get)} kcal` : '—'} />
+          {editable ? (
+            <ConfirmButton label="Excluir avaliação" confirm="Excluir de vez" onConfirm={remove}
+              explanation={`A avaliação de ${formatDate(entry.date)} sai do app e do site, com todas as medidas. Não dá para desfazer.`} />
+          ) : null}
+          <Alert>{error}</Alert>
+        </View>
+      ) : null}
+    </>
   );
 }
 

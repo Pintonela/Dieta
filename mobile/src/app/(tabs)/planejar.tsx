@@ -1,13 +1,20 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Card, formatNumber, MacroRow, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, formatNumber, MacroRow, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
+import { useOrbe } from '@/data/orbe-provider';
+import { hasUnknownFood, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
 import { dayIdOf, DAYS, plannedForDay, sumMacros, type DayId } from '@/domain/orbe-state';
+import { canEditQuantity } from '@/domain/quantity';
+import { canSwap } from '@/domain/swaps';
 
 export default function PlanScreen() {
   const today = dayIdOf(new Date());
   const [selected, setSelected] = useState<DayId>(today);
+  const { revertDay } = useOrbe();
+  const [error, setError] = useState<string | null>(null);
   return (
     <Screen title="Planejar" subtitle="Sua semana de alimentação">
       <WithSnapshot>
@@ -19,6 +26,16 @@ export default function PlanScreen() {
           const totals = Object.values(values);
           const meals = snapshot.mealsByDay[selected] ?? [];
           const macros = plannedForDay(snapshot, selected);
+          const editable = snapshot.source === 'cloud';
+          const saved = snapshot.plan?.settings[selected];
+          const undo = () => {
+            try {
+              revertDay(selected);
+              setError(null);
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : 'Não foi possível desfazer.');
+            }
+          };
           return (
             <>
               <Card>
@@ -28,23 +45,46 @@ export default function PlanScreen() {
                     <Muted>Média de {totals.length} {totals.length === 1 ? 'dia planejado' : 'dias planejados'}</Muted>
                   </View>
                 ) : null}
-                <WeekBars values={values} selected={selected} today={today} onSelect={setSelected} />
+                {DAYS.some(({ id }) => hasUnknownFood(snapshot.mealsByDay[id])) ? <Muted>Refeições livres ficam fora destas somas: as calorias não são conhecidas.</Muted> : null}
+                <WeekBars values={values} selected={selected} today={today} onSelect={(day) => { setSelected(day); setError(null); }} />
+                {totals.length ? <Button variant="quiet" label="Lista de compras" onPress={() => router.push('/compras')} /> : null}
+                {editable && totals.length > 1 ? <Button variant="quiet" label="Dieta conforme o treino" onPress={() => router.push('/carboidratos')} /> : null}
               </Card>
               <Card title={DAYS.find((day) => day.id === selected)?.name}>
                 {meals.length ? (
                   <>
                     <Text style={styles.big}>{formatNumber(macros.kcal)} <Text style={styles.unit}>kcal</Text></Text>
                     <MacroRow macros={macros} />
+                    {saved?.kcal ? <Muted>Meta salva para este dia: {formatNumber(saved.kcal)} kcal.</Muted> : null}
+                    {editable ? <Button label="Ajustar para minha meta" onPress={() => router.push({ pathname: '/ajustar', params: { day: selected } })} /> : null}
+                    <Button variant="quiet" label="Ver todos os nutrientes" onPress={() => router.push({ pathname: '/nutrientes', params: { day: selected } })} />
                   </>
                 ) : <Muted>Não há dieta planejada para este dia.</Muted>}
+                {editable ? <Button variant="quiet" label="Copiar dia e modelos salvos" onPress={() => router.push({ pathname: '/modelos', params: { day: selected } })} /> : null}
+                {editable ? <Button variant="quiet" label="ORBE Nutri: dieta nova e PDFs" onPress={() => router.push('/nutri')} /> : null}
+                {editable && snapshot.plan?.revertible.includes(selected) ? (
+                  <ConfirmButton key={selected} label="Voltar à dieta anterior" explanation="O dia volta a ser como era antes da última mudança de dieta. A versão de agora não fica guardada." confirm="Voltar à anterior" onConfirm={undo} />
+                ) : null}
+                <Alert>{error}</Alert>
+                {editable ? <SyncStatus /> : null}
                 {meals.map((meal) => (
                   <View key={meal.id} style={styles.section}>
-                    <Row strong label={meal.title} detail={meal.time} value={`${formatNumber(sumMacros(meal.items).kcal)} kcal`} />
-                    {meal.items.map((item, index) => <Row key={index} label={item.name} detail={item.quantity} value={`${formatNumber(item.kcal)} kcal`} />)}
+                    <Row strong label={meal.title} detail={meal.time} value={isFreeMeal(meal) ? '— kcal' : `${formatNumber(sumMacros(meal.items).kcal)} kcal`} />
+                    {meal.items.map((item, index) => (
+                      <Row
+                        key={index}
+                        label={item.name}
+                        detail={item.quantity}
+                        value={isUnknownFood(item) ? '— kcal' : `${formatNumber(item.kcal)} kcal`}
+                        hint="Muda a quantidade ou troca o alimento"
+                        onPress={editable && (canEditQuantity(item) || canSwap(item)) ? () => router.push({ pathname: '/editar', params: { day: selected, mealId: meal.id, index } }) : undefined}
+                      />
+                    ))}
+                    {editable && meal.items.length ? <Button variant="quiet" label={isFreeMeal(meal) ? 'Desfazer refeição livre' : 'Refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day: selected, mealId: meal.id } })} /> : null}
                   </View>
                 ))}
               </Card>
-              <Muted>Para montar ou trocar a dieta, use o ORBE no navegador.</Muted>
+              {editable ? null : <Muted>Para mudar a dieta, busque os dados da nuvem em Mais.</Muted>}
             </>
           );
         }}

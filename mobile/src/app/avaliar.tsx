@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Choice, NumberFields, TextField } from '@/components/form';
+import { Choice, MultiChoice, NumberFields, RankedChoice, TextField } from '@/components/form';
 import { Button, Card, formatNumber, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { ACTIVITIES, BASICS, CIRCUMFERENCES, FOCUS, MANUAL_SOURCES, methodFields, METHODS, previewAssessment, SEXES } from '@/domain/assessment';
-import { formatDate, localDateKey } from '@/domain/orbe-state';
+import { ACTIVITIES, BASICS, CIRCUMFERENCES, FOCUS, LEVELS, MANUAL_SOURCES, methodFields, METHODS, previewAssessment, SEXES } from '@/domain/assessment';
+import { GOALS, goalsOf } from '@/domain/goals';
+import { DAYS, formatDate, localDateKey } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/evolucao'));
 /** O método Navy usa estas circunferências; nos outros elas são opcionais. */
@@ -73,17 +74,21 @@ function AssessmentForm() {
       <Card title="Outras circunferências">
         {more ? <NumberFields fields={CIRCUMFERENCES.filter(({ id }) => !needed.includes(id))} form={form} onChange={set} /> : <Button variant="quiet" label="Informar outras medidas" onPress={() => setMore(true)} />}
       </Card>
-      <Card title="Objetivo e dieta">
+      <Card title="Objetivos, treino e dieta">
         {focus ? (
           <>
+            <RankedChoice label="Até três objetivos. Toque na ordem de importância" options={GOALS} values={goalsOf(form)} max={3}
+              onChange={([primary = '', secondary = '', tertiary = '']) => { setForm((current) => ({ ...current, primary, secondary, tertiary })); setError(null); }} />
+            <MultiChoice label="Dias de treino" options={DAYS.map(({ id, short }) => ({ value: id, label: short }))} values={(form.trainingDays ?? '').split(',').filter(Boolean)} onChange={(values) => set('trainingDays', values.join(','))} />
+            <Choice label="Experiência com musculação" options={LEVELS} value={form.trainingLevel ?? ''} onChange={(value) => set('trainingLevel', value)} />
             {FOCUS.map(({ id, label, options }) => <Choice key={id} label={label} options={options} value={form[id] ?? ''} onChange={(value) => set(id, value)} />)}
             <TextField multiline label="Alimentos que você gosta" value={form.foodPreferences ?? ''} onChange={(value) => set('foodPreferences', value)} />
             <TextField multiline label="Restrições e alergias" value={form.foodRestrictions ?? ''} onChange={(value) => set('foodRestrictions', value)} />
           </>
         ) : (
           <>
-            <Muted>O ORBE Nutri usa o objetivo da avaliação mais recente. Se você deixar em branco, ele não aproveita o da anterior.</Muted>
-            <Button variant="quiet" label="Informar objetivo" onPress={() => setFocus(true)} />
+            <Muted>A dieta e a semana de treinos saem daqui. Se você deixar em branco, o app não aproveita as respostas da avaliação anterior.</Muted>
+            <Button variant="quiet" label="Informar objetivos e treino" onPress={() => setFocus(true)} />
           </>
         )}
       </Card>
