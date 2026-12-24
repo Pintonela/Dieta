@@ -56,7 +56,7 @@ export default function MoreScreen() {
       </WithSnapshot>
       <Card title="Sobre">
         <Row label="Versão do app" value={Constants.expoConfig?.version ?? '—'} />
-        <Muted>Fotos, exames, IA e montagem da dieta continuam no ORBE do navegador.</Muted>
+        <Muted>Fotos e exames continuam só no ORBE do navegador.</Muted>
       </Card>
     </Screen>
   );

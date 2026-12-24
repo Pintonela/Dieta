@@ -5,8 +5,9 @@ import type { Field } from '@/domain/assessment';
 import { colors, radius, spacing } from '@/theme';
 
 /** Opções em botões. Tocar na escolhida desmarca, a não ser que `required`. */
-export function Choice({ label, options, value, onChange, required }: {
-  label: string; options: { value: string; label: string }[]; value: string; onChange: (value: string) => void; required?: boolean;
+/** Com `paired`, as opções formam duas colunas iguais. */
+export function Choice({ label, options, value, onChange, required, paired }: {
+  label: string; options: { value: string; label: string }[]; value: string; onChange: (value: string) => void; required?: boolean; paired?: boolean;
 }) {
   return (
     <View style={local.group}>
@@ -20,7 +21,7 @@ export function Choice({ label, options, value, onChange, required }: {
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               onPress={() => onChange(active && !required ? '' : option.value)}
-              style={({ pressed }) => [local.option, active && local.optionOn, pressed && ui.pressed]}>
+              style={({ pressed }) => [local.option, paired && local.optionPaired, active && local.optionOn, pressed && ui.pressed]}>
               <Text style={[ui.body, active && local.optionLabelOn]}>{option.label}</Text>
             </Pressable>
           );
@@ -128,6 +129,7 @@ const local = StyleSheet.create({
   group: { gap: spacing.sm },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   option: { minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  optionPaired: { flexBasis: '45%', flexGrow: 1, alignItems: 'center' },
   optionOn: { backgroundColor: colors.goldSoft, borderColor: colors.goldSoft },
   optionOff: { opacity: 0.45 },
   optionLabelOn: { color: colors.background, fontWeight: '700' },

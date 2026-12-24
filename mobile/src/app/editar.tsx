@@ -16,7 +16,7 @@ export default function EditScreen() {
   const { day, mealId, index } = useLocalSearchParams<{ day: DayId; mealId: string; index: string }>();
   const target = { day, mealId, index: Number(index) };
   return (
-    <Screen title="Editar alimento">
+    <Screen title="Editar alimento" onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           const item = findFood(snapshot, target);

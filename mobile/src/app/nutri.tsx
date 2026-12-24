@@ -28,17 +28,16 @@ export default function NutriScreen() {
   const { aba } = useLocalSearchParams<{ aba?: string }>();
   const [mode, setMode] = useState(aba && MODES.some(({ value }) => value === aba) ? aba : 'diet');
   return (
-    <Screen title="ORBE Nutri" subtitle="Seu cérebro de nutrição">
+    <Screen title="ORBE Nutri" subtitle="Seu cérebro de nutrição" onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           const assessment = latestAssessment(snapshot);
           return (
             <>
-              <Choice required label="O que você quer fazer?" options={MODES} value={mode} onChange={setMode} />
+              <Choice required paired label="O que você quer fazer?" options={MODES} value={mode} onChange={setMode} />
               {mode !== 'diet' && snapshot.source !== 'cloud' ? <Card><Muted>Entre na nuvem em Mais para usar esta parte.</Muted></Card>
                 : mode === 'ask' ? <AskBrain assessment={assessment} /> : mode === 'studies' ? <StudiesBrain assessment={assessment} /> : mode === 'teach' ? <TeachBrain />
                 : assessment ? <DietBuilder key={`${assessment.id}:${assessment.focus ? 1 : 0}`} snapshot={snapshot} assessment={assessment} /> : <NoAssessment />}
-              <Button variant="quiet" label="Voltar" onPress={close} />
             </>
           );
         }}

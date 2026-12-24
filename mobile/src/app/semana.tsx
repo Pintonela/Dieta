@@ -19,7 +19,7 @@ export default function WeekScreen() {
     if (cloud) loadCatalog();
   }, [cloud, loadCatalog]);
   return (
-    <Screen title="Semana de treinos" subtitle="Sugerida pela sua avaliação">
+    <Screen title="Semana de treinos" subtitle="Sugerida pela sua avaliação" onBack={close}>
       <WithSnapshot>
         {(data) => {
           const assessment = latestAssessment(data);
@@ -47,7 +47,6 @@ export default function WeekScreen() {
                 <Muted>Sugestão montada por regras, com base em estudos sobre volume e frequência. Com dor, lesão ou doença, fale antes com um profissional.</Muted>
                 <Button variant="quiet" label="Ver os estudos" onPress={() => router.push({ pathname: '/nutri', params: { aba: 'studies' } })} />
                 <Button variant="quiet" label="Minhas rotinas do Hevy" onPress={() => router.push('/rotinas')} />
-                <Button variant="quiet" label="Voltar" onPress={close} />
               </Card>
             </>
           );

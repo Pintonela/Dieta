@@ -6,7 +6,7 @@ import { TrendChart } from '@/components/trend-chart';
 import { Alert, Button, Card, ConfirmButton, formatNumber, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, type Measurement, type OrbeSnapshot } from '@/domain/orbe-state';
-import { missingReason, project } from '@/domain/projection';
+import { lowDietWarning, missingReason, project } from '@/domain/projection';
 import { changeOf, seriesOf, type Metric } from '@/domain/progress';
 import { colors, radius, spacing } from '@/theme';
 
@@ -92,6 +92,7 @@ function GoalCard({ snapshot }: { snapshot: OrbeSnapshot }) {
             : missingReason(goal) ?? `Faltam ${formatNumber(goal.fatToLose, 1)} kg de gordura, se a dieta planejada for seguida.`}
         </Muted>
       </View>
+      <Alert>{lowDietWarning(snapshot)}</Alert>
       <Button variant="quiet" label="Ver a conta e mudar a meta" onPress={() => router.push('/meta')} />
     </Card>
   );

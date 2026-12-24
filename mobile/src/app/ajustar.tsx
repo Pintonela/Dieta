@@ -21,7 +21,7 @@ export default function AdjustScreen() {
   const { day } = useLocalSearchParams<{ day: DayId }>();
   const name = DAYS.find((entry) => entry.id === day)?.name;
   return (
-    <Screen title="Ajustar dieta" subtitle={name}>
+    <Screen title="Ajustar dieta" subtitle={name} onBack={close}>
       <WithSnapshot>
         {(snapshot) => snapshot.source === 'cloud' && snapshot.plan?.meals[day]?.length
           ? <AdjustForm snapshot={snapshot} day={day} />
