@@ -5,6 +5,7 @@
 import { energyFactor, goalLabels, GOALS } from './goals.ts';
 import { composedFood, copyOf, totalsOf, type MacroSettings, type RawMeal } from './engine.ts';
 import { dietKey } from './diet.ts';
+import { freeItem } from './free-meal.ts';
 import { validateDietDraft, type CoreContext, type CoreMeals, type CoreResult } from './nutri-core.mjs';
 import { foodCatalog, readFoodRules, type FoodRules } from './nutri-foods.ts';
 import { solvePortions, type Portion } from './nutri-portions.ts';
@@ -254,8 +255,19 @@ export function createDraft(snapshot: OrbeSnapshot, days: DayId[], answers: Nutr
   return finishDraft(snapshot, prepared, mealsByRules(prepared));
 }
 
+/** Refeição livre pedida junto com a dieta: nos dias escolhidos, ela entra no lugar de uma refeição do rascunho. */
+export type FreePlan = { days: DayId[]; mealId: string; kcal: number | null };
+
+/** Quanto cada dia com refeição livre fica; null quando as calorias dela não foram informadas. */
+export function freeDayKcal(draft: NutriDraft, { mealId, kcal }: FreePlan) {
+  const meal = draft.meals.find(({ id }) => id === mealId);
+  if (kcal === null || !meal) return null;
+  const { p, c, g } = totalsOf([meal]);
+  return { replaced: p * 4 + c * 4 + g * 9, total: draft.total.kcal - (p * 4 + c * 4 + g * 9) + kcal };
+}
+
 /** Uma mudança por dia. Recusa se a avaliação ou a dieta mudou depois da revisão. */
-export function draftChanges(draft: NutriDraft, snapshot: OrbeSnapshot): DietDraft[] {
+export function draftChanges(draft: NutriDraft, snapshot: OrbeSnapshot, free: FreePlan | null = null): DietDraft[] {
   const latest = latestAssessment(snapshot);
   const { assessment } = draft;
   if (latest?.id !== assessment.id || latest.date !== assessment.date || latest.get !== assessment.get || latest.weight !== assessment.weight) {
@@ -269,6 +281,7 @@ export function draftChanges(draft: NutriDraft, snapshot: OrbeSnapshot): DietDra
     for (const meal of meals) {
       const own = current.find(({ id }) => id === meal.id);
       if (own) Object.assign(meal, { title: own.title, time: own.time });
+      if (free?.mealId === meal.id && free.days.includes(day)) meal.items = [freeItem(free.kcal)];
     }
     return { kind: 'draft', day, before: draft.before[day]!, meals, settings: draft.settings };
   });
