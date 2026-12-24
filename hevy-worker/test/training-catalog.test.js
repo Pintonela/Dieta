@@ -127,6 +127,11 @@ test("grava o treino uma vez só e recusa o que não faz sentido", async () => {
   hevy.workouts = [];
   hevy.write = () => 400;
   assert.equal((await call(baseEnv, "workout/create", sent)).body.code, "rejected");
+  for (const status of [401, 403, 429]) {
+    hevy.write = () => status;
+    assert.equal((await call(baseEnv, "workout/create", sent)).body.code, "unknown", String(status));
+  }
+  hevy.writes.length = 3;
   // Sem conseguir conferir, não envia.
   hevy.workouts = null;
   assert.equal((await call(baseEnv, "workout/create", sent)).status, 502);
