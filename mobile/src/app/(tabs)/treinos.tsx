@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, Heading, formatNumber, MenuTile, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { Button, Card, Heading, formatNumber, MenuTile, Muted, Row, Screen, StateCard, styles, WithSnapshot, UNDER_BAR } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
@@ -62,7 +62,7 @@ export default function TrainingScreen() {
   return (
     <FlatList
       style={styles.screen}
-      contentContainerStyle={[styles.content, styles.underHelper, { paddingTop: insets.top + spacing.md }]}
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + UNDER_BAR }, { paddingTop: insets.top + spacing.md }]}
       data={workouts}
       keyExtractor={(workout) => workout.id}
       initialNumToRender={6}

@@ -4,6 +4,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BAR_HEIGHT } from '@/components/tab-bar';
 import { Norbi, type Mood } from '@/components/norbi';
 import { useOrbe } from '@/data/orbe-provider';
 import { sumFiber, sumMacros, type FoodItem, type Macros, type OrbeSnapshot } from '@/domain/orbe-state';
@@ -44,11 +45,14 @@ export function Heading({ title, subtitle, brand, mood }: { title: string; subti
   );
 }
 
+/** Espaço no fim das abas para o último cartão subir acima da barra e do Norbi flutuantes. */
+export const UNDER_BAR = BAR_HEIGHT + 104;
+
 /** Com `onBack`, a tela ganha a barra fixa de volta. `footer` fica fixo embaixo, para a ação principal estar sempre à mão. */
 export function Screen({ title, subtitle, mood, onBack, footer, children }: { title: string; subtitle?: string; mood?: Mood; onBack?: () => void; footer?: ReactNode; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const content = (
-    <ScrollView keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={[styles.content, onBack ? { paddingTop: spacing.sm } : [{ paddingTop: insets.top + spacing.md }, styles.underHelper]]}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={[styles.content, onBack ? { paddingTop: spacing.sm } : { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + UNDER_BAR }]}>
       <Heading title={title} subtitle={subtitle} brand={!onBack} mood={mood} />
       {children}
     </ScrollView>
@@ -313,7 +317,6 @@ export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
   /** Espaço para o Norbi flutuante não cobrir o último botão das abas. */
-  underHelper: { paddingBottom: 120 },
   backBar: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: spacing.xs, backgroundColor: colors.background },
   brand: { color: colors.gold, fontSize: 15, fontWeight: '700', letterSpacing: 2 },
   title: { color: colors.text, fontSize: 30, fontWeight: '800', marginTop: spacing.xs },

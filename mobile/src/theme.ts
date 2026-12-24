@@ -7,6 +7,8 @@ export const colors = {
   surface: '#15101e',
   card: '#1b1526',
   cardElevated: '#2a2038',
+  /** Fundo da aba aberta na barra de baixo. */
+  highlight: '#4a3770',
   border: 'rgba(197, 161, 91, 0.35)',
   purple: '#7654a8',
   purpleBright: '#a98bd6',
