@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 
 import { CareStep, useCareStep } from '@/components/body-care';
@@ -68,6 +68,8 @@ function Builder({ snapshot, onKeep, onLeave }: { snapshot: OrbeSnapshot; onLeav
   const [minutes, setMinutes] = useState('');
   const [rest, setRest] = useState('');
   const care = useCareStep();
+  // Voltar durante a espera desiste do pedido: a resposta que chegar depois é ignorada.
+  const turn = useRef(0);
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<{ plan: WorkoutPlan; notice: string | null } | null>(null);
@@ -114,27 +116,31 @@ function Builder({ snapshot, onKeep, onLeave }: { snapshot: OrbeSnapshot; onLeav
   };
   const byModel = async () => {
     if (step) return;
+    const mine = ++turn.current;
     setError(null);
     try {
       const answers = answersUntil(3);
       const work = async () => {
         setStep('Lendo estudos, seu caderno e seus PDFs…');
         const sources = planSources(answers, await brain.gather(topicsOfPlan(answers), questionOf(answers)));
+        if (mine !== turn.current) return;
         setStep('O Norbi está montando o treino. Pode levar um minuto…');
         const read = await brain.complete(buildPlanPrompt(answers, tools, sources)).then((text) => readPlan(text, answers, tools, sources, age), (cause: unknown) => ({ error: messageOf(cause) }));
+        if (mine !== turn.current) return;
         setMade('plan' in read ? { plan: read.plan, notice: null } : { plan: planByRules(answers, tools, sources, age), notice: `${read.error} Este treino foi montado pelas regras do app.` });
       };
       await work();
     } catch (cause) {
-      setError(messageOf(cause));
+      if (mine === turn.current) setError(messageOf(cause));
     }
-    setStep(null);
+    if (mine === turn.current) setStep(null);
   };
 
   if (made) return <PlanView initial={made.plan} notice={made.notice} onKeep={onKeep} onBack={() => setMade(null)} />;
   const previous = () => { setError(null); setAt(at - 1); };
+  const giveUp = () => { turn.current += 1; setStep(null); };
   return (
-    <Page key={at} title={STEPS[at]} onBack={step ? close : at ? previous : onLeave}
+    <Page key={at} title={STEPS[at]} onBack={step ? giveUp : at ? previous : onLeave}
       footer={
         <>
           <Alert>{error}</Alert>

@@ -41,7 +41,7 @@ export default function ExerciseScreen() {
           {() => (
             <>
               <Guide guide={open} />
-              <Muted>Para usar nos treinos, coloque este exercício no seu Hevy. Você confere tudo antes de criar.</Muted>
+              <Muted>Para ele entrar no seu histórico, coloque no seu Hevy. Você confere tudo antes de criar.</Muted>
               <More label="Sobre o exercício"><About exercise={open} /></More>
             </>
           )}

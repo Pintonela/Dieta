@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { router } from 'expo-router';
 
@@ -46,6 +46,8 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   const [extras, setExtras] = useState<string[]>([]);
   const [activity, setActivity] = useState('');
   const care = useCareStep();
+  // Voltar durante a espera desiste do pedido: a resposta que chegar depois é ignorada.
+  const turn = useRef(0);
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<{ plans: WorkoutPlan[]; notice: string | null } | null>(null);
@@ -100,25 +102,31 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   };
   const byModel = async () => {
     if (step) return;
+    const mine = ++turn.current;
     setError(null);
     const work = async () => {
       const week = check(last);
       const answers = weekAsAnswers(week);
       setStep('Lendo estudos, seu caderno e seus PDFs…');
       const sources = planSources(answers, await brain.gather(topicsOfPlan(answers), questionOf(answers)));
+      if (mine !== turn.current) return;
       const plans = planProgram(week, tools, sources, age);
       setStep('O Norbi está escolhendo os exercícios. Pode levar um minuto…');
       const read = await brain.complete(buildWeekPrompt(plans, tools, sources)).then((text) => readWeek(text, plans, tools, sources), (cause: unknown) => ({ error: messageOf(cause) }));
+      if (mine !== turn.current) return;
       setMade('plans' in read ? { plans: read.plans, notice: null } : { plans, notice: `${read.error} Os exercícios foram escolhidos pelas regras do app.` });
     };
-    await work().catch((cause: unknown) => setError(messageOf(cause)));
-    setStep(null);
+    await work().catch((cause: unknown) => { if (mine === turn.current) setError(messageOf(cause)); });
+    if (mine === turn.current) setStep(null);
   };
 
   if (made) return <ProgramView plans={made.plans} notice={made.notice} onChange={(plans) => setMade({ ...made, plans })} onKeep={onKeep} onBack={() => setMade(null)} />;
   const back = () => {
-    if (step) return;
     setError(null);
+    if (step) {
+      turn.current += 1;
+      return setStep(null);
+    }
     if (at) setAt(at - 1);
     else onLeave();
   };

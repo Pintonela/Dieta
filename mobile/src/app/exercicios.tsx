@@ -25,13 +25,15 @@ const EMPTY = { query: '', onlyDone: false, muscle: '', equipment: '' };
 const isOpen = ({ id }: ExerciseItem) => id.startsWith(LIBRARY_PREFIX);
 
 /** Separado do filtro e com useMemo explícito, porque o React Compiler só memoriza hooks que chamam outros: a lista inteira só é remontada quando o catálogo ou o histórico mudam, e não a cada tecla. */
-function useItems(picking: boolean, from: string | undefined, catalog: Catalog | null, training: Training | null, history: ExerciseSummary[] | null) {
+function useItems(picking: boolean, offline: boolean, from: string | undefined, catalog: Catalog | null, training: Training | null, history: ExerciseSummary[] | null) {
   return useMemo(() => {
+    // Sem a nuvem não há exercícios do Hevy: o treino usa a lista aberta, que fica fora do histórico de lá.
+    if (offline) return withLibrary([], getLibrary()).filter(({ id }) => id !== from);
     // Para a rotina, só serve o que existe no Hevy hoje.
     if (picking) return mergeExercises(catalog?.exercises ?? [], []).filter(({ id }) => id !== from);
     const done = history ?? (training && !training.sync ? exercisesOf(training.workouts) : []);
     return withLibrary(mergeExercises(catalog?.exercises ?? [], done), getLibrary());
-  }, [picking, from, catalog, training, history]);
+  }, [picking, offline, from, catalog, training, history]);
 }
 
 /** Com `routineId`, a mesma lista serve para escolher o substituto na rotina; com `live`, para o treino em andamento. */
@@ -44,7 +46,7 @@ export default function ExercisesScreen() {
   const [filter, setFilter] = useState(EMPTY);
   const [filtering, setFiltering] = useState(false);
   const history = useTrainingRead(training?.sync ? HISTORY_SCRIPT : null, parseExercises);
-  const items = useItems(picking, from, catalog, training, history.data);
+  const items = useItems(picking, Boolean(live) && snapshot?.source !== 'cloud', from, catalog, training, history.data);
 
   const title = live === 'novo' ? 'Adicionar exercício' : picking ? 'Escolher substituto' : 'Exercícios';
   const subtitle = live === 'novo' ? 'Toque no exercício para colocar no treino' : picking ? `No lugar de ${fromTitle ?? 'um exercício da rotina'}` : 'Os do Hevy, os que você criou e a lista aberta';

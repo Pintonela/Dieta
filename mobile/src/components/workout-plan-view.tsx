@@ -119,7 +119,7 @@ function PlanRow({ exercise, open, onOpen, onSwap, onRemove }: { exercise: PlanE
         <>
           <Text style={styles.body}>{exercise.effort}</Text>
           <Muted>{[warm ? `${warm} séries leves antes, para preparar` : null, exercise.rest ? `Descanso de ${exercise.rest} segundos` : null].filter(Boolean).join(' · ')}</Muted>
-          <LinkButton label="Ver como se faz" onPress={() => router.push({ pathname: '/exercicio', params: { id: exercise.libraryId, title: exercise.title } })} />
+          <LinkButton label="Ver como se faz" onPress={() => router.push({ pathname: '/exercicio', params: { id: exercise.id, title: exercise.title } })} />
           {onSwap ? <Button variant="quiet" label="Trocar por outro" onPress={onSwap} /> : null}
           {onRemove ? <Button variant="quiet" label="Tirar do treino" onPress={onRemove} /> : null}
         </>
