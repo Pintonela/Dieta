@@ -9,7 +9,9 @@ import type { DayId, OrbeSnapshot } from './orbe-state.ts';
 export const FREE_ITEM = { name: 'Refeição livre', key: 'refeed', qty: '1 refeição livre', grams: 1, kcal: null, g: null, c: null, f: null, cl: null, p: null };
 
 /** `before` identifica os alimentos que a pessoa viu: a gravação recusa se a nuvem tiver outros. */
-export type FreeMeal = { kind: 'freeMeal'; day: DayId; mealId: string; before: string };
+export type FreeMeal = { kind: 'freeMeal'; day: DayId; mealId: string; before: string;
+  /** Estimativa da pessoa. Ausente: calorias desconhecidas. */
+  kcal?: number };
 export type FreeMealUndo = { kind: 'freeMealUndo'; day: DayId; mealId: string };
 
 type Food = { name?: string; key?: string };
@@ -18,6 +20,20 @@ export const isFreeMeal = (meal: { items: Food[] }) => meal.items.length === 1 &
 /** O refeed com calorias informadas, como o de sábado no site, conta normalmente. */
 export const isUnknownFood = (item: { key?: string; kcal?: unknown }) => item.key === FREE_ITEM.key && !(Number(item.kcal) > 0);
 export const hasUnknownFood = (meals: { items: { key?: string; kcal?: unknown }[] }[] | undefined) => Boolean(meals?.some(({ items }) => items.some(isUnknownFood)));
+
+/** Só as calorias são conhecidas: proteína, carboidratos e gorduras continuam ausentes, então não dá para fechar macros. */
+export const hasUnknownMacros = (meals: { items: { key?: string; [field: string]: unknown }[] }[] | undefined) => Boolean(meals?.some(({ items }) => items.some((item) =>
+  item.key === FREE_ITEM.key && !['p', 'c', 'g', 'protein', 'carbs', 'fat'].some((field) => Number(item[field]) > 0))));
+
+export const freeItem = (kcal?: number | null) => ({ ...FREE_ITEM, kcal: kcal ?? null });
+
+/** Vazio é "não sei", e não zero. */
+export function readFreeKcal(typed: string): number | null {
+  if (!typed.trim()) return null;
+  const kcal = /^\d{2,4}$/.test(typed.trim()) ? Number(typed) : NaN;
+  if (!(kcal >= 50 && kcal <= 5000)) throw new Error('Informe as calorias da refeição livre só com números, entre 50 e 5000, ou deixe vazio.');
+  return kcal;
+}
 
 export const mealKey = (items: RawFood[]) => JSON.stringify(items.map((item) => [item.name, item.grams]));
 export const freeKey = (day: DayId, mealId: string) => `${day}:${mealId}`;
@@ -37,11 +53,11 @@ export function readFreeOriginals(meals: Partial<Record<DayId, RawMeal[]>>, prev
   return result;
 }
 
-export function createFreeMeal({ plan }: OrbeSnapshot, day: DayId, mealId: string): FreeMeal {
+export function createFreeMeal({ plan }: OrbeSnapshot, day: DayId, mealId: string, kcal: number | null = null): FreeMeal {
   const meal = plan?.meals[day]?.find(({ id }) => id === mealId);
   if (!meal?.items.length) throw new Error('Não há alimentos nesta refeição para trocar pela refeição livre.');
-  if (isFreeMeal(meal)) throw new Error('Esta refeição já é livre.');
-  return { kind: 'freeMeal', day, mealId, before: mealKey(meal.items) };
+  if (isFreeMeal(meal) && (Number(meal.items[0].kcal) || null) === kcal) throw new Error('Esta refeição já é livre, com essas calorias.');
+  return { kind: 'freeMeal', day, mealId, before: mealKey(meal.items), ...(kcal ? { kcal } : {}) };
 }
 
 export function createFreeMealUndo(snapshot: OrbeSnapshot, day: DayId, mealId: string): FreeMealUndo {

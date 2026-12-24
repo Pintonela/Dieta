@@ -1,6 +1,6 @@
 /** Meta do dia e ajuste das quantidades. Mesmas contas do site; a gravação na nuvem está em cloud-write.ts. */
 import { composeInPlace, copyOf, formatRawQuantity, macroTargets, previewAdjustment, totalsOf, verifiedMeals, type MacroSettings, type MacroTotals, type RawMeal } from './engine.ts';
-import { hasUnknownFood } from './free-meal.ts';
+import { hasUnknownMacros } from './free-meal.ts';
 import type { DayId, Measurement, OrbeSnapshot } from './orbe-state.ts';
 
 /** Troca as refeições do dia pelo resultado do ajuste. `before` identifica a dieta que a pessoa viu. */
@@ -81,7 +81,7 @@ export type Adjustment = { change: DietAdjust; before: MacroTotals; after: Macro
 export function planAdjustment(snapshot: OrbeSnapshot, day: DayId, settings: MacroSettings, priorities: string[]): Adjustment {
   const before = snapshot.plan?.meals[day];
   if (!before?.length) throw new Error('Não há dieta neste dia para ajustar.');
-  if (hasUnknownFood(before)) throw new Error('Este dia tem uma refeição livre, com calorias desconhecidas: não dá para fechar a meta. Volte a refeição ao que era e tente de novo.');
+  if (hasUnknownMacros(before)) throw new Error('Este dia tem uma refeição livre: sem saber proteína, carboidratos e gorduras dela, não dá para fechar a meta. Volte a refeição ao que era e tente de novo.');
   const current = verifiedMeals(before);
   const base = snapshot.plan?.bases[day] ? copyOf(snapshot.plan.bases[day]!) : current;
   const preview = previewAdjustment(day, settings, base, priorities);
