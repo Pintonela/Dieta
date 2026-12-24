@@ -76,7 +76,7 @@ export default function ReplaceScreen() {
   };
 
   return (
-    <Screen title="Substituir exercício" subtitle="Confira antes de gravar">
+    <Screen title="Substituir exercício" subtitle="Confira antes de gravar" onBack={close}>
       <WithSnapshot>
         {() => (
           <>

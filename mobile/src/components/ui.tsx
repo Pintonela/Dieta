@@ -14,18 +14,33 @@ export const formatNumber = (value: number, digits = 0) => {
   return decimal ? `${grouped},${decimal}` : grouped;
 };
 
-export function Screen({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+/** Barra das telas internas. Fica fora da rolagem para o caminho de volta estar sempre à mão. */
+export function BackBar({ onBack }: { onBack: () => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}>
+    <View style={[styles.backBar, { paddingTop: insets.top }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onBack} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+        <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }} tintColor={colors.text} size={24} />
+      </Pressable>
+      <Text style={styles.brand}>ORBE SAÚDE</Text>
+    </View>
+  );
+}
+
+/** Com `onBack`, a tela ganha a barra fixa de volta. */
+export function Screen({ title, subtitle, onBack, children }: { title: string; subtitle?: string; onBack?: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const content = (
+    <ScrollView keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: onBack ? spacing.sm : insets.top + spacing.md }]}>
       <View>
-        <Text style={styles.brand}>ORBE SAÚDE</Text>
+        {onBack ? null : <Text style={styles.brand}>ORBE SAÚDE</Text>}
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.muted}>{subtitle}</Text> : null}
       </View>
       {children}
     </ScrollView>
   );
+  return onBack ? <View style={styles.screen}><BackBar onBack={onBack} />{content}</View> : content;
 }
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
@@ -159,6 +174,15 @@ export function Button({ label, onPress, variant = 'primary' }: { label: string;
   );
 }
 
+/** Ação secundária, sem fundo, para não competir com a principal. */
+export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+      <Text style={styles.linkLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** Ação que substitui ou apaga dados: o primeiro toque explica, o segundo confirma. */
 export function ConfirmButton({ label, explanation, confirm, onConfirm }: { label: string; explanation: string; confirm: string; onConfirm: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -199,6 +223,7 @@ export function WithSnapshot({ children }: { children: (snapshot: OrbeSnapshot) 
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
+  backBar: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: spacing.xs, backgroundColor: colors.background },
   brand: { color: colors.gold, fontSize: 12, fontWeight: '700', letterSpacing: 2 },
   title: { color: colors.text, fontSize: 30, fontWeight: '800', marginTop: spacing.xs },
   card: {
@@ -237,6 +262,8 @@ export const styles = StyleSheet.create({
   barFill: { height: 6, borderRadius: 3 },
   button: { minHeight: 48, borderRadius: radius.md, backgroundColor: colors.purple, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
   buttonQuiet: { backgroundColor: colors.cardElevated },
+  link: { minHeight: 48, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
+  linkLabel: { color: colors.purpleBright, fontSize: 14, fontWeight: '700' },
   buttonLabel: { color: colors.text, fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.7 },
   error: { color: colors.danger, fontSize: 14 },

@@ -9,7 +9,7 @@ import { macroTargets, verifiedMeals } from '../src/domain/engine.ts';
 import * as tables from '../src/domain/food-tables.mjs';
 import { createMarks, withChanges, type Change } from '../src/domain/marks.ts';
 import { DAYS, parseCloudState } from '../src/domain/orbe-state.ts';
-import { missingReason, project, readSpend, spendOf } from '../src/domain/projection.ts';
+import { lowDietWarning, missingReason, project, readSpend, spendOf } from '../src/domain/projection.ts';
 import { nutritionScore } from '../src/domain/score.ts';
 
 const file = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -219,6 +219,22 @@ test('projeção usa a avaliação real e as contas do site', () => {
   delete partial.mealsByDay.dom;
   assert.deepEqual([project(read(partial), now)!.planned, project(read(partial), now)!.weeks], [null, null]);
   assert.throws(() => readSpend('2.700'));
+});
+
+test('avisa dieta abaixo do basal ou perda rápida demais, só com dados presentes', () => {
+  const state = sample();
+  const base = read({ ...state, projection: { getDaily: 2700, targetBf: 11 } });
+  const planned = project(base, now)!.planned!;
+  const using = (changes: object) => ({ ...base, measurements: [{ ...base.measurements[0], tmb: null, get: null, weight: 80, ...changes }] });
+  assert.match(lowDietWarning(using({ tmb: planned + 1 }))!, /metabolismo basal/);
+  assert.equal(lowDietWarning(using({ tmb: planned })), null);
+  // 1% de 80 kg por semana equivale a um déficit de 880 kcal por dia.
+  assert.equal(lowDietWarning(using({ get: planned + 879 })), null);
+  assert.match(lowDietWarning(using({ get: planned + 881 }))!, /1% do seu peso/);
+  assert.equal(lowDietWarning(using({ get: planned + 2000, weight: null })), null);
+  assert.equal(lowDietWarning(using({})), null);
+  const partial = { ...using({ tmb: planned + 1 }), mealsByDay: { ...base.mealsByDay, dom: [] } };
+  assert.equal(lowDietWarning(partial), null);
 });
 
 test('pontuação só aparece com o dia inteiro registrado', () => {

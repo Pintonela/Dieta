@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Orbit } from '@/components/orbit';
-import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, MacroProgress, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroProgress, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { hasUnknownFood, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
 import { consumedForDate, dayIdOf, DAYS, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros, type OrbeSnapshot } from '@/domain/orbe-state';
@@ -26,7 +27,7 @@ export default function TodayScreen() {
       <WithSnapshot>
         {(snapshot) => {
           const meals = snapshot.mealsByDay[day] ?? [];
-          if (!meals.length) return <Card><Muted>Não há dieta planejada para hoje.</Muted></Card>;
+          if (!meals.length) return <><Card><Muted>Não há dieta planejada para hoje.</Muted></Card><NutriCard /></>;
           const planned = plannedForDay(snapshot, day);
           const consumed = consumedForDate(snapshot, now);
           const left = Math.max(0, planned.kcal - consumed.kcal);
@@ -53,6 +54,7 @@ export default function TodayScreen() {
                 </Muted>
                 {editable ? <SyncStatus /> : <Muted>Para marcar o que comeu, busque os dados da nuvem em Mais.</Muted>}
               </Card>
+              <NutriCard />
               <Card><Row label="Resumo da semana" detail="Dieta, cargas e medidas em uma tela" value="" onPress={() => router.push('/resumo')} /></Card>
               {editable ? <DayScore snapshot={snapshot} now={now} /> : null}
               {meals.map((meal) => {
@@ -89,7 +91,7 @@ export default function TodayScreen() {
                       onPress={() => setConsumed(meal.id, meal.items.map((_, index) => index), !allDone)}
                     />
                   ) : null}
-                  {editable && meal.items.length ? <Button variant="quiet" label={isFreeMeal(meal) ? 'Desfazer refeição livre' : 'Refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day, mealId: meal.id } })} /> : null}
+                  {editable && meal.items.length ? <LinkButton label={isFreeMeal(meal) ? 'Desfazer refeição livre' : 'Refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day, mealId: meal.id } })} /> : null}
                 </Card>
                 );
               })}
@@ -98,6 +100,20 @@ export default function TodayScreen() {
         }}
       </WithSnapshot>
     </Screen>
+  );
+}
+
+function NutriCard() {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="ORBE Nutri: monta sua dieta e responde com base em estudos" onPress={() => router.push('/nutri')}
+      style={({ pressed }) => [styles.card, styles.row, local.nutri, pressed && styles.pressed]}>
+      <Orbit progress={0.7} size={44} stroke={4} />
+      <View style={styles.rowLabel}>
+        <Text style={styles.cardTitle}>ORBE Nutri</Text>
+        <Text style={styles.small}>Monta sua dieta e responde com base em estudos</Text>
+      </View>
+      <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={colors.goldSoft} size={20} />
+    </Pressable>
   );
 }
 
@@ -142,6 +158,7 @@ function DayScore({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
 }
 
 const local = StyleSheet.create({
+  nutri: { backgroundColor: colors.cardElevated, borderColor: colors.gold },
   hero: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   kcal: { color: colors.text, fontSize: 48, lineHeight: 54, fontWeight: '800', fontVariant: ['tabular-nums'] },
   left: { color: colors.goldSoft, fontSize: 15, fontWeight: '700', textAlign: 'center' },

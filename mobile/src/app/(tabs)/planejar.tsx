@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Alert, Button, Card, ConfirmButton, formatNumber, MacroRow, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, formatNumber, LinkButton, MacroRow, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
 import { useOrbe } from '@/data/orbe-provider';
 import { hasUnknownFood, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
 import { dayIdOf, DAYS, plannedForDay, sumMacros, type DayId } from '@/domain/orbe-state';
+import { lowDietWarning } from '@/domain/projection';
 import { canEditQuantity } from '@/domain/quantity';
 import { canSwap } from '@/domain/swaps';
 
@@ -47,8 +48,9 @@ export default function PlanScreen() {
                 ) : null}
                 {DAYS.some(({ id }) => hasUnknownFood(snapshot.mealsByDay[id])) ? <Muted>Refeições livres ficam fora destas somas: as calorias não são conhecidas.</Muted> : null}
                 <WeekBars values={values} selected={selected} today={today} onSelect={(day) => { setSelected(day); setError(null); }} />
-                {totals.length ? <Button variant="quiet" label="Lista de compras" onPress={() => router.push('/compras')} /> : null}
-                {editable && totals.length > 1 ? <Button variant="quiet" label="Dieta conforme o treino" onPress={() => router.push('/carboidratos')} /> : null}
+                <Alert>{lowDietWarning(snapshot)}</Alert>
+                {totals.length ? <Row label="Lista de compras" detail="O que a semana pede, por seção" value="" onPress={() => router.push('/compras')} /> : null}
+                {editable && totals.length > 1 ? <Row label="Dieta conforme o treino" detail="Mais carboidratos nos dias pesados" value="" onPress={() => router.push('/carboidratos')} /> : null}
               </Card>
               <Card title={DAYS.find((day) => day.id === selected)?.name}>
                 {meals.length ? (
@@ -57,11 +59,11 @@ export default function PlanScreen() {
                     <MacroRow macros={macros} />
                     {saved?.kcal ? <Muted>Meta salva para este dia: {formatNumber(saved.kcal)} kcal.</Muted> : null}
                     {editable ? <Button label="Ajustar para minha meta" onPress={() => router.push({ pathname: '/ajustar', params: { day: selected } })} /> : null}
-                    <Button variant="quiet" label="Ver todos os nutrientes" onPress={() => router.push({ pathname: '/nutrientes', params: { day: selected } })} />
+                    <Row label="Todos os nutrientes" detail="Fibras, vitaminas e minerais" value="" onPress={() => router.push({ pathname: '/nutrientes', params: { day: selected } })} />
                   </>
                 ) : <Muted>Não há dieta planejada para este dia.</Muted>}
-                {editable ? <Button variant="quiet" label="Copiar dia e modelos salvos" onPress={() => router.push({ pathname: '/modelos', params: { day: selected } })} /> : null}
-                {editable ? <Button variant="quiet" label="ORBE Nutri: dieta nova e PDFs" onPress={() => router.push('/nutri')} /> : null}
+                {editable ? <Row label="Copiar e modelos" detail="Repetir este dia ou usar uma dieta salva" value="" onPress={() => router.push({ pathname: '/modelos', params: { day: selected } })} /> : null}
+                {editable ? <Row label="ORBE Nutri" detail="Dieta nova, perguntas e estudos" value="" onPress={() => router.push('/nutri')} /> : null}
                 {editable && snapshot.plan?.revertible.includes(selected) ? (
                   <ConfirmButton key={selected} label="Voltar à dieta anterior" explanation="O dia volta a ser como era antes da última mudança de dieta. A versão de agora não fica guardada." confirm="Voltar à anterior" onConfirm={undo} />
                 ) : null}
@@ -80,7 +82,7 @@ export default function PlanScreen() {
                         onPress={editable && (canEditQuantity(item) || canSwap(item)) ? () => router.push({ pathname: '/editar', params: { day: selected, mealId: meal.id, index } }) : undefined}
                       />
                     ))}
-                    {editable && meal.items.length ? <Button variant="quiet" label={isFreeMeal(meal) ? 'Desfazer refeição livre' : 'Refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day: selected, mealId: meal.id } })} /> : null}
+                    {editable && meal.items.length ? <LinkButton label={isFreeMeal(meal) ? 'Desfazer refeição livre' : 'Refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day: selected, mealId: meal.id } })} /> : null}
                   </View>
                 ))}
               </Card>

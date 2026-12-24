@@ -26,7 +26,7 @@ export default function TemplatesScreen() {
     }
   };
   return (
-    <Screen title="Copiar e modelos" subtitle={`A partir de ${dayName}`}>
+    <Screen title="Copiar e modelos" subtitle={`A partir de ${dayName}`} onBack={close}>
       <WithSnapshot>
         {(snapshot) => (
           <>
@@ -53,7 +53,6 @@ export default function TemplatesScreen() {
                 ))
                 : <Muted>Nenhum modelo ainda. Os que você salvar aqui ou no site aparecem nesta lista.</Muted>}
             </Card>
-            <Button variant="quiet" label="Voltar" onPress={close} />
           </>
         )}
       </WithSnapshot>

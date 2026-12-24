@@ -15,7 +15,7 @@ const NAVY_FIELDS: Record<string, string[]> = { male: ['abdomen', 'neck'], femal
 
 export default function AssessmentScreen() {
   return (
-    <Screen title="Nova avaliação" subtitle="Preencha só o que você mediu">
+    <Screen title="Nova avaliação" subtitle="Preencha só o que você mediu" onBack={close}>
       <WithSnapshot>
         {(snapshot) => snapshot.source === 'cloud' ? <AssessmentForm /> : (
           <Card>

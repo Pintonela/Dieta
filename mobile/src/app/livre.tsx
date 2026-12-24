@@ -22,7 +22,7 @@ export default function FreeMealScreen() {
     }
   };
   return (
-    <Screen title="Refeição livre" subtitle={dayName}>
+    <Screen title="Refeição livre" subtitle={dayName} onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           const meal = snapshot.mealsByDay[day]?.find(({ id }) => id === mealId);

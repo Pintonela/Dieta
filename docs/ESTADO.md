@@ -14,7 +14,9 @@ PRs em rascunho, sem conflito entre si:
 
 O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub bloqueia `pull_request_target` em repositórios públicos. Ele é obrigatório para o merge na `main`; inicie manualmente em Actions → ORBE AI Auditor → Run workflow, com o número da PR (gasta crédito da OpenAI, pedir autorização). Limite de 90.000 caracteres de diff. Existe ainda o repositório privado `Pintonela/ORBE-Treinos`, não analisado.
 
-## Etapa local, ainda sem commit (23/12/2026)
+## Etapa nas PRs 67 a 77, em sequência (23/12/2026)
+
+Sem auditor, merge ou deploy. O auditor só aceita base `main`: auditar uma PR, fazer o merge, apontar a próxima para a `main` e repetir. Antes do merge da 68, aplicar as migrations 0003 e 0004. Revisão visual feita na web com dados inventados: barra fixa de volta, listas em Planejar, cartão do ORBE Nutri em Hoje e aviso de dieta abaixo do basal ou perda acima de 1% do peso por semana.
 
 Blocos 1 a 4 na branch `feat/cargas-treino`, testados com testes automáticos e na web com nuvem, Hevy, PubMed e IA simulados. Nada confirmado no aparelho nem com serviços reais, exceto a busca do PubMed, rodada uma vez com a API verdadeira.
 

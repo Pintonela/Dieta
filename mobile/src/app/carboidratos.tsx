@@ -17,7 +17,7 @@ export default function CarbWeekScreen() {
   const { training, refreshTraining } = useOrbe();
   useFocusEffect(useCallback(() => refreshTraining(), [refreshTraining]));
   return (
-    <Screen title="Dieta conforme o treino" subtitle="Mais carboidratos quando você treina pesado">
+    <Screen title="Dieta conforme o treino" subtitle="Mais carboidratos quando você treina pesado" onBack={close}>
       <WithSnapshot>
         {(snapshot) => snapshot.source === 'cloud' && snapshot.plan
           // A sugestão muda quando os treinos chegam; as escolhas da pessoa ficam.
