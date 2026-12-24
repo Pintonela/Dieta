@@ -15,10 +15,9 @@ import { useLive } from '@/data/live-provider';
 import { useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { useCare } from '@/data/use-care';
 import {
-  addLadder, addSet, applyLoad, asksEffort, asksFeeling, changeDuration, changeRest, clock, currentExercise, doneCount, EFFORTS, effortText, elapsedSeconds, feltFine, feltWorse, FIELD_LABELS, finish, hintOf, lastOf, outsideHevy, payloadOf, readAlert, removeExercise, removeSet, reopen, restLeft,
+  addLadder, addSet, applyLoad, asksEffort, asksFeeling, changeDuration, changeRest, clock, currentExercise, doneCount, EFFORTS, effortText, elapsedSeconds, feltFine, feltWorse, FIELD_LABELS, finish, hintOf, lastOf, payloadOf, readAlert, removeExercise, removeSet, reopen, restLeft,
   setBest, setEffort, setField, setKind, setRest, stepField, takesLadder, toggleSet, type LiveExercise, type LiveSet, type LiveWorkout,
 } from '@/domain/live-workout';
-import { LIBRARY_PREFIX } from '@/domain/exercise-library';
 import { bestOf, recordOf } from '@/domain/load-advice';
 import { localDateKey } from '@/domain/orbe-state';
 import { parseHistory } from '@/domain/training';
@@ -33,8 +32,8 @@ const KEPT = 'Seu treino continua guardado neste aparelho.';
 const MESSAGES: Partial<Record<SendOutcome, string>> = {
   login: `Sua sessão terminou. ${KEPT} Entre de novo e salve.`,
   missing: `O servidor ainda não salva treinos. ${KEPT}`,
-  rejected: `O Hevy não aceitou este treino. ${KEPT}`,
-  unknown: `Não deu para confirmar se o Hevy salvou. ${KEPT} Pode tentar de novo: o app confere antes e não cria outro igual.`,
+  rejected: `O servidor não aceitou este treino. ${KEPT}`,
+  unknown: `Não deu para confirmar se o treino foi salvo. ${KEPT} Pode tentar de novo: ele não fica repetido.`,
 };
 
 /** O erro aparece uma vez só, perto do que foi tocado: no exercício aberto ou no fim da tela. */
@@ -83,7 +82,7 @@ export default function LiveScreen() {
   if (saved) {
     return (
       <Screen mood="festa" title="Treino salvo" onBack={close}>
-        <Card title="Muito bem!"><Muted>Seu treino já está no Hevy e entra no seu histórico aqui.</Muted><Button label="Ver meus treinos" onPress={() => router.dismissTo('/treinos')} /></Card>
+        <Card title="Muito bem!"><Muted>Seu treino está guardado no Norbi e já conta na sua evolução.</Muted><Button label="Ver meus treinos" onPress={() => router.dismissTo('/treinos')} /></Card>
       </Screen>
     );
   }
@@ -106,7 +105,7 @@ export default function LiveScreen() {
     return <Screen title="Cuidado" onBack={close}><StopCard area={live.worse} onEnd={leave} onGoOn={() => change(readAlert)} /></Screen>;
   }
   if (live.finishedAt) {
-    return <Finish live={live} done={done} left={total - done} onSaved={() => { setSaved(true); discard(); }} onClose={() => { discard(); router.dismissTo('/treinos'); }} />;
+    return <Finish live={live} done={done} left={total - done} onSaved={() => { setSaved(true); discard(); }} />;
   }
   return (
     <View style={styles.screen}>
@@ -123,7 +122,7 @@ export default function LiveScreen() {
         <Button variant="quiet" label="Adicionar exercício" onPress={() => router.push({ pathname: '/exercicios', params: { live: 'novo' } })} />
         <Alert>{errorAt('end')}</Alert>
         <Button variant={total && done === total ? 'primary' : 'quiet'} label="Concluir treino" onPress={() => change((current) => finish(current))} />
-        <ConfirmButton label="Descartar treino" confirm="Descartar" explanation="Tudo o que você anotou neste treino será apagado, e nada vai para o Hevy." onConfirm={() => { discard(); close(); }} />
+        <ConfirmButton label="Descartar treino" confirm="Descartar" explanation="Tudo o que você anotou neste treino será apagado e não entra no histórico." onConfirm={() => { discard(); close(); }} />
       </Screen>
       {live.restUntil !== null ? <RestBar left={restLeft(live, now)} onChange={(seconds) => change((current) => changeRest(current, seconds))} onSkip={() => change((current) => ({ ...current, restUntil: null }))} /> : null}
     </View>
@@ -134,7 +133,7 @@ export default function LiveScreen() {
 function useBest({ templateId, best, last }: LiveExercise) {
   const { training } = useOrbe();
   const { update } = useLive();
-  const wanted = best === undefined && training?.sync && !templateId.startsWith(LIBRARY_PREFIX);
+  const wanted = best === undefined && training?.sync;
   const { data } = useTrainingRead(wanted ? buildReadScript(`exercise?id=${encodeURIComponent(templateId)}`) : null, parseHistory);
   const partial = Boolean(data?.more) || training?.sync?.done === false;
   useEffect(() => {
@@ -336,15 +335,12 @@ function RestBar({ left, onChange, onSkip }: { left: number; onChange: (seconds:
   );
 }
 
-function Finish({ live, done, left, onSaved, onClose }: { live: LiveWorkout; done: number; left: number; onSaved: () => void; onClose: () => void }) {
+function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number; left: number; onSaved: () => void }) {
   const styles = useStyles();
   const local = useLocal();
   const records = live.exercises.flatMap((exercise) => { const record = recordOf(exercise); return record ? [{ title: exercise.title, record }] : []; });
-  const outside = outsideHevy(live);
-  const nothing = outside.length > 0 && outside.length === live.exercises.filter(doneCount).length;
   const { update } = useLive();
   const { readTraining, refreshTraining } = useOrbe();
-  const [audience, setAudience] = useState('me');
   const [state, setState] = useState<'idle' | 'sending' | SendOutcome>('idle');
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
@@ -354,10 +350,9 @@ function Finish({ live, done, left, onSaved, onClose }: { live: LiveWorkout; don
     sending.current = true;
     setError(null);
     try {
-      const content = payloadOf(live, audience === 'me');
+      const content = payloadOf(live);
       setState('sending');
-      // O servidor confere no Hevy antes de gravar: pode levar mais que uma leitura.
-      const outcome = outcomeOf(await readTraining(buildSendScript('workout/create', content), 40_000));
+      const outcome = outcomeOf(await readTraining(buildSendScript('workout/save', content)));
       setState(outcome);
       if (outcome === 'ok') {
         refreshTraining(true);
@@ -381,7 +376,7 @@ function Finish({ live, done, left, onSaved, onClose }: { live: LiveWorkout; don
         <>
           <Alert>{error ?? (state === 'idle' || busy ? null : MESSAGES[state] ?? `Não foi possível salvar. ${KEPT}`)}</Alert>
           {state === 'login' ? <Button label="Entrar de novo" onPress={() => router.push('/conectar')} /> : null}
-          {nothing ? <Button label="Terminar sem guardar" onPress={onClose} /> : <Button variant={state === 'login' ? 'quiet' : 'primary'} busy={busy} label={busy ? 'Salvando no Hevy…' : 'Salvar no Hevy'} onPress={save} />}
+          <Button variant={state === 'login' ? 'quiet' : 'primary'} busy={busy} label={busy ? 'Salvando…' : 'Salvar treino'} onPress={save} />
         </>
       }>
       <Card>
@@ -391,8 +386,6 @@ function Finish({ live, done, left, onSaved, onClose }: { live: LiveWorkout; don
           <Text style={styles.muted}>Duração. Corrija se esqueceu o treino aberto.</Text>
           <Stepper label="5 minutos" value={`${Math.round(seconds / 60)} min`} canLess={!busy && seconds > 60} onLess={() => update((current) => changeDuration(current, -5))} onMore={() => { if (!busy) update((current) => changeDuration(current, 5)); }} />
         </View>
-        {outside.length ? <Text style={styles.body}>{nothing ? 'O Hevy ainda não tem estes exercícios, e por isso este treino não entra no histórico' : 'Não vão para o Hevy, porque ainda não existem lá'}: {outside.map(({ title }) => title).join(', ')}.</Text> : null}
-        {nothing ? null : <Choice required label="Quem pode ver no Hevy?" options={[{ value: 'me', label: 'Só eu' }, { value: 'all', label: 'Meus seguidores' }]} value={audience} onChange={setAudience} />}
       </Card>
       {records.length ? (
         <Card title={records.length === 1 ? 'Um recorde hoje' : `${records.length} recordes hoje`}>

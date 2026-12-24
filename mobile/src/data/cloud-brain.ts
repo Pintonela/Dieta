@@ -40,6 +40,8 @@ const answer = `
     if (!response.ok) return send({ type: 'failed', status: response.status, error: 'nutri' });
     send({ type: 'loaded', body: await response.text() });`;
 export const buildAiScript = (prompt: string) => run(`const response = await post('/api/nutri/ai', input);${answer}`, { prompt });
+/** Só os nomes de alimentos vão junto: nada da conta da pessoa. */
+export const buildPlateScript = (image: string, foods: string[]) => run(`const response = await post('/api/nutri/plate', input);${answer}`, { image, foods });
 export const buildNoteScript = (change: Note | { id: string; remove: true }) => run(`const response = await post('/api/nutri/notes', input);${answer}`, change);
 
 export const AI_TIMEOUT_MS = 90_000;

@@ -1,4 +1,4 @@
-/** Catálogo de exercícios do Hevy: nomes em português, filtros e gravações. */
+/** Catálogo de exercícios: nomes em português, filtros e gravações. */
 import { isDict } from './workouts.ts';
 import type { ExerciseSummary } from './training.ts';
 
@@ -68,9 +68,6 @@ export function filterExercises(items: ExerciseItem[], { query, onlyDone, muscle
     ? found.sort((a, b) => b.done!.lastTime.localeCompare(a.done!.lastTime))
     : found.sort((a, b) => Number(a.muscle !== muscle) - Number(b.muscle !== muscle) || a.title.localeCompare(b.title, 'pt-BR'));
 }
-
-/** Código único do pedido: repetir a tentativa com o mesmo código não cria outro exercício. */
-export const newRequestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2).padEnd(12, '0')}`;
 
 export type NewExercise = { title: string; type: string; muscle: string; equipment: string; otherMuscles: string[] };
 export function problemOf({ title, type, muscle, equipment }: NewExercise) {

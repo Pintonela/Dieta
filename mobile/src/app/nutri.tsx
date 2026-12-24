@@ -44,6 +44,7 @@ export default function NutriScreen() {
       return (
         <Screen mood="duvida" title="Norbi" subtitle="O que você quer fazer?" onBack={close}>
           <MenuTile highlight icon={{ ios: 'fork.knife', android: 'restaurant', web: 'restaurant' }} label="Montar minha dieta" detail={assessment ? `Pela avaliação de ${formatDate(assessment.date)}` : 'Falta uma avaliação física'} onPress={() => setMode('diet')} />
+          <MenuTile icon={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} label="Comi algo" detail="Foto do prato, código de barras ou busca" onPress={() => router.push('/comi')} />
           <MenuTile icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label="Criar um treino" detail="Do seu jeito e para o seu objetivo" onPress={() => router.push('/novo-treino')} />
           <MenuTile icon={{ ios: 'questionmark.bubble', android: 'forum', web: 'forum' }} label="Perguntar" detail="Respostas com as fontes" onPress={() => setMode('ask')} />
           <MenuTile icon={{ ios: 'books.vertical', android: 'science', web: 'science' }} label="Ver estudos" detail="O que a ciência diz" onPress={() => setMode('studies')} />

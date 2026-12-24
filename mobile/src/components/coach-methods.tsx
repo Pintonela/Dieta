@@ -4,7 +4,7 @@ import { Linking, Text, View } from 'react-native';
 import { TextField } from '@/components/form';
 import { Page, useBrain } from '@/components/nutri-brain';
 import { Alert, Button, Card, ConfirmButton, LinkButton, MenuTile, More, Muted, StateCard, useStyles } from '@/components/ui';
-import { COACH_IDEAS, COACH_NAME } from '@/domain/coach-base';
+import { COACH_IDEAS, COACHES } from '@/domain/coach-base';
 import { buildMethodPrompt, MAX_MATERIAL, methodNotes, methodsOf, readCoachForm, readMethod, verdictText, type CoachForm, type CoachMethod, type MethodIdea } from '@/domain/coach-methods';
 import { TOPIC_NAMES } from '@/domain/nutri-brain';
 
@@ -115,17 +115,19 @@ export function MethodsBrain({ onBack }: { onBack: () => void }) {
           ))}
         </Card>
       ))}
-      <Card title={COACH_NAME} help="Já vem com o app. São resumos nossos de vídeos públicos.">
-        {COACH_IDEAS.map(({ id, title, content, check, url }, index) => (
-          <View key={id} style={index ? styles.section : undefined}>
-            <More label={title}>
-              <Text style={styles.body}>{content}</Text>
-              <Muted>{check}</Muted>
-              <LinkButton label="Ver o vídeo" onPress={() => open(url)} />
-            </More>
-          </View>
-        ))}
-      </Card>
+      {COACHES.map((coach) => (
+        <Card key={`app-${coach}`} title={coach} help="Já vem com o app. São resumos nossos de vídeos públicos.">
+          {COACH_IDEAS.filter((idea) => idea.coach === coach).map(({ id, title, content, check, url }, index) => (
+            <View key={id} style={index ? styles.section : undefined}>
+              <More label={title}>
+                <Text style={styles.body}>{content}</Text>
+                <Muted>{check}</Muted>
+                <LinkButton label="Ver o vídeo" onPress={() => open(url)} />
+              </More>
+            </View>
+          ))}
+        </Card>
+      ))}
     </Page>
   );
 }

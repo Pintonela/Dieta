@@ -60,7 +60,7 @@ export function topicsForQuestion(question: string, goals: string[]): Topic[] {
     ...(/trein|serie|muscula|exercic|frequencia/.test(text) ? ['treino' as const] : []),
     ...(/protein|whey|hipertrof|massa|musculo/.test(text) ? ['proteina' as const] : []),
     ...(/emagrec|deficit|gordura|perder peso|secar|cutting/.test(text) ? ['emagrecimento' as const] : []),
-    ...(/recompos/.test(text) ? ['recomposicao' as const] : []),
+    ...(/recompos|bulking|ganh\w* (de )?(massa|peso|musculo)/.test(text) ? ['recomposicao' as const] : []),
     ...(/mant(er|enc)|reganh|saciedade|fome/.test(text) ? ['manutencao' as const] : []),
   ];
   const fallback = goals.flatMap((value) => GOALS.find((goal) => goal.value === value)?.topic ?? []);

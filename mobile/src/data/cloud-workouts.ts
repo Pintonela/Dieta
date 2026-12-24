@@ -10,46 +10,29 @@ const build = (body: string, input: string | null = null) =>
   }
 })(${JSON.stringify(input)}, (result) => window.ReactNativeWebView.postMessage(JSON.stringify(result))); true;`;
 
-/**
- * Pede ao Worker que guarde o que falta do Hevy, por poucos segundos, e lê os treinos mais recentes.
- * Se o servidor ainda não guarda o histórico (404 ou 503), lê direto do Hevy, 5 por página, como o site.
- * Uma falha depois da primeira página não descarta o que já chegou.
- */
+/** Os treinos mais recentes guardados na conta. */
 export const READ_WORKOUTS_SCRIPT = build(`
-    let sync = null;
-    let available = true;
+    const response = await call('/api/training/workouts?limit=20');
+    if (needsLogin(response)) return send({ type: 'login' });
+    if (!response.ok) return send({ type: 'failed', status: response.status, error: 'workouts' });
+    const page = await response.json();
+    send({ type: 'loaded', body: JSON.stringify({ ...page, sync: { ...page.sync, done: true }, more: page.next !== null }) });
+  `);
+
+/** Traz do Hevy um pedaço por vez, por poucos segundos. Só a conta do dono tem a chave; nas outras já responde completo. */
+const buildBringScript = (path: string) => build(`
     const started = Date.now();
+    let sync;
     do {
-      const response = await call('/api/training/sync', { method: 'POST' });
+      const response = await call('/api/training/' + input, { method: 'POST' });
       if (needsLogin(response)) return send({ type: 'login' });
-      if (!response.ok) { available = response.status !== 404 && response.status !== 503; sync = null; break; }
+      if (!response.ok) return send({ type: 'failed', status: response.status, error: 'hevy' });
       sync = (await response.json()).sync;
     } while (!sync.done && Date.now() - started < 6000);
-    if (available) {
-      const response = await call('/api/training/workouts?limit=20');
-      if (needsLogin(response)) return send({ type: 'login' });
-      const page = response.ok ? await response.json() : null;
-      if (page && (page.workouts.length || page.sync.done)) {
-        return send({ type: 'loaded', body: JSON.stringify({ ...page, more: page.next !== null || !page.sync.done, paused: sync === null }) });
-      }
-    }
-    const size = 5;
-    const workouts = [];
-    let more = true;
-    for (let page = 1; page <= 3; page++) {
-      const response = await call('/api/workouts?page=' + page + '&pageSize=' + size);
-      if (needsLogin(response)) return send({ type: 'login' });
-      if (!response.ok) {
-        if (page === 1) return send({ type: 'failed', status: response.status, error: 'workouts' });
-        break;
-      }
-      const list = (await response.json()).workouts;
-      if (!Array.isArray(list)) return send({ type: 'failed', status: 0, error: 'invalid' });
-      workouts.push(...list);
-      if (list.length < size) { more = false; break; }
-    }
-    send({ type: 'loaded', body: JSON.stringify({ workouts, more }) });
-  `);
+    send({ type: 'loaded', body: JSON.stringify({ sync }) });
+  `, path);
+export const BRING_HISTORY_SCRIPT = buildBringScript('sync');
+export const BRING_EXERCISES_SCRIPT = buildBringScript('catalog/sync');
 
 /** Uma leitura de /api/training/…; `path` já vem com os parâmetros codificados. */
 export const buildReadScript = (path: string) => build(`
@@ -59,7 +42,7 @@ export const buildReadScript = (path: string) => build(`
     send({ type: 'loaded', body: await response.text() });
   `, path);
 
-/** Todas as rotinas, 10 por página, que é o limite do Hevy. */
+/** Todas as rotinas do Hevy, 10 por página, que é o limite do Hevy. */
 export const READ_ROUTINES_SCRIPT = build(`
     const routines = [];
     let more = true;
@@ -77,30 +60,23 @@ export const READ_ROUTINES_SCRIPT = build(`
     send({ type: 'loaded', body: JSON.stringify({ routines, more }) });
   `);
 
-/** Catálogo de exercícios. O Worker só relê o Hevy quando a cópia dele está velha ou com `force`. */
-const buildCatalogScript = (force: boolean) => build(`
-    const started = Date.now();
-    let query = input;
-    let done = false;
-    let paused = false;
-    do {
-      const response = await call('/api/training/catalog/sync' + query, { method: 'POST' });
-      if (needsLogin(response)) return send({ type: 'login' });
-      if (response.status === 404 || response.status === 503) return send({ type: 'failed', status: response.status, error: 'catalog' });
-      if (!response.ok) { paused = true; break; }
-      done = (await response.json()).sync.done;
-      query = '';
-    } while (!done && Date.now() - started < 8000);
+/** Exercícios já guardados na conta. */
+export const READ_CATALOG_SCRIPT = build(`
     const response = await call('/api/training/catalog');
     if (needsLogin(response)) return send({ type: 'login' });
-    const page = response.ok ? await response.json() : null;
-    if (!page || (paused && !page.exercises.length)) return send({ type: 'failed', status: response.ok ? 502 : response.status, error: 'catalog' });
-    send({ type: 'loaded', body: JSON.stringify({ ...page, done, paused }) });
-  `, force ? '?force=1' : '');
-export const READ_CATALOG_SCRIPT = buildCatalogScript(false);
-export const REFRESH_CATALOG_SCRIPT = buildCatalogScript(true);
+    if (!response.ok) return send({ type: 'failed', status: response.status, error: 'catalog' });
+    send({ type: 'loaded', body: JSON.stringify({ ...(await response.json()), done: true, paused: false }) });
+  `);
 
-/** Uma gravação no Hevy pelo Worker, enviada uma única vez. A resposta traz o status e o código do motivo. */
+/** Rotinas e treinos montados: envia o que mudou e recebe o que falta neste aparelho. */
+export const buildSavedScript = (content: unknown) => build(`
+    const response = await call('/api/training/saved/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: input });
+    if (needsLogin(response)) return send({ type: 'login' });
+    if (!response.ok) return send({ type: 'failed', status: response.status, error: 'saved' });
+    send({ type: 'loaded', body: await response.text() });
+  `, JSON.stringify(content));
+
+/** Uma gravação de treino pelo Worker, enviada uma única vez. A resposta traz o status e o código do motivo. */
 export const buildSendScript = (path: string, content: unknown) => build(`
     const { path, content } = JSON.parse(input);
     const response = await call('/api/training/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(content) });

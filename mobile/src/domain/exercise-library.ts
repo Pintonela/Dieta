@@ -79,7 +79,10 @@ export function matchLibrary(library: LibraryExercise[]) {
 }
 
 /** Acrescenta os exercícios que só existem na lista aberta, sem repetir os que já aparecem. */
-export function withLibrary(items: ExerciseItem[], library: LibraryExercise[]): ExerciseItem[] {
+export function withLibrary(list: ExerciseItem[], library: LibraryExercise[]): ExerciseItem[] {
+  const byId = new Map(library.map((entry) => [entry.id, entry]));
+  // O histórico só traz o nome: o que já foi feito da lista aberta ganha de volta músculo, tipo e equipamento.
+  const items = list.map((item) => { const known = byId.get(item.id); return known ? { ...known, done: item.done } : item; });
   const match = matchLibrary(library);
   const used = new Set(items.map((item) => match(item)?.id));
   return [...items, ...library.filter(({ id }) => !used.has(id)).map((entry) => ({ ...entry, done: null }))];

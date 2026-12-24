@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildMethodPrompt, methodNotes, methodsFor, methodsForQuestion, methodsOf, plainNotes, readCoachForm, readMethod } from '../src/domain/coach-methods.ts';
+import { COACH_IDEAS, COACHES } from '../src/domain/coach-base.ts';
+import { builtInMethods, buildMethodPrompt, methodNotes, methodsFor, methodsForQuestion, methodsOf, plainNotes, readCoachForm, readMethod } from '../src/domain/coach-methods.ts';
 import { BASE } from '../src/domain/nutri-base.ts';
-import { sourcesFor } from '../src/domain/nutri-brain.ts';
+import { sourcesFor, topicsForQuestion } from '../src/domain/nutri-brain.ts';
 import { planSources, type Answers } from '../src/domain/workout-plan.ts';
 
 const form = { coach: 'Ana Souza', link: 'https://www.youtube.com/watch?v=abc', material: 'x'.repeat(100) };
@@ -40,12 +41,29 @@ test('o método ensinado entra no treino antes das ideias do app, e na resposta 
   const notes = methodNotes(form, ideas().ideas, 1);
   const coaches = planSources(answers, gathered(notes)).filter(({ kind }) => kind === 'treinador');
   assert.match(coaches[0].name, /Ana Souza/);
-  assert.equal(coaches.length, 4);
-  assert.equal(planSources(answers, gathered([])).filter(({ kind }) => kind === 'treinador').length, 4);
+  assert.equal(coaches.length, 5);
+  assert.equal(planSources(answers, gathered([])).filter(({ kind }) => kind === 'treinador').length, 5);
   assert.ok(sourcesFor('o que a Ana Souza ensina?', [], gathered(notes)).every(({ name }) => /Ana Souza/.test(name)));
   assert.ok(sourcesFor('o que o Saizen fala de volume?', ['treino'], gathered([])).some(({ name }) => /Saizen/.test(name)));
   assert.deepEqual(methodsFor(['proteina'], notes), []);
   assert.deepEqual(methodsForQuestion(['capital'], [], notes), []);
+});
+
+test('os treinadores do app se alternam no treino, sem ideia de dieta', () => {
+  const picked = builtInMethods(COACHES.length);
+  assert.equal(COACHES.length, 5);
+  assert.ok(COACHES.every((coach) => picked.filter(({ name }) => name.endsWith(coach)).length === 1));
+  const diet = COACH_IDEAS.filter(({ topic }) => topic !== 'treino').map(({ title }) => title);
+  assert.ok(diet.length && builtInMethods(99).every(({ name }) => !diet.some((title) => name.startsWith(title))));
+  assert.deepEqual(builtInMethods(-1), []);
+});
+
+test('a pergunta acha a ideia de dieta ou de treino do treinador do app', () => {
+  assert.match(methodsForQuestion(['emagrecer', 'semana'], ['emagrecimento'], [])[0].name, /Samuel Meller/);
+  const gain = 'como ganhar massa sem ganhar gordura?';
+  assert.ok(sourcesFor(gain, topicsForQuestion(gain, []), gathered([])).some(({ name }) => /Tchellow/.test(name)));
+  assert.ok(methodsForQuestion(['bizzo'], [], []).every(({ name }) => /Vitor Bizzo/.test(name)));
+  assert.ok(methodsForQuestion(['emagrecer'], ['treino'], []).every(({ name }) => !/Emagrecer/.test(name)));
 });
 
 test('vários treinadores se alternam', () => {

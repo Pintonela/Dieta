@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { BackHandler, Linking, Platform, Text, View } from 'react-native';
 
 import { Choice, TextField } from '@/components/form';
@@ -28,6 +28,19 @@ export function Page({ onBack, ...props }: ComponentProps<typeof Screen> & { onB
 }
 
 /** Pedidos ao cérebro do Norbi. Lançam um erro já explicado. */
+/** Pedidos que restam à IA hoje, como o servidor informou na última resposta. O dia dele vira em UTC. */
+let aiLeft: { day: string; left: number } | null = null;
+const listeners = new Set<() => void>();
+const utcDay = () => new Date().toISOString().slice(0, 10);
+function keepAiLeft(left: number) {
+  aiLeft = { day: utcDay(), left };
+  listeners.forEach((listener) => listener());
+}
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+const readAiLeft = () => (aiLeft?.day === utcDay() ? aiLeft.left : null);
+/** `null` enquanto o servidor não disse nada hoje. */
+export const useAiLeft = () => useSyncExternalStore(subscribe, readAiLeft, readAiLeft);
+
 export function useBrain() {
   const { readTraining } = useOrbe();
   const read = async (script: string, timeout?: number) => {
@@ -37,7 +50,16 @@ export function useBrain() {
   };
   return {
     gather: async (topics: Topic[], question = '') => parseGathered(await read(buildGatherScript(topics, question), AI_TIMEOUT_MS)),
-    complete: async (prompt: string) => String((JSON.parse(await read(buildAiScript(prompt), AI_TIMEOUT_MS)) as { text?: unknown }).text ?? ''),
+    complete: async (prompt: string) => {
+      const result = await readTraining(buildAiScript(prompt), AI_TIMEOUT_MS);
+      if (result.type !== 'loaded') {
+        if (result.type === 'failed' && result.status === 429) keepAiLeft(0);
+        throw new Error(describeNutriFailure(result));
+      }
+      const { text, left } = JSON.parse(result.body) as { text?: unknown; left?: unknown };
+      if (typeof left === 'number') keepAiLeft(left);
+      return String(text ?? '');
+    },
     note: (change: Note | { id: string; remove: true }) => read(buildNoteScript(change)),
   };
 }

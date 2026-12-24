@@ -12,7 +12,7 @@
       "versionCode": 3,
       "allowBackup": false,
       "adaptiveIcon": {
-        "backgroundColor": "#17121f",
+        "backgroundColor": "#fbe3b4",
         "foregroundImage": "./assets/images/norbi-foreground.png"
       },
       "predictiveBackGestureEnabled": false
@@ -37,11 +37,27 @@
       ],
       "expo-sharing",
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": "O Norbi usa a câmera para as suas fotos de evolução, a foto do prato e o código de barras.",
+          "photosPermission": "O Norbi abre só as fotos que você escolher.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-audio",
         {
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Norbi usa a câmera para as suas fotos de evolução, a foto do prato e o código de barras.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ]
     ],

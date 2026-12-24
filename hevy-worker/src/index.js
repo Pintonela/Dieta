@@ -1,4 +1,5 @@
 import { handleNutri, NUTRI_ROUTES } from "./nutri.js";
+import { handlePhotos, PHOTO_ROUTES } from "./photos.js";
 import { handleTraining, TRAINING_ROUTES } from "./training.js";
 
 const HEVY_API_URL = "https://api.hevyapp.com/v1/workouts";
@@ -91,35 +92,31 @@ function hasSingleOrNoParameter(searchParams, name) {
   return searchParams.getAll(name).length <= 1;
 }
 
-async function isAuthorized(ctx, env) {
-  if (!ctx?.access || typeof ctx.access.getIdentity !== "function" ||
-      !isConfigured(env.ALLOWED_EMAIL)) return false;
-  try {
-    const identity = await ctx.access.getIdentity();
-    return typeof identity?.email === "string" &&
-      identity.email.trim().toLowerCase() === env.ALLOWED_EMAIL.trim().toLowerCase();
-  } catch {
-    return false;
-  }
-}
+const normalizeEmail = (value) => (typeof value === "string" ? value.trim().toLowerCase() : "");
+const MAX_TESTERS = 20;
 
-async function getOwnerId(ctx, env) {
-  if (!ctx?.access || typeof ctx.access.getIdentity !== "function" ||
-      !isConfigured(env.ALLOWED_EMAIL)) return null;
+/**
+ * Quem está na sessão do Access. `owner` é o dono do app (ALLOWED_EMAIL), o único que alcança a chave do Hevy e o Google Drive.
+ * As outras contas vêm do secret ALLOWED_TESTERS, com e-mails separados por vírgula. Cada uma só vê o que é dela.
+ */
+async function getAccount(ctx, env) {
+  if (typeof ctx?.access?.getIdentity !== "function" || !isConfigured(env.ALLOWED_EMAIL)) return null;
   try {
-    const identity = await ctx.access.getIdentity();
-    const email = identity?.email;
-    if (typeof email !== "string" ||
-        email.trim().toLowerCase() !== env.ALLOWED_EMAIL.trim().toLowerCase()) return null;
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(email.trim().toLowerCase()),
-    );
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const email = normalizeEmail((await ctx.access.getIdentity())?.email);
+    if (!email.includes("@")) return null;
+    const owner = email === normalizeEmail(env.ALLOWED_EMAIL);
+    const testers = typeof env.ALLOWED_TESTERS === "string" ? env.ALLOWED_TESTERS.split(/[\s,;]+/).map(normalizeEmail).filter(Boolean) : [];
+    // Lista maior que o combinado é engano de configuração: ninguém além do dono entra.
+    if (!owner && (testers.length > MAX_TESTERS || !testers.includes(email))) return null;
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email));
+    return { id: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""), owner };
   } catch {
     return null;
   }
 }
+
+const isAuthorized = async (ctx, env) => (await getAccount(ctx, env))?.owner === true;
+const getOwnerId = async (ctx, env) => (await getAccount(ctx, env))?.id ?? null;
 
 function isValidState(state) {
   if (!state || typeof state !== "object" || Array.isArray(state)) return false;
@@ -198,15 +195,18 @@ async function handleState(request, env, origin, ctx) {
   if (!ctx?.access) {
     return jsonResponse({ error: "Cloudflare Access authentication required" }, 401, cors);
   }
-  const ownerId = await getOwnerId(ctx, env);
-  if (!ownerId) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  const account = await getAccount(ctx, env);
+  if (!account) return jsonResponse({ error: "Forbidden" }, 403, cors);
+  const ownerId = account.id;
+  // O app usa o código da conta para nunca misturar os dados guardados no aparelho. O site não precisa dele.
+  const forApp = origin === getAllowedOrigin(env) ? {} : { account: ownerId.slice(0, 16), hevy: account.owner };
   if (!env.DB || typeof env.DB.prepare !== "function") {
     return jsonResponse({ error: "Cloudflare D1 is not configured" }, 503, cors);
   }
 
   try {
     if (request.method === "GET") {
-      return jsonResponse(await readStoredState(env, ownerId), 200, cors);
+      return jsonResponse({ ...await readStoredState(env, ownerId), ...forApp }, 200, cors);
     }
 
     const parsedBody = await readJsonBody(request);
@@ -245,6 +245,7 @@ async function handleState(request, env, origin, ctx) {
     return jsonResponse({
       error: "State version conflict",
       ...await readStoredState(env, ownerId),
+      ...forApp,
     }, 409, cors);
   } catch {
     return jsonResponse({ error: "Cloudflare D1 request failed" }, 503, cors);
@@ -686,14 +687,15 @@ export default {
       /^\/api\/drive\/file\/[A-Za-z0-9_-]{10,200}$/.test(url.pathname);
     const trainingRoute = TRAINING_ROUTES.has(url.pathname);
     const nutriRoute = NUTRI_ROUTES.has(url.pathname);
-    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute && !nutriRoute) {
+    const photoRoute = PHOTO_ROUTES.has(url.pathname);
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute && !nutriRoute && !photoRoute) {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
     const allowedOrigin = getAllowedOrigin(env);
     const requestOrigin = request.headers.get("Origin");
     // O app do celular grava a partir de uma página deste próprio Worker, já autenticada no Access.
-    const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute) && requestOrigin === url.origin;
+    const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute || photoRoute) && requestOrigin === url.origin;
     if (!allowedOrigin ||
         (requestOrigin !== null && requestOrigin !== allowedOrigin && !sameOriginApp)) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
@@ -701,10 +703,11 @@ export default {
     if (request.method === "OPTIONS" && requestOrigin !== allowedOrigin) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
+    if (photoRoute) return handlePhotos(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (nutriRoute) return handleNutri(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (trainingRoute) {
       return handleTraining(request, env, requestOrigin, ctx, {
-        corsHeaders, jsonResponse, getOwnerId, isConfigured, parseBoundedInteger, readJsonBody, normalizeSet, normalizeExercise, normalizeWorkout,
+        corsHeaders, jsonResponse, getOwnerId, isAuthorized, isConfigured, parseBoundedInteger, readJsonBody, normalizeSet, normalizeExercise, normalizeWorkout,
       });
     }
     if (url.pathname === "/api/state") return handleState(request, env, requestOrigin, ctx);

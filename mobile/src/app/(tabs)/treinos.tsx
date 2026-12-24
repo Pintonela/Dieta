@@ -3,14 +3,16 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, Heading, formatNumber, MenuTile, Muted, Row, Screen, StateCard, useStyles, WithSnapshot, UNDER_BAR } from '@/components/ui';
-import { buildReadScript } from '@/data/cloud-workouts';
+import { Alert, Button, Card, ConfirmButton, Heading, formatNumber, LinkButton, MenuTile, Muted, Row, Screen, StateCard, useStyles, WithSnapshot, UNDER_BAR } from '@/components/ui';
+import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
+import { activeWeek, asksReason, stayQuiet } from '@/domain/light-week';
 import { startEmpty } from '@/domain/live-workout';
 import { DAYS, dayIdOf, formatDate, localDateKey } from '@/domain/orbe-state';
 import { exerciseKey } from '@/domain/training';
-import { describeSet, type Exercise, joinWorkouts, lastSevenDays, parseTraining, previousTop, setNames, setsOf, topSet, type Training, type Workout } from '@/domain/workouts';
+import { outcomeOf } from '@/domain/training-catalog';
+import { describeSet, type Exercise, isOwn, joinWorkouts, lastSevenDays, parseTraining, previousTop, setNames, setsOf, topSet, type Training, type Workout } from '@/domain/workouts';
 import { useColors, themed, spacing } from '@/theme';
 
 const minutes = (seconds: number | null) => (seconds === null ? '—' : `${formatNumber(Math.floor(seconds / 60))} min`);
@@ -24,14 +26,14 @@ export default function TrainingScreen() {
   const styles = useStyles();
   const local = useLocal();
   const { loading, snapshot, training, trainingStatus, refreshTraining, readTraining } = useOrbe();
-  const { live, begin } = useLive();
+  const { live, begin, light, changeLight } = useLive();
   const insets = useSafeAreaInsets();
   const [stored, setStored] = useState<Older | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   useFocusEffect(useCallback(() => refreshTraining(), [refreshTraining]));
 
   // Treino novo ou excluído muda a lista recente: as páginas antigas são lidas de novo, sem buraco nem repetição.
-  const key = `${training?.next}|${training?.sync?.stored}`;
+  const key = `${training?.next}|${training?.sync?.stored}|${training?.sync?.own}`;
   const older = stored?.key === key ? stored : null;
   const workouts = training ? joinWorkouts(training.workouts, older?.workouts ?? []) : [];
   const next = older ? older.next : training?.next ?? null;
@@ -56,11 +58,12 @@ export default function TrainingScreen() {
   }
 
   const cloud = snapshot?.source === 'cloud';
+  const lightWeek = light ? activeWeek(light) : null;
   const sync = training?.sync;
   // Falha, login ou histórico incompleto aparecem no alto; com tudo em dia, a situação fica no fim.
   const attention = !cloud || !training || trainingStatus === 'login' || trainingStatus === 'failed' || Boolean(sync && (!sync.done || (sync.paused && trainingStatus === 'idle')));
 
-  if (loading || !snapshot) return <Screen title="Treino" subtitle="Seus treinos do Hevy"><WithSnapshot>{() => null}</WithSnapshot></Screen>;
+  if (loading || !snapshot) return <Screen title="Treino" subtitle="Seus treinos e a sua evolução"><WithSnapshot>{() => null}</WithSnapshot></Screen>;
   return (
     <FlatList
       style={styles.screen}
@@ -86,7 +89,7 @@ export default function TrainingScreen() {
       }}
       ListHeaderComponent={
         <View style={local.stack}>
-          <Heading brand title="Treino" subtitle="Seus treinos do Hevy" />
+          <Heading brand title="Treino" subtitle="Seus treinos e a sua evolução" />
           {live ? (
             <Card title="Treino em andamento">
               <Muted>{live.title}</Muted>
@@ -100,15 +103,24 @@ export default function TrainingScreen() {
           ) : null}
           <MenuTile highlight icon={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} label="Criar treino com o Norbi" detail="Musculação, cardio, mobilidade e mais" onPress={() => router.push('/novo-treino')} />
           {attention ? <Status cloud={cloud} /> : trainingStatus === 'loading' ? <Muted>Buscando treinos novos…</Muted> : null}
+          {lightWeek ? <MenuTile icon={LIGHT} label="Semana leve" detail={`Menos séries até ${formatDate(lightWeek.until)}`} onPress={() => router.push('/semana-leve')} />
+            : light && cloud && training && asksReason(training.workouts, light) ? (
+              <Card title="Seu rendimento caiu um pouco">
+                <Muted>Isso acontece. Conte o que houve e o Norbi diz se vale ter uma semana mais leve.</Muted>
+                <Button label="Contar o que houve" onPress={() => router.push('/semana-leve')} />
+                <LinkButton label="Agora não" onPress={() => changeLight(stayQuiet(light))} />
+              </Card>
+            ) : null}
           {training ? <Week training={training} /> : null}
           {cloud ? (
             <>
               <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Minha semana" detail="O que treinar em cada dia" onPress={() => router.push('/semana')} />
+              <MenuTile icon={{ ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }} label="Séries por músculo" detail="Quanto cada um treinou na semana" onPress={() => router.push('/volume')} />
               <MenuTile icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label="Exercícios" detail="Como fazer e a sua evolução" onPress={() => router.push('/exercicios')} />
               <MenuTile icon={{ ios: 'list.bullet', android: 'list_alt', web: 'list_alt' }} label="Rotinas" detail="Ver e editar seus treinos prontos" onPress={() => router.push('/rotinas')} />
             </>
           ) : null}
-          {training && !training.workouts.length ? <StateCard text="Nenhum treino encontrado no Hevy." /> : null}
+          {training && !training.workouts.length ? <StateCard text="Nenhum treino guardado ainda. Comece o primeiro!" /> : null}
         </View>
       }
       ListFooterComponent={
@@ -120,7 +132,7 @@ export default function TrainingScreen() {
               <Button variant="quiet" label="Ver treinos mais antigos" onPress={readOlder} />
             </>
           ) : null}
-          {training?.sync?.done && next === null && workouts.length ? <Muted>Este é o começo do seu histórico no Hevy.</Muted> : null}
+          {training?.sync?.done && next === null && workouts.length ? <Muted>Este é o começo do seu histórico.</Muted> : null}
           {training?.more && !training.sync && workouts.length ? <Muted>Estes são os {workouts.length} treinos mais recentes.</Muted> : null}
           {attention ? null : <Status cloud={cloud} />}
         </View>
@@ -129,6 +141,7 @@ export default function TrainingScreen() {
   );
 }
 
+const LIGHT = { ios: 'leaf', android: 'spa', web: 'spa' } as const;
 const PLAY = { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' } as const;
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const monthOf = (workout: Workout) => {
@@ -156,11 +169,11 @@ function Status({ cloud }: { cloud: boolean }) {
       {trainingStatus === 'login' ? <Muted>Sua sessão terminou. Entre de novo para buscar os treinos.</Muted> : null}
       {training && !partial ? (
         <Muted>
-          {sync ? `${formatNumber(sync.stored)} ${sync.stored === 1 ? 'treino guardado' : 'treinos guardados'}. ` : ''}
+          {sync ? `${formatNumber(sync.stored + (sync.own ?? 0))} ${sync.stored + (sync.own ?? 0) === 1 ? 'treino guardado' : 'treinos guardados'}. ` : ''}
           Atualizado em {moment(sync?.syncedAt ?? training.fetchedAt)}.
         </Muted>
       ) : null}
-      {cloud ? null : <Muted>Entre para buscar seus treinos do Hevy.</Muted>}
+      {cloud ? null : <Muted>Entre para buscar seus treinos.</Muted>}
       {!cloud || trainingStatus === 'login'
         ? <Button variant={cloud ? 'quiet' : 'primary'} label="Entrar e buscar" onPress={() => router.push('/conectar')} />
         : trainingStatus !== 'loading' ? <Button variant="quiet" label="Atualizar treinos" onPress={() => refreshTraining(true)} /> : null}
@@ -177,7 +190,7 @@ function Week({ training }: { training: Training }) {
     <Card>
       <View>
         <Text style={styles.big}>{week.known ? days : '—'} <Text style={styles.unit}>com treino</Text></Text>
-        <Muted>Últimos 7 dias{week.staleSince ? ` · lidos do Hevy até ${formatDate(week.staleSince)}` : week.complete ? '' : ' · pode haver mais treinos nesse período'}</Muted>
+        <Muted>Últimos 7 dias{week.staleSince ? ` · lidos até ${formatDate(week.staleSince)}` : week.complete ? '' : ' · pode haver mais treinos nesse período'}</Muted>
       </View>
       <View accessible accessibilityLabel={week.known ? `${days} com treino nos últimos 7 dias` : 'Treinos dos últimos 7 dias ainda não lidos'} style={local.week}>
         {week.days.map((day) => (
@@ -200,6 +213,23 @@ function Week({ training }: { training: Training }) {
         ))}
       </View>
     </Card>
+  );
+}
+
+/** Só para treino guardado pelo Norbi: o que veio do Hevy voltaria na próxima leitura. */
+function DeleteWorkout({ id }: { id: string }) {
+  const { readTraining, refreshTraining } = useOrbe();
+  const [failed, setFailed] = useState(false);
+  const remove = async () => {
+    const outcome = outcomeOf(await readTraining(buildSendScript('workout/delete', { id })));
+    setFailed(outcome !== 'ok');
+    if (outcome === 'ok') refreshTraining(true);
+  };
+  return (
+    <>
+      <Alert>{failed ? 'Não foi possível apagar agora. Tente de novo.' : null}</Alert>
+      <ConfirmButton label="Apagar treino" confirm="Apagar" explanation="Este treino sai do seu histórico e da sua evolução." onConfirm={() => { remove(); }} />
+    </>
   );
 }
 
@@ -233,6 +263,7 @@ function WorkoutCard({ previousIn, workout }: { previousIn: Workout[]; workout: 
       {open ? workout.exercises.map((exercise, index) => (
         <ExerciseSets key={index} exercise={exercise} previous={previousTop({ workouts: previousIn }, workout, exercise.title)} />
       )) : null}
+      {open && isOwn(workout) ? <DeleteWorkout id={workout.id} /> : null}
     </Card>
   );
 }

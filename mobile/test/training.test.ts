@@ -3,10 +3,11 @@ import test from 'node:test';
 
 import worker from '../../hevy-worker/src/index.js';
 import { createTrainingDatabase } from '../../hevy-worker/test-support/d1-sqlite.js';
-import { buildReadScript, buildSendScript, READ_CATALOG_SCRIPT, READ_ROUTINES_SCRIPT, READ_WORKOUTS_SCRIPT } from '../src/data/cloud-workouts.ts';
-import { EQUIPMENT, EXERCISE_TYPES, filterExercises, mergeExercises, MUSCLES, newRequestId, outcomeOf, parseCatalog, problemOf } from '../src/domain/training-catalog.ts';
-import { exercisesOf, groupTargets, historyOf, parseExercises, parseHistory, parseRoutineDetail, parseRoutines, progressOf } from '../src/domain/training.ts';
-import { joinWorkouts, parseTraining, type Workout } from '../src/domain/workouts.ts';
+import { BRING_EXERCISES_SCRIPT, BRING_HISTORY_SCRIPT, buildReadScript, buildSendScript, READ_CATALOG_SCRIPT, READ_ROUTINES_SCRIPT, READ_WORKOUTS_SCRIPT } from '../src/data/cloud-workouts.ts';
+import { EQUIPMENT, EXERCISE_TYPES, filterExercises, mergeExercises, MUSCLES, outcomeOf, parseCatalog, problemOf } from '../src/domain/training-catalog.ts';
+import { addExercise, finish, payloadOf, setField, startEmpty, toggleSet } from '../src/domain/live-workout.ts';
+import { exercisesOf, groupTargets, historyOf, parseExercises, parseHistory, parseRoutines, progressOf } from '../src/domain/training.ts';
+import { isOwn, joinWorkouts, parseTraining, type Workout } from '../src/domain/workouts.ts';
 
 const ORIGIN = 'https://dieta-hevy-proxy.example.workers.dev';
 const at = (day: number, hour = 12) => new Date(2026, 5, day, hour).toISOString();
@@ -56,6 +57,9 @@ async function cloud(migrated = true) {
 test('importa o histórico, continua a leitura pelas páginas e mostra a evolução', async (t) => {
   const { run, hevy, supported } = await cloud();
   if (!supported) return t.skip('Node sem SQLite');
+  // Abrir o app não fala com o Hevy; só o botão de trazer.
+  assert.equal(parseTraining((await run(READ_WORKOUTS_SCRIPT)).body).workouts.length, 0);
+  for (let sync = { done: false }; !sync.done;) ({ sync } = JSON.parse((await run(BRING_HISTORY_SCRIPT)).body));
   const first = parseTraining((await run(READ_WORKOUTS_SCRIPT)).body);
   assert.deepEqual([first.workouts.length, first.more, first.sync?.done, first.sync?.stored, first.sync?.expected, first.sync?.paused], [20, true, true, 45, 45, false]);
   assert.equal(first.workouts[0].exercises[0].templateId, 'ABC');
@@ -69,44 +73,37 @@ test('importa o histórico, continua a leitura pelas páginas e mostra a evoluç
   assert.deepEqual(parseExercises((await run(buildReadScript('exercises'))).body).map(({ id, sessions }) => [id, sessions]), [['ABC', 45]]);
   const progress = progressOf(parseHistory((await run(buildReadScript('exercise?id=ABC'))).body));
   assert.deepEqual([progress?.latest.value, progress?.first.value, progress?.difference, progress?.points.length], [94, 50, 44, 45]);
-  // Hevy fora do ar: mostra o que já está guardado e avisa.
+  // Hevy fora do ar: o que já está guardado continua abrindo.
   hevy.down = true;
   const paused = parseTraining((await run(READ_WORKOUTS_SCRIPT)).body);
-  assert.deepEqual([paused.workouts.length, paused.sync?.paused], [20, true]);
+  assert.deepEqual([paused.workouts.length, paused.sync?.paused], [20, false]);
+  assert.equal((await run(BRING_HISTORY_SCRIPT)).type, 'failed');
   assert.equal((await run(READ_WORKOUTS_SCRIPT, false)).type, 'login');
 });
 
-test('sem a migração, Treinos usa a leitura antiga e o resto avisa que falta', async (t) => {
+test('sem a migração, a leitura avisa que falta', async (t) => {
   const { run, supported } = await cloud(false);
   if (!supported) return t.skip('Node sem SQLite');
-  const training = parseTraining((await run(READ_WORKOUTS_SCRIPT)).body);
-  assert.deepEqual([training.workouts.length, training.more, training.sync], [15, true, undefined]);
+  assert.equal((await run(READ_WORKOUTS_SCRIPT)).status, 503);
   assert.equal((await run(READ_CATALOG_SCRIPT)).status, 503);
-  assert.equal(outcomeOf(await run(buildSendScript('catalog/create', { requestId: newRequestId(), title: 'X', type: 'duration', muscle: 'other', equipment: 'none', otherMuscles: [] }))), 'missing');
-  assert.equal(parseRoutines((await run(READ_ROUTINES_SCRIPT)).body).routines.length, 1);
 });
 
-test('catálogo, criação e substituição passam pelo Worker, com um envio cada', async (t) => {
+test('exercícios e rotinas vêm uma vez e ficam guardados', async (t) => {
   const { run, hevy, supported } = await cloud();
   if (!supported) return t.skip('Node sem SQLite');
+  assert.equal(parseCatalog((await run(READ_CATALOG_SCRIPT)).body).exercises.length, 0);
+  assert.equal(JSON.parse((await run(BRING_EXERCISES_SCRIPT)).body).sync.done, true);
+  assert.equal(parseRoutines((await run(READ_ROUTINES_SCRIPT)).body).routines.length, 1);
+  hevy.down = true;
   const catalog = parseCatalog((await run(READ_CATALOG_SCRIPT)).body);
   assert.deepEqual([catalog.done, catalog.exercises.map(({ id }) => id)], [true, ['ABC']]);
-  const create = buildSendScript('catalog/create', { requestId: newRequestId(), title: 'Remada "nova"', type: 'weight_reps', muscle: 'lats', equipment: 'machine', otherMuscles: [] });
-  assert.deepEqual([outcomeOf(await run(create)), outcomeOf(await run(create)), hevy.writes.length], ['ok', 'ok', 1]);
-  const { routine, fingerprint, losses } = parseRoutineDetail((await run(buildReadScript('routine?id=r1'))).body);
-  assert.deepEqual([routine.exercises[0].templateId, losses], ['ABC', []]);
-  const replace = buildSendScript('routine/replace', { routineId: 'r1', index: 0, from: 'ABC', to: 'XYZ', fingerprint, acceptLosses: false });
-  assert.equal(outcomeOf(await run(replace)), 'ok');
-  assert.equal(JSON.parse(hevy.writes[1]).routine.exercises[0].exercise_template_id, 'XYZ');
-  hevy.routine.title = 'Outro nome';
-  assert.deepEqual([outcomeOf(await run(replace)), hevy.writes.length], ['changed', 2]);
+  assert.equal(hevy.writes.length, 0);
 });
 
 test('só trata como não enviado o que com certeza não foi', () => {
   const loaded = (status: number, code: string | null = null) => outcomeOf({ type: 'loaded', body: JSON.stringify({ status, code }) });
   assert.deepEqual([loaded(200), loaded(404), loaded(503), loaded(400), loaded(422, 'limit'), loaded(502, 'unknown'), loaded(524), outcomeOf({ type: 'failed' }), outcomeOf({ type: 'login' })],
     ['ok', 'missing', 'missing', 'rejected', 'limit', 'unknown', 'unknown', 'unknown', 'login']);
-  assert.match(newRequestId(), /^[A-Za-z0-9-]{16,64}$/);
 });
 
 const set = (values: object) => ({ type: 'normal', ...values });
@@ -155,4 +152,23 @@ test('séries iguais da rotina viram uma linha, com faixa de repetições', () =
   assert.deepEqual(groupTargets(routines[0].exercises[0].sets!).map(({ label, target }) => [label, target]), [
     ['Aquecimento', '20 kg × 15'], ['Séries 1 a 2', '60 kg × 8 a 12'], ['Série 3', '10 ou mais repetições'], ['Série 4', null]]);
   assert.equal(routines[0].exercises[1].sets, null);
+});
+
+test('o treino concluído no app é guardado no Norbi e aparece no histórico, mesmo com o Hevy fora do ar', async (t) => {
+  const { run, hevy, supported } = await cloud();
+  if (!supported) return t.skip('Node sem SQLite');
+  for (let sync = { done: false }; !sync.done;) ({ sync } = JSON.parse((await run(BRING_HISTORY_SCRIPT)).body));
+  hevy.down = true;
+  let live = startEmpty(new Date('2026-08-01T10:00:00Z'));
+  for (const [index, id] of ['ABC', 'aberta:teste'].entries()) {
+    live = addExercise(live, { id, title: `Exercício ${id}`, type: 'weight_reps' }, null);
+    live = toggleSet(setField(setField(live, index, 0, 'weight', '100'), index, 0, 'reps', '5'), index, 0);
+  }
+  const send = buildSendScript('workout/save', payloadOf(finish(live, Date.parse('2026-08-01T11:00:00Z'))));
+  assert.deepEqual([outcomeOf(await run(send)), outcomeOf(await run(send)), hevy.writes.length], ['ok', 'ok', 0]);
+  const saved = parseTraining((await run(READ_WORKOUTS_SCRIPT)).body);
+  assert.deepEqual([saved.workouts[0].exercises.length, saved.workouts.filter(isOwn).length, saved.sync?.own, saved.sync?.stored], [2, 1, 1, 45]);
+  assert.equal(progressOf(parseHistory((await run(buildReadScript('exercise?id=ABC'))).body))?.latest.value, 100);
+  assert.equal(outcomeOf(await run(buildSendScript('workout/delete', { id: saved.workouts[0].id }))), 'ok');
+  assert.equal(parseTraining((await run(READ_WORKOUTS_SCRIPT)).body).sync?.own, 0);
 });

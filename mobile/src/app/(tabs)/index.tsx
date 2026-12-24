@@ -2,23 +2,30 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
 
+import { FirstSteps } from '@/components/first-steps';
 import { Orbit } from '@/components/orbit';
 import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
+import { sawWelcome } from '@/data/snapshot-storage';
 import { extrasOn, isPartial } from '@/domain/diary';
 import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
-import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros, type Meal, type OrbeSnapshot } from '@/domain/orbe-state';
+import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isBlank, isConsumed, localDateKey, plannedForDay, sumMacros, type Meal, type OrbeSnapshot } from '@/domain/orbe-state';
 import { canEditQuantity } from '@/domain/quantity';
 import { nutritionScore } from '@/domain/score';
 import { canSwap } from '@/domain/swaps';
-import { waterOf, WATER_TARGET } from '@/domain/water';
+import { waterGoal, waterOf } from '@/domain/water';
 import { useColors, themed, spacing } from '@/theme';
 
 export default function TodayScreen() {
   const styles = useStyles();
   const local = useLocal();
-  const { setConsumed } = useOrbe();
+  const { setConsumed, loading, snapshot: current } = useOrbe();
+  // Primeiro acesso: o Norbi se apresenta antes de pedir a conta.
+  const isNew = !loading && (!current || (current.source === 'cloud' && isBlank(current)));
+  useEffect(() => {
+    if (isNew) sawWelcome().then((seen) => { if (!seen) router.push('/bem-vindo'); }, () => {});
+  }, [isNew]);
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
   // O app pode voltar do segundo plano em outro dia.
@@ -44,7 +51,8 @@ export default function TodayScreen() {
           if (!meals.length) {
             return (
               <>
-                <StateCard text="Não há dieta planejada para hoje." />
+                <FirstSteps snapshot={snapshot} />
+                {isBlank(snapshot) ? null : <StateCard text="Não há dieta planejada para hoje." />}
                 <TrainingTile today={dateKey} />
                 {snapshot.source === 'cloud' ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
                 {snapshot.source === 'cloud' ? <WaterCard snapshot={snapshot} now={now} /> : null}
@@ -173,10 +181,11 @@ function WaterCard({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
   const local = useLocal();
   const { drink } = useOrbe();
   const ml = waterOf(snapshot, now);
+  const goal = waterGoal(snapshot);
   return (
     <Card title="Água de hoje">
-      <Text style={styles.body}><Text style={styles.value}>{formatNumber(ml)} ml</Text> de {formatNumber(WATER_TARGET)} ml</Text>
-      <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.purpleBright, width: `${Math.min(100, (ml / WATER_TARGET) * 100)}%` }]} /></View>
+      <Text style={styles.body}><Text style={styles.value}>{formatNumber(ml)} ml</Text>{goal ? ` de ${formatNumber(goal)} ml` : ''}</Text>
+      {goal ? <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.purpleBright, width: `${Math.min(100, (ml / goal) * 100)}%` }]} /></View> : null}
       <View style={local.pair}>
         <View style={local.half}><Button variant="quiet" label="+ 250 ml" onPress={() => drink(250)} /></View>
         <View style={local.half}><Button variant="quiet" label="+ 500 ml" onPress={() => drink(500)} /></View>

@@ -78,7 +78,7 @@ function totalFromMarks(snapshot: OrbeSnapshot, date: string): DiaryTotal | null
 }
 
 /** Alimento que dá para escolher: composição por 100 g. */
-export type FoodChoice = { name: string; key: string; usual: number; per100: { kcal: number; p: number; c: number; g: number; f: number | null } };
+export type FoodChoice = { name: string; key: string; usual: number; per100: { kcal: number; p: number | null; c: number | null; g: number | null; f: number | null } };
 const MORE_LABELS: Record<string, string> = { chocolateAoLeite: 'Chocolate ao leite', biscoitoChocolate: 'Cookie com gotas de chocolate', crackerQueijo: 'Biscoito cracker de queijo' };
 
 let table: FoodChoice[] | null = null;
@@ -93,12 +93,20 @@ function tableFoods() {
     add({ key, name, usual: UNIT_PORTIONS[key]?.grams ?? 100, per100: { kcal: value('kcal'), p: value('p'), c: value('c'), g: value('g'), f: value('f') } });
   }
   for (const { options } of SWAPS) for (const { name, grams, kcal, p, c, g, f } of options) {
+    // "Frango (45 g) + azeite (5 g)" é uma mistura: sozinha na lista, passaria por frango puro.
+    if (name.includes('+')) continue;
     const per = (value: number) => (value / grams) * 100;
     // "Pão integral (2 fatias)": a porção vai no campo de gramas.
     add({ key: '', name: name.replace(/ \((?:\d+ .*)\)$/, ''), usual: grams, per100: { kcal: per(kcal), p: per(p), c: per(c), g: per(g), f: per(f) } });
   }
   table = [...found.values()];
   return table;
+}
+
+/** Nomes que a IA pode usar ao olhar uma foto: assim as calorias vêm da tabela, e não dela. */
+export function foodNames(snapshot: OrbeSnapshot): string[] {
+  const own = DAYS.flatMap(({ id }) => (snapshot.mealsByDay[id] ?? []).flatMap(({ items }) => items.filter(({ grams, key }) => grams && key !== FREE_ITEM.key).map(({ name }) => name)));
+  return [...new Map([...own, ...tableFoods().map(({ name }) => name)].map((name) => [normalize(name), name.slice(0, 60)])).values()].slice(0, 400);
 }
 
 /** Alimentos da dieta da pessoa, os que ela já somou e os da tabela, sem repetir. */
@@ -142,9 +150,9 @@ export function readGrams(typed: string) {
   return Number(text);
 }
 export function foodFrom(choice: FoodChoice, grams: number, now = new Date()): DiaryFood {
-  const of = (value: number) => round((value * grams) / 100);
+  const of = <T extends number | null>(value: T) => (value === null ? null : round((value * grams) / 100));
   const { kcal, p, c, g, f } = choice.per100;
-  return { id: newId(now), name: choice.name, key: choice.key, qty: choiceUnit(choice) && grams % choiceUnit(choice)!.grams === 0 ? formatQuantity({ key: choice.key } as FoodItem, grams) : `${round(grams)} g`.replace('.', ','), grams, kcal: of(kcal), p: of(p), c: of(c), g: of(g), f: f === null ? null : of(f) };
+  return { id: newId(now), name: choice.name, key: choice.key, qty: choiceUnit(choice) && grams % choiceUnit(choice)!.grams === 0 ? formatQuantity({ key: choice.key } as FoodItem, grams) : `${round(grams)} g`.replace('.', ','), grams, kcal: of(kcal), p: of(p), c: of(c), g: of(g), f: of(f) };
 }
 
 /** Escrito à mão. Vazio é "não sei": as calorias ficam de fora da conta, com aviso. */

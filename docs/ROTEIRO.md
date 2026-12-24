@@ -39,7 +39,7 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 - [x] Catálogo completo de exercícios do Hevy, com busca e filtros (pedido em 23/12/2026)
 - [x] Criar exercício personalizado e substituir exercício em uma rotina. A API do Hevy não edita nem exclui exercícios
 - [x] Treino ao vivo a partir da rotina, com descanso e gravação no Hevy (falta testar com o Hevy real)
-- [ ] Criar rotina pelo app
+- [x] Criar rotina pelo app: o Norbi monta e guarda no aparelho. Não vai para o Hevy, que sairá do app (decisão de 24/12/2026)
 - [x] Decidir o que aproveitar da PR 57. Ela usa `pageSize` 20, acima do limite oficial, e nunca foi testada com a conta real
 
 ## Bloco 3: evolução e saúde
@@ -48,7 +48,7 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 - [x] Consistência de treinos, no Resumo da semana
 - [x] Meta, projeção e balanço calórico semanal
 - [x] Excluir avaliação
-- [ ] Fotos e exames em PDF: hoje ficam fora do celular por decisão de privacidade; confirmar com o usuário
+- [ ] Exames em PDF: hoje ficam fora do celular por decisão de privacidade; confirmar com o usuário
 
 ## Bloco 4: ORBE Nutri (PRs 39 a 51, 58)
 
@@ -97,7 +97,7 @@ O usuário quer todas no app antes da abertura e deixou a ordem por conta do Cla
 - [x] Barra de baixo flutuante com botões parados, como a do WhatsApp no Android, com os nomes; aprovada na web (24/12/2026)
 - [x] Perguntar "sim ou não" antes de copiar um dia da dieta (local, 24/12/2026)
 - [x] Fim do descanso como despertador (pedido em 24/12/2026): aviso próprio, curto como uma notificação, que toca uma vez (`mobile/scripts/gerar-som.mjs`) e vibração até tocar em "Parar", em qualquer tela do app (local; falta sentir no celular; com a tela bloqueada, só com notificação no APK)
-- [ ] **Mais referências de treinadores para dieta e treino** (pedido em 24/12/2026): Lucas Fiuza, Coach Tchellow, Samuel Meller e Vitor Bizzo. Pesquisar o que ensinam em público, resumir com palavras nossas e conferir nos estudos, como foi feito com Mr. Saizen
+- [x] **Mais referências de treinadores para dieta e treino** (pedido em 24/12/2026): Lucas Fiuza, Coach Tchellow, Samuel Meller e Vitor Bizzo. Nove ideias tiradas de oito vídeos públicos, com palavras nossas e conferidas no PubMed (local; falta PR e a IA real)
 - [x] **Tipos de série** (local, 24/12/2026; visto na web, falta PR e celular). Músculo pequeno depois de um grande vai direto às válidas; com menos de 60 minutos, só a preparatória de 80%; rotina do Hevy ganha as séries por botão: as séries **válidas** aparecem só com o número (1, 2, 3). Antes delas, dois tipos, cada um com uma explicação curta: **aquecimento**, bem leve e tranquilo, e **preparatórias**, que sobem a carga aos poucos. Escada de referência, sobre a carga habitual: aquecimento bem leve × 6; preparatórias 60% × 3, 80% × 1 e 90 a 95% × 1; depois as válidas. **Quando entra:** o primeiro exercício de cada músculo principal no dia leva aquecimento, preparatórias e válidas; os seguintes do mesmo músculo pulam o aquecimento e começam nas preparatórias. Exemplo, treino de empurrar: desenvolvimento (primeiro de ombro) completo, elevação lateral sem aquecimento, crucifixo (primeiro de peito) completo de novo. O app calcula os quilos pela última carga; sem histórico, não inventa carga. No Hevy as duas vão como aquecimento. Não contam no volume da semana, na evolução nem na nota de esforço, mas contam no tempo do treino
 - [ ] Parte legal, licenças, segurança e lojas: levantamento em `docs/LANCAMENTO.md` (24/12/2026); falta executar
 
@@ -111,11 +111,46 @@ As seis primeiras foram aprovadas e feitas em 24/12/2026 (vistas na web com dado
 - [x] **Gasto real aprendido** (MacroFactor): dieta registrada menos a energia da mudança de peso. Só com dias inteiros registrados; o MacroFactor pausa com mais de 3 dias sem registro em 7. Mostrar como estimativa, ao lado do GET da avaliação, e perguntar antes de mudar a dieta. Depende do histórico diário e do peso rápido; a janela usada pelo MacroFactor é de 21 dias
 - [x] **Carga sugerida para a próxima vez** (MacroFactor Workouts): por regra, com as repetições, o esforço já anotado e o salto de peso do aparelho. Mantém, sobe ou reduz, sempre dizendo o motivo
 - [x] **Novo recorde** no treino ao vivo (Hevy), com o Norbi comemorando
-- [ ] **Séries por músculo na semana** (Hevy, na versão paga): mostrar em Treino, com a mesma meta que o app usa ao montar a semana
+- [x] **Séries por músculo na semana** (`volume.tsx`; local, 24/12/2026)
+- [x] **Semana leve** (`light-week.ts`, `semana-leve.tsx`): pergunta o motivo antes, sugere e a pessoa decide. Piso de 6 séries por músculo, crescer de 10 a 20
+- [ ] **Semana leve com o relógio** (pedido em 24/12/2026): usar sono, passos, gasto do dia e a pontuação de energia, olhando várias semanas, como mais um sinal. Depende do app instalado com acesso aos dados de saúde
+- [x] **Foto do prato** em “Comi algo”: a IA diz o que vê e as gramas; as calorias vêm da tabela; a pessoa confere. Falta testar com a IA real
+- [x] **Código de barras** (Open Food Facts, ODbL): digitando funciona; falta testar a câmera no celular
+- Fora, por decisão do usuário em 24/12/2026: superset, widget e calculadora de anilhas
 - [ ] **Código de barras** com a Open Food Facts: licença ODbL (citar a fonte; não misturar com a nossa tabela, por causa do compartilhamento pela mesma licença). Conferir antes a cobertura de produtos brasileiros. Exige câmera
 - [ ] **Semana leve** quando o rendimento cai (RP Hypertrophy): sugerir, nunca impor
 
 Para depois: calculadora de anilhas, exercícios em dupla (superset), widget na tela inicial. Fora: foto do prato com calorias por IA (erra a porção e custa por uso), rede social e jejum como destaque.
+
+## Conversa com o Norbi dentro do app (decisão de 24/12/2026)
+
+A pessoa escreve para o Norbi no próprio app, em vez do WhatsApp. O botão flutuante é a entrada. Os itens marcados estão só locais (24/12/2026), vistos na web com dados inventados; falta o celular e a IA real. Ordem de trabalho:
+
+- [x] **Botão flutuante vira conversa**: tocar no Norbi abre o campo de escrever, com atalhos grandes (Comi algo, Trocar alimento, Montar treino, Tirar dúvida). O que ele já mostra hoje (humor e dica da tela) continua
+- [x] **Registrar comida escrevendo**: "comi três pães de queijo" vira um rascunho com alimento, quantidade e calorias da nossa tabela. Regras e busca primeiro; a IA só entra para entender a frase e nunca inventa calorias. Alimento que não está na tabela é perguntado
+- [x] **Confirmar antes de gravar**: todo pedido que muda a dieta ou o treino mostra o que vai mudar, com os botões Confirmar e Corrigir, e pode ser desfeito
+- [x] **Troca na dieta pela conversa**: "não tenho frango, o que uso?" usa as trocas por regra que já existem e aplica no dia
+- [x] **Perguntas sobre os próprios dados**: "quanto falta de proteína hoje?", "qual foi minha última carga no supino?", respondidas por código, sem gastar IA
+- [x] **Dúvidas gerais** seguem para o ORBE Nutri que já existe, com estudos e fontes
+- [x] **Treino pela conversa**: "monta um treino de peito de 45 minutos na academia" já chega preenchido e só pergunta o que falta (o cuidado com o corpo nunca é pulado); "trocar o supino" acha o exercício no treino aberto, nas rotinas e nos treinos montados
+- [x] **Limite diário**: a conversa não mostra quantas respostas de IA restam (decisão do usuário, 24/12/2026); só avisa quando acaba, e os atalhos e as regras continuam funcionando
+- [ ] Mostrar o uso da IA em uma página do app, fora da conversa (o usuário vai definir como)
+- [ ] Modelo de IA mais barato para frases simples
+- [ ] Falar em vez de escrever, usando o teclado de voz do próprio celular
+
+WhatsApp fica para depois, só se as pessoas pedirem: seria outra porta para o mesmo Norbi. Conferir preço e regras da Meta nessa hora, e nunca usar solução não oficial.
+
+## História do Norbi: o panda guerreiro (decisão de 24/12/2026)
+
+O mascote passa a ser um panda guerreiro original, com juba de mico-leão-dourado e casco de tatu. O panda é gosto pessoal do usuário; os outros dois são os animais da ideia de saúde e força. Desenho em `docs/icone/`. Não copiar nem lembrar personagens de filmes.
+
+- [x] Desenho aprovado pelo usuário, em quatro fases
+- [x] Ícone do app e mascote das telas trocados, com os humores refeitos (local)
+- [x] Ofensiva: dias seguidos com dieta ou treino; com 3 ou mais, o Norbi pega fogo (local)
+- [x] Boas-vindas no primeiro acesso, com a história do Norbi e o porquê dos três bichos; depois fica em Mais (local)
+- [x] Aba Mais só com a história, a fase e a versão; conta, backup e remoção ficam em "Conta e dados" (local)
+- [x] Fotos na avaliação do app: tela "Minhas fotos" com antes e agora, até 4 por data, guardadas na conta da pessoa (tabela `evolution_photos`). As fotos do site aparecem só para leitura. Falta aplicar a migration 0006 no banco real, publicar e testar a câmera no celular
+- [x] Fases dentro do app: avançam pela constância (treinos feitos, dieta marcada), nunca pelo peso ou pela forma do corpo da pessoa, e não voltam atrás por alguns dias parados
 
 ## Bloco 7: versão aberta a outras pessoas
 
@@ -132,10 +167,15 @@ Decisão do usuário em 24/12/2026: o app terá banco de treinos próprio, sem d
 - [ ] **Cuidado com o corpo desligado na versão pública** até definir com a Anvisa: montar treino a partir de dor é tratado como dispositivo médico (ver `docs/LANCAMENTO.md`)
 - [ ] **Meta de gordura para mulheres:** o site só oferece de 10 a 12%, baixo demais para elas. O app já não mostra previsão nesse caso; falta definir faixas seguras com um profissional e corrigir também o site
 - [ ] **"Como fazer" em português, aos poucos** (decisão de 24/12/2026): não traduzir tudo de uma vez. A cada atualização do app, traduzir os exercícios mais usados desde a anterior, tirados dos treinos feitos; com mais pessoas, só a contagem por exercício, sem dizer quem fez. Os nomes ficam em inglês. Guardar a tradução em arquivo próprio, por id, para a atualização da lista não apagá-la; onde faltar, mostrar o inglês com aviso. A fonte só tem inglês e chinês (conferido na versão 0.2.0). A licença CC BY 4.0 permite, dizendo na tela que o texto foi traduzido
-- [ ] Criar exercício no banco próprio, sem precisar do Hevy (hoje vai para a conta do Hevy, e pode partir de um da lista aberta)
+- [x] Criar, editar e apagar exercício no banco próprio, sem o Hevy (local, 24/12/2026; pede a migration 0007)
 - [ ] Reservas: wger (988 exercícios, 178 vídeos CC BY-SA 4, licença por item) e Free Exercise DB (domínio público, mas imagens sem licença clara: não usar)
 - [ ] Ligar os exercícios do histórico do usuário aos da lista própria, sem perder treinos
-- [ ] Rotinas, treinos e descanso no banco próprio; Hevy vira importação opcional, com a chave de cada um
+- [ ] **Treino independente do Hevy** (decisão de 24/12/2026: quando o Norbi der conta sozinho, o Hevy sai do app), nesta ordem:
+  - [x] Treino concluído grava no banco próprio, com qualquer exercício, inclusive os da lista aberta; histórico e evolução leem as duas origens (local, 24/12/2026; visto na web com dados inventados)
+  - [x] Treinos montados e rotinas guardados na nuvem, e não só no aparelho; criar e editar rotina à mão no Norbi (local, 24/12/2026; exige a migração 0005 no banco real). Treino com cuidado do corpo fica só no aparelho, porque diz onde dói
+  - [ ] Trazer uma última vez histórico, rotinas e exercícios criados que são do usuário; nenhum treino se perde (o botão que traz as rotinas já existe; faltam os exercícios criados e a conferência final do histórico)
+  - [ ] Evolução, recordes e carga sugerida somando o histórico trazido e os treinos novos
+  - [x] Tirar do app as telas e as gravações do Hevy (local, 24/12/2026). Sobra “Trazer do Hevy”, só para o dono, para uma última cópia
 - [ ] Login por pessoa: toda tela só abre depois de entrar, e a sessão vence ou pode ser encerrada
 - [ ] Todo dado salvo leva o `owner_id` de quem salvou. O servidor tira a pessoa da sessão, nunca do que o app envia, e filtra por ela em toda leitura e gravação
 - [ ] Testes com duas contas em cada rota: uma nunca lê, altera nem apaga dado da outra

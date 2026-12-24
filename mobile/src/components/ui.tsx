@@ -334,7 +334,7 @@ export function WithSnapshot({ children }: { children: (snapshot: OrbeSnapshot) 
   return (
     <Card title="Traga seus dados">
       <Muted>
-        Entre com a mesma conta do site ORBE para buscar seus dados da nuvem, ou escolha um arquivo de backup.
+        Entre com o seu e-mail convidado para começar ou buscar seus dados, ou escolha um arquivo de backup.
       </Muted>
       <Button label="Entrar e buscar da nuvem" onPress={() => router.push('/conectar')} />
       <Button variant="quiet" label="Importar backup" onPress={importBackup} />

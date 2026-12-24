@@ -93,3 +93,14 @@ Comprovantes a guardar numa pasta **privada**: resultado dos testes, revisão de
 5. Teste interno com a lista inicial, de no máximo 20 pessoas (decisão de 24/12/2026). Antes, calcular o custo da IA: o limite atual é de 25 pedidos por dia por pessoa
 6. Teste fechado com pelo menos 12 pessoas da mesma lista por 14 dias
 7. Publicação
+
+## 7. Teste fechado sem custo (decisão de 24/12/2026)
+
+Orçamento baixo: sem conta paga da Apple, sem Google Play e sem advogado por enquanto. São 5 iPhones e 2 Androids, de pessoas conhecidas e maiores de 18 anos. O que está marcado com ⚖️ continua valendo antes de abrir para o público.
+
+1. Aplicar as migrations 0006 e 0007 no D1 e publicar o Worker com a versão do navegador.
+2. No painel da Cloudflare, criar o secret `ALLOWED_TESTERS` com os e-mails e incluir os mesmos e-mails na política do Access, com código de uso único por e-mail e sessão de 1 mês.
+3. Cada pessoa abre o endereço, entra com o e-mail e usa “Adicionar à Tela de Início”.
+4. Quem usa Android também pode receber o APK final.
+
+O relógio não funciona pelo navegador: precisa do app instalado.

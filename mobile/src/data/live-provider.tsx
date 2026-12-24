@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 
 import { useOrbe } from '@/data/orbe-provider';
 import { startRestAlarm, stopRestAlarm } from '@/data/rest-alert';
-import { readLive, writeLive } from '@/data/snapshot-storage';
+import { readLight, readLive, writeLight, writeLive } from '@/data/snapshot-storage';
+import { activeWeek, lighten, NO_LIGHT, parseLight, type LightState } from '@/domain/light-week';
 import { parseLive, type LiveWorkout } from '@/domain/live-workout';
 
 type Live = {
@@ -12,7 +13,11 @@ type Live = {
   problem: string | null;
   /** Muda o treino e guarda no aparelho. Um erro da mudança sobe para quem chamou. */
   update: (change: (live: LiveWorkout) => LiveWorkout) => void;
+  /** Na semana leve, o treino já começa com menos séries. */
   begin: (live: LiveWorkout) => void;
+  /** `undefined` enquanto o aparelho ainda não respondeu. */
+  light: LightState | undefined;
+  changeLight: (next: LightState) => void;
   discard: () => void;
   dismissRest: () => void;
 };
@@ -29,6 +34,7 @@ export function useLive() {
 export function LiveProvider({ children }: { children: ReactNode }) {
   const { loading, snapshot } = useOrbe();
   const [live, setLive] = useState<LiveWorkout | null | undefined>(undefined);
+  const [light, setLight] = useState<LightState | undefined>(undefined);
   const [restOver, setRestOver] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const latest = useRef<LiveWorkout | null>(null);
@@ -41,10 +47,18 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       latest.current = parseLive(content);
       setLive(latest.current);
     });
+    readLight().catch(() => null).then((content) => {
+      if (active) setLight(parseLight(content));
+    });
     return () => {
       active = false;
     };
   }, []);
+
+  function changeLight(next: LightState) {
+    setLight(next);
+    writeLight(JSON.stringify(next)).catch(() => {});
+  }
 
   function store(next: LiveWorkout | null) {
     latest.current = next;
@@ -59,6 +73,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     if (wiped && latest.current) latest.current = null;
   }, [wiped]);
   if (wiped && live) setLive(null);
+  if (wiped && light && light !== NO_LIGHT) setLight(NO_LIGHT);
 
   const restUntil = live?.restUntil ?? null;
   useEffect(() => {
@@ -90,7 +105,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     setRestOver(false);
   };
   return (
-    <Context value={{ live, restOver, problem, update, begin: (next) => { store(next); setRestOver(false); }, discard: () => { store(null); setRestOver(false); }, dismissRest: () => setRestOver(false) }}>
+    <Context value={{ live, restOver, problem, update, light, changeLight, begin: (next) => { store(lighten(next, light ? activeWeek(light) : null)); setRestOver(false); }, discard: () => { store(null); setRestOver(false); }, dismissRest: () => setRestOver(false) }}>
       {children}
     </Context>
   );

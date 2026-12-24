@@ -301,7 +301,7 @@ export const topicsOfPlan = ({ purpose, kinds }: Answers): Topic[] =>
 /** O que a pessoa ensinou vem primeiro; as ideias que já vêm com o app completam. */
 function coachSources(answers: Answers, notes: Note[] = []): Source[] {
   const taught = methodsFor(topicsOfPlan(answers), notes);
-  return [...taught, ...(answers.kinds.includes('musculacao') && ['hipertrofia', 'forca', 'manutencao'].includes(answers.purpose) ? builtInMethods(4 - taught.length) : [])];
+  return [...taught, ...(answers.kinds.includes('musculacao') && ['hipertrofia', 'forca', 'manutencao'].includes(answers.purpose) ? builtInMethods(5 - taught.length) : [])];
 }
 
 const baseFor = (answers: Answers, limit: number) => topicsOfPlan(answers).flatMap((topic) => BASE.filter((entry) => entry.topic === topic).slice(0, limit)).map(baseSource);

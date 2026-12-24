@@ -110,6 +110,8 @@ Antes do uso, aplique uma vez a migração, que só cria tabelas novas:
 cd hevy-worker
 npx wrangler d1 execute dieta-app-data --remote --file=migrations/0003_training_history.sql
 npx wrangler d1 execute dieta-app-data --remote --file=migrations/0004_orbe_nutri_brain.sql
+npx wrangler d1 execute dieta-app-data --remote --file=migrations/0005_training_saved.sql
+npx wrangler d1 execute dieta-app-data --remote --file=migrations/0006_evolution_photos.sql
 ```
 
 Sem ela, as rotas que dependem do banco respondem `503`, o app volta a usar `/api/workouts` e o resto do Worker não muda.
@@ -118,8 +120,23 @@ Sem ela, as rotas que dependem do banco respondem `503`, o app volta a usar `/ap
 - `GET workouts?limit&before`: histórico guardado, do mais novo para o mais antigo. `GET exercises` e `GET exercise?id`: exercícios já feitos e as séries de cada vez.
 - `POST catalog/sync` e `GET catalog`: cópia do catálogo do Hevy, relida depois de 7 dias, ao criar um exercício ou com `?force=1`.
 - `POST catalog/create`: cria exercício personalizado. O pedido é anotado antes do envio e nunca é reenviado sozinho; se a resposta se perde, a próxima leitura do catálogo diz se ele existe.
-- `POST workout/create`: grava um treino feito no app. Antes, procura entre os 10 mais recentes um com o mesmo início e, se achar, não envia de novo. Não usa o banco.
+- `POST saved/sync`: rotinas e treinos montados no app (`training_saved`, migração 0005). Recebe o que mudou no aparelho e devolve só o que falta nele; entre duas versões vale a mais nova, e apagado vira um registro sem conteúdo. Sem a tabela, responde 503 e o app guarda só no aparelho.
+- `POST workout/save`: guarda no D1 um treino feito no app (origem `norbi`), com qualquer exercício e sem passar pelo Hevy. O id vem do início do treino, então repetir o envio não duplica. Usa a tabela da migração 0003; não precisa de migração nova.
+- `POST workout/delete`: esconde um treino guardado pelo app. Não vale para os que vieram do Hevy.
+- As leituras (`workouts`, `exercises`, `exercise`) juntam as duas origens; `sync.stored` conta só o Hevy e `sync.own`, os do app.
+- `POST workout/create`: o app novo não usa mais; fica até sair a versão antiga. Grava um treino feito no app. Antes, procura entre os 10 mais recentes um com o mesmo início e, se achar, não envia de novo. Não usa o banco.
 - `GET routines?page` e `GET routine?id`: direto do Hevy.
 - `POST routine/replace`: relê a rotina, recusa se ela mudou e grava com `PUT` tudo o que a API aceita, trocando só o exercício. Dado que o `PUT` não aceita aparece em `losses` e exige confirmação.
 
 Os testes que usam banco precisam do SQLite do Node (22.13 ou mais novo) e são pulados em versões antigas.
+
+## Fotos de evolução
+
+Tabela `evolution_photos` (migração 0006), uma linha por foto e por conta. Rotas: `GET /api/photos` (lista, sem imagens), `GET /api/photos/item?id=`, `POST /api/photos/save` (JPEG até cerca de 300 KB, 4 por data) e `POST /api/photos/delete`. A conta vem da sessão. As fotos antigas do site, dentro do estado, aparecem só para leitura.
+
+## Contas, versão do navegador e novidades de 24/12/2026
+
+- `ALLOWED_TESTERS` (secret, opcional): e-mails separados por vírgula ou espaço, até 20. Com mais de 20, só o dono entra. Os mesmos e-mails precisam estar na política do Access.
+- Migration `0007_training_items.sql`: rotinas, treinos montados e exercícios próprios. Copia o que havia em `training_saved` e não apaga nada.
+- `POST /api/nutri/plate`: `{ image, foods }`, com JPEG em base64. Devolve o que a IA viu; não guarda a foto e usa o mesmo limite diário de `/api/nutri/ai`.
+- `[assets]`: o Worker entrega o app de `mobile/dist-web`. Rode `npm run web:publicar --prefix mobile` antes de um deploy manual, senão ele falha por falta da pasta. `/api/*` e `/app` passam sempre pelo código.

@@ -8,8 +8,9 @@ import { Page, useBrain } from '@/components/nutri-brain';
 import { Alert, Button, Card, MenuTile, Muted, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { ProgramView, WeekBuilder } from '@/components/week-builder';
 import { Option, PlanView, Progress, useTools } from '@/components/workout-plan-view';
-import { useCatalog, useOrbe } from '@/data/orbe-provider';
-import { usePlans } from '@/data/use-plans';
+import { useOrbe } from '@/data/orbe-provider';
+import { useCatalog } from '@/data/use-catalog';
+import { useSaved } from '@/data/use-saved';
 import { goalsOf } from '@/domain/goals';
 import { latestAssessment } from '@/domain/nutri-draft';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
@@ -17,31 +18,33 @@ import {
   ACTIVITIES, allowedKinds, buildPlanPrompt, checkAnswers, FOCUSES, groupPlans, keepPlan, keepWeek, KINDS, LEVELS, PLACES, planByRules, planSources, purposeFromDiet, PURPOSES, questionOf, readPlan, RESTS, topicsOfPlan, withCare,
   type Answers, type Focus, type Kind, type Place, type Purpose, type WorkoutPlan,
 } from '@/domain/workout-plan';
+import { MINUTES, parseRequest, type WorkoutRequest } from '@/domain/workout-request';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/treinos'));
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível concluir.');
 const STEPS = ['O que você quer?', 'O que entra no treino?', 'Seu tempo e lugar', 'Algo incomoda no seu corpo?', 'Tudo certo?'];
-const MINUTES = ['20', '30', '45', '60', '90'].map((value) => ({ value, label: `${value} min` }));
+const TIMES = MINUTES.map((value) => ({ value: String(value), label: `${value} min` }));
 const labelIn = (list: { value: string; label: string }[], value: string) => list.find((entry) => entry.value === value)?.label ?? '';
 
 export default function NewWorkoutScreen() {
-  const { ver, semana } = useLocalSearchParams<{ ver?: string; semana?: string }>();
-  const [way, setWay] = useState<'sabe' | 'ajuda' | 'hoje' | null>(null);
+  const { ver, semana, pedido } = useLocalSearchParams<{ ver?: string; semana?: string; pedido?: string }>();
+  // Da conversa vem um pedido de treino para hoje, com o que a pessoa já disse.
+  const [way, setWay] = useState<'sabe' | 'ajuda' | 'hoje' | null>(pedido ? 'hoje' : null);
   const { loading, snapshot } = useOrbe();
-  const { plans, change } = usePlans();
+  const { plans, changePlans } = useSaved();
   if (loading || !snapshot) return <Screen title="Novo treino" onBack={close}><WithSnapshot>{() => null}</WithSnapshot></Screen>;
   if (ver) {
     const saved = plans?.find(({ id }) => id === ver);
-    if (!saved) return <Screen title="Treino" onBack={close}><StateCard busy={!plans} text={plans ? 'Este treino não está mais neste aparelho.' : 'Abrindo o treino…'} /></Screen>;
-    return <PlanView key={saved.id} initial={saved} saved notice={null} onBack={close} onKeep={(plan) => change((list) => keepPlan(list, plan))} onDelete={() => change((list) => list.filter(({ id }) => id !== saved.id)).then(close)} />;
+    if (!saved) return <Screen title="Treino" onBack={close}><StateCard busy={!plans} text={plans ? 'Este treino não está mais guardado.' : 'Abrindo o treino…'} /></Screen>;
+    return <PlanView key={saved.id} initial={saved} saved notice={null} onBack={close} onKeep={(plan) => changePlans((list) => keepPlan(list, plan))} onDelete={() => changePlans((list) => list.filter(({ id }) => id !== saved.id)).then(close)} />;
   }
   if (semana) {
     const days = groupPlans(plans ?? []).weeks.find(([first]) => first.week?.id === semana);
-    if (!days) return <Screen title="Semana" onBack={close}><StateCard busy={!plans} text={plans ? 'Esta semana não está mais neste aparelho.' : 'Abrindo a semana…'} /></Screen>;
-    return <ProgramView plans={days} saved notice={null} onBack={close} onDelete={() => change((list) => list.filter(({ week }) => week?.id !== semana)).then(close)} />;
+    if (!days) return <Screen title="Semana" onBack={close}><StateCard busy={!plans} text={plans ? 'Esta semana não está mais guardada.' : 'Abrindo a semana…'} /></Screen>;
+    return <ProgramView plans={days} saved notice={null} onBack={close} onDelete={() => changePlans((list) => list.filter(({ week }) => week?.id !== semana)).then(close)} />;
   }
-  if (way === 'hoje') return <Builder snapshot={snapshot} onLeave={() => setWay(null)} onKeep={(plan) => change((list) => keepPlan(list, plan))} />;
-  if (way) return <WeekBuilder snapshot={snapshot} knows={way === 'sabe'} onLeave={() => setWay(null)} onKeep={(days) => change((list) => keepWeek(list, days))} />;
+  if (way === 'hoje') return <Builder snapshot={snapshot} asked={parseRequest(pedido)} onLeave={pedido ? close : () => setWay(null)} onKeep={(plan) => changePlans((list) => keepPlan(list, plan))} />;
+  if (way) return <WeekBuilder snapshot={snapshot} knows={way === 'sabe'} onLeave={() => setWay(null)} onKeep={(days) => changePlans((list) => keepWeek(list, days))} />;
   return (
     <Screen title="Você já montou treino antes?" subtitle="Escolha como quer criar o seu" onBack={close}>
       <MenuTile highlight icon={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} label="Não, monte para mim" detail="Diga seu objetivo e seu tempo. O Norbi faz a semana" onPress={() => setWay('ajuda')} />
@@ -51,7 +54,15 @@ export default function NewWorkoutScreen() {
   );
 }
 
-function Builder({ snapshot, onKeep, onLeave }: { snapshot: OrbeSnapshot; onLeave: () => void; onKeep: (plan: WorkoutPlan) => Promise<void> }) {
+/** Primeiro passo que ainda tem algo a perguntar. O cuidado com o corpo nunca é pulado. */
+function firstStep(asked: WorkoutRequest, purpose: Purpose | '', level: string) {
+  if (!purpose || !(asked.purpose || asked.focus)) return 0;
+  const kinds = PURPOSES.find(({ value }) => value === purpose)!.kinds;
+  if (!asked.focus && kinds.some((kind) => kind !== 'endurance')) return 1;
+  return level && asked.place && asked.minutes && !kinds.includes('endurance') ? 3 : 2;
+}
+
+function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot; asked: WorkoutRequest; onLeave: () => void; onKeep: (plan: WorkoutPlan) => Promise<void> }) {
   const styles = useStyles();
   const assessment = latestAssessment(snapshot);
   const { training } = useOrbe();
@@ -59,14 +70,14 @@ function Builder({ snapshot, onKeep, onLeave }: { snapshot: OrbeSnapshot; onLeav
   const tools = useTools(catalog, training);
   const brain = useBrain();
   const suggested = purposeFromDiet(goalsOf(assessment?.focus)[0]);
-  const [at, setAt] = useState(0);
-  const [purpose, setPurpose] = useState<Purpose | ''>(suggested);
-  const [kinds, setKinds] = useState<Kind[]>(() => PURPOSES.find(({ value }) => value === suggested)?.kinds ?? []);
-  const [focus, setFocus] = useState<Focus | ''>('');
-  const [place, setPlace] = useState<Place | ''>('');
+  const [at, setAt] = useState(() => firstStep(asked, asked.purpose ?? suggested, assessment?.focus?.trainingLevel ?? ''));
+  const [purpose, setPurpose] = useState<Purpose | ''>(asked.purpose ?? suggested);
+  const [kinds, setKinds] = useState<Kind[]>(() => PURPOSES.find(({ value }) => value === (asked.purpose ?? suggested))?.kinds ?? []);
+  const [focus, setFocus] = useState<Focus | ''>(asked.focus ?? '');
+  const [place, setPlace] = useState<Place | ''>(asked.place ?? '');
   const [activity, setActivity] = useState('');
   const [level, setLevel] = useState(assessment?.focus?.trainingLevel ?? '');
-  const [minutes, setMinutes] = useState('');
+  const [minutes, setMinutes] = useState(asked.minutes ? String(asked.minutes) : '');
   const [rest, setRest] = useState('');
   const care = useCareStep();
   // Voltar durante a espera desiste do pedido: a resposta que chegar depois é ignorada.
@@ -169,7 +180,7 @@ function Builder({ snapshot, onKeep, onLeave }: { snapshot: OrbeSnapshot; onLeav
         <Card>
           <Choice required label="Como está o seu treino hoje?" options={LEVELS} value={level} onChange={setLevel} />
           <Choice required label="Onde você vai treinar?" options={PLACES} value={place} onChange={(value) => { setPlace(value as Place); setActivity(''); }} />
-          <Choice required label="Quanto tempo você tem?" options={MINUTES} value={minutes} onChange={setMinutes} />
+          <Choice required label="Quanto tempo você tem?" options={TIMES} value={minutes} onChange={setMinutes} />
           {kinds.includes('musculacao') ? <Choice required label="Descanso entre as séries" options={RESTS} value={rest} onChange={setRest} /> : null}
           {kinds.includes('endurance') && place ? <Choice required label="Qual cardio?" options={activities} value={activity} onChange={setActivity} /> : null}
         </Card>

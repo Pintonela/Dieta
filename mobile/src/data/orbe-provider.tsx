@@ -3,14 +3,15 @@ import { createContext, use, useCallback, useEffect, useRef, useState, type Reac
 
 import { CloudBridge } from '@/components/cloud-bridge';
 import type { BridgeFailure } from '@/data/cloud';
-import { READ_CATALOG_SCRIPT, READ_WORKOUTS_SCRIPT, REFRESH_CATALOG_SCRIPT } from '@/data/cloud-workouts';
+import { READ_CATALOG_SCRIPT, READ_WORKOUTS_SCRIPT } from '@/data/cloud-workouts';
 import { buildWriteScript, describeFailure, type WriteResult } from '@/data/cloud-write';
+import { readSession } from '@/data/session';
 import { deleteSnapshot, pickBackupText, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
 import type { DiaryFood } from '@/domain/diary';
 import { MAX_TEMPLATES, dietKey, type DietAdjust } from '@/domain/diet';
 import { createFreeMeal, createFreeMealUndo } from '@/domain/free-meal';
 import { assertCanClear, createMarks, queueChanges, removeSent, withChanges, type Change } from '@/domain/marks';
-import { dayIdOf, parseBackup, parseCloudState, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
+import { dayIdOf, isOtherAccount, parseBackup, parseCloudState, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
 import { createAssessment } from '@/domain/assessment';
 import type { DietDraft } from '@/domain/nutri-draft';
 import type { ProjectionEdit } from '@/domain/projection';
@@ -124,12 +125,24 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    readSnapshot()
-      .then((content) => {
-        if (!active || !content) return;
+    const open = async () => {
+      const [kept, session] = await Promise.all([readSnapshot(), readSession()]);
+      const fresh = session === null ? null : parseCloudState(session);
+      const mine = kept !== null && fresh !== null && isOtherAccount(JSON.parse(kept) as OrbeSnapshot, fresh) ? null : kept;
+      // Outra pessoa entrou neste aparelho: nada da anterior fica.
+      if (kept !== null && mine === null) await deleteSnapshot();
+      return { content: mine, fresh };
+    };
+    open()
+      .then(({ content, fresh }) => {
+        if (!active) return;
+        if (!content) {
+          if (fresh) store({ snapshot: fresh, pending: [] }).catch(() => {});
+          return;
+        }
         const { pending, training, ...stored } = JSON.parse(content) as OrbeSnapshot & { pending?: Change[]; training?: Training };
         if (stored.schema !== 1) return;
-        latest.current = { snapshot: stored, pending: pending ?? [], training };
+        latest.current = { snapshot: fresh ?? stored, pending: pending ?? [], training };
         setSaved(latest.current);
         if (pending?.length) {
           setBatch({ id: 1, changes: pending });
@@ -179,8 +192,15 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   async function loadFromCloud(body: string) {
     setError(null);
     const load = async () => {
+      const next = parseCloudState(body);
+      // Outra conta neste aparelho: apaga tudo da anterior antes de mostrar a nova.
+      if (latest.current && isOtherAccount(latest.current.snapshot, next)) {
+        setReads([]);
+        setCatalog(null);
+        await store(null);
+      }
       const pending = latest.current?.pending ?? [];
-      await store({ snapshot: parseCloudState(body), pending, training: latest.current?.training });
+      await store({ snapshot: next, pending, training: latest.current?.training });
       // Acabou de entrar: a tela Treinos pode buscar de novo.
       trainingAttempt.current = 0;
       setTrainingStatus((status) => (status === 'loading' ? status : 'idle'));
@@ -359,14 +379,14 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   function finishRead({ id, script, resolve }: TrainingRead, result: TrainingReadResult) {
     setReads((list) => list.filter((entry) => entry.id !== id));
     // Um envio pode ter mudado o que as telas já leram.
-    if (script.includes('POST')) readCache.clear();
+    if (script.includes('POST') && !script.includes('saved/sync')) readCache.clear();
     resolve(result);
   }
 
   function loadCatalog(force = false) {
     if (latest.current?.snapshot.source !== 'cloud' || catalogStatus === 'loading' || (catalog?.done && !force)) return;
     setCatalogStatus('loading');
-    readTraining(force ? REFRESH_CATALOG_SCRIPT : READ_CATALOG_SCRIPT).then((answer) => {
+    readTraining(READ_CATALOG_SCRIPT).then((answer) => {
       if (answer.type !== 'loaded') return setCatalogStatus(failureOf(answer));
       try {
         setCatalog(parseCatalog(answer.body));
@@ -466,29 +486,12 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     <OrbeContext value={value}>
       {children}
       {syncStatus === 'sending' && pending.length ? (
-        <CloudBridge<WriteResult> key={batch.id} script={buildWriteScript(batch.changes)} onResult={(result) => handleResult(batch.changes, result)} />
+        <CloudBridge<WriteResult> key={batch.id} script={buildWriteScript(batch.changes, saved?.snapshot.account)} onResult={(result) => handleResult(batch.changes, result)} />
       ) : null}
       {trainingStatus === 'loading' ? <CloudBridge<{ type: 'loaded'; body: string }> key={`treinos-${trainingRound}`} script={READ_WORKOUTS_SCRIPT} onResult={handleTraining} /> : null}
       {reads.length ? <CloudBridge<{ type: 'loaded'; body: string }> key={`leitura-${reads[0].id}`} script={reads[0].script} timeout={reads[0].timeout} onResult={(result) => finishRead(reads[0], result)} /> : null}
     </OrbeContext>
   );
-}
-
-/** Exercícios do Hevy ao abrir a tela ou voltar a ela. Uma falha espera a pessoa: repetir sozinho não teria fim. */
-export function useCatalog() {
-  const { snapshot, catalog, catalogStatus, loadCatalog } = useOrbe();
-  const load = useRef(loadCatalog);
-  useEffect(() => {
-    load.current = loadCatalog;
-  });
-  const cloud = snapshot?.source === 'cloud';
-  // A primeira cópia chega em partes: segue sozinha só enquanto a lista cresce.
-  const size = catalog?.exercises.length ?? 0;
-  useFocusEffect(useCallback(() => {
-    if (cloud) load.current();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cloud, size]));
-  return { catalog, catalogStatus, loadCatalog };
 }
 
 /** Leitura feita ao abrir a tela. `script` null não busca nada; `parse` precisa ser uma função fixa. */

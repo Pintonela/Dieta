@@ -4,12 +4,15 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TrendChart } from '@/components/trend-chart';
-import { Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, formatNumber, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
-import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
+import { useOrbe, useTrainingRead } from '@/data/orbe-provider';
+import { useCatalog } from '@/data/use-catalog';
+import { useSaved } from '@/data/use-saved';
 import { findInLibrary, getLibrary } from '@/data/use-library';
 import { LIBRARY_CREDIT, LIBRARY_PREFIX, type LibraryExercise } from '@/domain/exercise-library';
 import { formatDate } from '@/domain/orbe-state';
+import { isOwnExercise } from '@/domain/own-exercises';
 import { describeReadFailure, historyOf, parseHistory, progressOf, sessionDay, type ExerciseHistory } from '@/domain/training';
 import { EQUIPMENT, EXERCISE_TYPES, labelOf, MUSCLES, type CatalogExercise } from '@/domain/training-catalog';
 import { describeSet } from '@/domain/workouts';
@@ -20,35 +23,16 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/exerc
 
 export default function ExerciseScreen() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
-  const { training, snapshot } = useOrbe();
+  const { training } = useOrbe();
   const { catalog } = useCatalog();
   const open = id?.startsWith(LIBRARY_PREFIX) ? getLibrary().find((entry) => entry.id === id) ?? null : null;
-  const read = useTrainingRead(training?.sync && id && !open ? buildReadScript(`exercise?id=${encodeURIComponent(id)}`) : null, parseHistory);
+  const read = useTrainingRead(training?.sync && id ? buildReadScript(`exercise?id=${encodeURIComponent(id)}`) : null, parseHistory);
   const history = read.data ?? (training && !training.sync ? historyOf(training.workouts, id) : null);
   const failure = read.failure ? describeReadFailure(read.failure) : null;
   const about = open ?? catalog?.exercises.find((entry) => entry.id === id);
   const guide = open ?? findInLibrary({ title: about?.title ?? history?.title ?? title ?? '', equipment: about?.equipment ?? null });
   const name = about?.title ?? history?.title ?? title ?? 'Exercício';
   const assisted = about ? about.type === 'bodyweight_assisted_reps' : /assist/i.test(name);
-  if (open) {
-    return (
-      <Screen
-        title={name}
-        subtitle="Da lista aberta de exercícios"
-        onBack={close}
-        footer={snapshot?.source === 'cloud' ? <Button label="Colocar no meu Hevy" onPress={() => router.push({ pathname: '/novo-exercicio', params: { base: open.id } })} /> : undefined}>
-        <WithSnapshot>
-          {() => (
-            <>
-              <Guide guide={open} />
-              <Muted>Para ele entrar no seu histórico, coloque no seu Hevy. Você confere tudo antes de criar.</Muted>
-              <More label="Sobre o exercício"><About exercise={open} /></More>
-            </>
-          )}
-        </WithSnapshot>
-      </Screen>
-    );
-  }
   return (
     <Screen title={name} subtitle="Como fazer e a sua evolução" onBack={close}>
       <WithSnapshot>
@@ -59,7 +43,7 @@ export default function ExerciseScreen() {
             {history ? <Timeline history={history} /> : (
               <StateCard
                 busy={!failure && read.loading}
-                text={failure?.message ?? (read.loading ? 'Buscando a evolução…' : 'Abra a aba Treino para buscar do Hevy.')}
+                text={failure?.message ?? (read.loading ? 'Buscando a evolução…' : 'Abra a aba Treino para buscar seu histórico.')}
                 action={failure?.action ?? undefined}
                 onPress={read.failure === 'login' ? () => router.push('/conectar') : read.retry}
               />
@@ -68,6 +52,7 @@ export default function ExerciseScreen() {
             {training?.sync && !training.sync.done ? <Muted>O histórico ainda está sendo importado: pode haver treinos mais antigos.</Muted> : null}
             {read.data?.more ? <Muted>Mostra as vezes mais recentes; há outras mais antigas.</Muted> : null}
             {about ? (guide ? <More label="Sobre o exercício"><About exercise={about} /></More> : <About exercise={about} />) : null}
+            {about && isOwnExercise(about.id) ? <Mine exercise={about} /> : null}
           </>
         )}
       </WithSnapshot>
@@ -107,7 +92,22 @@ function About({ exercise }: { exercise: CatalogExercise }) {
       {exercise.otherMuscles.length ? <Row label="Também trabalha" detail={exercise.otherMuscles.map((muscle) => labelOf(MUSCLES, muscle)).join(', ')} value="" /> : null}
       <Row label="Equipamento" value={labelOf(EQUIPMENT, exercise.equipment) ?? '—'} />
       <Row label="O que se anota" value={labelOf(EXERCISE_TYPES, exercise.type) ?? '—'} />
-      <Muted>{exercise.id.startsWith(LIBRARY_PREFIX) ? 'Ainda não está no seu Hevy.' : exercise.custom ? 'Criado por você no Hevy.' : 'Do catálogo do Hevy.'}</Muted>
+      <Muted>{exercise.id.startsWith(LIBRARY_PREFIX) ? 'Da lista aberta de exercícios.' : exercise.custom ? 'Criado por você.' : 'Guardado na sua conta.'}</Muted>
+    </Card>
+  );
+}
+
+function Mine({ exercise }: { exercise: CatalogExercise }) {
+  const { changeExercises } = useSaved();
+  const [error, setError] = useState<string | null>(null);
+  const remove = () => {
+    changeExercises((list) => list.filter(({ id }) => id !== exercise.id)).then(close, () => setError('Não foi possível apagar agora.'));
+  };
+  return (
+    <Card title="Este exercício é seu">
+      <Button variant="quiet" label="Editar" onPress={() => router.push({ pathname: '/novo-exercicio', params: { editar: exercise.id } })} />
+      <ConfirmButton label="Apagar exercício" confirm="Apagar de vez" explanation="Ele sai da sua lista. Os treinos e as rotinas em que já está continuam como estão." onConfirm={remove} />
+      <Alert>{error}</Alert>
     </Card>
   );
 }
@@ -115,7 +115,7 @@ function About({ exercise }: { exercise: CatalogExercise }) {
 function Summary({ history, assisted }: { history: ExerciseHistory; assisted: boolean }) {
   const styles = useStyles();
   const progress = progressOf(history);
-  if (!progress) return <Card title="Sua evolução"><Muted>O Hevy não tem carga, repetições, distância nem tempo registrados neste exercício.</Muted></Card>;
+  if (!progress) return <Card title="Sua evolução"><Muted>Não há carga, repetições, distância nem tempo registrados neste exercício.</Muted></Card>;
   const change = progress.difference;
   return (
     <Card title="Sua evolução">
@@ -143,7 +143,7 @@ function Timeline({ history }: { history: ExerciseHistory }) {
   return (
     <>
       {progress ? (
-        <Card title={`${progress.label} ao longo do tempo`} help={`Cada ponto é ${progress.explanation}, sem contar aquecimento, como você registrou no Hevy. Dias sem registro ficam de fora.`}>
+        <Card title={`${progress.label} ao longo do tempo`} help={`Cada ponto é ${progress.explanation}, sem contar aquecimento. Dias sem registro ficam de fora.`}>
           {progress.points.length > 1
             ? <TrendChart points={progress.points} unit={progress.unit} label={progress.label} />
             : <Muted>O gráfico aparece a partir do segundo dia com este exercício.</Muted>}

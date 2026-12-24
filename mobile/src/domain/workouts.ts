@@ -21,7 +21,11 @@ export type Workout = {
 };
 
 /** Situação da cópia do Hevy no servidor. `paused`: a última tentativa de atualizar falhou. */
-export type HistorySync = { done: boolean; stored: number; expected: number | null; syncedAt: string | null; paused: boolean };
+export type HistorySync = { done: boolean; stored: number; expected: number | null; syncedAt: string | null; paused: boolean;
+  /** Treinos concluídos no Norbi, fora os que vieram do Hevy. */
+  own?: number };
+/** Só os treinos guardados pelo Norbi podem ser apagados por ele. */
+export const isOwn = ({ id }: Pick<Workout, 'id'>) => id.startsWith('norbi-');
 
 /**
  * `more`: pode haver treinos mais antigos que não foram buscados.
@@ -68,7 +72,7 @@ export function parseTraining(body: string, now = new Date()): Training {
   } catch {
     raw = null;
   }
-  if (!isDict(raw) || !Array.isArray(raw.workouts)) throw new Error('O Hevy não respondeu como esperado. Tente de novo.');
+  if (!isDict(raw) || !Array.isArray(raw.workouts)) throw new Error('O servidor não respondeu como esperado. Tente de novo.');
   const unique = new Map<string, Workout>();
   for (const entry of raw.workouts) {
     if (!isDict(entry) || (typeof entry.id !== 'string' && typeof entry.id !== 'number')) continue;
@@ -96,6 +100,7 @@ export function parseTraining(body: string, now = new Date()): Training {
     sync: {
       done: sync.done === true,
       stored: count(sync.stored) ?? 0,
+      own: count(sync.own) ?? 0,
       expected: count(sync.expected),
       syncedAt: typeof sync.syncedAt === 'string' ? sync.syncedAt : null,
       paused: raw.paused === true,
@@ -178,7 +183,7 @@ export function lastSevenDays(training: Training, now = new Date()) {
     sets: sumKnown(sessions.map(setsOf)),
     /** Último dia lido do Hevy, quando não é hoje; `known` é falso se nenhum dia da janela foi lido. */
     staleSince: until < days[6].key ? until : null,
-    known: until >= days[0].key,
+    known: until >= days[0].key || sessions.length > 0,
     /** Falso quando os treinos recebidos não cobrem a janela inteira. */
     complete: until >= days[6].key && (!more || workouts.some((workout) => keyOf(workout) < days[0].key)),
   };

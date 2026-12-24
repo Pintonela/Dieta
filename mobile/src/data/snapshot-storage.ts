@@ -6,11 +6,19 @@ const shoppingFile = () => new File(Paths.document, 'orbe-compras.json');
 
 const plansFile = () => new File(Paths.document, 'orbe-meus-treinos.json');
 const careFile = () => new File(Paths.document, 'orbe-cuidados.json');
+const lightFile = () => new File(Paths.document, 'orbe-semana-leve.json');
 const liveFile = () => new File(Paths.document, 'orbe-treino.json');
 
 export async function readSnapshot(): Promise<string | null> {
   const target = file();
   return target.exists ? target.text() : null;
+}
+
+/** Cópias temporárias de fotos: só apaga o que está na pasta temporária do próprio app. */
+export async function discardCached(uri: string) {
+  if (!uri.startsWith(Paths.cache.uri)) return;
+  const target = new File(uri);
+  if (target.exists) await target.delete();
 }
 
 export async function writeSnapshot(content: string) {
@@ -21,7 +29,7 @@ export async function writeSnapshot(content: string) {
 
 /** Apaga tudo o que o app guarda, inclusive as marcações de compra, o treino aberto e o último relatório em PDF. */
 export async function deleteSnapshot() {
-  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile()]) if (target.exists) await target.delete();
+  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile()]) if (target.exists) await target.delete();
 }
 
 /** Marcações da lista de compras: ficam só neste aparelho. */
@@ -36,7 +44,7 @@ export async function writeShopping(content: string) {
   await target.write(content);
 }
 
-/** Treinos que a pessoa guardou: ficam só neste aparelho. */
+/** Rotinas e treinos montados. Este arquivo é a cópia do aparelho; `use-saved.ts` cuida da nuvem. */
 export async function readPlans(): Promise<string | null> {
   const target = plansFile();
   return target.exists ? target.text() : null;
@@ -49,6 +57,17 @@ export async function writePlans(content: string) {
 }
 
 /** O que a pessoa contou do próprio corpo: fica só neste aparelho. */
+export async function readLight(): Promise<string | null> {
+  const target = lightFile();
+  return target.exists ? target.text() : null;
+}
+
+export async function writeLight(content: string) {
+  const target = lightFile();
+  if (!target.exists) target.create();
+  await target.write(content);
+}
+
 export async function readCare(): Promise<string | null> {
   const target = careFile();
   return target.exists ? target.text() : null;
@@ -60,7 +79,14 @@ export async function writeCare(content: string) {
   await target.write(content);
 }
 
-/** Treino em andamento: fica só neste aparelho até ir para o Hevy. */
+/** Se a pessoa já viu as boas-vindas. Não é dado dela: continua depois de remover os dados. */
+export const sawWelcome = async () => new File(Paths.document, 'orbe-boas-vindas').exists;
+export async function keepWelcome() {
+  const target = new File(Paths.document, 'orbe-boas-vindas');
+  if (!target.exists) target.create();
+}
+
+/** Treino em andamento: fica só neste aparelho até ser concluído. */
 export async function readLive(): Promise<string | null> {
   const target = liveFile();
   return target.exists ? target.text() : null;

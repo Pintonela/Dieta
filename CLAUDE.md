@@ -9,7 +9,7 @@ App pessoal de nutrição, treino e evolução corporal. Trabalhe em **portuguê
 - Antes de editar, conferir branch, working tree e diff. Não sobrescrever trabalho local.
 - Separar o que foi testado automaticamente do que foi validado à mão. Não declarar integração pronta sem teste em aparelho real.
 - Não fazer upgrades em massa nem `npm audit fix --force`.
-- Push na `main` que toque `hevy-worker/**` faz **deploy automático em produção**. A `main` também alimenta o GitHub Pages.
+- Push na `main` que toque `hevy-worker/**` ou `mobile/**` faz **deploy automático em produção**. A `main` também alimenta o GitHub Pages.
 
 ## Comandos
 
@@ -19,6 +19,7 @@ npm test --prefix hevy-worker      # Worker
 npm test --prefix mobile           # app Expo (também: npm run typecheck e npm run lint)
 npm run teste --prefix mobile      # app na web com nuvem simulada (jeito padrão de testar)
 npm start --prefix mobile          # QR code para o Expo Go
+npm run web:publicar --prefix mobile  # versão do navegador, em mobile/dist-web
 ```
 
 A `main` não tem `package.json` na raiz nem etapa de build. Para abrir o app, sirva a pasta por HTTP (módulos ES não abrem via `file://`). Localmente o Worker recusa a origem: CORS só aceita `https://pintonela.github.io`.
@@ -39,7 +40,7 @@ A `main` não tem `package.json` na raiz nem etapa de build. Para abrir o app, s
 | `hevy-worker/` | Cloudflare Worker + D1: `/api/workouts`, `/api/state`, `/api/drive/*` |
 
 - Estado em `localStorage`, chave `dieta_evolucao_adensamento_v2`; depois sincroniza com o D1 usando versão otimista (`409` = conflito, o usuário escolhe a cópia).
-- Autenticação: Cloudflare Access + secret `ALLOWED_EMAIL`. Secrets só no Worker. Detalhes em `hevy-worker/README.md`.
+- Autenticação: Cloudflare Access + secrets `ALLOWED_EMAIL` (dono) e `ALLOWED_TESTERS` (testadores). Cada conta só acessa os próprios dados. Secrets só no Worker. Detalhes em `hevy-worker/README.md`.
 - Vários testes verificam trechos de texto do HTML; mudar marcação pode quebrá-los.
 
 ## Regras de produto
@@ -57,7 +58,7 @@ O app será feito em **React Native com Expo SDK 58**, testado pelo **Expo Go** 
 - Em 23/12/2026: `expo` 58.1.5, React Native 0.88.2, Expo Go 58.0.7 na Play Store (compatível). O SDK 59 está em beta: não usar `expo@next`. Conferir de novo antes de atualizar, pois o Expo Go da loja abre só um SDK.
 - **Limite do Expo Go:** não carrega módulos nativos de terceiros, como Samsung Health Data SDK e Health Connect. Essa parte exigirá um *development build* do Expo.
 - Módulos de cálculo sem DOM são candidatos a reuso no React Native. O HTML e a IA local no navegador, não.
-- `mobile/` importa o backup JSON (só leitura) ou lê a nuvem após login no Cloudflare Access (WebView). Grava em `/api/state` marcações, quantidades, trocas de alimento, novas avaliações e o diário por data (`diary`: total do dia, comida fora do plano e peso); o Worker já aceita a própria origem nessa rota (PR 61, na `main` e em produção, coberto por `hevy-worker/test/state.test.js`). Fotos e exames não vão para o celular. Treinos usa `/api/training/*` (histórico, catálogo, criar e substituir exercício) e o ORBE Nutri usa `/api/nutri/*` (PubMed, caderno e IA da Cloudflare).
+- `mobile/` importa o backup JSON (só leitura) ou lê a nuvem após login no Cloudflare Access (WebView). Grava em `/api/state` marcações, quantidades, trocas de alimento, novas avaliações e o diário por data (`diary`: total do dia, comida fora do plano e peso); o Worker já aceita a própria origem nessa rota (PR 61, na `main` e em produção, coberto por `hevy-worker/test/state.test.js`). Fotos de evolução ficam na conta de cada pessoa (`/api/photos/*`, tabela `evolution_photos`) e só são abertas na memória da tela, sem cópia no aparelho; exames não vão para o celular. Treinos usa `/api/training/*`, sempre do banco próprio: o Hevy saiu do app e só o dono pode trazer uma última cópia. O ORBE Nutri usa `/api/nutri/*` (PubMed, caderno, IA da Cloudflare e foto do prato). O mesmo app abre no navegador, servido pelo Worker, para quem usa iPhone.
 - Em aberto: demais edições pelo app, armazenamento local e migração dos dados.
 
 A tentativa em Capacitor está só na máquina do usuário, em `~/StudioProjects/Dieta` (branch `feat/orbe-android-health-bridge`, arquivos não commitados). Não apagar sem autorização.
