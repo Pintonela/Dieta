@@ -32,6 +32,14 @@ test("o filtro fica só com os melhores estudos e explica o resto", () => {
   assert.deepEqual(discarded, { invalid: 3, design: 1, animals: 1, scope: 1, weaker: 3 });
 });
 
+test("textos dos estudos viram texto puro, com cada código lido uma vez", () => {
+  const read = (text) => gradeStudies(article(1, { text }), 2026).studies[0].conclusion;
+  assert.equal(read("Ganho de <i>massa</i> <b>magra</b> &amp; for&#231;a"), "Ganho de massa magra & força");
+  assert.equal(read("A <scr<script>ipt>x</script> B"), "A script>x B");
+  assert.equal(read("resto <script"), "resto script");
+  assert.equal(read("p &amp;lt; 1 &#99999999; fim"), "p &lt; 1 fim");
+});
+
 test("o PubMed só recebe os temas fixos, e a cópia evita nova busca", async (t) => {
   const DB = await createTrainingDatabase();
   if (!DB) return t.skip("este Node não traz o SQLite");
