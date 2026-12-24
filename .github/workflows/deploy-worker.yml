@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "hevy-worker/**"
+      - "mobile/**"
       - ".github/workflows/deploy-worker.yml"
   workflow_dispatch:
 
@@ -17,7 +18,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Monta o app do navegador sem acesso a nenhuma chave da Cloudflare.
+  web:
+    name: Build Norbi web
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+
+      - name: Install and test
+        working-directory: mobile
+        run: npm install --ignore-scripts --no-audit --no-fund && npm run typecheck && npm test
+
+      - name: Build
+        working-directory: mobile
+        run: npm run web:publicar
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: norbi-web
+          path: mobile/dist-web
+          retention-days: 3
+
   deploy:
+    needs: web
     name: Deploy dieta-hevy-proxy
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -29,6 +60,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.19.0
+
+      - name: Get the web build
+        uses: actions/download-artifact@v4
+        with:
+          name: norbi-web
+          path: mobile/dist-web
 
       - name: Deploy Worker
         run: npx --yes wrangler@4.176.2 deploy --config hevy-worker/wrangler.toml

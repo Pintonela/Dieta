@@ -1,22 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 
-import { Muted } from '@/components/ui';
-import { PREVIEW_CLOUD } from '@/data/cloud';
+import { Button, Muted } from '@/components/ui';
+import { readSession, signIn } from '@/data/session';
+import { spacing } from '@/theme';
 
-/** No navegador só existe a nuvem simulada de `npm run teste`, com dados inventados. */
+/** No navegador, a sessão é a da própria página. Se ela acabou, a página é aberta de novo e o login aparece. */
 export function CloudLogin({ onResponse }: { onResponse: (body: string) => void }) {
-  const [failed, setFailed] = useState(!PREVIEW_CLOUD);
+  const [failed, setFailed] = useState(false);
   const latest = useRef(onResponse);
+  useEffect(() => { latest.current = onResponse; });
   useEffect(() => {
-    if (!PREVIEW_CLOUD) return;
     let active = true;
-    fetch(`${PREVIEW_CLOUD}/api/state`)
-      .then((response) => response.text())
-      .then((body) => active && latest.current(body))
-      .catch(() => active && setFailed(true));
+    readSession().then((body) => {
+      if (!active) return;
+      if (body === null) setFailed(true);
+      else latest.current(body);
+    });
     return () => {
       active = false;
     };
   }, []);
-  return <Muted>{failed ? 'O login na nuvem funciona só no celular. Aqui, use a importação de backup.' : 'Buscando os dados de teste…'}</Muted>;
+  return (
+    <View style={{ flex: 1, padding: spacing.md, gap: spacing.md }}>
+      <Muted>{failed ? 'Não deu para buscar seus dados. Confira a internet e entre de novo com o seu e-mail.' : 'Buscando seus dados…'}</Muted>
+      {failed && signIn ? <Button label="Entrar" onPress={signIn} /> : null}
+    </View>
+  );
 }

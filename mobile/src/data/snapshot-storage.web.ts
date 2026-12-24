@@ -6,6 +6,7 @@ const SHOPPING_KEY = 'orbe-compras';
 const LIVE_KEY = 'orbe-treino';
 const PLANS_KEY = 'orbe-meus-treinos';
 const CARE_KEY = 'orbe-cuidados';
+const LIGHT_KEY = 'orbe-semana-leve';
 
 export async function readSnapshot() {
   return localStorage.getItem(KEY);
@@ -21,6 +22,20 @@ export async function deleteSnapshot() {
   localStorage.removeItem(LIVE_KEY);
   localStorage.removeItem(PLANS_KEY);
   localStorage.removeItem(CARE_KEY);
+  localStorage.removeItem(LIGHT_KEY);
+}
+
+export const sawWelcome = async () => localStorage.getItem('orbe-boas-vindas') !== null;
+export async function keepWelcome() {
+  localStorage.setItem('orbe-boas-vindas', '1');
+}
+
+export async function readLight() {
+  return localStorage.getItem(LIGHT_KEY);
+}
+
+export async function writeLight(content: string) {
+  localStorage.setItem(LIGHT_KEY, content);
 }
 
 export async function readCare() {
@@ -62,3 +77,6 @@ export async function pickBackupText() {
   const asset = picked.assets[0];
   return asset.file ? asset.file.text() : (await fetch(asset.uri)).text();
 }
+
+/** No navegador não sobra arquivo temporário. */
+export async function discardCached(_uri: string) {}

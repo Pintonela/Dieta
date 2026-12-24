@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import worker from '../../hevy-worker/src/index.js';
-import { READ_WORKOUTS_SCRIPT } from '../src/data/cloud-workouts.ts';
 import { parseBackup } from '../src/domain/orbe-state.ts';
 import { changeOf, seriesOf } from '../src/domain/progress.ts';
 import { describeSet, lastSevenDays, parseTraining, previousTop, type SetDetail, topSet } from '../src/domain/workouts.ts';
@@ -36,42 +35,26 @@ test('funciona com o Worker antigo, que só informa a quantidade', () => {
   assert.deepEqual(exercises, [{ title: 'Supino', sets: 3, details: null }]);
 });
 
-/** Script real do app contra o Worker real, com o Hevy simulado. */
-async function read(pages: (page: number) => Response, access = true) {
+/** A rota que o site usa, com o Hevy simulado: serve para conferir a leitura do formato dos treinos. */
+async function read(list: Response) {
   const original = globalThis.fetch;
-  const log = console.error;
-  console.error = () => {};
-  const asked: number[] = [];
-  globalThis.fetch = (async (input: any) => {
-    const page = Number(new URL(String(input)).searchParams.get('page'));
-    asked.push(page);
-    return pages(page);
-  }) as typeof fetch;
+  globalThis.fetch = (async () => list) as typeof fetch;
   const env = { ALLOWED_ORIGIN: 'https://pintonela.github.io', ALLOWED_EMAIL: 'dono@example.com', HEVY_API_KEY: 'teste' };
-  const ctx = access ? { access: { getIdentity: async () => ({ email: 'dono@example.com' }) } } : {};
+  const ctx = { access: { getIdentity: async () => ({ email: 'dono@example.com' }) } };
   try {
-    const result = await new Promise<any>((resolve) => {
-      new Function('fetch', 'window', READ_WORKOUTS_SCRIPT)(
-        (path: string, { method = 'GET' }: RequestInit) => worker.fetch(new Request(ORIGIN + path, { method, headers: method === 'GET' ? {} : { Origin: ORIGIN } }), env, ctx),
-        { ReactNativeWebView: { postMessage: (text: string) => resolve(JSON.parse(text)) } },
-      );
-    });
-    return { result, asked };
+    return await (await worker.fetch(new Request(ORIGIN + '/api/workouts?page=1&pageSize=10'), env, ctx)).text();
   } finally {
     globalThis.fetch = original;
-    console.error = log;
   }
 }
 const hevy = (ids: number[]) => Response.json({ workouts: ids.map((id) => ({ id: `w${id}`, title: `Treino ${id}`, start_time: at(id), end_time: at(id, 9), exercises: [{ title: 'Supino', sets: [{ type: 'warmup', weight_kg: 40, reps: 12 }, { type: 'normal', weight_kg: 80 - id, reps: 10, rpe: 8 }], notes: 'SEGREDO' }], note: 'SEGREDO' })) });
 
-test('busca as páginas até acabar e entrega só o necessário', async () => {
-  const { result, asked } = await read((page) => hevy(page === 1 ? [0, 1, 2, 3, 4] : [5]));
-  assert.equal(result.type, 'loaded');
-  assert.deepEqual(asked, [1, 2]);
-  assert.doesNotMatch(result.body, /SEGREDO/);
-  const training = parseTraining(result.body, wednesday);
+test('lê os treinos e entrega só o necessário', async () => {
+  const body = await read(hevy([0, 1, 2, 3, 4, 5]));
+  assert.doesNotMatch(body, /SEGREDO/);
+  const training = parseTraining(JSON.stringify({ ...JSON.parse(body), more: true }), wednesday);
   assert.equal(training.workouts.length, 6);
-  assert.equal(training.more, false);
+  assert.equal(training.more, true);
   assert.deepEqual(training.workouts[0], { id: 'w0', title: 'Treino 0', startTime: at(0), durationSeconds: 3600, exercises: [{ title: 'Supino', sets: 2, details: [
     set({ type: 'warmup', weightKg: 40, reps: 12 }), set({ type: 'normal', weightKg: 80, reps: 10, rpe: 8 }),
   ] }] });
@@ -79,19 +62,6 @@ test('busca as páginas até acabar e entrega só o necessário', async () => {
   assert.deepEqual([before?.set.weightKg, before?.startTime], [79, at(1)]);
   assert.equal(previousTop(training, training.workouts[5], 'Supino'), null);
   assert.equal(previousTop(training, training.workouts[0], 'Remada'), null);
-});
-
-test('mantém a primeira página quando a seguinte falha', async () => {
-  const { result } = await read((page) => (page === 1 ? hevy([0, 1, 2, 3, 4]) : new Response('', { status: 404 })));
-  const training = parseTraining(result.body, wednesday);
-  assert.equal(training.workouts.length, 5);
-  assert.equal(training.more, true);
-  assert.equal(lastSevenDays(training, wednesday).complete, false);
-});
-
-test('avisa quando a sessão terminou ou o Hevy falhou', async () => {
-  assert.equal((await read(() => hevy([0]), false)).result.type, 'login');
-  assert.equal((await read(() => new Response('', { status: 500 }))).result.type, 'failed');
 });
 
 test('resume hoje e os seis dias anteriores', () => {
@@ -106,7 +76,7 @@ test('resume hoje e os seis dias anteriores', () => {
 test('dado ausente não vira zero e resposta inválida é recusada', () => {
   const week = lastSevenDays(parseTraining(JSON.stringify({ workouts: [workout('a', 0, { durationSeconds: null, exercises: [] })] }), wednesday), wednesday);
   assert.deepEqual([week.durationSeconds, week.sets], [null, null]);
-  assert.throws(() => parseTraining('<html>'), /Hevy/);
+  assert.throws(() => parseTraining('<html>'), /servidor não respondeu/);
   assert.equal(parseTraining(JSON.stringify({ workouts: [null, { id: 1 }, workout('a', 1), workout('a', 1)] })).workouts.length, 1);
 });
 

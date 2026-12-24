@@ -93,7 +93,7 @@ function Training({ summary: { training, loads }, status, cloud, consistency }: 
   if (!training) {
     return (
       <Card title="Treino">
-        <Muted>{!cloud ? 'Busque os dados da nuvem em Mais para ver os treinos do Hevy.' : status === 'loading' ? 'Buscando seus treinos do Hevy…' : 'Ainda não consegui ler seus treinos do Hevy.'}</Muted>
+        <Muted>{!cloud ? 'Busque os dados da nuvem em Mais para ver seus treinos.' : status === 'loading' ? 'Buscando seus treinos…' : 'Ainda não consegui ler seus treinos.'}</Muted>
         {cloud && status !== 'loading' ? <Button variant="quiet" label="Abrir Treino" onPress={() => router.push('/treinos')} /> : null}
       </Card>
     );
@@ -103,7 +103,7 @@ function Training({ summary: { training, loads }, status, cloud, consistency }: 
   return (
     <Card title="Treino">
       {training.known ? <Text style={styles.big}>{training.trainedDays} <Text style={styles.unit}>{training.planned ? `de ${training.planned} dias planejados` : training.trainedDays === 1 ? 'dia com treino' : 'dias com treino'}</Text></Text> : null}
-      {training.staleSince ? <Alert>{`Treinos lidos do Hevy até ${formatDate(training.staleSince)}. Os feitos depois ainda não aparecem.`}</Alert> : null}
+      {training.staleSince ? <Alert>{`Treinos lidos até ${formatDate(training.staleSince)}. Os feitos depois ainda não aparecem.`}</Alert> : null}
       {training.complete || training.staleSince ? null : <Muted>Pode haver treinos desta semana que ainda não foram lidos.</Muted>}
       <More label="Ver séries e cargas">
         <Row label="Séries na semana" value={training.sets === null || !training.known ? '—' : formatNumber(training.sets)} />
@@ -129,7 +129,7 @@ function Weeks({ consistency }: { consistency: Consistency }) {
   const top = Math.max(goal, ...weeks.map(({ days }) => days ?? 0));
   return (
     <>
-      {streak === null ? <Muted>As semanas mais recentes ainda não foram lidas do Hevy, então não dá para contar a sequência.</Muted>
+      {streak === null ? <Muted>As semanas mais recentes ainda não foram lidas, então não dá para contar a sequência.</Muted>
         : <Text style={styles.body}>{streak} {streak === 1 ? 'semana seguida na meta' : 'semanas seguidas na meta'}</Text>}
       <View style={local.days}>
         {weeks.map(({ start, days, current, met }) => (

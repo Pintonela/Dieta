@@ -6,7 +6,8 @@ import { Pressable, Text, View } from 'react-native';
 import { Page, SourceList } from '@/components/nutri-brain';
 import { Alert, Button, Card, ConfirmButton, LinkButton, More, Muted, useStyles } from '@/components/ui';
 import { useLive } from '@/data/live-provider';
-import { useCatalog, useOrbe } from '@/data/orbe-provider';
+import { useOrbe } from '@/data/orbe-provider';
+import { useCatalog } from '@/data/use-catalog';
 import { findInLibrary, getLibrary } from '@/data/use-library';
 import { CareWarning } from '@/components/body-care';
 import { cares } from '@/domain/body-care';
@@ -16,7 +17,7 @@ import { describeSets, KINDS, minutesOf, removeFromPlan, startPlan, swapInPlan, 
 import { WARM_SHARE, type Training } from '@/domain/workouts';
 import { themed, radius, spacing } from '@/theme';
 
-/** Liga a lista aberta aos exercícios do Hevy, para o treino poder ser gravado lá. */
+/** Liga a lista aberta aos exercícios que a pessoa já fez, para o histórico continuar no mesmo. */
 export function useTools(catalog: Catalog | null, training: Training | null) {
   return useMemo(() => {
     const links: Links = new Map();
@@ -54,7 +55,7 @@ export function Option({ label, detail, on, radio, onPress }: { label: string; d
 /** Com `onEdit`, o treino faz parte de uma semana ainda não guardada: cada mudança volta para ela na hora. */
 export function PlanView({ initial, saved, notice, onKeep, onEdit, onBack, onDelete }: { initial: WorkoutPlan; saved?: boolean; notice: string | null; onKeep?: (plan: WorkoutPlan) => Promise<void>; onEdit?: (plan: WorkoutPlan) => void; onBack: () => void; onDelete?: () => void }) {
   const styles = useStyles();
-  const { training, snapshot } = useOrbe();
+  const { training } = useOrbe();
   const { catalog } = useCatalog();
   const tools = useTools(catalog, training);
   const { live, begin } = useLive();
@@ -70,7 +71,6 @@ export function PlanView({ initial, saved, notice, onKeep, onEdit, onBack, onDel
     onEdit?.(next);
   };
   const keep = () => onKeep?.(plan).then(() => { setKept(true); setError(null); }, () => setError('Não foi possível guardar neste aparelho.'));
-  const outside = snapshot?.source === 'cloud' && catalog ? plan.exercises.filter(({ id, libraryId }) => id === libraryId) : [];
   // A sequência de cuidado abre e fecha o treino, separada das outras partes.
   const has = (kind: string, care: boolean) => plan.exercises.some((exercise) => exercise.kind === kind && Boolean(exercise.care) === care);
   const sections = [
@@ -101,7 +101,6 @@ export function PlanView({ initial, saved, notice, onKeep, onEdit, onBack, onDel
       ))}
       {plan.notes.length ? <Card title="Lembre-se">{plan.notes.map((note) => <Text key={note} style={styles.body}>{note}</Text>)}</Card> : null}
       {plan.rationale ? <Card title="Por que este treino"><Text style={styles.body}>{plan.rationale}</Text><Muted>Texto escrito por IA, que pode errar. Não substitui um profissional.</Muted></Card> : null}
-      {outside.length ? <More label="O que não vai para o Hevy"><Card><Muted>Estes ainda não existem na sua conta do Hevy. Você faz normalmente, mas eles não entram no histórico: {outside.map(({ title }) => title).join(', ')}.</Muted></Card></More> : null}
       {plan.sources.length ? <More label="Estudos e referências"><Card><SourceList sources={plan.sources} /><Muted>As práticas de treinador são resumos. Os autores não participam do app.</Muted></Card></More> : null}
       {onDelete ? <ConfirmButton label="Apagar treino" confirm="Apagar" explanation="Este treino sai deste aparelho. Os treinos que você já fez continuam no histórico." onConfirm={onDelete} /> : null}
     </Page>

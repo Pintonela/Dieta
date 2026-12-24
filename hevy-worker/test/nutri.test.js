@@ -121,3 +121,23 @@ test("a IA responde, para no limite do dia e não vaza o erro", async (t) => {
   assert.equal(runs, 24);
   assert.equal((await call({ DB, AI }, "/api/nutri/ai", { body: { prompt: "x".repeat(40001) } })).status, 400);
 });
+
+test("foto do prato: confere a imagem, conta no limite e não guarda nada", async (t) => {
+  const DB = await createTrainingDatabase();
+  if (!DB) return t.skip("Node sem SQLite");
+  const seen = [];
+  const AI = { run: async (model, input) => { seen.push([model, input]); return { choices: [{ message: { content: '{"alimentos":[]}' } }] }; } };
+  const image = `/9j/${"A".repeat(200)}`;
+  const plate = (body, ctx) => call({ DB, AI }, "/api/nutri/plate", { body, ...(ctx ? { ctx } : {}) });
+  assert.equal((await plate({ image: "iVBOR", foods: [] })).status, 400);
+  assert.equal((await plate({ image })).status, 400);
+  assert.equal((await plate({ image, foods: [] }, as("outra@example.com"))).status, 403);
+  assert.equal((await call({ DB, AI }, "/api/nutri/plate")).status, 405);
+  assert.equal(seen.length, 0);
+  const { status, body } = await plate({ image, foods: ["Arroz\nbranco", 7] });
+  assert.deepEqual([status, body.left], [200, 24]);
+  const [model, input] = seen[0];
+  assert.match(model, /gemma-4/);
+  assert.match(input.messages[1].content[0].text, /exatamente: Arroz branco\./);
+  assert.equal(input.messages[1].content[1].image_url.url, `data:image/jpeg;base64,${image}`);
+});

@@ -1,26 +1,27 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, AppState, Modal, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Norbi, type Growth, type Mood } from '@/components/norbi';
+import { Norbi, type Mood } from '@/components/norbi';
 import { BAR_HEIGHT } from '@/components/tab-bar';
-import { Button, MenuTile, Muted, Row, useStyles } from '@/components/ui';
+import { Button, LinkButton, Muted, Row, useStyles } from '@/components/ui';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
-import { consistencyOf } from '@/domain/consistency';
+import { trainedWeeks } from '@/domain/consistency';
 import { humorOf, type Humor } from '@/domain/humor';
-import { themed, radius, spacing } from '@/theme';
+import { stageOf } from '@/domain/norbi-art';
+import { themed, radius, spacing, useColors } from '@/theme';
 
 const SIZE = 72;
-const MOODS: Record<Humor, Mood> = { feliz: 'festa', bem: 'oi', bravo: 'bravo', gelado: 'gelado' };
-const SEEN: Record<Humor, string> = { feliz: 'está feliz', bem: 'está bem', bravo: 'está bravo de saudade', gelado: 'está congelado' };
+const MOODS: Record<Humor, Mood> = { fogo: 'fogo', feliz: 'festa', bem: 'oi', bravo: 'bravo', gelado: 'gelado' };
+const SEEN: Record<Humor, string> = { fogo: 'está em chamas com a sua ofensiva', feliz: 'está feliz', bem: 'está bem', bravo: 'está bravo de saudade', gelado: 'está congelado' };
 const TIPS: Record<string, string> = {
   '/': 'Terminou de comer? Toque em “Comi tudo” que eu faço as contas.',
   '/planejar': 'Quer mudar uma comida? Toque nela. Se preferir, monto a dieta com você.',
   '/treinos': 'Escolha uma rotina e marque cada série. Eu conto o descanso.',
   '/evolucao': 'O que vale é o caminho, não um dia só. Registre suas medidas de vez em quando.',
-  '/mais': 'Aqui ficam a sua conta e os seus dados.',
+  '/mais': 'Aqui está a minha história e a fase em que estou.',
 };
 
 /** Deixa o Norbi ser arrastado sem sair da tela. Um toque curto abre a ajuda. */
@@ -49,8 +50,9 @@ function createDrag() {
   return { move, handlers: pan.panHandlers, limit: (maxX: number, maxY: number) => { drag.maxX = Math.max(0, maxX); drag.maxY = Math.max(0, maxY); settle(); } };
 }
 
-/** O Norbi flutuante das abas: ajudante do app e porta de entrada da IA. */
+/** O Norbi flutuante das abas: ajudante do app e porta de entrada da conversa. */
 export function Helper() {
+  const colors = useColors();
   const styles = useStyles();
   const local = useLocal();
   const path = usePathname();
@@ -59,6 +61,7 @@ export function Helper() {
   const { snapshot, training } = useOrbe();
   const { live } = useLive();
   const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
   const [drag] = useState(createDrag);
   const [now, setNow] = useState(() => new Date());
   // O app pode voltar do segundo plano em outro dia.
@@ -68,10 +71,9 @@ export function Helper() {
   }, []);
   if (!snapshot) return null;
 
-  const weeks = training ? consistencyOf(training, snapshot.measurements[0])?.weeks ?? [] : [];
-  const trained = weeks.filter(({ days }) => days).length;
-  const growth: Growth = trained >= 6 ? 3 : trained >= 3 ? 2 : 1;
-  const { humor, title, text, score, diet, training: sessions } = humorOf(snapshot, training, now, Boolean(live));
+  const { trained, total } = trainedWeeks(training, snapshot.measurements[0]);
+  const stage = stageOf(trained);
+  const { humor, title, text, score, diet, training: sessions, streak } = humorOf(snapshot, training, now, Boolean(live));
   // Bravo ou gelado aparece em todas as abas; bem-humorado, ele entra no clima de cada uma.
   const face = humor === 'bem' && path === '/treinos' ? 'forte' : MOODS[humor];
   const sulking = humor === 'bravo' || humor === 'gelado';
@@ -79,6 +81,12 @@ export function Helper() {
     setOpen(false);
     router.push(href);
   };
+  const talk = () => {
+    if (!typed.trim()) return;
+    setTyped('');
+    go({ pathname: '/conversa', params: { texto: typed.trim() } });
+  };
+  const start = (modo: string) => go({ pathname: '/conversa', params: { modo } });
   return (
     <>
       <Animated.View
@@ -86,30 +94,42 @@ export function Helper() {
         onLayout={() => drag.limit(width - SIZE - spacing.md * 2, height - insets.top - insets.bottom - BAR_HEIGHT - SIZE - spacing.xl * 2)}
         style={[local.float, { bottom: BAR_HEIGHT + insets.bottom + spacing.lg, transform: drag.move.getTranslateTransform() }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Norbi, ajudante. Ele ${SEEN[humor]}`} accessibilityHint="Abre a ajuda e as perguntas" onPress={() => { setNow(new Date()); setOpen(true); }} style={({ pressed }) => [local.face, pressed && local.pressed]}>
-          <Norbi mood={face} size={60} growth={growth} />
+          <Norbi mood={face} size={64} stage={stage} />
         </Pressable>
       </Animated.View>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <KeyboardAvoidingView behavior="padding" style={local.fill}>
         <Pressable accessibilityLabel="Fechar a ajuda" onPress={() => setOpen(false)} style={local.shade} />
         {/* Com letra grande, o conteúdo rola em vez de sair da tela. */}
-        <ScrollView accessibilityViewIsModal style={[local.sheet, { maxHeight: height - insets.top - spacing.xl }]} contentContainerStyle={[local.sheetContent, { paddingBottom: insets.bottom + spacing.md }]}>
+        <ScrollView accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={[local.sheet, { maxHeight: height - insets.top - spacing.xl }]} contentContainerStyle={[local.sheetContent, { paddingBottom: insets.bottom + spacing.md }]}>
           <View style={styles.row}>
-            <Norbi mood={MOODS[humor]} size={104} growth={growth} />
+            <Norbi mood={MOODS[humor]} size={120} stage={stage} />
             <View style={[styles.rowLabel, local.bubble]}>
               <Text accessibilityRole="header" style={styles.cardTitle}>{title}</Text>
-              <Text style={styles.body}>{live ? 'Seu treino está aberto. Vamos continuar?' : sulking || humor === 'feliz' ? text : TIPS[path] ?? TIPS['/']}</Text>
+              <Text style={styles.body}>{live ? 'Seu treino está aberto. Vamos continuar?' : sulking || humor === 'feliz' || humor === 'fogo' ? text : TIPS[path] ?? TIPS['/']}</Text>
             </View>
           </View>
+          <TextInput accessibilityLabel="Escreva para o Norbi" maxLength={300} onChangeText={setTyped} onSubmitEditing={talk} placeholder="Escreva: comi 2 ovos…" placeholderTextColor={colors.muted} returnKeyType="send" style={[styles.input, local.input]} value={typed} />
+          {typed.trim() ? <Button label="Enviar" onPress={talk} /> : (
+            <View style={local.grid}>
+              {[
+                { label: 'Comi algo', icon: { ios: 'fork.knife', android: 'restaurant', web: 'restaurant' } as const, onPress: () => start('comida') },
+                { label: 'Trocar alimento', icon: { ios: 'arrow.left.arrow.right', android: 'swap_horiz', web: 'swap_horiz' } as const, onPress: () => start('troca') },
+                { label: live ? 'Continuar treino' : 'Montar treino', icon: { ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' } as const, onPress: () => go(live ? '/treino' : '/novo-treino') },
+                { label: 'Tirar dúvida', icon: { ios: 'questionmark.bubble', android: 'forum', web: 'forum' } as const, onPress: () => start('duvida') },
+              ].map((entry) => <View key={entry.label} style={local.cell}><Button variant="quiet" {...entry} /></View>)}
+            </View>
+          )}
+          {streak >= 2 ? <Row strong label="Ofensiva" detail="Dias seguidos com dieta ou treino" value={`${streak} dias`} /> : null}
           {score !== null ? (
             <Row label="Sua constância em 7 dias" value={`${score} de 100`}
               detail={[diet ? `Dieta registrada: ${diet.done} de ${diet.days} ${diet.days === 1 ? 'dia' : 'dias'}` : null, sessions ? `Treino: ${sessions.done} de ${sessions.goal} dias` : null].filter(Boolean).join('\n')} />
           ) : null}
-          <MenuTile highlight icon={{ ios: 'questionmark.bubble', android: 'forum', web: 'forum' }} label="Perguntar" detail="Dieta e treino, com as fontes" onPress={() => go({ pathname: '/nutri', params: { aba: 'ask' } })} />
-          <MenuTile icon={{ ios: 'fork.knife', android: 'restaurant', web: 'restaurant' }} label="Montar minha dieta" onPress={() => go({ pathname: '/nutri', params: { aba: 'diet' } })} />
-          <MenuTile icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label={live ? 'Continuar treino' : 'Criar um treino'} onPress={() => go(live ? '/treino' : '/novo-treino')} />
-          {weeks.length ? <Muted>Meu broto cresce com você: {trained} das últimas {weeks.length} semanas com treino.</Muted> : null}
-          <Button variant="quiet" label="Fechar" onPress={() => setOpen(false)} />
+          <LinkButton label="Montar minha dieta" onPress={() => go({ pathname: '/nutri', params: { aba: 'diet' } })} />
+          {total ? <Muted>{stage === 4 ? 'Virei guerreiro com você' : 'Eu evoluo com você'}: {trained} das últimas {total} semanas com treino.</Muted> : null}
+          <LinkButton label="Fechar" onPress={() => setOpen(false)} />
         </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </>
   );
@@ -117,8 +137,12 @@ export function Helper() {
 
 const useLocal = themed((colors) => ({
   float: { userSelect: 'none', position: 'absolute', right: spacing.md, width: SIZE, height: SIZE },
-  face: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.goldSoft, backgroundColor: colors.cardElevated, boxShadow: '0 6px 16px rgba(0, 0, 0, 0.45)' },
+  face: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.goldSoft, backgroundColor: colors.cardElevated, boxShadow: '0 6px 16px rgba(0, 0, 0, 0.45)' },
   pressed: { transform: [{ scale: 0.94 }] },
+  fill: { flex: 1 },
+  input: { fontSize: 18, fontWeight: '400' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  cell: { flexGrow: 1, flexBasis: '45%' },
   shade: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.6)' },
   sheet: { flexGrow: 0, width: '100%', maxWidth: 720, alignSelf: 'center', borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.surface },
   sheetContent: { gap: spacing.md, padding: spacing.md },

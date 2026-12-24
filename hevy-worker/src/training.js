@@ -3,10 +3,13 @@
  * Documentação: https://developers.hevy.com/docs (consultada em 23/12/2026). `pageSize` é no máximo 10.
  */
 import { createExercise, listCatalog, replaceExercise, showRoutine, syncCatalog } from "./training-catalog.js";
-import { createWorkout } from "./training-workout.js";
+import { syncSaved } from "./training-saved.js";
+import { createWorkout, deleteWorkout, saveWorkout } from "./training-workout.js";
 
 const HEVY_API = "https://api.hevyapp.com/v1";
 export const SOURCE = "hevy";
+/** Treinos concluídos no app. As leituras juntam as duas origens; a importação só mexe na do Hevy. */
+export const OWN_SOURCE = "norbi";
 const HEVY_PAGE_SIZE = 10;
 // Poucas páginas por chamada: o plano gratuito dá 10 ms de CPU e 50 subrequisições. O app chama de novo até acabar.
 const PAGES_PER_STEP = 2;
@@ -30,10 +33,19 @@ const ROUTES = {
   routines: { method: "GET", hevy: true },
   routine: { method: "GET", hevy: true },
   "routine/replace": { method: "POST", hevy: true, json: true },
+  "saved/sync": { method: "POST", db: true, json: true },
+  "workout/save": { method: "POST", db: true, json: true },
+  "workout/delete": { method: "POST", db: true, json: true },
   "workout/create": { method: "POST", hevy: true, json: true },
   catalog: { method: "GET", db: true },
   "catalog/sync": { method: "POST", db: true, hevy: true },
   "catalog/create": { method: "POST", db: true, hevy: true, json: true },
+};
+/** A chave do Hevy é do dono do app. Para as outras contas, o que dependeria dela já nasce completo e vazio. */
+const WITHOUT_HEVY = {
+  sync: { sync: { done: true, stored: 0, expected: null, syncedAt: null } },
+  "catalog/sync": { sync: { done: true, syncedAt: null } },
+  routines: { routines: [], more: false },
 };
 export const TRAINING_ROUTES = new Set(Object.keys(ROUTES).map((route) => "/api/training/" + route));
 
@@ -183,10 +195,10 @@ function saveDeletions(db, ownerId, deletions, now) {
   ).bind(ownerId, SOURCE, JSON.stringify(deletions), now);
 }
 
-async function countStored(db, ownerId) {
+async function countStored(db, ownerId, source = SOURCE) {
   const row = await db.prepare(
     "SELECT COUNT(*) AS total FROM training_workouts WHERE owner_id = ?1 AND source = ?2 AND deleted_at IS NULL",
-  ).bind(ownerId, SOURCE).first();
+  ).bind(ownerId, source).first();
   return row?.total ?? 0;
 }
 
@@ -264,24 +276,24 @@ async function checkTotal(env, ownerId, sync) {
 
 const fromRow = (row) => ({
   id: row.workout_id, startTime: row.start_time, title: row.title, durationSeconds: row.duration_seconds,
-  exercises: JSON.parse(row.exercises_json), source: SOURCE,
+  exercises: JSON.parse(row.exercises_json), source: row.source,
 });
 
 /** Do mais novo para o mais antigo. `next` marca onde continuar; null quando não há mais nada guardado. */
 async function listWorkouts(db, ownerId, limit, before) {
   const [time, id] = before ?? ["9999", ""];
   const { results } = await db.prepare(
-    `SELECT workout_id, title, start_time, duration_seconds, exercises_json FROM training_workouts
-     WHERE owner_id = ?1 AND source = ?2 AND deleted_at IS NULL AND (start_time, workout_id) < (?3, ?4)
-     ORDER BY start_time DESC, workout_id DESC LIMIT ?5`,
-  ).bind(ownerId, SOURCE, time, id, limit + 1).all();
+    `SELECT source, workout_id, title, start_time, duration_seconds, exercises_json FROM training_workouts
+     WHERE owner_id = ?1 AND deleted_at IS NULL AND (start_time, workout_id) < (?2, ?3)
+     ORDER BY start_time DESC, workout_id DESC LIMIT ?4`,
+  ).bind(ownerId, time, id, limit + 1).all();
   const page = results.slice(0, limit);
   const last = page.at(-1);
   const sync = await readSync(db, ownerId);
   return {
     workouts: page.map(fromRow),
     next: results.length > limit ? `${last.start_time}|${last.workout_id}` : null,
-    sync: describeSync(sync, await countStored(db, ownerId)),
+    sync: { ...describeSync(sync, await countStored(db, ownerId)), own: await countStored(db, ownerId, OWN_SOURCE) },
   };
 }
 
@@ -292,9 +304,9 @@ async function listExercises(db, ownerId) {
     `SELECT ${EXERCISE_KEY} AS exercise_key, json_extract(e.value, '$.title') AS exercise_title,
        COUNT(DISTINCT w.workout_id) AS sessions, MAX(w.start_time) AS last_time
      FROM training_workouts w, json_each(w.exercises_json) e
-     WHERE w.owner_id = ?1 AND w.source = ?2 AND w.deleted_at IS NULL
+     WHERE w.owner_id = ?1 AND w.deleted_at IS NULL
      GROUP BY exercise_key ORDER BY last_time DESC, exercise_title LIMIT 1000`,
-  ).bind(ownerId, SOURCE).all();
+  ).bind(ownerId).all();
   return { exercises: results.map((row) => ({ id: row.exercise_key, title: row.exercise_title, sessions: row.sessions, lastTime: row.last_time })) };
 }
 
@@ -302,9 +314,9 @@ async function listSessions(db, ownerId, key) {
   const { results } = await db.prepare(
     `SELECT w.workout_id, w.start_time, w.title, json_extract(e.value, '$.title') AS exercise_title, json_extract(e.value, '$.setDetails') AS sets
      FROM training_workouts w, json_each(w.exercises_json) e
-     WHERE w.owner_id = ?1 AND w.source = ?2 AND w.deleted_at IS NULL AND ${EXERCISE_KEY} = ?3
-     ORDER BY w.start_time DESC, w.workout_id DESC, e.key LIMIT ?4`,
-  ).bind(ownerId, SOURCE, key, MAX_SESSIONS + 1).all();
+     WHERE w.owner_id = ?1 AND w.deleted_at IS NULL AND ${EXERCISE_KEY} = ?2
+     ORDER BY w.start_time DESC, w.workout_id DESC, e.key LIMIT ?3`,
+  ).bind(ownerId, key, MAX_SESSIONS + 1).all();
   return {
     title: results[0]?.exercise_title ?? null,
     more: results.length > MAX_SESSIONS,
@@ -354,7 +366,7 @@ function parseCursor(value) {
 }
 
 export async function handleTraining(request, env, origin, ctx, helpers) {
-  const { corsHeaders, jsonResponse, getOwnerId, isConfigured, parseBoundedInteger, readJsonBody } = helpers;
+  const { corsHeaders, jsonResponse, getOwnerId, isAuthorized, isConfigured, parseBoundedInteger, readJsonBody } = helpers;
   const cors = corsHeaders(origin);
   const reply = (body, status = 200) => jsonResponse(body, status, cors);
   const url = new URL(request.url);
@@ -370,6 +382,8 @@ export async function handleTraining(request, env, origin, ctx, helpers) {
   if ([...new Set(url.searchParams.keys())].some((name) => url.searchParams.getAll(name).length > 1)) {
     return reply({ error: "Invalid parameters" }, 400);
   }
+  const hevy = await isAuthorized(ctx, env);
+  if (needs.hevy && !hevy) return WITHOUT_HEVY[route] ? reply(WITHOUT_HEVY[route]) : reply({ error: "Hevy is not available for this account", code: "no-hevy" }, 403);
   if (needs.hevy && (!isConfigured(env.HEVY_API_KEY) || /[\r\n]/.test(env.HEVY_API_KEY))) {
     return reply({ error: "Hevy integration is not configured" }, 503);
   }
@@ -382,6 +396,9 @@ export async function handleTraining(request, env, origin, ctx, helpers) {
   try {
     if (route === "routine") return send(await showRoutine(env, url.searchParams.get("id"), helpers));
     if (route === "routine/replace") return send(await replaceExercise(env, parsed.value));
+    if (route === "saved/sync") return send(await syncSaved(env.DB, ownerId, parsed.value));
+    if (route === "workout/save") return send(await saveWorkout(env.DB, ownerId, parsed.value));
+    if (route === "workout/delete") return send(await deleteWorkout(env.DB, ownerId, parsed.value));
     if (route === "workout/create") return send(await createWorkout(env, parsed.value));
     if (route === "catalog") return reply(await listCatalog(env.DB, ownerId));
     if (route === "catalog/sync") return reply({ sync: await syncCatalog(env, ownerId, url.searchParams.get("force") === "1") });
@@ -398,7 +415,9 @@ export async function handleTraining(request, env, origin, ctx, helpers) {
     }
     const limit = parseBoundedInteger(url.searchParams.get("limit"), 20, 1, MAX_LIST);
     const before = parseCursor(url.searchParams.get("before"));
-    return limit === null || before === null ? reply({ error: "Invalid parameters" }, 400) : reply(await listWorkouts(env.DB, ownerId, limit, before));
+    if (limit === null || before === null) return reply({ error: "Invalid parameters" }, 400);
+    const page = await listWorkouts(env.DB, ownerId, limit, before);
+    return reply(hevy ? page : { ...page, sync: { ...page.sync, done: true } });
   } catch (error) {
     if (error instanceof HevyError) return reply({ error: "Hevy service request failed" }, 502);
     // Sem a migração 0003 as tabelas não existem: o app volta a usar /api/workouts.

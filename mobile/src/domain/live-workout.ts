@@ -1,9 +1,8 @@
-/** Treino em andamento: fica no aparelho até ser gravado no Hevy. */
+/** Treino em andamento: fica no aparelho até ser guardado na nuvem. */
 import type { CatalogExercise } from './training-catalog.ts';
 import type { Routine, RoutineSet } from './training.ts';
 import type { Area } from './body-care.ts';
 import type { Best } from './load-advice.ts';
-import { LIBRARY_PREFIX } from './exercise-library.ts';
 import { isDict, type SetDetail, type Training, WARM_SHARE } from './workouts.ts';
 
 export type LiveField = 'weight' | 'reps' | 'distance' | 'duration';
@@ -29,6 +28,8 @@ export type LiveExercise = {
   felt?: 'bem' | 'pior';
   /** Alongamento ou mobilidade: só neles aparece "Está doendo ou piorou". */
   stretch?: boolean;
+  /** Semana leve: menos séries, com a mesma carga. */
+  light?: boolean;
 };
 export type LiveWorkout = {
   version: 1; title: string; startedAt: string;
@@ -149,12 +150,12 @@ export function lastOf({ sets, last }: LiveExercise, index: number): SetDetail |
 type Catalog = Pick<CatalogExercise, 'id' | 'type'>[];
 
 export function startRoutine(routine: Routine, catalog: Catalog, training: Pick<Training, 'workouts'> | null, now = new Date()): LiveWorkout {
-  const exercises = routine.exercises.flatMap(({ templateId, title, restSeconds, sets }): LiveExercise[] => {
+  const exercises = routine.exercises.flatMap(({ templateId, title, restSeconds, sets, type }): LiveExercise[] => {
     if (!templateId) return [];
     const { last, lastOn } = lastTime(training, templateId, title);
     return [{
       templateId, title, last, ...(lastOn ? { lastOn } : {}), restSeconds: restSeconds ?? DEFAULT_REST,
-      fields: fieldsOf(catalog.find(({ id }) => id === templateId)?.type, sets?.length ? sets : last),
+      fields: fieldsOf(catalog.find(({ id }) => id === templateId)?.type ?? type, sets?.length ? sets : last),
       sets: sets?.length ? sets.map((set, index) => prepareSet(set, sameKind(sets, index, last))) : [prepareSet(null, last[0])],
     }];
   });
@@ -196,7 +197,6 @@ export function stepField(live: LiveWorkout, index: number, set: number, field: 
 
 /**
  * Escala de esforço (RPE) ligada às repetições que ainda sairiam: Zourdos e colaboradores, 2016 (PubMed 26049792).
- * O Hevy só aceita de 6 a 10; abaixo disso a nota fica no aparelho.
  */
 export const EFFORTS: { value: number; label: string }[] = [
   { value: 10, label: 'Nenhuma' }, { value: 9.5, label: 'Talvez 1' }, { value: 9, label: '1' }, { value: 8.5, label: '1 ou 2' }, { value: 8, label: '2' },
@@ -326,20 +326,15 @@ export function changeDuration(live: LiveWorkout, minutes: number, now = Date.no
 }
 export const reopen = (live: LiveWorkout): LiveWorkout => ({ ...live, finishedAt: null });
 
-/** Exercícios da lista aberta não existem na conta do Hevy: ele não teria onde guardar. */
-export const outsideHevy = ({ exercises }: LiveWorkout) => exercises.filter((exercise) => exercise.templateId.startsWith(LIBRARY_PREFIX) && doneCount(exercise));
-
-/** Só o que foi marcado como feito vai para o Hevy. */
-export function payloadOf(live: LiveWorkout, isPrivate: boolean) {
-  const outside = outsideHevy(live);
+/** Só o que foi marcado como feito é guardado, de qualquer exercício. */
+export function payloadOf(live: LiveWorkout) {
   const exercises = live.exercises.flatMap((exercise) => {
-    if (outside.includes(exercise)) return [];
-    const rated = exercise.effort && exercise.effort >= 6 ? lastWork(exercise) : -1;
+    const rated = exercise.effort ? lastWork(exercise) : -1;
     const sets = exercise.sets.flatMap((set, index) => (set.done ? [{ ...readSet(exercise, set), ...(index === rated ? { rpe: exercise.effort! } : {}) }] : []));
-    return sets.length ? [{ templateId: exercise.templateId, sets }] : [];
+    return sets.length ? [{ templateId: exercise.templateId, title: exercise.title.trim().slice(0, 120) || 'Exercício sem nome', sets }] : [];
   });
   if (!live.finishedAt || !exercises.length) throw new Error('Marque pelo menos uma série feita antes de concluir.');
-  return { title: live.title.trim() || 'Treino livre', startTime: live.startedAt, endTime: live.finishedAt, isPrivate, exercises };
+  return { title: live.title.trim().slice(0, 100) || 'Treino livre', startTime: live.startedAt, endTime: live.finishedAt, exercises };
 }
 
 /** Treino guardado no aparelho; null quando não há ou não dá para confiar no conteúdo. */

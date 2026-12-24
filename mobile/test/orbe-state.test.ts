@@ -68,7 +68,7 @@ test('explica as falhas da nuvem sem devolver dados', () => {
   assert.throws(() => parseCloudState('<html>'), /não respondeu como esperado/);
   assert.throws(() => parseCloudState('{"error":"Forbidden"}'), /não tem acesso/);
   assert.throws(() => parseCloudState('{"error":"Cloudflare D1 request failed"}'), /indisponível/);
-  assert.throws(() => parseCloudState('{"state":null,"version":0}'), /Ainda não há dados/);
+  assert.deepEqual(parseCloudState('{"state":null,"version":0}').measurements, []);
 });
 
 test('só aceita dados vindos do servidor do ORBE', () => {

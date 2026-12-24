@@ -19,7 +19,7 @@ export default function ConnectScreen() {
       <View style={styles.header}>
         <Text style={ui.brand}>{BRAND}</Text>
         <Text accessibilityRole="header" style={ui.cardTitle}>Entrar na nuvem</Text>
-        <Muted>Entre com a mesma conta do site. Depois, seus dados são buscados e esta tela fecha sozinha.</Muted>
+        <Muted>Entre com o seu e-mail convidado. Depois, seus dados são buscados e esta tela fecha sozinha.</Muted>
       </View>
       <CloudLogin
         onResponse={async (body) => {

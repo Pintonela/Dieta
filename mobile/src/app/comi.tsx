@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { BarcodeReader, PlatePhoto } from '@/components/food-capture';
 import { Choice, TextField } from '@/components/form';
 import { Alert, Button, Card, formatNumber, LinkButton, More, Muted, Row, Screen, StateCard, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
@@ -19,11 +20,12 @@ export default function ExtraScreen() {
   const [picked, setPicked] = useState<FoodChoice | null>(null);
   const [amount, setAmount] = useState('');
   const [byHand, setByHand] = useState<typeof BLANK | null>(null);
+  const [capture, setCapture] = useState<'foto' | 'barras' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const now = new Date();
   const date = localDateKey(when === 'hoje' ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const unit = picked ? choiceUnit(picked) : undefined;
-  const reset = () => { setSearch(''); setPicked(null); setAmount(''); setByHand(null); setError(null); };
+  const reset = () => { setSearch(''); setPicked(null); setAmount(''); setByHand(null); setCapture(null); setError(null); };
   const choose = (choice: FoodChoice) => {
     const of = choiceUnit(choice);
     setPicked(choice);
@@ -65,7 +67,9 @@ export default function ExtraScreen() {
                   <Button label="Somar ao dia" onPress={() => add(() => foodFrom(picked, readGrams(amount) * (unit?.grams ?? 1)))} />
                   <LinkButton label="Escolher outro" onPress={reset} />
                 </Card>
-              ) : byHand ? (
+              ) : capture === 'foto' ? <PlatePhoto snapshot={snapshot} onAdd={(foods) => { foods.forEach((food) => addExtra(date, food)); reset(); }} onBack={reset} />
+              : capture === 'barras' ? <BarcodeReader onFound={(food) => { setCapture(null); choose(food); }} onBack={reset} />
+              : byHand ? (
                 <Card title="Escrever à mão">
                   <TextField label="O que você comeu?" maxLength={60} value={search} onChange={(value) => { setSearch(value); setError(null); }} />
                   {field('kcal', 'Calorias (kcal)')}
@@ -82,6 +86,8 @@ export default function ExtraScreen() {
                   {!search.trim() && found.length ? <Muted>Você já somou antes:</Muted> : null}
                   {found.map((choice) => <Row key={choice.name} label={choice.name} detail="Por 100 g" value={kcalOf(choice.per100.kcal)} hint="Escolhe este alimento" onPress={() => choose(choice)} />)}
                   {search.trim() && !found.length ? <Muted>Não está na lista. Escreva à mão: basta o nome e as calorias.</Muted> : null}
+                  <Button icon={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} label="Tirar foto do prato" onPress={() => setCapture('foto')} />
+                  <Button variant="quiet" icon={{ ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' }} label="Ler código de barras" onPress={() => setCapture('barras')} />
                   <Button variant="quiet" label="Escrever à mão" onPress={() => { setByHand(BLANK); setError(null); }} />
                 </Card>
               )}

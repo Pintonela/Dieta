@@ -77,6 +77,7 @@ export default function ProgressScreen() {
                   ? <TrendChart key={selected} points={points} unit={metric.unit} label={metric.label} />
                   : <Muted>{points.length ? 'O gráfico aparece a partir da segunda avaliação com esta medida.' : 'Nenhuma avaliação tem esta medida.'}</Muted>}
               </Card>
+              {editable ? <MenuTile icon={{ ios: 'photo', android: 'photo_library', web: 'photo_library' }} label="Minhas fotos" detail="Compare o começo com agora" onPress={() => router.push('/fotos')} /> : null}
               <WeightCard snapshot={snapshot} />
               <GoalTile snapshot={snapshot} />
               <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Resumo da semana" detail="Dieta, treino e corpo em uma tela" onPress={() => router.push('/resumo')} />

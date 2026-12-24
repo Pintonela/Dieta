@@ -2,7 +2,7 @@
  * Métodos de treinadores que a pessoa ensina. A IA separa o material em ideias, com palavras próprias, e compara com a base de estudos.
  * Cada ideia vira uma anotação do caderno: o assunto fica no id (`metodo-<assunto>-…`) e o servidor não precisa mudar.
  */
-import { COACH_IDEAS, COACH_NAME } from './coach-base.ts';
+import { COACH_IDEAS, COACHES } from './coach-base.ts';
 import type { Topic } from './goals.ts';
 import { BASE } from './nutri-base.ts';
 import { pubmedUrl, TOPIC_NAMES, type Note, type Source } from './nutri-brain.ts';
@@ -79,7 +79,7 @@ export const methodsOf = (notes: Note[]) => notes.flatMap((note) => methodOf(not
 export const plainNotes = (notes: Note[]) => notes.filter((note) => !methodOf(note));
 
 const methodSource = ({ title, coach, content, url }: CoachMethod): Source => ({ kind: 'treinador', name: `${title}. ${coach}`, content, url });
-const builtIn = COACH_IDEAS.map(({ title, content, check, url }): Source => ({ kind: 'treinador', name: `${title}. ${COACH_NAME}`, content: `${content} ${check}`, url }));
+const builtIn = COACH_IDEAS.map(({ coach, topic, title, content, check, url }) => ({ coach, topic, source: { kind: 'treinador', name: `${title}. ${coach}`, content: `${content} ${check}`, url } satisfies Source }));
 
 /** Para montar treino ou dieta: primeiro o que a pessoa ensinou sobre os assuntos, alternando os treinadores. */
 export function methodsFor(topics: Topic[], notes: Note[], limit = 4): Source[] {
@@ -91,13 +91,18 @@ export function methodsFor(topics: Topic[], notes: Note[], limit = 4): Source[] 
   }
   return picked;
 }
-export const builtInMethods = (limit: number) => builtIn.slice(0, limit);
-
 const TRAINING: Topic[] = ['treino', 'forca', 'potencia', 'mobilidade', 'endurance'];
+/** Para montar o treino: a primeira ideia de cada treinador do app, depois a segunda, até o limite. */
+export function builtInMethods(limit: number): Source[] {
+  const lists = COACHES.map((name) => builtIn.filter(({ coach, topic }) => coach === name && TRAINING.includes(topic)));
+  const rounds = Math.max(...lists.map((list) => list.length));
+  return Array.from({ length: rounds }, (_, round) => lists.flatMap((list) => list[round]?.source ?? [])).flat().slice(0, Math.max(0, limit));
+}
+
 /** Para uma pergunta: o que trata dela, ou o que é do treinador citado pelo nome. */
 export function methodsForQuestion(terms: string[], topics: Topic[], notes: Note[], limit = 3): Source[] {
   const all = [...methodsOf(notes).map((method) => ({ source: methodSource(method), coach: method.coach, fits: topics.includes(method.topic) })),
-    ...builtIn.map((source) => ({ source, coach: COACH_NAME, fits: topics.some((topic) => TRAINING.includes(topic)) }))];
+    ...builtIn.map(({ source, coach, topic }) => ({ source, coach, fits: topics.includes(topic) || (TRAINING.includes(topic) && topics.some((asked) => TRAINING.includes(asked))) }))];
   const score = (text: string) => { const plain = normalize(text); return terms.filter((term) => plain.includes(term)).length; };
   return all.map(({ source, coach, fits }) => ({ source, points: score(coach) * 3 + (fits ? score(`${source.name.replace(coach, '')} ${source.content}`) : 0) }))
     .filter(({ points }) => points > 0).sort((a, b) => b.points - a.points).slice(0, limit).map(({ source }) => source);

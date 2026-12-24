@@ -197,7 +197,10 @@ test("refaz a importação quando falta treino, no máximo uma vez por dia", asy
   const { env, hevy, DB } = setupResult;
   await syncAll(env);
   hevy.workouts = range(6);
-  assert.deepEqual((await call(env, "/api/training/sync")).body.sync, { ...(await call(env, "/api/training/workouts")).body.sync, done: true, stored: 5, expected: 6 });
+  const synced = (await call(env, "/api/training/sync")).body.sync;
+  const { own: none, ...listed } = (await call(env, "/api/training/workouts")).body.sync;
+  assert.equal(none, 0);
+  assert.deepEqual(synced, { ...listed, done: true, stored: 5, expected: 6 });
   DB.sqlite.exec("UPDATE training_sync SET imported_at = '2026-01-01T00:00:00.000Z'");
   assert.equal((await call(env, "/api/training/sync")).body.sync.done, false);
   assert.equal((await syncAll(env)).sync.stored, 6);
@@ -259,4 +262,93 @@ test("lista os exercícios e as sessões de cada um, sem misturar nomes nem inve
   assert.deepEqual(body.sessions.map(({ workoutId, setDetails }) => [workoutId, setDetails && setDetails[0].weightKg]), [["w2", 0], ["w2", null], ["w1", 60]]);
   assert.deepEqual((await call(env, "/api/training/exercise?id=nada")).body, { title: null, more: false, sessions: [] });
   assert.equal((await call(env, "/api/training/exercise")).status, 400);
+});
+
+const post = async (env, route, body, { origin = app, ctx = owner } = {}) => {
+  const response = await worker.fetch(new Request(`${app}/api/training/${route}`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) }), env, ctx);
+  return { status: response.status, body: await response.json() };
+};
+const own = (extra = {}) => ({ title: "Treino livre", startTime: "2026-02-01T10:00:00.250Z", endTime: "2026-02-01T11:00:00.250Z", exercises: [
+  { templateId: "ABC", title: "Supino", sets: [{ type: "normal", weightKg: 99.5, reps: 8, rpe: 5 }] },
+  { templateId: "aberta:cat-cow", title: "Cat Cow", sets: [{ type: "normal", durationSeconds: 40 }] },
+  { templateId: "Seated Row (Cable)", title: "Seated Row (Cable)", sets: [{ type: "warmup", weightKg: 20, reps: 12 }] }], ...extra });
+
+test("o treino do Norbi é guardado sem o Hevy, junta-se ao histórico e não atrapalha a importação", async (t) => {
+  const ready = await setup(t, range(3));
+  if (!ready) return;
+  const { env, hevy } = ready;
+  await syncAll(env);
+  const calls = hevy.calls.length;
+  assert.deepEqual(await post(env, "workout/save", own()), { status: 200, body: { saved: true } });
+  // Tentativa repetida: o mesmo treino, com a versão mais nova.
+  await post(env, "workout/save", own({ title: "Corrigido" }));
+  assert.equal(hevy.calls.length, calls, "nada passa pelo Hevy");
+  hevy.fail = () => true;
+  const { workouts, sync } = (await call(env, "/api/training/workouts?limit=50")).body;
+  assert.deepEqual(workouts.map(({ title, source }) => [title, source]), [["Corrigido", "norbi"], ["Treino 2", "hevy"], ["Treino 1", "hevy"], ["Treino 0", "hevy"]]);
+  assert.deepEqual([workouts[0].durationSeconds, workouts[0].exercises[0].setDetails[0].rpe, sync.stored, sync.own], [3600, 5, 3, 1]);
+  const { exercises } = (await call(env, "/api/training/exercises")).body;
+  assert.deepEqual(exercises.map(({ id, sessions }) => [id, sessions]).sort(), [["ABC", 4], ["Seated Row (Cable)", 1], ["aberta:cat-cow", 1]]);
+  assert.equal((await call(env, "/api/training/exercise?id=ABC")).body.sessions[0].setDetails[0].weightKg, 99.5);
+  assert.equal((await call(env, "/api/training/exercise?id=aberta%3Acat-cow")).body.sessions.length, 1);
+  // Paginar atravessa as duas origens.
+  const first = (await call(env, "/api/training/workouts?limit=2")).body;
+  const second = (await call(env, `/api/training/workouts?limit=2&before=${encodeURIComponent(first.next)}`)).body;
+  assert.deepEqual([...first.workouts, ...second.workouts].map(({ title }) => title), ["Corrigido", "Treino 2", "Treino 1", "Treino 0"]);
+  hevy.fail = () => false;
+  assert.equal((await syncAll(env)).sync.stored, 3);
+
+  // Já veio do Hevy no mesmo segundo: não duplica.
+  await post(env, "workout/save", own({ startTime: minute(1), endTime: minute(20) }));
+  assert.equal((await ids(env)).length, 4);
+  // Apagar vale só para os do Norbi.
+  assert.equal((await post(env, "workout/delete", { id: "w1" })).status, 400);
+  assert.equal((await post(env, "workout/delete", { id: workouts[0].id }, { ctx: as("outro@example.com") })).status, 403);
+  assert.equal((await post(env, "workout/delete", { id: workouts[0].id })).status, 200);
+  assert.deepEqual(await ids(env), ["w2", "w1", "w0"]);
+});
+
+test("salvar treino recusa conteúdo inválido, outra origem e outro e-mail", async (t) => {
+  const ready = await setup(t, []);
+  if (!ready) return;
+  const { env } = ready;
+  const one = (set) => own({ exercises: [{ templateId: "ABC", title: "Supino", sets: [set] }] });
+  for (const body of [null, own({ title: " " }), own({ endTime: "2026-02-01T09:00:00Z" }), own({ endTime: "2026-02-03T09:00:00Z" }), own({ startTime: "2999-01-01T10:00:00Z", endTime: "2999-01-01T11:00:00Z" }),
+    own({ exercises: [] }), own({ exercises: [{ templateId: "", title: "X", sets: [{ type: "normal", reps: 1 }] }] }), one({ type: "normal" }), one({ type: "normal", reps: -1 }), one({ type: "x", reps: 1 }), one({ type: "normal", reps: 1, rpe: 11 })]) {
+    assert.equal((await post(env, "workout/save", body)).status, 400, JSON.stringify(body));
+  }
+  assert.equal((await post(env, "workout/save", own(), { origin: "https://outro.example" })).status, 403);
+  assert.equal((await post(env, "workout/save", own(), { ctx: as("outro@example.com") })).status, 403);
+  assert.deepEqual(await ids(env), []);
+});
+
+test("rotinas do Norbi: vale a versão mais nova, volta só o que falta e cada pessoa vê as suas", async (t) => {
+  const ready = await setup(t, []);
+  if (!ready) return;
+  const { env, hevy } = ready;
+  env.ALLOWED_EMAIL = "owner@example.com";
+  const time = (n) => `2026-12-24T10:00:0${n}.000Z`;
+  const item = (id, n, content = { title: id }) => ({ id, kind: "rotina", updatedAt: time(n), content });
+  const sync = (items, known = {}, options) => post(env, "saved/sync", { items, known }, options);
+  assert.deepEqual(await sync([item("a", 1), item("b", 1)]), { status: 200, body: { items: [] } });
+  assert.deepEqual((await sync([])).body.items.map(({ id }) => id), ["a", "b"]);
+  assert.deepEqual((await sync([], { a: time(1) })).body.items, [item("b", 1)]);
+  // Versão velha perde e recebe a nova de volta.
+  await sync([item("a", 3, { title: "nova" })]);
+  assert.deepEqual((await sync([item("a", 2, { title: "velha" })], { b: time(1) })).body.items, [item("a", 3, { title: "nova" })]);
+  await sync([item("b", 4, null)]);
+  assert.deepEqual((await sync([], { a: time(3), b: time(1) })).body.items, [item("b", 4, null)]);
+  assert.equal(hevy.calls.length, 0);
+  // Mesma tabela, outra pessoa: o dono vem da sessão, nunca do pedido.
+  env.ALLOWED_EMAIL = "outra@example.com";
+  assert.deepEqual((await sync([], {}, { ctx: as("outra@example.com") })).body.items, []);
+  await sync([item("a", 9, { title: "de outra" })], {}, { ctx: as("outra@example.com") });
+  env.ALLOWED_EMAIL = "owner@example.com";
+  assert.deepEqual((await sync([], { b: time(4) })).body.items, [item("a", 3, { title: "nova" })]);
+  for (const bad of [{ ...item("c", 1), kind: "x" }, { ...item("c", 1), updatedAt: "ontem" }, { ...item("c", 1), updatedAt: "2999-01-01T00:00:00.000Z" }, item("", 1), item("c", 1, []), item("c", 1, { x: "y".repeat(60_001) })]) {
+    assert.equal((await sync([bad])).status, 400);
+  }
+  assert.equal((await sync([item("c", 1), item("c", 2)])).status, 400);
+  assert.equal((await sync([], {}, { origin: "https://outro.example" })).status, 403);
+  assert.equal((await post({ ...env, DB: await createTrainingDatabase({ migrated: false }) }, "saved/sync", { items: [], known: {} })).status, 503);
 });

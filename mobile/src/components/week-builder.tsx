@@ -8,7 +8,8 @@ import { cares } from '@/domain/body-care';
 import { Page, SourceList, useBrain } from '@/components/nutri-brain';
 import { Alert, Button, Card, ConfirmButton, MenuTile, More, Muted, Row, StateCard, useStyles } from '@/components/ui';
 import { Option, PlanView, Progress, useTools } from '@/components/workout-plan-view';
-import { useCatalog, useOrbe } from '@/data/orbe-provider';
+import { useOrbe } from '@/data/orbe-provider';
+import { useCatalog } from '@/data/use-catalog';
 import { goalsOf } from '@/domain/goals';
 import { latestAssessment } from '@/domain/nutri-draft';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
@@ -223,7 +224,7 @@ export function ProgramView({ plans, saved, notice, onChange, onKeep, onBack, on
       </Card>
       {first.rationale ? <Card title="Por que estes exercícios"><Text style={styles.body}>{first.rationale}</Text><Muted>Texto escrito por IA, que pode errar. Não substitui um profissional.</Muted></Card> : null}
       <More label="Estudos e referências"><Card><SourceList sources={first.sources} /><Muted>As práticas de treinador são resumos. Os autores não participam do app.</Muted></Card></More>
-      {onDelete ? <ConfirmButton label="Apagar a semana" confirm="Apagar" explanation="Todos os treinos desta semana saem deste aparelho. Os que você já fez continuam no histórico." onConfirm={onDelete} /> : null}
+      {onDelete ? <ConfirmButton label="Apagar a semana" confirm="Apagar" explanation="Todos os treinos desta semana saem da sua lista. Os que você já fez continuam no histórico." onConfirm={onDelete} /> : null}
     </Page>
   );
 }

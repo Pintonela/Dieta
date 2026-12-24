@@ -36,6 +36,7 @@ export function adviseLoad(exercise: LiveExercise, now = new Date()): Advice | n
     ? keep(`${kilos(weight)}, com 1 ou 2 repetições a mais`, `${why} O próximo peso seria um salto grande, então ganhe repetições antes.`)
     : { move: 'up', weight: weight + step, text: `Suba para ${kilos(weight + step)}`, why });
 
+  if (exercise.light) return keep(`Mesma carga: ${kilos(weight)}`, 'Semana leve: menos séries. Pare quando ainda sobrarem 3 ou 4 repetições.');
   const idle = exercise.lastOn ? (now.getTime() - Date.parse(exercise.lastOn)) / DAY_MS : 0;
   if (idle > LONG_BREAK) return keep(`Volte com ${kilos(weight)} ou menos`, `Faz ${Math.round(idle)} dias que você não faz este exercício. Retome com calma.`);
   if (from === null || to === null) {

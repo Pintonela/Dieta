@@ -12,7 +12,7 @@ export type WriteResult =
  * no meio (409), refaz sobre a versão nova: nada do que veio de lá é substituído.
  * É texto porque o Hermes não devolve o código-fonte de funções.
  */
-const WRITE_FUNCTION = `async function (changes, send) {
+const WRITE_FUNCTION = `async function (changes, send, account) {
   const isDict = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   const request = (options) => fetch('/api/state', { credentials: 'same-origin', redirect: 'manual', cache: 'no-store', ...options });
   const needsLogin = (response) => response.type === 'opaqueredirect' || response.status === 401;
@@ -228,6 +228,9 @@ const WRITE_FUNCTION = `async function (changes, send) {
     if (!first.ok) return fail(first);
     let current = await first.json();
     for (let attempt = 0; attempt < 4; attempt++) {
+      // Outra conta entrou neste aparelho: estas mudanças não são dela.
+      if (account && current.account && current.account !== account) return send({ type: 'login' });
+      if (current.state === null && current.version === 0) current.state = { mealsByDay: {}, checks: {}, checkDates: {}, measurements: [], photos: [], exams: [] };
       const state = current.state;
       if (!isDict(state) || !isDict(state.mealsByDay)) return send({ type: 'failed', status: 0, error: 'empty' });
       if (!isDict(state.checks)) state.checks = {};
@@ -381,7 +384,7 @@ const WRITE_FUNCTION = `async function (changes, send) {
         return free.length ? free.map(({ id }) => ({ id, items: originalOf(undo, id).items.map((item) => ({ name: isDict(item) ? item.name : undefined })) })) : Boolean(undo && undo.meals);
       };
       const macroDietUndoByDay = Object.fromEntries(Object.entries(isDict(state.macroDietUndoByDay) ? state.macroDietUndoByDay : {}).map(([day, undo]) => [day, { meals: savedMeals(day, undo) }]));
-      return send({ type: 'saved', skipped, body: JSON.stringify({ state: { mealsByDay, checks, checkDates, measurements, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, macroDietUndoByDay, savedDietTemplates, projection, water, waterDates, diary } }) });
+      return send({ type: 'saved', skipped, body: JSON.stringify({ state: { mealsByDay, checks, checkDates, measurements, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, macroDietUndoByDay, savedDietTemplates, projection, water, waterDates, diary }, account: current.account, hevy: current.hevy }) });
     }
     send({ type: 'failed', status: 409, error: 'busy' });
   } catch (_) {
@@ -389,8 +392,8 @@ const WRITE_FUNCTION = `async function (changes, send) {
   }
 }`;
 
-export function buildWriteScript(changes: Change[]) {
-  return `(${WRITE_FUNCTION})(${JSON.stringify(changes)}, (result) => window.ReactNativeWebView.postMessage(JSON.stringify(result))); true;`;
+export function buildWriteScript(changes: Change[], account?: string) {
+  return `(${WRITE_FUNCTION})(${JSON.stringify(changes)}, (result) => window.ReactNativeWebView.postMessage(JSON.stringify(result)), ${JSON.stringify(account ?? null)}); true;`;
 }
 
 export function describeFailure({ status }: { status: number }) {

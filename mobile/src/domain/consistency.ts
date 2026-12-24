@@ -38,3 +38,9 @@ export function consistencyOf(training: Training, latest: Measurement | undefine
   }
   return { weeks, goal, chosen: chosen > 0, metWeeks: counted.filter(({ met }) => met).length, knownWeeks: counted.length, streak: count > 1 && weeks[count - 2].days === null && until < weeks[count - 1].start ? null : streak };
 }
+
+/** Semanas com treino entre as últimas lidas: é o que faz o Norbi mudar de fase. */
+export function trainedWeeks(training: Training | null, latest: Measurement | undefined, now = new Date()) {
+  const weeks = training ? consistencyOf(training, latest, now)?.weeks ?? [] : [];
+  return { trained: weeks.filter(({ days }) => days).length, total: weeks.length };
+}

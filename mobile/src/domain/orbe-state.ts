@@ -56,6 +56,10 @@ export type OrbeSnapshot = {
   importedAt: string;
   /** Ausente em dados salvos antes do login na nuvem: vieram de um backup. */
   source?: 'backup' | 'cloud';
+  /** Código da conta de onde vieram os dados: ao entrar com outra, o que está no aparelho não se mistura. */
+  account?: string;
+  /** Só a conta do dono tem a chave do Hevy no servidor. */
+  hevy?: boolean;
   mealsByDay: Partial<Record<DayId, Meal[]>>;
   /** Chave `dia:refeição:índice` e data local (AAAA-MM-DD) em que o item foi marcado. */
   consumedOn: Record<string, string>;
@@ -131,9 +135,16 @@ export function parseCloudState(body: string, now = new Date()): OrbeSnapshot {
   }
   if (isDict(raw) && raw.error === 'Forbidden') throw new Error('Esta conta não tem acesso aos dados do ORBE.');
   if (!isDict(raw) || raw.error || !('state' in raw)) throw new Error('A nuvem está indisponível agora. Tente de novo.');
-  if (raw.state === null) throw new Error('Ainda não há dados salvos na nuvem.');
-  return { ...parseState(raw.state, now), source: 'cloud' };
+  // Conta nova: começa vazia, e a primeira mudança cria o registro na nuvem.
+  const state = raw.state === null && raw.version === 0 ? { mealsByDay: {} } : raw.state;
+  return { ...parseState(state, now), source: 'cloud', ...(typeof raw.account === 'string' ? { account: raw.account } : {}), ...(raw.hevy === true ? { hevy: true } : {}) };
 }
+
+/** Só responde quando as duas contas são conhecidas: dados salvos por versões antigas não trazem o código. */
+export const isOtherAccount = (before: OrbeSnapshot, next: OrbeSnapshot) => Boolean(before.account && next.account && before.account !== next.account);
+
+/** Conta sem dieta nem avaliação: o app mostra por onde começar. */
+export const isBlank = ({ mealsByDay, measurements }: OrbeSnapshot) => !measurements.length && !DAYS.some(({ id }) => mealsByDay[id]?.length);
 
 export function parseFood(entry: unknown): FoodItem {
   const item = isDict(entry) ? entry : {};

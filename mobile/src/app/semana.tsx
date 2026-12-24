@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 
 import { Button, Card, More, Muted, Row, Screen, StateCard, WithSnapshot } from '@/components/ui';
 import { useLive } from '@/data/live-provider';
-import { useCatalog, useOrbe } from '@/data/orbe-provider';
+import { useOrbe } from '@/data/orbe-provider';
+import { useCatalog } from '@/data/use-catalog';
 import { goalLabels, goalsOf } from '@/domain/goals';
 import { latestAssessment } from '@/domain/nutri-draft';
 import { dayIdOf, formatDate } from '@/domain/orbe-state';
@@ -56,7 +57,7 @@ export default function WeekScreen() {
                 {plan.guessedDays ? <Muted>Você disse quantos dias treina, mas não quais. Distribuí com descanso entre eles.</Muted> : null}
                 {plan.notes.map((note) => <Muted key={note}>{note}</Muted>)}
                 <Button variant="quiet" label="Ver os estudos" onPress={() => router.push({ pathname: '/nutri', params: { aba: 'studies' } })} />
-                {live ? <Button variant="quiet" label="Minhas rotinas do Hevy" onPress={() => router.push('/rotinas')} /> : null}
+                {live ? <Button variant="quiet" label="Minhas rotinas" onPress={() => router.push('/rotinas')} /> : null}
               </Card>
             </>
           );

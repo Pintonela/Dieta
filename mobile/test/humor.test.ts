@@ -54,3 +54,15 @@ test('quem acabou de chegar, usa backup ou só treina não leva bronca à toa', 
   assert.equal(mood(only, trainedOn(16, 10)), 'bravo');
   assert.equal(mood(only, trainedOn(5, 1)), 'gelado');
 });
+
+test('a ofensiva conta dias seguidos, junta treino e diário, e acende o Norbi', () => {
+  const on = humorOf(read(days(['seg', 'ter', 'qua'])), null, now);
+  assert.deepEqual([on.humor, on.streak], ['fogo', 3]);
+  // Hoje ainda sem registro: a contagem continua de pé, mas ele só pega fogo quando a pessoa aparece.
+  const waiting = humorOf(read(days(['dom', 'seg', 'ter'])), null, now);
+  assert.deepEqual([waiting.humor === 'fogo', waiting.streak], [false, 3]);
+  assert.equal(humorOf(read(days(['qua', 'ter'])), trainedOn(21, 20), now).streak, 4);
+  assert.equal(humorOf(read(days(['qua', 'seg'])), null, now).streak, 1);
+  const old = { ...read(days(['qua', 'ter'])), diary: { '2026-12-21': { weight: 80 }, '2026-12-20': {} } };
+  assert.equal(humorOf(old, null, now).streak, 3);
+});

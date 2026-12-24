@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { COACH_IDEAS } from '../src/domain/coach-base.ts';
 import { readLibrary } from '../src/domain/exercise-library.ts';
-import { finish, outsideHevy, payloadOf, setField, toggleSet } from '../src/domain/live-workout.ts';
+import { finish, payloadOf, setField, toggleSet } from '../src/domain/live-workout.ts';
 import { ACTIVITIES, buildPlanPrompt, describeSets, FOCUSES, keepPlan, KINDS, minutesOf, parsePlans, PLACES, planByRules, planSources, PURPOSES, readPlan, removeFromPlan, startPlan, swapInPlan, type Answers, type Links } from '../src/domain/workout-plan.ts';
 
 const library = readLibrary(JSON.parse(readFileSync(new URL('../src/data/exercise-library.json', import.meta.url), 'utf8')));
@@ -98,7 +98,7 @@ test('trocar e remover refazem as séries de antes', () => {
   assert.match(describeSets(plan.exercises[first]), /^3 × 6 a 12 repetições$/);
 });
 
-test('o treino começa com metas, e só o que existe no Hevy vai para lá', () => {
+test('o treino começa com metas, e tudo o que foi feito é guardado', () => {
   let live = startPlan(planByRules(base, tools), null, new Date('2026-12-24T10:00:00Z'));
   const bench = live.exercises.findIndex(({ templateId }) => templateId === 'SUPINO');
   const last = live.exercises[bench].sets.length - 1;
@@ -106,10 +106,11 @@ test('o treino começa com metas, e só o que existe no Hevy vai para lá', () =
   assert.deepEqual([live.exercises[0].stretch, live.exercises[bench].stretch], [true, undefined]);
   live = toggleSet(live, 0, 0);
   const alone = finish(live, Date.parse('2026-12-24T11:00:00Z'));
-  assert.equal(outsideHevy(alone).length, 1);
-  assert.throws(() => payloadOf(alone, true));
+  assert.match(payloadOf(alone).exercises[0].templateId, /^aberta:/);
   live = toggleSet(setField(live, bench, last, 'reps', '8'), bench, last);
-  assert.deepEqual(payloadOf(finish(live, Date.parse('2026-12-24T11:00:00Z')), true).exercises.map(({ templateId }) => templateId), ['SUPINO']);
+  const both = payloadOf(finish(live, Date.parse('2026-12-24T11:00:00Z'))).exercises;
+  assert.deepEqual([both.length, both[1].templateId], [2, 'SUPINO']);
+  assert.ok(both.every(({ title }) => title));
 });
 
 test('cardio pode ser marcado só com o tempo', () => {

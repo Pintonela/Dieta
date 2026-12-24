@@ -3,6 +3,13 @@ main = "src/index.js"
 compatibility_date = "2026-12-19"
 workers_dev = true
 
+# O app Norbi no navegador. A pasta é gerada por `npm run web:publicar --prefix mobile` e não vai para o repositório.
+# /api e /app sempre passam pelo código: sem isso, abrir /api/state no login do celular mostraria o app, e não os dados.
+[assets]
+directory = "../mobile/dist-web"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/app"]
+
 [vars]
 ALLOWED_ORIGIN = "https://pintonela.github.io"
 GOOGLE_CLIENT_ID = "1080139785906-cdsvtsbm22nt9mnfaom5qim3phbn6uot.apps.googleusercontent.com"

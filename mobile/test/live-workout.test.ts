@@ -61,12 +61,12 @@ test('trocar o exercício guarda as séries já feitas no antigo', () => {
   assert.equal(live.addExercise(live.startEmpty(start), picked, null).exercises[0].sets.length, 3);
 });
 
-test('só o que foi feito vai para o Hevy, com o mesmo fim em cada tentativa', () => {
+test('só o que foi feito é guardado, com o mesmo fim em cada tentativa', () => {
   assert.throws(() => live.finish(begin()), /pelo menos uma série/);
   const end = start.getTime() + 45 * 60_000;
   const done = live.finish(live.toggleSet(begin(), 0, 1), end);
-  assert.deepEqual(live.payloadOf(done, true), { title: 'PUSH', startTime: start.toISOString(), endTime: new Date(end).toISOString(), isPrivate: true,
-    exercises: [{ templateId: 'BENCH', sets: [{ type: 'normal', weightKg: 60, reps: 9, distanceMeters: null, durationSeconds: null }] }] });
+  assert.deepEqual(live.payloadOf(done), { title: 'PUSH', startTime: start.toISOString(), endTime: new Date(end).toISOString(),
+    exercises: [{ templateId: 'BENCH', title: done.exercises[0].title, sets: [{ type: 'normal', weightKg: 60, reps: 9, distanceMeters: null, durationSeconds: null }] }] });
   assert.equal(live.elapsedSeconds(live.changeDuration(done, -5, end), end), 40 * 60);
   assert.equal(live.elapsedSeconds(live.changeDuration(done, 5, end), end), 45 * 60, 'não termina no futuro');
   assert.equal(live.elapsedSeconds(live.finish(live.toggleSet(begin(), 0, 1), start.getTime() + 40 * 3_600_000), 0), 86_400);
@@ -79,12 +79,12 @@ test('o treino guardado no aparelho volta igual, e conteúdo estragado é ignora
   for (const content of [null, '', '{', '{"version":1}', '{"version":1,"startedAt":"x","exercises":[]}', JSON.stringify({ ...workout, exercises: [{}] })]) assert.equal(live.parseLive(content), null);
 });
 
-test('o esforço vale para a última série de trabalho e só vai ao Hevy de 6 a 10', () => {
+test('o esforço vale para a última série de trabalho e é guardado inteiro', () => {
   let now = live.addExercise(live.startEmpty(start), { id: 'ABC', title: 'Teste', type: 'weight_reps' }, null);
   for (const set of [0, 1, 2]) now = live.toggleSet(live.setField(now, 0, set, 'reps', '8'), 0, set);
   assert.ok(live.asksEffort(now.exercises[0]));
-  const sent = (effort: number | null) => live.payloadOf(live.finish(live.setEffort(now, 0, effort), start.getTime() + 3_600_000), true).exercises[0].sets.map((set) => ('rpe' in set ? set.rpe : null));
-  assert.deepEqual([sent(8.5), sent(5), sent(null)], [[null, null, 8.5], [null, null, null], [null, null, null]]);
+  const sent = (effort: number | null) => live.payloadOf(live.finish(live.setEffort(now, 0, effort), start.getTime() + 3_600_000)).exercises[0].sets.map((set) => ('rpe' in set ? set.rpe : null));
+  assert.deepEqual([sent(8.5), sent(5), sent(null)], [[null, null, 8.5], [null, null, 5], [null, null, null]]);
   const undone = live.toggleSet(live.setEffort(now, 0, 9), 0, 2);
   assert.equal(undone.exercises[0].effort, undefined);
   assert.ok(!live.asksEffort(undone.exercises[0]));
@@ -123,5 +123,5 @@ test('aquecimento e preparatórias seguem a carga da Série 1 até a pessoa escr
   assert.deepEqual(setNames(now.exercises[1].sets), ['Preparatória 1', 'Preparatória 2', 'Preparatória 3', 'Série 1', 'Série 2', 'Série 3']);
   now = setField(now, 1, 3, 'weight', '50');
   now = finish(toggleSet(now, 1, 0));
-  assert.deepEqual(payloadOf(now, true).exercises[1].sets.map(({ type, weightKg, reps }) => [type, weightKg, reps]), [['warmup', 30, 3]]);
+  assert.deepEqual(payloadOf(now).exercises[1].sets.map(({ type, weightKg, reps }) => [type, weightKg, reps]), [['warmup', 30, 3]]);
 });

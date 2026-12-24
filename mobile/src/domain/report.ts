@@ -255,7 +255,7 @@ export function buildReport(snapshot: OrbeSnapshot, training: Training | null, {
   const chosen = new Set(sections);
   const origin = [
     `Dieta e avaliações: ${snapshot.source === 'cloud' ? 'nuvem do ORBE' : 'backup importado do ORBE'}, atualizados em ${date(localDateKey(new Date(snapshot.importedAt)))}.`,
-    'Treinos: aplicativo Hevy, como registrados pela pessoa.',
+    'Treinos: Norbi e Hevy, como registrados pela pessoa.',
     'Os dados são informados pela própria pessoa e não foram conferidos por um profissional.',
     'Composição corporal, metabolismo basal e gasto diário são estimativas. Métodos diferentes podem dar resultados diferentes.',
     'Calorias e macros vêm da base de alimentos do app e são aproximados.',

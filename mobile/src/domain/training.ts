@@ -10,7 +10,7 @@ export type RoutineSet = Omit<SetDetail, 'rpe'> & { repsFrom: number | null; rep
 export type Routine = {
   id: string;
   title: string;
-  exercises: { templateId: string | null; title: string; restSeconds: number | null; sets: RoutineSet[] | null }[];
+  exercises: { templateId: string | null; title: string; restSeconds: number | null; sets: RoutineSet[] | null; /** O que se anota, nas rotinas do Norbi. */ type?: string }[];
 };
 
 function parseList(body: string, field: string) {
@@ -119,13 +119,14 @@ export function progressOf({ sessions }: ExerciseHistory) {
   return null;
 }
 
-const parseRoutine = (routine: Record<string, unknown>): Routine => ({
+export const parseRoutine = (routine: Record<string, unknown>): Routine => ({
   id: String(routine.id),
   title: text(routine.title, 'Rotina sem nome'),
   exercises: (Array.isArray(routine.exercises) ? routine.exercises : []).filter(isDict).map((exercise) => ({
     templateId: typeof exercise.templateId === 'string' ? exercise.templateId : null,
     title: text(exercise.title, 'Exercício sem nome'),
     restSeconds: count(exercise.restSeconds),
+    ...(typeof exercise.type === 'string' ? { type: exercise.type } : {}),
     sets: Array.isArray(exercise.sets) ? exercise.sets.filter(isDict).map((set) => {
       const { rpe: _, ...target } = parseSet(set);
       return { ...target, repsFrom: count(set.repsFrom), repsTo: count(set.repsTo) };

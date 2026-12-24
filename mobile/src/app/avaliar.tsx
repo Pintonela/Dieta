@@ -80,12 +80,13 @@ function AssessmentForm() {
 
   // Dois toques seguidos não podem gravar duas avaliações.
   const saved = useRef(false);
-  const save = () => {
+  const save = (withPhotos: boolean) => {
     if (saved.current) return;
     try {
       addAssessment(form);
       saved.current = true;
-      close();
+      if (withPhotos) router.replace({ pathname: '/fotos', params: { data: parseDate(form.date) } });
+      else close();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.');
     }
@@ -100,9 +101,10 @@ function AssessmentForm() {
   ) : (
     <>
       <Alert>{error}</Alert>
+      {step === LAST ? <Button variant="quiet" icon={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} label="Salvar e adicionar fotos" onPress={() => save(true)} /> : null}
       <View style={local.actions}>
         <View style={local.action}><Button variant="quiet" label={step ? 'Voltar' : 'Cancelar'} onPress={back} /></View>
-        <View style={local.action}><Button label={step === LAST ? 'Salvar' : 'Continuar'} onPress={step === LAST ? save : advance} /></View>
+        <View style={local.action}><Button label={step === LAST ? 'Salvar' : 'Continuar'} onPress={step === LAST ? () => save(false) : advance} /></View>
       </View>
     </>
   );
