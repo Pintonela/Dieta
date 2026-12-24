@@ -23,31 +23,48 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 
 ## Bloco 1: calorias e dieta pela avaliação (PRs 7 a 32, 37)
 
-- [ ] Usar o GET da avaliação mais recente como meta do dia (`getLatestAssessmentEnergy`), com a data dela. Avaliação incompleta não recupera GET antigo
-- [ ] Metas: kcal, proteína em g/kg, carboidratos e gorduras em % (`getMacroSettings`, `balanceMacroPercentages`, `calculateMacroGramTargets`)
-- [ ] Ajustar as quantidades para bater a meta, com prévia, aplicar e reverter (`buildMacroAdjustmentPreview` em `nutrition-engine.js`); alimentos prioritários
-- [ ] Copiar dieta entre dias; modelos de dieta salvos
-- [ ] Refeição livre e alimento zerado (exige levar as tabelas nutricionais)
+- [x] Usar o GET da avaliação mais recente como meta do dia (`getLatestAssessmentEnergy`), com a data dela. Avaliação incompleta não recupera GET antigo
+- [x] Metas: kcal, proteína em g/kg, carboidratos e gorduras em % (`getMacroSettings`, `balanceMacroPercentages`, `calculateMacroGramTargets`)
+- [x] Ajustar as quantidades para bater a meta, com prévia, aplicar e reverter (`buildMacroAdjustmentPreview` em `nutrition-engine.js`); alimentos prioritários
+- [x] Copiar dieta entre dias; modelos de dieta salvos
+- [x] Alimento zerado volta pela tabela; nutrientes completos do dia
+- [x] Refeição livre (o site ainda mostra 0 kcal nela)
 
 ## Bloco 2: treinos completos do Hevy (PR 57, repositório ORBE-Treinos)
 
-- [ ] Histórico completo. Hoje `/api/workouts` vai até a página 5; a API oficial aceita `pageSize` de no máximo 10
-- [ ] Guardar o histórico no D1, com origem, para não buscar tudo a cada vez
-- [ ] Exercícios, rotinas e evolução de carga por exercício
-- [ ] Decidir o que aproveitar da PR 57. Ela usa `pageSize` 20, acima do limite oficial, e nunca foi testada com a conta real
+- [x] Histórico completo. Hoje `/api/workouts` vai até a página 5; a API oficial aceita `pageSize` de no máximo 10
+- [x] Guardar o histórico no D1, com origem, para não buscar tudo a cada vez
+- [x] Exercícios, rotinas e evolução de carga por exercício
+- [x] Catálogo completo de exercícios do Hevy, com busca e filtros (pedido em 23/12/2026)
+- [x] Criar exercício personalizado e substituir exercício em uma rotina. A API do Hevy não edita nem exclui exercícios
+- [x] Decidir o que aproveitar da PR 57. Ela usa `pageSize` 20, acima do limite oficial, e nunca foi testada com a conta real
 
 ## Bloco 3: evolução e saúde
 
-- [ ] Pontuação de nutrição e consistência de treinos (`scoring.mjs`)
-- [ ] Meta, projeção e balanço calórico semanal
-- [ ] Excluir avaliação
+- [x] Pontuação de nutrição (`scoring.mjs`), só com o dia inteiro registrado
+- [x] Consistência de treinos, no Resumo da semana
+- [x] Meta, projeção e balanço calórico semanal
+- [x] Excluir avaliação
 - [ ] Fotos e exames em PDF: hoje ficam fora do celular por decisão de privacidade; confirmar com o usuário
 
 ## Bloco 4: ORBE Nutri (PRs 39 a 51, 58)
 
-- [ ] Rascunho de dieta pela avaliação mais recente, com revisão antes de aplicar
-- [ ] Conversa e consulta aos PDFs da biblioteca
-- [ ] Decidir onde a IA roda: o modelo atual funciona dentro do navegador e não roda no React Native
+- [x] Rascunho de dieta pela avaliação mais recente, com revisão antes de aplicar
+- [x] Conversa e consulta aos PDFs da biblioteca
+- [x] IA na nuvem, pela Cloudflare (decisão do usuário em 23/12/2026)
+- [x] Estudos do PubMed filtrados por qualidade, com busca pelos pesquisadores de referência
+- [x] Base inicial de conclusões conferidas e caderno em que o usuário ensina a IA
+- [x] Até três objetivos em ordem, com altura, peso, idade e sexo vindos da avaliação
+- [x] Semana de treinos sugerida pela avaliação
+- [ ] Aplicar as migrations 0003 e 0004 e testar a IA real, o PubMed e o Hevy pelo servidor publicado
+- [x] Importar PDF novo pelo app (falta testar no aparelho, depois do deploy)
+
+## Ideias para tornar o app único (sugeridas, falta o usuário escolher)
+
+- [x] Resumo da semana: dieta cumprida, carga dos treinos e medidas em uma tela (`mobile/src/domain/week-summary.ts`)
+- [x] Carboidratos do dia conforme o treino do Hevy (`mobile/src/domain/carb-week.ts`)
+- [x] Lista de compras da dieta da semana
+- [x] Relatório de evolução em PDF para levar ao nutricionista ou médico
 
 ## Bloco 5: relógio (PR 59)
 

@@ -14,6 +14,22 @@ PRs em rascunho, sem conflito entre si:
 
 O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub bloqueia `pull_request_target` em repositórios públicos. Ele é obrigatório para o merge na `main`; inicie manualmente em Actions → ORBE AI Auditor → Run workflow, com o número da PR (gasta crédito da OpenAI, pedir autorização). Limite de 90.000 caracteres de diff. Existe ainda o repositório privado `Pintonela/ORBE-Treinos`, não analisado.
 
+## Etapa local, ainda sem commit (23/12/2026)
+
+Blocos 1 a 4 na branch `feat/cargas-treino`, testados com testes automáticos e na web com nuvem, Hevy, PubMed e IA simulados. Nada confirmado no aparelho nem com serviços reais, exceto a busca do PubMed, rodada uma vez com a API verdadeira.
+
+- **ORBE Nutri** (`hevy-worker/src/nutri.js`, `mobile/src/app/nutri.tsx`): rotas `/api/nutri/evidence`, `/notes` e `/ai`. Ao PubMed vão só temas fixos. A IA é `gpt-oss-120b` na Workers AI, com limite de 25 pedidos por dia; a proposta passa pelo validador do site e, se falhar, valem as regras. Conhecimento próprio: `nutri-base.ts` (resumos próprios com PMID) e o caderno do usuário.
+- **Semana de treinos** (`training-week.ts`): regras por dias, experiência e objetivos. É sugestão; não grava no Hevy.
+- **Resumo da semana** (`week-summary.ts`, `resumo.tsx`, em Hoje e Evolução): últimos 7 dias. A média da dieta usa só dias registrados por inteiro e compara com a dieta planejada atual, porque o ORBE não guarda a dieta de cada data. Cargas contra a última vez antes da semana; exercício assistido fica fora.
+- **Dieta conforme o treino** (`carb-week.ts`, `carboidratos.tsx`, em Planejar): move carboidratos do descanso para os dias pesados, com o mesmo total. Não usa o ajuste geral do site: repetido, ele perdia calorias (14% em cinco vezes no teste). Só muda arroz, pão, aveia e parecidos; não desce do basal.
+- **Lista de compras** (`shopping.ts`, `compras.tsx`): soma a dieta por alimento, em peso pronto. Marcações só no aparelho; "apagar dados" também as apaga.
+- **Relatório em PDF** (`report.ts`, `relatorio.tsx`): 4, 8 ou 12 semanas, com `expo-print` e `expo-sharing` (novas dependências). `training-history.ts` completa os treinos do período.
+- **Consistência** (`consistency.ts`, no Resumo): dias de treino das últimas 8 semanas contra a meta da avaliação.
+- **Refeição livre** (`free-meal.ts`, `livre.tsx`): o site não tinha a função, só o item fixo `refeed`. O app grava um item `refeed` com calorias `null` e guarda a versão anterior em `macroDietUndoByDay`. O site mostra esse item como 0 kcal (falta corrigir lá).
+- **Importar PDF** (`cloud-library.ts`, `importar-pdf.tsx`): leitura em WebView isolado, sem sessão nem rede; só o texto vai ao Worker. O Worker passou a aceitar a própria origem em `/api/drive/index`. Só funciona no celular e depois do deploy; falta testar no aparelho.
+- **Treinos** (`hevy-worker/src/training*.js`): histórico no D1, catálogo, criar e substituir exercício.
+- **Para publicar:** aplicar `0003_training_history.sql` e `0004_orbe_nutri_brain.sql`; o binding `[ai]` já está no `wrangler.toml`. O CI usa Node 20, sem SQLite: os testes do Worker com banco são pulados lá.
+
 ## App Expo (`mobile/`)
 
 - Versão 1.2.0 (`versionCode` 3), visual novo em todas as telas, publicada em partes em 23/12/2026: anel em órbita (`src/components/orbit.tsx`, usa `react-native-svg`, que o Expo Go já traz), barras de macros e fundo mais escuro em todas as telas. Só mostra dados que existem; passos, sono e energia entram com o relógio. Cores dos macros em gráficos conferidas para daltonismo.

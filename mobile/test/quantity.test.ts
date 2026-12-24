@@ -61,6 +61,7 @@ function editOnSite(state: any, index?: number, grams?: number) {
 
 test('unidades e textos são os do site', () => {
   assert.deepEqual(UNIT_PORTIONS, site.UNIT_PORTIONS);
+  assert.equal(formatQuantity({ key: 'pao_frances' } as any, 100), '2 pães franceses');
   for (const key of [...Object.keys(UNIT_PORTIONS), 'aveia']) for (const grams of [50, 60, 62.5, 130, 390]) {
     assert.equal(formatQuantity({ key } as any, grams), site.formatFoodQuantity({ key }, grams));
   }
@@ -125,10 +126,28 @@ test('marcação e quantidade do mesmo alimento convivem na fila', async () => {
 
 test('recusa valores ambíguos e alimentos sem proporção', () => {
   const items = read(sample()).mealsByDay.qua![0].items;
-  for (const bad of ['', '0', '-5', 'abc', '1.500', '9999', '1e3']) assert.throws(() => parseAmount(items[0], bad), Error, bad);
-  for (const bad of ['1,5', '0', '']) assert.throws(() => parseAmount(items[1], bad), Error, bad);
+  for (const bad of ['', '-5', 'abc', '1.500', '9999', '1e3']) assert.throws(() => parseAmount(items[0], bad), Error, bad);
+  for (const bad of ['1,5', '']) assert.throws(() => parseAmount(items[1], bad), Error, bad);
   assert.equal(parseAmount(items[0], '62.5'), 62.5);
   assert.equal(edit(0, '45'), null);
-  assert.deepEqual(items.map(canEditQuantity), [true, true, false, false]);
+  assert.deepEqual(items.map(canEditQuantity), [true, true, false, true]);
   assert.equal(canEditQuantity({ name: 'Antigo', quantity: '45 g', kcal: 1, protein: 1, carbs: 1, fat: 1 }), false);
+});
+
+test('alimento zerado volta com a composição que o site usaria', async () => {
+  assert.throws(() => parseAmount({ name: 'Desconhecido', key: 'xyz', quantity: '5 g', grams: 5, kcal: 1, protein: 1, carbs: 1, fat: 1 }, '0'), /não está nas tabelas/);
+  const start = editOnSite(sample());
+  const back = edit(3, '15', start);
+  const { state, result } = await write(structuredClone(start), [back]);
+  assert.equal(result.skipped, 0);
+  assert.deepEqual(state, editOnSite(sample(), 3, 15));
+  assert.deepEqual(findFood(withChanges(read(start), [back]), at(3)), findFood(parseCloudState(result.body, wednesday), at(3)));
+  // Segunda edição antes de a primeira chegar.
+  const again = createQuantityEdit(withChanges(read(start), [back]), at(3), '30')!;
+  const queued = await write(structuredClone(start), queueChanges([back], [again]));
+  assert.equal(queued.result.skipped, 0);
+  assert.deepEqual(queued.state, editOnSite(sample(), 3, 30));
+  const zero = await write(structuredClone(start), [edit(0, '0', start)]);
+  assert.equal(zero.state.mealsByDay.qua[0].items[0].kcal, 0);
+  assert.equal(findFood(parseCloudState(zero.result.body), at(0))!.grams, 0);
 });

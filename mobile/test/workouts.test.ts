@@ -52,7 +52,7 @@ async function read(pages: (page: number) => Response, access = true) {
   try {
     const result = await new Promise<any>((resolve) => {
       new Function('fetch', 'window', READ_WORKOUTS_SCRIPT)(
-        (path: string) => worker.fetch(new Request(ORIGIN + path), env, ctx),
+        (path: string, { method = 'GET' }: RequestInit) => worker.fetch(new Request(ORIGIN + path, { method, headers: method === 'GET' ? {} : { Origin: ORIGIN } }), env, ctx),
         { ReactNativeWebView: { postMessage: (text: string) => resolve(JSON.parse(text)) } },
       );
     });
