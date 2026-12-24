@@ -1,6 +1,6 @@
 /** Objetivos da avaliação, em ordem de importância. O primeiro define a faixa de calorias; os outros só a ajustam. */
 type GoalOption = { value: string; label: string; factor: number; range: [number, number]; topic: Topic };
-export type Topic = 'proteina' | 'emagrecimento' | 'recomposicao' | 'manutencao' | 'treino';
+export type Topic = 'proteina' | 'emagrecimento' | 'recomposicao' | 'manutencao' | 'treino' | 'forca' | 'endurance' | 'mobilidade' | 'potencia';
 
 /** Fração do gasto diário e a faixa que o validador do site aceita para cada objetivo. */
 export const GOALS: GoalOption[] = [

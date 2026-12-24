@@ -40,7 +40,7 @@ function swapped(item: FoodItem, to: SwapOption | null): FoodItem {
   if (!to) return item.original ?? item;
   if (item.name === to.name && item.original) return item;
   const original = item.original ?? item;
-  return { name: to.name, quantity: to.qty, grams: to.grams, key: original.key, kcal: to.kcal, protein: to.p, carbs: to.c, fat: to.g, original };
+  return { name: to.name, quantity: to.qty, grams: to.grams, key: original.key, kcal: to.kcal, protein: to.p, carbs: to.c, fat: to.g, fiber: to.f, original };
 }
 
 /** Prévia no aparelho; a gravação na nuvem repete a mesma regra sobre o estado completo. */

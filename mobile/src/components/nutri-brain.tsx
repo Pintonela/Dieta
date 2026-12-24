@@ -1,24 +1,33 @@
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { BackHandler, Linking, Platform, Text, View } from 'react-native';
 
 import { Choice, TextField } from '@/components/form';
-import { Alert, Button, Card, ConfirmButton, Muted, Row, styles } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, LinkButton, MenuTile, More, Muted, Screen, StateCard, styles } from '@/components/ui';
 import { AI_TIMEOUT_MS, buildAiScript, buildGatherScript, buildNoteScript, describeNutriFailure } from '@/data/cloud-brain';
 import { useOrbe } from '@/data/orbe-provider';
+import { plainNotes } from '@/domain/coach-methods';
 import { goalsOf, type Topic } from '@/domain/goals';
 import { BASE } from '@/domain/nutri-base';
 import { checkCitations, parseGathered, pubmedUrl, sourcesFor, TOPIC_NAMES, topicsForQuestion, type Gathered, type Note, type Source } from '@/domain/nutri-brain';
 import { buildGroundedPrompt } from '@/domain/nutri-core.mjs';
 import { parseLibrary } from '@/domain/nutri-library';
 import { formatDate, localDateKey, type Measurement } from '@/domain/orbe-state';
-import { colors } from '@/theme';
 
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível concluir.');
 const open = (url: string) => { Linking.openURL(url).catch(() => {}); };
-const Loading = ({ label }: { label: string }) => <><ActivityIndicator accessibilityLabel={label} color={colors.gold} /><Muted>{label}</Muted></>;
 
-/** Pedidos ao cérebro do ORBE Nutri. Lançam um erro já explicado. */
+/** Parte de uma tela com etapas: o voltar do aparelho faz o mesmo que a seta, em vez de fechar tudo. */
+export function Page({ onBack, ...props }: ComponentProps<typeof Screen> & { onBack: () => void }) {
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS === 'web') return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => { onBack(); return true; });
+    return () => listener.remove();
+  }, [onBack]));
+  return <Screen {...props} onBack={onBack} />;
+}
+
+/** Pedidos ao cérebro do Norbi. Lançam um erro já explicado. */
 export function useBrain() {
   const { readTraining } = useOrbe();
   const read = async (script: string, timeout?: number) => {
@@ -33,24 +42,24 @@ export function useBrain() {
   };
 }
 
-const KINDS: Record<Source['kind'], string> = { caderno: 'Do seu caderno', base: 'Base inicial', estudo: 'Estudo do PubMed', pdf: 'Do seu PDF' };
+const KINDS: Record<Source['kind'], string> = { caderno: 'Do seu caderno', base: 'Base inicial', estudo: 'Estudo do PubMed', pdf: 'Do seu PDF', treinador: 'Prática de treinador' };
 
 export function SourceList({ sources, label = 'Fonte' }: { sources: Source[]; label?: string }) {
   return (
     <>
       {sources.map(({ kind, name, content, url, level }, index) => (
-        <View key={`${kind}-${name}`} style={index ? styles.section : undefined}>
+        <View key={`${kind}-${index}`} style={index ? styles.section : undefined}>
           <Text style={styles.small}>{label} {index + 1} · {KINDS[kind]}{level ? ` · evidência ${level}` : ''}</Text>
           <Text style={styles.body}>{name}</Text>
           {kind === 'estudo' ? null : <Muted>{content}</Muted>}
-          {url ? <Button variant="quiet" label="Abrir no PubMed" onPress={() => open(url)} /> : null}
+          {url ? <LinkButton label={kind === 'treinador' ? 'Ver a origem' : 'Abrir no PubMed'} onPress={() => open(url)} /> : null}
         </View>
       ))}
     </>
   );
 }
 
-export function AskBrain({ assessment }: { assessment: Measurement | null }) {
+export function AskBrain({ assessment, onBack }: { assessment: Measurement | null; onBack: () => void }) {
   const brain = useBrain();
   const [question, setQuestion] = useState('');
   const [step, setStep] = useState<string | null>(null);
@@ -69,7 +78,7 @@ export function AskBrain({ assessment }: { assessment: Measurement | null }) {
       const gathered = await brain.gather(topics, asked);
       const sources = sourcesFor(asked, topics, gathered);
       const missing = gathered.failed.length ? `Não consegui ler: ${gathered.failed.join(', ')}.` : null;
-      if (!sources.length) return setAnswer({ question: asked, text: null, note: [missing, 'Não encontrei fonte que trate disso, por isso não vou responder de cabeça. Tente outras palavras ou ensine o tema em “Ensinar”.'].filter(Boolean).join(' '), sources });
+      if (!sources.length) return setAnswer({ question: asked, text: null, note: [missing, 'Não encontrei fonte que trate disso, por isso não vou responder de cabeça. Tente outras palavras ou ensine o tema em “Meu caderno”.'].filter(Boolean).join(' '), sources });
       setStep('Escrevendo a resposta com as fontes…');
       try {
         const { text, invented } = checkCitations(await brain.complete(buildGroundedPrompt(asked, sources)), sources);
@@ -85,14 +94,12 @@ export function AskBrain({ assessment }: { assessment: Measurement | null }) {
   };
 
   return (
-    <>
-      <Card title="O que você quer saber?">
-        <TextField multiline label="Uma pergunta, como: quanta proteína por dia para hipertrofia?" value={question} onChange={setQuestion} />
-        <Button label="Perguntar" onPress={ask} />
-        {step ? <Loading label={step} /> : null}
-        <Alert>{error}</Alert>
-        <Muted>A pergunta e os trechos vão para a IA da Cloudflare, onde seus dados do ORBE já ficam. O PubMed não recebe nada seu.</Muted>
+    <Page title="Perguntar" onBack={onBack} footer={<><Alert>{error}</Alert><Button label="Perguntar" busy={Boolean(step)} onPress={ask} /></>}>
+      <Card title="O que você quer saber?" help="A resposta usa o seu caderno, os seus PDFs e estudos do PubMed. O PubMed não recebe nada seu.">
+        <TextField multiline label="Exemplo: quanta proteína por dia para ganhar músculos?" value={question} onChange={setQuestion} />
+        <Muted>A pergunta e os trechos das fontes vão para a IA da Cloudflare, onde seus dados já ficam.</Muted>
       </Card>
+      {step ? <StateCard busy text={step} /> : null}
       {answer ? (
         <Card title={answer.text ? answer.question : 'Sem resposta da IA'}>
           {answer.text ? <Text style={styles.body}>{answer.text}</Text> : null}
@@ -101,13 +108,13 @@ export function AskBrain({ assessment }: { assessment: Measurement | null }) {
         </Card>
       ) : null}
       {answer?.sources.length ? <Card title="Fontes"><SourceList sources={answer.sources} /></Card> : null}
-    </>
+    </Page>
   );
 }
 
 const topicOptions = Object.entries(TOPIC_NAMES).map(([value, label]) => ({ value, label }));
 
-export function StudiesBrain({ assessment }: { assessment: Measurement | null }) {
+export function StudiesBrain({ assessment, onBack }: { assessment: Measurement | null; onBack: () => void }) {
   const brain = useBrain();
   const [topic, setTopic] = useState<string>(() => topicsForQuestion('', goalsOf(assessment?.focus))[0] ?? 'proteina');
   const [found, setFound] = useState<Partial<Record<string, Gathered['evidence'][number]>>>({});
@@ -130,40 +137,43 @@ export function StudiesBrain({ assessment }: { assessment: Measurement | null })
     }
   };
 
+  const base = BASE.filter((entry) => entry.topic === topic);
   return (
-    <>
-      <Card title="Tema">
+    <Page title="Estudos" onBack={onBack}>
+      <Card>
         <Choice required label="Escolha um tema" options={topicOptions} value={topic} onChange={(value) => { setTopic(value); setError(null); }} />
       </Card>
-      <Card title="Base inicial">
-        <Muted>{BASE.some((entry) => entry.topic === topic) ? 'O ORBE Nutri já nasce com estas conclusões. Cada uma foi conferida no resumo do estudo.' : 'Ainda não há conclusões prontas para este tema. Busque os estudos abaixo.'}</Muted>
-        {BASE.filter((entry) => entry.topic === topic).map((entry) => (
-          <View key={entry.id} style={styles.section}>
+      <Card title="O que já sabemos" help="O Norbi já nasce com estas conclusões. Cada uma foi conferida no resumo do estudo.">
+        {base.length ? base.map((entry, index) => (
+          <View key={entry.id} style={index ? styles.section : undefined}>
             <Text style={styles.cardTitle}>{entry.title}</Text>
             <Text style={styles.body}>{entry.content}</Text>
-            <Row label={entry.source} value="" hint="Abre o estudo no PubMed" onPress={() => open(pubmedUrl(entry.pmid))} />
+            <Text style={styles.small}>{entry.source}</Text>
+            <LinkButton label="Abrir no PubMed" onPress={() => open(pubmedUrl(entry.pmid))} />
           </View>
-        ))}
+        )) : <Muted>Ainda não há conclusões prontas para este tema. Busque os estudos abaixo.</Muted>}
       </Card>
-      <Card title="Melhores estudos do PubMed">
+      <Card title="Melhores estudos do PubMed" help="PubMed é uma biblioteca pública de estudos de saúde. Na escolha contam o tipo de estudo, a idade dele, a população e as limitações que os autores apontam. Os títulos estão em inglês, como no PubMed. Use “Perguntar” para ter a explicação em português.">
         {evidence ? (
           <>
             <Muted>
-              {evidence.studies.length ? `Ficaram ${evidence.studies.length} de ${evidence.studies.length + evidence.discarded} estudos lidos` : 'Nenhum estudo passou no filtro'}{evidence.fetchedAt ? `, em ${formatDate(localDateKey(new Date(evidence.fetchedAt)))}` : ''}. Contam o tipo de estudo, a idade dele, a população e as limitações que os autores apontam.
+              {evidence.studies.length ? `Ficaram ${evidence.studies.length} de ${evidence.studies.length + evidence.discarded} estudos lidos` : 'Nenhum estudo passou no filtro'}{evidence.fetchedAt ? `, em ${formatDate(localDateKey(new Date(evidence.fetchedAt)))}` : ''}.
             </Muted>
             {evidence.studies.map((study) => (
               <View key={study.id} style={styles.section}>
-                <Text style={styles.small}>Evidência {study.level}{study.researcher ? ` · ${study.researcher}, pesquisador de referência` : ''}</Text>
-                <Row label={study.title} detail={[study.author, study.journal, study.year, ...study.cautions].filter(Boolean).join(' · ')} value="" hint="Abre o estudo no PubMed" onPress={() => open(pubmedUrl(study.id))} />
+                <View>
+                  <Text style={styles.small}>Evidência {study.level}{study.researcher ? ` · ${study.researcher}, pesquisador de referência` : ''}</Text>
+                  <Text style={styles.body}>{study.title}</Text>
+                  <Text style={styles.small}>{[study.author, study.journal, study.year, ...study.cautions].filter(Boolean).join(' · ')}</Text>
+                </View>
+                <LinkButton label="Abrir no PubMed" onPress={() => open(pubmedUrl(study.id))} />
               </View>
             ))}
-            <Muted>Os títulos estão em inglês, como no PubMed. Pergunte em “Perguntar” para ter a explicação em português.</Muted>
           </>
-        ) : <Button label={loading ? 'Buscando…' : 'Buscar os melhores estudos'} onPress={search} />}
-        {loading ? <Loading label="Lendo e filtrando o PubMed…" /> : null}
+        ) : <Button label={loading ? 'Lendo e filtrando o PubMed…' : 'Buscar os melhores estudos'} busy={loading} onPress={search} />}
         <Alert>{error}</Alert>
       </Card>
-    </>
+    </Page>
   );
 }
 
@@ -173,10 +183,11 @@ const EMPTY = { title: '', source: '', content: '' };
 export type Lesson = { id: string; editing: boolean; form: typeof EMPTY; before: typeof EMPTY };
 export const newLesson = (): Lesson => ({ id: `nota-${Date.now()}`, editing: false, form: EMPTY, before: EMPTY });
 
-export function TeachBrain({ lesson, onChange }: { lesson: Lesson; onChange: (lesson: Lesson) => void }) {
+export function TeachBrain({ lesson, onChange, onBack }: { lesson: Lesson; onChange: (lesson: Lesson) => void; onBack: () => void }) {
   const brain = useBrain();
   const { id, editing, form, before } = lesson;
   const unsaved = form.title !== before.title || form.source !== before.source || form.content !== before.content;
+  const [writing, setWriting] = useState(false);
   const [blocked, setBlocked] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [data, setData] = useState<Gathered | null>(null);
@@ -185,11 +196,12 @@ export function TeachBrain({ lesson, onChange }: { lesson: Lesson; onChange: (le
   const [error, setError] = useState<string | null>(null);
   const set = (values: Partial<typeof EMPTY>) => { onChange({ ...lesson, form: { ...form, ...values } }); setError(null); setMessage(null); setBlocked(null); };
   const clear = () => { onChange(newLesson()); setBlocked(null); };
+  const write = () => { setWriting(true); setBlocked(null); setMessage(null); setError(null); };
   const edit = (note: Note) => {
     if (unsaved && note.id !== id) return setBlocked(note.id);
     const opened = { title: note.title, source: note.source, content: note.content };
     if (note.id !== id) onChange({ id: note.id, editing: true, form: opened, before: opened });
-    setMessage(null);
+    write();
   };
 
   const load = async () => {
@@ -203,7 +215,7 @@ export function TeachBrain({ lesson, onChange }: { lesson: Lesson; onChange: (le
       setError(messageOf(cause));
     }
   };
-  // A leitura começa uma única vez, ao abrir a aba.
+  // A leitura começa uma única vez, ao abrir o caderno.
   const start = useRef(load);
   useEffect(() => { start.current(); }, []);
 
@@ -215,7 +227,7 @@ export function TeachBrain({ lesson, onChange }: { lesson: Lesson; onChange: (le
       await brain.note(note);
       setMessage(done);
       // Apagar outra anotação não mexe no texto que está sendo escrito.
-      if (note.id === id) clear();
+      if (note.id === id) { clear(); setWriting(false); }
       await load();
     } catch (cause) {
       setError(messageOf(cause));
@@ -230,36 +242,52 @@ export function TeachBrain({ lesson, onChange }: { lesson: Lesson; onChange: (le
   };
   const documents = data?.library ? parseLibrary(data.library).documents : [];
 
-  return (
-    <>
-      <Card title={editing ? 'Corrigir anotação' : 'Ensinar algo novo'}>
-        <TextField label="Tema" maxLength={120} value={form.title} onChange={(title) => set({ title })} />
-        <TextField label="De onde veio? Livro, aula, nutricionista" maxLength={160} value={form.source} onChange={(source) => set({ source })} />
-        <TextField multiline maxLength={4000} label="O que ele deve saber, com as suas palavras" value={form.content} onChange={(content) => set({ content })} />
-        <Alert>{error}</Alert>
-        {message ? <Muted>{message}</Muted> : null}
-        <Button label={busy ? 'Salvando…' : 'Salvar no caderno'} onPress={save} />
-        {editing || unsaved ? <Button variant="quiet" label={editing ? 'Cancelar correção' : 'Limpar'} onPress={clear} /> : null}
-        <Muted>O que você ensina vem antes das outras fontes e aparece com a origem. Resuma com as suas palavras em vez de copiar textos inteiros.</Muted>
-      </Card>
-      <Card title="Seu caderno">
-        {failed ? <><Muted>Não consegui ler o caderno. Suas anotações continuam guardadas no servidor.</Muted><Button variant="quiet" label="Tentar de novo" onPress={load} /></>
-          : data ? data.notes.length ? data.notes.map((note) => (
-          <View key={note.id} style={styles.section}>
-            <Row label={note.title} detail={note.source} value="" hint="Abre para corrigir" onPress={() => edit(note)} />
-            <Alert>{blocked === note.id ? 'Há um texto não salvo acima. Salve ou limpe antes de abrir esta anotação.' : null}</Alert>
-            <Muted>{note.content}</Muted>
-            <ConfirmButton label="Apagar" confirm="Apagar anotação" explanation={`“${note.title}” sai do caderno. Não dá para desfazer.`} onConfirm={() => { change({ id: note.id, remove: true }, 'Anotação apagada.'); }} />
-          </View>
-        )) : <Muted>Ainda vazio. O que você salvar aparece aqui.</Muted> : <Loading label="Abrindo o caderno…" />}
-      </Card>
-      {data ? (
-        <Card title={`PDFs na biblioteca: ${documents.length}`}>
-          {documents.map((document) => <Muted key={document.id}>{document.name}</Muted>)}
-          <Muted>Inclua livros e artigos em PDF por aqui ou pela Biblioteca no site do ORBE. Evite mandar o mesmo arquivo pelos dois, para não repetir.</Muted>
-          <Button variant="quiet" label="Importar PDF" onPress={() => router.push('/importar-pdf')} />
+  if (writing) {
+    return (
+      <Page key="escrever" title={editing ? 'Corrigir anotação' : 'Ensinar algo novo'}
+        // O texto não salvo fica guardado e pode ser retomado no caderno.
+        onBack={() => { if (!unsaved && !busy) clear(); setWriting(false); }}
+        footer={
+          <>
+            <Alert>{error}</Alert>
+            <Button label="Salvar no caderno" busy={busy} onPress={save} />
+            {!busy && (editing || unsaved) ? <LinkButton label={editing ? 'Cancelar correção' : 'Limpar'} onPress={() => { clear(); setError(null); if (editing) setWriting(false); }} /> : null}
+          </>
+        }>
+        <Card title="Sua anotação" help="O que você ensina vem antes das outras fontes e aparece com a origem. Resuma com as suas palavras em vez de copiar textos inteiros.">
+          <TextField label="Tema" maxLength={120} value={form.title} onChange={(title) => set({ title })} />
+          <TextField label="De onde veio? Livro, aula, nutricionista" maxLength={160} value={form.source} onChange={(source) => set({ source })} />
+          <TextField multiline maxLength={4000} label="O que ele deve saber, com as suas palavras" value={form.content} onChange={(content) => set({ content })} />
         </Card>
+      </Page>
+    );
+  }
+  return (
+    <Page key="caderno" title="Meu caderno" subtitle="O que você ensina ao Norbi" onBack={onBack}>
+      <MenuTile highlight icon={{ ios: 'square.and.pencil', android: 'edit_note', web: 'edit_note' }} label={unsaved ? 'Continuar o texto não salvo' : 'Ensinar algo novo'} detail={unsaved ? form.title || undefined : 'Escreva com as suas palavras'} onPress={write} />
+      {message ? <Muted>{message}</Muted> : null}
+      <Alert>{error}</Alert>
+      {failed ? <StateCard text="Não consegui ler o caderno. Suas anotações continuam guardadas no servidor." action="Tentar de novo" onPress={load} />
+        : !data ? <StateCard busy text="Abrindo o caderno…" />
+        : plainNotes(data.notes).length ? plainNotes(data.notes).map((note) => (
+          <Card key={note.id} title={note.title}>
+            <Text style={styles.body}>{note.content}</Text>
+            <Muted>Origem: {note.source}</Muted>
+            <Alert>{blocked === note.id ? 'Há um texto não salvo. Salve ou limpe antes de abrir esta anotação.' : null}</Alert>
+            <More label="Corrigir ou apagar">
+              <Button variant="quiet" label="Corrigir" disabled={busy} onPress={() => edit(note)} />
+              <ConfirmButton label="Apagar" confirm="Apagar anotação" explanation={`“${note.title}” sai do caderno. Não dá para desfazer.`} onConfirm={() => { change({ id: note.id, remove: true }, 'Anotação apagada.'); }} />
+            </More>
+          </Card>
+        )) : <StateCard text="Ainda vazio. O que você salvar aparece aqui." />}
+      {data ? (
+        <>
+          <Card title={`PDFs na biblioteca: ${documents.length}`} help="Inclua livros e artigos em PDF por aqui ou pela Biblioteca no site do ORBE. Evite mandar o mesmo arquivo pelos dois, para não repetir.">
+            {documents.length ? <More label="Ver a lista">{documents.map((document) => <Muted key={document.id}>{document.name}</Muted>)}</More> : <Muted>Livros e artigos em PDF também viram fonte das respostas.</Muted>}
+          </Card>
+          <MenuTile icon={{ ios: 'doc.badge.plus', android: 'upload_file', web: 'upload_file' }} label="Importar PDF" onPress={() => router.push('/importar-pdf')} />
+        </>
       ) : null}
-    </>
+    </Page>
   );
 }

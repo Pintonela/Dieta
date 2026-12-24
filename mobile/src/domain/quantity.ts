@@ -58,7 +58,7 @@ export function parseAmount(item: FoodItem, input: string) {
   // Uma casa decimal: "1.500" não pode virar 1,5 g em silêncio.
   if (!unit && !/^\d{1,4}([.,]\d)?$/.test(typed)) throw new Error('Informe os gramas só com números, como 120 ou 62,5.');
   const grams = Number(typed.replace(',', '.')) * (unit?.grams ?? 1);
-  if (grams === 0 && !hasReference(item)) throw new Error('Este alimento não está nas tabelas do ORBE: zerado, ele perderia as calorias. Informe uma quantidade maior que zero.');
+  if (grams === 0 && !hasReference(item)) throw new Error('Este alimento não está nas tabelas do app: zerado, ele perderia as calorias. Informe uma quantidade maior que zero.');
   if (grams > MAX_GRAMS) throw new Error('Quantidade alta demais. Confira o número.');
   return grams;
 }
@@ -79,6 +79,7 @@ export function withGrams(item: FoodItem, grams: number): FoodItem {
     protein: item.protein * factor,
     carbs: item.carbs * factor,
     fat: item.fat * factor,
+    fiber: typeof item.fiber === 'number' ? item.fiber * factor : null,
   };
 }
 

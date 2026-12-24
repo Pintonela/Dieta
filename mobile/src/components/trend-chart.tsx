@@ -50,7 +50,7 @@ export function TrendChart({ points, unit, label }: { points: Point[]; unit: str
       </View>
       <View style={local.ends}>
         <Text style={ui.small}>{formatDate(points[0].date)}</Text>
-        <Text style={ui.small}>{high > low ? `mín. ${formatNumber(low, 1)} · máx. ${formatNumber(high, 1)}` : 'sem variação'}</Text>
+        <Text style={ui.small}>{high > low ? `menor ${formatNumber(low, 1)} · maior ${formatNumber(high, 1)}` : 'sem variação'}</Text>
         <Text style={ui.small}>{formatDate(points[points.length - 1].date)}</Text>
       </View>
     </View>
