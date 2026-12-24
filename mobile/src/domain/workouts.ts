@@ -9,8 +9,8 @@ export type SetDetail = {
   durationSeconds: number | null;
   rpe: number | null;
 };
-/** `details` é null quando o Worker não informou as séries uma a uma. */
-export type Exercise = { title: string; sets: number | null; details: SetDetail[] | null };
+/** `details` é null quando o Worker não informou as séries uma a uma; `templateId` só vem do histórico guardado. */
+export type Exercise = { title: string; sets: number | null; details: SetDetail[] | null; templateId?: string };
 
 export type Workout = {
   id: string;
@@ -20,15 +20,23 @@ export type Workout = {
   exercises: Exercise[];
 };
 
-/** `more`: pode haver treinos mais antigos que não foram buscados. */
-export type Training = { fetchedAt: string; more: boolean; workouts: Workout[] };
+/** Situação da cópia do Hevy no servidor. `paused`: a última tentativa de atualizar falhou. */
+export type HistorySync = { done: boolean; stored: number; expected: number | null; syncedAt: string | null; paused: boolean };
+
+/**
+ * `more`: pode haver treinos mais antigos que não foram buscados.
+ * `next`: de onde continuar a leitura. `sync` falta quando o servidor ainda não guarda o histórico.
+ */
+export type Training = { fetchedAt: string; more: boolean; workouts: Workout[]; next?: string | null; sync?: HistorySync };
 
 type Dict = Record<string, unknown>;
-const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
-const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);
+export const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);
+
+export const SET_NAMES = { warmup: 'Aquecimento', dropset: 'Drop set', failure: 'Até a falha' };
 
 const SET_TYPES = ['normal', 'warmup', 'dropset', 'failure'] as const;
-const parseSet = (value: unknown): SetDetail => {
+export const parseSet = (value: unknown): SetDetail => {
   const set = isDict(value) ? value : {};
   return {
     type: SET_TYPES.find((type) => type === set.type) ?? null,
@@ -61,12 +69,35 @@ export function parseTraining(body: string, now = new Date()): Training {
         title: typeof exercise.title === 'string' && exercise.title.trim() ? exercise.title : 'Exercício sem nome',
         sets: count(exercise.sets),
         details: Array.isArray(exercise.setDetails) ? exercise.setDetails.map(parseSet) : null,
+        ...(typeof exercise.templateId === 'string' ? { templateId: exercise.templateId } : {}),
       })),
     });
   }
   const workouts = [...unique.values()].sort((a, b) => b.startTime.localeCompare(a.startTime));
-  return { fetchedAt: now.toISOString(), more: raw.more === true, workouts };
+  const training: Training = { fetchedAt: now.toISOString(), more: raw.more === true, workouts };
+  const { sync } = raw;
+  if (!isDict(sync)) return training;
+  return {
+    ...training,
+    next: typeof raw.next === 'string' ? raw.next : null,
+    sync: {
+      done: sync.done === true,
+      stored: count(sync.stored) ?? 0,
+      expected: count(sync.expected),
+      syncedAt: typeof sync.syncedAt === 'string' ? sync.syncedAt : null,
+      paused: raw.paused === true,
+    },
+  };
 }
+
+/** Junta as páginas do histórico sem repetir treino, do mais novo para o mais antigo. Em repetição, vale a primeira página. */
+export function joinWorkouts(...pages: Workout[][]): Workout[] {
+  return [...new Map(pages.flat().reverse().map((workout) => [workout.id, workout])).values()]
+    .sort((a, b) => b.startTime.localeCompare(a.startTime));
+}
+
+/** Há treino lido de antes desta data: dela para cá, nada falta. */
+export const reachesBefore = ({ workouts }: Pick<Training, 'workouts'>, date: Date) => workouts.some(({ startTime }) => startTime < date.toISOString());
 
 /** Soma só o que foi informado; se nada foi, o total é ausente, e não zero. */
 const sumKnown = (values: (number | null)[]) => {
@@ -103,7 +134,7 @@ export function topSet({ details }: Exercise): SetDetail | null {
 }
 
 /** Maior carga do mesmo exercício no treino anterior mais recente, só entre os treinos recebidos. */
-export function previousTop({ workouts }: Training, workout: Workout, title: string) {
+export function previousTop({ workouts }: Pick<Training, 'workouts'>, workout: Workout, title: string) {
   for (const earlier of workouts) {
     if (earlier.startTime >= workout.startTime) continue;
     const top = earlier.exercises.filter((exercise) => exercise.title === title).map(topSet).find((set) => set !== null);

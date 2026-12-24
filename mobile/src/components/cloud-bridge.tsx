@@ -7,11 +7,12 @@ import { CLOUD_BRIDGE_URL, isCloudOrigin, type BridgeFailure } from '@/data/clou
 const TIMEOUT_MS = 30_000;
 
 /** WebView invisível que roda um script com a sessão do Access e avisa o resultado uma única vez. */
-export function CloudBridge<T>({ script, onResult }: { script: string; onResult: (result: T | BridgeFailure) => void }) {
+export function CloudBridge<T>({ script, timeout = TIMEOUT_MS, onResult }: { script: string; timeout?: number; onResult: (result: T | BridgeFailure) => void }) {
   const webView = useRef<WebView<object>>(null);
   const finished = useRef(false);
   // Fixado na montagem: o que mudar depois fica para a próxima ponte.
   const [task] = useState(script);
+  const [limit] = useState(timeout);
 
   const finish = (result: T | BridgeFailure) => {
     if (finished.current) return;
@@ -23,9 +24,9 @@ export function CloudBridge<T>({ script, onResult }: { script: string; onResult:
     latestFinish.current = finish;
   });
   useEffect(() => {
-    const timer = setTimeout(() => latestFinish.current({ type: 'failed', status: 0, error: 'timeout' }), TIMEOUT_MS);
+    const timer = setTimeout(() => latestFinish.current({ type: 'failed', status: 0, error: 'timeout' }), limit);
     return () => clearTimeout(timer);
-  }, []);
+  }, [limit]);
 
   return (
     <View style={styles.hidden} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

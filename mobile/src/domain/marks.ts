@@ -1,5 +1,10 @@
-import { toMeasurement, type AssessmentAdd } from './assessment.ts';
-import { dayIdOf, localDateKey, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
+import { toMeasurement, type AssessmentAdd, type AssessmentDelete } from './assessment.ts';
+import type { DietChange } from './diet.ts';
+import { composedFood, type RawFood } from './engine.ts';
+import { FREE_ITEM, type FreeMeal, type FreeMealUndo } from './free-meal.ts';
+import { dayIdOf, localDateKey, parseFood, parseMeals, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
+import type { DietDraft } from './nutri-draft.ts';
+import type { ProjectionEdit } from './projection.ts';
 import { withGrams, type QuantityEdit } from './quantity.ts';
 import { applySwap, type FoodSwap } from './swaps.ts';
 
@@ -15,7 +20,7 @@ export type Mark = {
 };
 
 /** Tudo o que espera na fila. Marcações salvas por versões antigas não têm `kind`. */
-export type Change = Mark | QuantityEdit | FoodSwap | AssessmentAdd;
+export type Change = Mark | QuantityEdit | FoodSwap | AssessmentAdd | AssessmentDelete | DietChange | DietDraft | ProjectionEdit | FreeMeal | FreeMealUndo;
 
 const isEdit = (change: Change): change is QuantityEdit => 'kind' in change && change.kind === 'quantity';
 /** Com o nome, uma troca no meio da fila não apaga o que veio antes dela para o outro alimento. */
@@ -34,6 +39,11 @@ export function createMarks(snapshot: OrbeSnapshot, mealId: string, indexes: num
     .map((index) => ({ day, mealId, index, name: items[index].name, date: localDateKey(now), done }));
 }
 
+/** A nuvem pode ainda ter o alimento zerado: a segunda edição leva a composição da primeira na nova proporção. */
+function scaleSeed({ seed, grams }: QuantityEdit, next: QuantityEdit): RawFood | undefined {
+  return seed ? composedFood(seed, next.grams) ?? undefined : undefined;
+}
+
 /** Mantém só a última intenção de cada item. */
 export function queueChanges(pending: Change[], added: Change[]): Change[] {
   const replaced = new Set(added.map(queueKey));
@@ -41,7 +51,8 @@ export function queueChanges(pending: Change[], added: Change[]): Change[] {
   const next = added.map((change) => {
     const before = isEdit(change) ? pending.find((entry) => queueKey(entry) === queueKey(change)) : undefined;
     if (!isEdit(change) || !before || !isEdit(before)) return change;
-    return { ...change, from: [...new Set([...before.from, before.grams, ...change.from])] };
+    const seed = change.seed ?? scaleSeed(before, change);
+    return { ...change, from: [...new Set([...before.from, before.grams, ...change.from])], ...(seed ? { seed } : {}) };
   });
   return [...pending.filter((change) => !replaced.has(queueKey(change))), ...next];
 }
@@ -62,19 +73,40 @@ export function withChanges(snapshot: OrbeSnapshot, pending: Change[]): OrbeSnap
   if (!pending.length) return snapshot;
   const consumedOn = { ...snapshot.consumedOn };
   let mealsByDay = { ...snapshot.mealsByDay };
+  const loggedOn = { ...snapshot.loggedOn };
+  const removed = new Set<string>();
+  let plan = snapshot.plan;
   const added: Measurement[] = [];
   for (const change of pending) {
     if ('kind' in change && change.kind === 'swap') mealsByDay = applySwap(mealsByDay, change);
     else if ('kind' in change && change.kind === 'assessment') added.push(toMeasurement(change.record));
+    else if ('kind' in change && change.kind === 'assessmentDelete') removed.add(change.id);
+    else if ('kind' in change && change.kind === 'diet') mealsByDay[change.day] = parseMeals(change.meals);
+    else if ('kind' in change && change.kind === 'draft') {
+      mealsByDay[change.day] = parseMeals(change.meals);
+      // São outros alimentos: a marcação do anterior não vale para eles.
+      for (const dates of [consumedOn, loggedOn]) for (const key of Object.keys(dates)) if (key.startsWith(`${change.day}:`)) delete dates[key];
+    }
+    else if ('kind' in change && change.kind === 'freeMeal') {
+      mealsByDay[change.day] = mealsByDay[change.day]?.map((meal) => (meal.id === change.mealId ? { ...meal, items: [parseFood(FREE_ITEM)] } : meal));
+      for (const dates of [consumedOn, loggedOn]) for (const key of Object.keys(dates)) if (key.startsWith(`${change.day}:${change.mealId}:`)) delete dates[key];
+    }
+    else if ('kind' in change && change.kind === 'projection') plan = plan && { ...plan, projection: { ...plan.projection, ...change.values } };
+    // Cópia, modelos, reversão e volta da refeição livre são feitos pela nuvem: aparecem quando ela responder.
+    else if ('kind' in change && change.kind !== 'quantity') continue;
     else if (isEdit(change)) {
       mealsByDay[change.day] = mealsByDay[change.day]?.map((meal) => meal.id !== change.mealId ? meal : {
         ...meal,
         items: meal.items.map((item, index) => index === change.index && item.name === change.name ? withGrams(item, change.grams) : item),
       });
-    } else if (change.done) consumedOn[markKey(change)] = change.date;
-    else delete consumedOn[markKey(change)];
+    } else {
+      loggedOn[markKey(change)] = change.date;
+      if (change.done) consumedOn[markKey(change)] = change.date;
+      else delete consumedOn[markKey(change)];
+    }
   }
   const measurements = [...added, ...snapshot.measurements.filter(({ id }) => !added.some((entry) => entry.id === id))]
+    .filter(({ id }) => !removed.has(id))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-  return { ...snapshot, mealsByDay, consumedOn, measurements };
+  return { ...snapshot, mealsByDay, consumedOn, loggedOn, plan, measurements };
 }

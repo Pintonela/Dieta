@@ -1,4 +1,7 @@
-import type { DayId, FoodItem, OrbeSnapshot } from './orbe-state.ts';
+import { composedFood, formatUnits, UNIT_PORTIONS, type RawFood } from './engine.ts';
+import { parseFood, type DayId, type FoodItem, type OrbeSnapshot } from './orbe-state.ts';
+
+export { UNIT_PORTIONS };
 
 /** Mudança de quantidade feita no celular, ainda não confirmada pela nuvem. */
 export type QuantityEdit = {
@@ -13,33 +16,31 @@ export type QuantityEdit = {
   grams: number;
   /** Texto exibido, no mesmo formato do site. */
   quantity: string;
+  /** Alimento que estava zerado: composição pela tabela, porque não há proporção de onde partir. */
+  seed?: RawFood;
 };
 
 export type FoodTarget = Pick<QuantityEdit, 'day' | 'mealId' | 'index'>;
-
-/** Alimentos contados por unidade. Igual a UNIT_PORTIONS do site (conferido em teste). */
-export const UNIT_PORTIONS: Record<string, { label: string; grams: number }> = {
-  ovo: { label: 'ovo', grams: 60 },
-  maca: { label: 'maçã', grams: 130 },
-  banana: { label: 'banana', grams: 80 },
-  laranja: { label: 'laranja', grams: 130 },
-  pera: { label: 'pera', grams: 130 },
-  pao_frances: { label: 'pão francês', grams: 50 },
-};
 
 const MAX_GRAMS = 5000;
 
 export const unitOf = (item: FoodItem) => (item.key && !item.original ? UNIT_PORTIONS[item.key] : undefined);
 
-/** Sem gramas não há de onde partir a proporção; a refeição livre não tem peso real. */
-export const canEditQuantity = (item: FoodItem) => (item.grams ?? 0) > 0 && item.key !== 'refeed';
+/** Alimento no formato do site, o bastante para achar a referência nas tabelas. */
+const toRaw = (item: FoodItem): RawFood => ({
+  name: item.name, key: item.key,
+  ...(item.original ? { originalKey: item.original.key, originalName: item.original.name } : {}),
+});
+/** Com referência, o alimento pode ser zerado e voltar depois sem perder a composição. */
+export const hasReference = (item: FoodItem) => composedFood(toRaw(item), 100) !== null;
+
+/** Sem gramas nem referência não há de onde partir; a refeição livre não tem peso real. */
+export const canEditQuantity = (item: FoodItem) => item.key !== 'refeed' && ((item.grams ?? 0) > 0 || (item.grams === 0 && hasReference(item)));
 
 /** Mesmo texto de formatFoodQuantity do site. */
 export function formatQuantity(item: FoodItem, grams: number) {
   const unit = unitOf(item);
-  if (!unit) return `${Math.round(grams)} g`;
-  const units = Math.round(grams / unit.grams);
-  return `${units} ${unit.label}${units === 1 ? '' : 's'}`;
+  return unit ? formatUnits(unit, grams) : `${Math.round(grams)} g`;
 }
 
 /** Valor inicial do campo: unidades ou gramas. */
@@ -57,13 +58,17 @@ export function parseAmount(item: FoodItem, input: string) {
   // Uma casa decimal: "1.500" não pode virar 1,5 g em silêncio.
   if (!unit && !/^\d{1,4}([.,]\d)?$/.test(typed)) throw new Error('Informe os gramas só com números, como 120 ou 62,5.');
   const grams = Number(typed.replace(',', '.')) * (unit?.grams ?? 1);
-  if (grams <= 0) throw new Error('A quantidade precisa ser maior que zero. Para zerar um alimento, use o site.');
+  if (grams === 0 && !hasReference(item)) throw new Error('Este alimento não está nas tabelas do ORBE: zerado, ele perderia as calorias. Informe uma quantidade maior que zero.');
   if (grams > MAX_GRAMS) throw new Error('Quantidade alta demais. Confira o número.');
   return grams;
 }
 
 /** Calorias e macros acompanham a quantidade na mesma proporção, como no site. */
 export function withGrams(item: FoodItem, grams: number): FoodItem {
+  if (item.grams === 0 && grams > 0) {
+    const food = composedFood(toRaw(item), grams);
+    return food ? { ...parseFood(food), ...(item.original ? { original: item.original } : {}) } : item;
+  }
   const factor = grams / (item.grams ?? 0);
   if (!Number.isFinite(factor)) return item;
   return {
@@ -87,5 +92,6 @@ export function createQuantityEdit(snapshot: OrbeSnapshot, target: FoodTarget, i
   if (input.trim().replace('.', ',') === amountOf(item)) return null;
   const grams = parseAmount(item, input);
   const { day, mealId, index } = target;
-  return { kind: 'quantity', day, mealId, index, name: item.name, from: [item.grams ?? 0], grams, quantity: formatQuantity(item, grams) };
+  const seed = item.grams === 0 ? composedFood(toRaw(item), grams) : null;
+  return { kind: 'quantity', day, mealId, index, name: item.name, from: [item.grams ?? 0], grams, quantity: formatQuantity(item, grams), ...(seed ? { seed } : {}) };
 }
