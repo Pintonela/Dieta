@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Choice } from '@/components/form';
+import { Page } from '@/components/nutri-brain';
 import { Alert, Button, Card, ConfirmButton, formatNumber, LinkButton, MacroRow, More, Muted, Row, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
 import { useOrbe } from '@/data/orbe-provider';
@@ -58,24 +59,26 @@ function WeekForm({ snapshot, suggestion }: { snapshot: OrbeSnapshot; suggestion
   }
   const health = <Muted>Se você tem diabetes ou usa remédio para a glicose, fale com seu médico antes de mudar os carboidratos.</Muted>;
   if (preview) {
+    // Só os dias em que alguma quantidade muda são gravados.
+    const changes = preview.days.filter(({ foods }) => foods.length).map(({ change }) => change);
+    const change = () => { setPreview(null); setError(null); };
     return (
-      <Screen key="previa" title="Como a semana fica" onBack={close}
+      <Page key="previa" title="Como a semana fica" onBack={change}
         footer={
           <>
             <Alert>{error}</Alert>
-            <Button label={`Aplicar em ${preview.days.length} dias`} onPress={() => attempt(() => {
-              const changes = preview.days.filter(({ foods }) => foods.length).map(({ change }) => change);
+            <Button label={changes.length ? `Aplicar em ${changes.length} ${changes.length === 1 ? 'dia' : 'dias'}` : 'Aplicar'} onPress={() => attempt(() => {
               if (!changes.length) throw new Error('Nenhuma quantidade precisa mudar.');
               applyDiet(...changes);
               setDone('Dieta da semana ajustada');
             })} />
-            <LinkButton label="Mudar os dias" onPress={() => { setPreview(null); setError(null); }} />
+            <LinkButton label="Mudar os dias" onPress={change} />
           </>
         }>
         <Preview preview={preview} />
         {health}
         <Muted>Depois de aplicar, você pode voltar à dieta anterior por aqui ou na aba Dieta.</Muted>
-      </Screen>
+      </Page>
     );
   }
   return (
