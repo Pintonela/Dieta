@@ -5,12 +5,15 @@ import type { DayId, Measurement, OrbeSnapshot } from './orbe-state.ts';
 
 /** Troca as refeições do dia pelo resultado do ajuste. `before` identifica a dieta que a pessoa viu. */
 export type DietAdjust = {
-  kind: 'diet'; day: DayId; before: string; meals: RawMeal[]; base: RawMeal[]; settings: MacroSettings; priorities: string[];
+  kind: 'diet'; day: DayId; before: string; meals: RawMeal[]; base: RawMeal[];
+  /** null: a avaliação não tem peso, e a meta salva fica como está. */
+  settings: MacroSettings | null; priorities: string[];
 };
-export type DietCopy = { kind: 'copy'; from: DayId; day: DayId };
+/** `before`: a dieta que o dia tinha. Falta só em mudanças guardadas por versões antigas do app. */
+export type DietCopy = { kind: 'copy'; from: DayId; day: DayId; before?: string };
 export type DietRevert = { kind: 'revert'; day: DayId; before: string };
 export type TemplateSave = { kind: 'template'; id: string; name: string; createdAt: string; day: DayId };
-export type TemplateApply = { kind: 'templateApply'; id: string; day: DayId };
+export type TemplateApply = { kind: 'templateApply'; id: string; day: DayId; before?: string };
 export type TemplateDelete = { kind: 'templateDelete'; id: string };
 export type DietChange = DietAdjust | DietCopy | DietRevert | TemplateSave | TemplateApply | TemplateDelete;
 

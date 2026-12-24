@@ -6,7 +6,7 @@ import { TrendChart } from '@/components/trend-chart';
 import { Alert, Button, Card, ConfirmButton, formatNumber, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, type Measurement, type OrbeSnapshot } from '@/domain/orbe-state';
-import { lowDietWarning, missingReason, project } from '@/domain/projection';
+import { lowDietWarning, missingBasis, missingReason, project } from '@/domain/projection';
 import { changeOf, seriesOf, type Metric } from '@/domain/progress';
 import { colors, radius, spacing } from '@/theme';
 
@@ -79,7 +79,7 @@ export default function ProgressScreen() {
 
 function GoalCard({ snapshot }: { snapshot: OrbeSnapshot }) {
   const goal = project(snapshot);
-  if (!goal) return <Card title="Sua meta"><Muted>A previsão aparece quando houver uma avaliação com peso e gordura.</Muted></Card>;
+  if (!goal) return <Card title="Sua meta"><Muted>{missingBasis(snapshot)}</Muted></Card>;
   return (
     <Card title={`Meta de ${formatNumber(goal.targetBf, 1)}% de gordura`}>
       <View>
@@ -89,7 +89,7 @@ function GoalCard({ snapshot }: { snapshot: OrbeSnapshot }) {
         </Text>
         <Muted>
           {goal.fatToLose <= 0 ? `Pela avaliação de ${formatDate(goal.basis.date)}.`
-            : missingReason(goal) ?? `Faltam ${formatNumber(goal.fatToLose, 1)} kg de gordura, se a dieta planejada for seguida.`}
+            : missingReason(goal) ?? `Faltam ${formatNumber(goal.fatToLose, 1)} kg de gordura, se a dieta planejada for seguida. Pela avaliação de ${formatDate(goal.basis.date)}.`}
         </Muted>
       </View>
       <Alert>{lowDietWarning(snapshot)}</Alert>

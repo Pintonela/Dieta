@@ -10,11 +10,17 @@ export type NutriModel = {
   complete: (prompt: string) => Promise<string>;
 };
 
+const MAX_BRAZIL_NUT = 10;
+const nutGrams = (meals: { items: { key: string; grams: number }[] }[]) =>
+  meals.flatMap(({ items }) => items).reduce((sum, { key, grams }) => sum + (key === 'castanhaPara' ? grams : 0), 0);
+
 export async function draftWithModel(model: NutriModel, snapshot: OrbeSnapshot, prepared: Prepared, sources: { documents: CoreSource[]; studies: CoreSource[] } = { documents: [], studies: [] }): Promise<{ draft: NutriDraft; from: 'model' | 'rules'; problem: string | null }> {
   let proposed;
   let problem: string | null = null;
   try {
     proposed = parseDietDraftResponse(await model.complete(buildDietDraftPrompt(prepared.prompt, sources.documents, sources.studies)), prepared.check);
+    // Mesmo limite do cardápio por regras: acima disso, o selênio da castanha-do-pará passa do seguro.
+    if (proposed.ok && nutGrams(proposed.draft.meals) > MAX_BRAZIL_NUT) proposed = { ok: false as const, error: 'Castanha-do-pará acima do limite diário.' };
     if (!proposed.ok) problem = 'A proposta da IA não passou na conferência de segurança.';
   } catch (cause) {
     proposed = null;
