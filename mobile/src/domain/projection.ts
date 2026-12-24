@@ -65,11 +65,14 @@ export function lowDietWarning(snapshot: OrbeSnapshot): string | null {
   return share > MAX_WEEKLY_LOSS ? `A perda prevista passa de 1% do seu peso por semana, um ritmo que aumenta o risco de perder músculo. ${ending}` : null;
 }
 
+/** As metas do site vão de 10 a 12% de gordura, uma faixa baixa demais para mulheres. Sem uma meta segura, não há previsão. */
+export const unsafeTarget = ({ measurements: [latest] }: OrbeSnapshot) => latest?.body?.sex === 'female';
+
 export function project(snapshot: OrbeSnapshot, now = new Date()): Projection | null {
   const complete = snapshot.measurements.filter((entry): entry is Projection['basis'] => entry.weight !== null && entry.bodyFat !== null);
   // Só a avaliação mais recente vale: sem peso ou gordura nela, não se completa com uma antiga.
   const [basis] = complete;
-  if (!basis || basis !== snapshot.measurements[0]) return null;
+  if (!basis || basis !== snapshot.measurements[0] || unsafeTarget(snapshot)) return null;
   const targetBf = Math.min(12, Math.max(10, snapshot.plan?.projection.targetBf ?? DEFAULT_TARGET));
   const { value: spend, source: spendSource } = spendOf(snapshot);
   const planned = plannedMean(snapshot);
@@ -99,7 +102,9 @@ export function readSpend(typed: string) {
 }
 
 /** O que falta na avaliação mais recente para calcular a meta. */
-export function missingBasis({ measurements: [latest] }: OrbeSnapshot) {
+export function missingBasis(snapshot: OrbeSnapshot) {
+  const { measurements: [latest] } = snapshot;
+  if (unsafeTarget(snapshot)) return 'As metas do app, de 10 a 12% de gordura, são baixas demais para mulheres e podem fazer mal à saúde. Por isso não há previsão aqui. Combine sua meta com um nutricionista ou médico.';
   if (!latest) return 'A previsão precisa de uma avaliação com peso e gordura.';
   const missing = [latest.weight === null ? 'peso' : '', latest.bodyFat === null ? 'gordura' : ''].filter(Boolean).join(' nem ');
   return `Sua avaliação mais recente, de ${formatDate(latest.date)}, não tem ${missing}. A meta não usa dados de avaliações antigas.`;
