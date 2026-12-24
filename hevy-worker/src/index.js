@@ -252,6 +252,24 @@ function firstString(...values) {
   return values.find((value) => typeof value === "string" && value.trim() !== "")?.trim() ?? null;
 }
 
+const SET_TYPES = new Set(["normal", "warmup", "dropset", "failure"]);
+
+function boundedNumber(value, max) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
+}
+
+// Ausente continua null: não é zero.
+function normalizeSet(set) {
+  return {
+    type: SET_TYPES.has(getProperty(set, "type")) ? set.type : null,
+    weightKg: boundedNumber(getProperty(set, "weight_kg"), 5000),
+    reps: boundedNumber(getProperty(set, "reps"), 100000),
+    distanceMeters: boundedNumber(getProperty(set, "distance_meters"), 1000000),
+    durationSeconds: boundedNumber(getProperty(set, "duration_seconds"), 86400),
+    rpe: boundedNumber(getProperty(set, "rpe"), 10),
+  };
+}
+
 function normalizeWorkout(source) {
   if (!source || typeof source !== "object" || Array.isArray(source)) return null;
   const id = source.id;
@@ -283,6 +301,7 @@ function normalizeWorkout(source) {
         return [{
           title: exerciseTitle.slice(0, 120),
           sets: Array.isArray(exercise.sets) ? Math.min(exercise.sets.length, 100) : null,
+          setDetails: Array.isArray(exercise.sets) ? exercise.sets.slice(0, 100).map(normalizeSet) : null,
         }];
       })
     : [];

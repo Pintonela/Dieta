@@ -19,6 +19,7 @@ O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub blo
 - Versão 1.2.0 (`versionCode` 3), visual novo em todas as telas, publicada em partes em 23/12/2026: anel em órbita (`src/components/orbit.tsx`, usa `react-native-svg`, que o Expo Go já traz), barras de macros e fundo mais escuro em todas as telas. Só mostra dados que existem; passos, sono e energia entram com o relógio. Cores dos macros em gráficos conferidas para daltonismo.
   - Planejar: calorias por dia e refeições do dia tocado (só leitura). Evolução: gráfico de peso, gordura e cintura, só com medidas informadas.
   - Treinos: Hevy por `GET /api/workouts`, só leitura, até 3 páginas de 5 (o tamanho que o site usa), no máximo a cada 15 minutos. Testado com o código do Worker e um Hevy simulado; **falta confirmar no aparelho**. `cloud-bridge.tsx` é a ponte comum de leitura e gravação.
+  - Cargas e repetições: o Worker acrescenta `setDetails` a cada exercício (tipo, carga, repetições, distância, duração, RPE), sem mudar `sets`, que o site e a pontuação usam. O app mostra série por série e a maior carga do treino anterior com o mesmo nome de exercício, entre os treinos recebidos; em exercício assistido, a carga é a ajuda, e o Hevy não a distingue. Feito em 23/12/2026; só aparece no celular com o APK final.
   - Trocar alimento (`src/domain/swaps.ts`, no lápis de Hoje): mesmas opções e regra do site, só naquela refeição ou na semana toda, com volta ao original. O site não adiciona nem remove alimentos; a troca mantém a posição e por isso não desloca as marcações.
   - Nova avaliação (`src/app/avaliar.tsx`, em Evolução): grava o mesmo registro do formulário do site. `src/domain/body-assessment-engine.mjs` é cópia do motor da raiz e `swap-table.ts` é cópia da tabela do site: testes acusam diferença.
   - O APK 1.2.0 gerado em 23/12/2026 **não tem** troca nem avaliação.
@@ -52,10 +53,7 @@ O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub blo
 
 ## Próximos passos
 
+Lista completa e ordem em `docs/ROTEIRO.md`. Pendências desta etapa:
+
 1. Comparar os números da nuvem com o ORBE atual.
-2. Confirmar no aparelho que desmarcar um alimento chega ao site.
-3. Refeição livre, alimento zerado e exclusão de avaliação ainda só no site.
-4. Testar no aparelho o APK 1.2.0, principalmente Treinos.
-5. Detalhes dos treinos (cargas e repetições), que o Worker ainda não entrega.
-6. Separar o estado único do D1 em tabelas com data e origem, sem apagar o antigo.
-7. Relógio (*development build*), IA e visual definitivo.
+2. Separar o estado único do D1 em tabelas com data e origem, sem apagar o antigo.
