@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
 
 import { Choice, MultiChoice, RankedChoice, TextField } from '@/components/form';
-import { AskBrain, SourceList, StudiesBrain, TeachBrain, useBrain } from '@/components/nutri-brain';
+import { AskBrain, newLesson, SourceList, StudiesBrain, TeachBrain, useBrain } from '@/components/nutri-brain';
 import { Alert, Button, Card, ConfirmButton, formatNumber, MacroRow, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { GOALS, goalLabels, goalsOf, MAX_GOALS, topicsOf } from '@/domain/goals';
@@ -27,6 +27,8 @@ type Basis = { sources: { documents: Source[]; studies: Source[] }; rationale: s
 export default function NutriScreen() {
   const { aba } = useLocalSearchParams<{ aba?: string }>();
   const [mode, setMode] = useState(aba && MODES.some(({ value }) => value === aba) ? aba : 'diet');
+  // Fica aqui para o texto não se perder ao trocar de aba.
+  const [lesson, setLesson] = useState(newLesson);
   return (
     <Screen title="ORBE Nutri" subtitle="Seu cérebro de nutrição" onBack={close}>
       <WithSnapshot>
@@ -36,7 +38,7 @@ export default function NutriScreen() {
             <>
               <Choice required paired label="O que você quer fazer?" options={MODES} value={mode} onChange={setMode} />
               {mode !== 'diet' && snapshot.source !== 'cloud' ? <Card><Muted>Entre na nuvem em Mais para usar esta parte.</Muted></Card>
-                : mode === 'ask' ? <AskBrain assessment={assessment} /> : mode === 'studies' ? <StudiesBrain assessment={assessment} /> : mode === 'teach' ? <TeachBrain />
+                : mode === 'ask' ? <AskBrain assessment={assessment} /> : mode === 'studies' ? <StudiesBrain assessment={assessment} /> : mode === 'teach' ? <TeachBrain lesson={lesson} onChange={setLesson} />
                 : assessment ? <DietBuilder key={`${assessment.id}:${assessment.focus ? 1 : 0}`} snapshot={snapshot} assessment={assessment} /> : <NoAssessment />}
             </>
           );

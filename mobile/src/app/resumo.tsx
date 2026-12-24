@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, formatNumber, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate } from '@/domain/orbe-state';
 import { useTrainingSince } from '@/data/training-history';
@@ -96,9 +96,10 @@ function Training({ summary: { training, loads }, status, cloud }: { summary: We
   const sorted = [...loads].sort((a, b) => order[a.trend] - order[b.trend]);
   return (
     <Card title="Treinos">
-      <Text style={styles.big}>{training.trainedDays} <Text style={styles.unit}>{training.planned ? `de ${training.planned} dias planejados` : training.trainedDays === 1 ? 'dia com treino' : 'dias com treino'}</Text></Text>
-      <Row label="Séries na semana" value={training.sets === null ? '—' : formatNumber(training.sets)} />
-      {training.complete ? null : <Muted>Pode haver treinos desta semana que ainda não foram lidos.</Muted>}
+      {training.known ? <Text style={styles.big}>{training.trainedDays} <Text style={styles.unit}>{training.planned ? `de ${training.planned} dias planejados` : training.trainedDays === 1 ? 'dia com treino' : 'dias com treino'}</Text></Text> : null}
+      {training.staleSince ? <Alert>{`Treinos lidos do Hevy até ${formatDate(training.staleSince)}. Os feitos depois ainda não aparecem.`}</Alert> : null}
+      <Row label="Séries na semana" value={training.sets === null || !training.known ? '—' : formatNumber(training.sets)} />
+      {training.complete || training.staleSince ? null : <Muted>Pode haver treinos desta semana que ainda não foram lidos.</Muted>}
       {sorted.length ? (
         <>
           <Muted>Maior carga da semana, comparada com a última vez antes dela:</Muted>
@@ -107,7 +108,7 @@ function Training({ summary: { training, loads }, status, cloud }: { summary: We
           ))}
           {sorted.length > 5 ? <Button variant="quiet" label={all ? 'Mostrar menos' : `Ver os ${sorted.length} exercícios`} onPress={() => setAll(!all)} /> : null}
         </>
-      ) : <Muted>{training.sessions ? 'Nenhum exercício com carga desta semana tem uma vez anterior para comparar.' : 'Nenhum treino nesta semana.'}</Muted>}
+      ) : <Muted>{training.sessions ? 'Nenhum exercício com carga desta semana tem uma vez anterior para comparar.' : training.staleSince ? 'Nenhum treino lido desta semana.' : 'Nenhum treino nesta semana.'}</Muted>}
     </Card>
   );
 }
@@ -119,7 +120,8 @@ function Weeks({ consistency }: { consistency: Consistency | null }) {
   const top = Math.max(goal, ...weeks.map(({ days }) => days ?? 0));
   return (
     <Card title="Consistência">
-      <Text style={styles.big}>{streak} <Text style={styles.unit}>{streak === 1 ? 'semana seguida na meta' : 'semanas seguidas na meta'}</Text></Text>
+      {streak === null ? <Muted>As semanas mais recentes ainda não foram lidas do Hevy, então não dá para contar a sequência.</Muted>
+        : <Text style={styles.big}>{streak} <Text style={styles.unit}>{streak === 1 ? 'semana seguida na meta' : 'semanas seguidas na meta'}</Text></Text>}
       <View style={local.days}>
         {weeks.map(({ start, days, current, met }) => (
           <View key={start} accessible style={local.day}

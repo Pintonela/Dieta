@@ -9,7 +9,7 @@ import { macroTargets, verifiedMeals } from '../src/domain/engine.ts';
 import * as tables from '../src/domain/food-tables.mjs';
 import { createMarks, withChanges, type Change } from '../src/domain/marks.ts';
 import { DAYS, parseCloudState } from '../src/domain/orbe-state.ts';
-import { lowDietWarning, missingReason, project, readSpend, spendOf } from '../src/domain/projection.ts';
+import { lowDietWarning, missingBasis, missingReason, project, readSpend, spendOf } from '../src/domain/projection.ts';
 import { nutritionScore } from '../src/domain/score.ts';
 
 const file = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -219,6 +219,14 @@ test('projeção usa a avaliação real e as contas do site', () => {
   delete partial.mealsByDay.dom;
   assert.deepEqual([project(read(partial), now)!.planned, project(read(partial), now)!.weeks], [null, null]);
   assert.throws(() => readSpend('2.700'));
+});
+
+test('a meta não completa a avaliação mais recente com uma antiga', () => {
+  const old = { id: 'a', date: '2026-06-01', weight: 95, bf: 28 };
+  const snapshot = read({ ...sample(), measurements: [old, { id: 'b', date: '2026-12-20', weight: 80, energy: { status: 'calculated', get: 2500 } }] });
+  assert.equal(project(snapshot, now), null);
+  assert.match(missingBasis(snapshot), /20\/12\/2026, não tem gordura/);
+  assert.equal(project(read({ ...sample(), measurements: [old, { id: 'b', date: '2026-12-20', weight: 80, bf: 18 }] }), now)!.basis.weight, 80);
 });
 
 test('avisa dieta abaixo do basal ou perda rápida demais, só com dados presentes', () => {

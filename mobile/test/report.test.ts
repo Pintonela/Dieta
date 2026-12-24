@@ -89,3 +89,8 @@ test('só entram as partes escolhidas; origem e limites sempre', () => {
   assert.doesNotMatch(html, /<h2>(Última|Evolução|Dieta|Treinos)/);
   assert.match(html, /\(12 semanas\)/);
 });
+
+test('avisa que os treinos param na última leitura do servidor', () => {
+  const stale = { ...training([workout('a', new Date(2026, 11, 8, 18), 'Supino', 80)]), sync: { done: true, stored: 1, expected: 1, syncedAt: new Date(2026, 11, 9, 20).toISOString(), paused: true } };
+  assert.match(buildReport(read(), stale, all, now), /Treinos lidos em 09\/12\/2026/);
+});

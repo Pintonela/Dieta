@@ -114,7 +114,7 @@ export function readFoodRules(restrictions: string, preferences: string): FoodRu
     if (NONE.test(original)) continue;
     const known = KNOWN.get(phrase);
     // Preferência que fala de alergia, saúde ou proibição é tratada como restrição.
-    const risky = negative || ALWAYS_EXCLUDES.test(phrase) || /alerg|intoler|nao |sem |evit|doenca|diabet|restri/.test(`${original} `);
+    const risky = negative || ALWAYS_EXCLUDES.test(phrase) || /alerg|intoler|nao |sem |evit|doenca|diabet|restri|menos |exceto|nunca|faz mal|passo mal/.test(`${original} `);
     if (!known || (!risky && !known.wanted.length)) (risky ? rules.unknown : rules.ignored).push(original);
     else if (risky) known.keys.forEach((key) => rules.excluded.add(key));
     else rules.preferred.push({ text: phrase, keys: known.wanted });

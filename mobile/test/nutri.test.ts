@@ -92,6 +92,7 @@ test('restrição escrita nas preferências também conta', () => {
   assert.deepEqual(readFoodRules('', 'pão sem glúten').unknown, ['pao sem gluten']);
   assert.deepEqual(readFoodRules('', 'comida caseira, arroz'), { excluded: new Set(), preferred: [{ text: 'arroz', keys: ['arroz'] }], unknown: [], ignored: ['comida caseira'] });
   assert.ok(readFoodRules('', 'leite, não tomo leite').excluded.has('iogurte'));
+  for (const text of ['gosto de tudo, menos peixe', 'nunca como peixe, frango', 'leite me faz mal, ovo', 'tudo exceto peixe']) assert.ok(readFoodRules('', text).unknown.length, text);
   // Quem prefere ovo não está pedindo macarrão, embora alergia a ovo tire os dois.
   assert.deepEqual(readFoodRules('', 'ovo').preferred, [{ text: 'ovo', keys: ['ovo'] }]);
 });
@@ -167,6 +168,13 @@ test('o modelo nunca passa por cima do validador', async () => {
   for (const reply of ['não sei', JSON.stringify({ meals: rules.draft.meals.map((meal) => ({ ...meal, items: [{ key: 'amendoim', grams: 50 }] })) })]) {
     assert.equal((await draftWithModel(model(reply), snapshot, prepared)).from, 'rules');
   }
+  // Castanha-do-pará tem limite por causa do selênio, mesmo quando as calorias fecham.
+  const nuts = (grams: number) => {
+    const [first, ...others] = rules.draft.meals.map((meal) => ({ ...meal, items: meal.items.filter(({ key }) => key !== 'castanhaPara') }));
+    return JSON.stringify({ ...rules.draft, meals: [{ ...first, items: [...first.items, { key: 'castanhaPara', grams }] }, ...others] });
+  };
+  assert.equal((await draftWithModel(model(nuts(5)), snapshot, prepared)).from, 'model');
+  assert.equal((await draftWithModel(model(nuts(12)), snapshot, prepared)).from, 'rules');
 });
 
 test('os trechos trazem título e página certos, ou dizem que a página não é conhecida', () => {

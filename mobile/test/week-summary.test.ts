@@ -55,3 +55,12 @@ test('as medidas trazem a data e dizem quando são antigas', () => {
   assert.deepEqual(measures!.items.map(({ value, change }) => [value, change?.difference ?? null]), [[80, -2], [null, null], [85, null]]);
   assert.match(highlights.join(' '), /52 dias/);
 });
+
+test('treinos desatualizados não viram falta', () => {
+  const measure = [{ id: 'm', date: '2026-12-20', weight: 80, dietaryFocus: { trainingDays: 'seg,qua,sex' } }];
+  const old = { ...training(workout('a', new Date(2026, 11, 8, 18), [['Supino', 80, 8]])), fetchedAt: new Date(2026, 11, 9, 20).toISOString() };
+  const result = summarizeWeek(read({}, measure), old, now);
+  assert.deepEqual([result.training!.known, result.training!.complete, result.training!.staleSince], [false, false, '2026-12-09']);
+  assert.ok(!result.highlights.some((note) => /Você treinou/.test(note)));
+  assert.equal(summarizeWeek(read({}, measure), { ...old, fetchedAt: now.toISOString() }, now).training!.staleSince, null);
+});

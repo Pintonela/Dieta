@@ -34,6 +34,33 @@ const WRITE_FUNCTION = `async function (changes, send) {
     const old = mealIn(isDict(undo) ? undo.meals : null, id);
     return old && Array.isArray(old.items) && old.items.length && !isFree(old) ? old : null;
   };
+  const listOf = (value) => (Array.isArray(value) ? value : []);
+  // Troca o que é de uma refeição (marcações ou prioridades) pelo que estava guardado.
+  const restore = (dict, saved, id, day) => {
+    clearDay(dict, day + ':' + id);
+    Object.assign(dict, copy(ofDay(isDict(saved) ? saved : {}, day + ':' + id)));
+  };
+  const restoreList = (list, saved, id) => [...list.filter((key) => !String(key).startsWith(id + ':')), ...listOf(saved).filter((key) => String(key).startsWith(id + ':'))];
+  /** O dia como está, para poder voltar. Refeição livre entra com os alimentos de antes: sem isso, eles sumiriam da nuvem. */
+  const backupOf = (state, day) => {
+    const undo = state.macroDietUndoByDay[day];
+    const previous = { meals: copy(listOf(state.mealsByDay[day])) };
+    for (const [name, field] of Object.entries(PER_DAY)) previous[name] = copy(state[field][day]);
+    previous.checks = copy(ofDay(state.checks, day));
+    previous.checkDates = copy(ofDay(state.checkDates, day));
+    let recovered = false;
+    previous.meals = previous.meals.map((entry) => {
+      const old = isFree(entry) ? originalOf(undo, entry.id) : null;
+      if (!old) return entry;
+      recovered = true;
+      restore(previous.checks, undo.checks, entry.id, day);
+      restore(previous.checkDates, undo.checkDates, entry.id, day);
+      previous.priorityFoods = restoreList(listOf(previous.priorityFoods), undo.priorityFoods, entry.id);
+      return copy(old);
+    });
+    if (recovered && dietKey(previous.meals) === dietKey(undo.meals)) previous.macroDietBase = copy(undo.macroDietBase);
+    return { previous, recovered };
+  };
   /** Refeição livre. A versão guardada no dia é sempre a de agora, com todas as refeições livres de volta ao que eram. */
   const changeFree = (state, change) => {
     const { day, mealId } = change;
@@ -41,32 +68,10 @@ const WRITE_FUNCTION = `async function (changes, send) {
     const meals = state.mealsByDay[day];
     const meal = mealIn(meals, mealId);
     const undo = state.macroDietUndoByDay[day];
-    const listOf = (value) => (Array.isArray(value) ? value : []);
-    // Troca o que é de uma refeição (marcações ou prioridades) pelo que estava guardado.
-    const restore = (dict, saved, id) => {
-      clearDay(dict, day + ':' + id);
-      Object.assign(dict, copy(ofDay(isDict(saved) ? saved : {}, day + ':' + id)));
-    };
-    const restoreList = (list, saved, id) => [...list.filter((key) => !String(key).startsWith(id + ':')), ...listOf(saved).filter((key) => String(key).startsWith(id + ':'))];
     if (change.kind === 'freeMeal') {
       if (isFree(meal)) return 'same';
       if (!meal || !Array.isArray(meal.items) || !meal.items.length || JSON.stringify(meal.items.map((item) => [item.name, item.grams])) !== change.before) return 'skipped';
-      const previous = { meals: copy(meals) };
-      for (const [name, field] of Object.entries(PER_DAY)) previous[name] = copy(state[field][day]);
-      previous.checks = copy(ofDay(state.checks, day));
-      previous.checkDates = copy(ofDay(state.checkDates, day));
-      let recovered = false;
-      previous.meals = previous.meals.map((entry) => {
-        const old = isFree(entry) ? originalOf(undo, entry.id) : null;
-        if (!old) return entry;
-        recovered = true;
-        restore(previous.checks, undo.checks, entry.id);
-        restore(previous.checkDates, undo.checkDates, entry.id);
-        previous.priorityFoods = restoreList(listOf(previous.priorityFoods), undo.priorityFoods, entry.id);
-        return copy(old);
-      });
-      if (recovered && dietKey(previous.meals) === dietKey(undo.meals)) previous.macroDietBase = copy(undo.macroDietBase);
-      state.macroDietUndoByDay[day] = previous;
+      state.macroDietUndoByDay[day] = backupOf(state, day).previous;
       meal.items = [copy(FREE_ITEM)];
       clearDay(state.checks, day + ':' + mealId);
       clearDay(state.checkDates, day + ':' + mealId);
@@ -79,8 +84,8 @@ const WRITE_FUNCTION = `async function (changes, send) {
     const old = originalOf(undo, mealId);
     if (!old) return 'skipped';
     meals[meals.indexOf(meal)] = copy(old);
-    restore(state.checks, undo.checks, mealId);
-    restore(state.checkDates, undo.checkDates, mealId);
+    restore(state.checks, undo.checks, mealId, day);
+    restore(state.checkDates, undo.checkDates, mealId, day);
     if (listOf(undo.priorityFoods).length) state.priorityFoodsByDay[day] = restoreList(listOf(state.priorityFoodsByDay[day]), undo.priorityFoods, mealId);
     // O dia voltou a ser o que era: não resta versão anterior. Senão, ela ainda serve às outras refeições.
     if (dietKey(meals) === dietKey(undo.meals)) {
@@ -127,23 +132,24 @@ const WRITE_FUNCTION = `async function (changes, send) {
       delete state.macroDietUndoByDay[day];
       return 'changed';
     }
-    const previous = { meals: copy(current) };
-    for (const [name, field] of Object.entries(PER_DAY)) previous[name] = copy(state[field][day]);
+    const { previous: full, recovered } = backupOf(state, day);
+    const { checks, checkDates, ...previous } = full;
     if (change.kind === 'diet') {
-      const done = dietKey(current) === dietKey(change.meals) && same(state.macroSettingsByDay[day], change.settings) && same(state.priorityFoodsByDay[day] || [], change.priorities);
+      const done = dietKey(current) === dietKey(change.meals) && (!change.settings || same(state.macroSettingsByDay[day], change.settings)) && same(state.priorityFoodsByDay[day] || [], change.priorities);
       if (done) return 'same';
       if (dietKey(current) !== change.before) return 'skipped';
       state.mealsByDay[day] = change.meals;
       state.macroDietBaseByDay[day] = change.base;
-      state.macroSettingsByDay[day] = change.settings;
+      // Sem peso na avaliação não há meta por quilo: fica a que já existia.
+      if (change.settings) state.macroSettingsByDay[day] = change.settings;
       if (change.priorities.length || state.priorityFoodsByDay[day]) state.priorityFoodsByDay[day] = change.priorities;
-      state.macroDietUndoByDay[day] = { meals: previous.meals, macroSettings: previous.macroSettings, macroDietBase: previous.macroDietBase };
+      state.macroDietUndoByDay[day] = recovered ? full : { meals: previous.meals, macroSettings: previous.macroSettings, macroDietBase: previous.macroDietBase };
       return 'changed';
     }
     if (change.kind === 'draft') {
       if (dietKey(current) === dietKey(change.meals) && same(state.macroSettingsByDay[day], change.settings)) return 'same';
       if (dietKey(current) !== change.before) return 'skipped';
-      state.macroDietUndoByDay[day] = { ...previous, checks: ofDay(state.checks, day), checkDates: ofDay(state.checkDates, day), planningDay: state.planningDay || null, selectedDay: state.selectedDay || null };
+      state.macroDietUndoByDay[day] = { ...full, planningDay: state.planningDay || null, selectedDay: state.selectedDay || null };
       state.mealsByDay[day] = copy(change.meals);
       state.macroSettingsByDay[day] = copy(change.settings);
       for (const field of ['macroTargetsByDay', 'priorityFoodsByDay', 'macroDietBaseByDay']) delete state[field][day];
@@ -156,9 +162,11 @@ const WRITE_FUNCTION = `async function (changes, send) {
     if (!source || !Array.isArray(source.meals) || !source.meals.length) return 'skipped';
     // Já está igual: repetir trocaria a versão de antes por esta mesma.
     if (dietKey(current) === dietKey(source.meals) && same(state.macroSettingsByDay[day], source.macroSettings)) return 'same';
+    // O dia mudou depois do pedido, ou este é um reenvio: aplicar de novo apagaria a versão de antes.
+    if (typeof change.before === 'string' && dietKey(current) !== change.before) return 'skipped';
     state.macroDietUndoByDay[day] = template
-      ? { ...previous, checks: ofDay(state.checks, day), checkDates: ofDay(state.checkDates, day), planningDay: state.planningDay || null, selectedDay: state.selectedDay || null }
-      : previous;
+      ? { ...full, planningDay: state.planningDay || null, selectedDay: state.selectedDay || null }
+      : recovered ? full : previous;
     state.mealsByDay[day] = copy(source.meals);
     put(state, 'macroSettingsByDay', day, source.macroSettings);
     put(state, 'macroTargetsByDay', day, source.macroTargets);

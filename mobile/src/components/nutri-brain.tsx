@@ -169,22 +169,37 @@ export function StudiesBrain({ assessment }: { assessment: Measurement | null })
 
 const EMPTY = { title: '', source: '', content: '' };
 
-export function TeachBrain() {
+/** O id nasce com o texto: se a resposta se perder, salvar de novo não repete a anotação. */
+export type Lesson = { id: string; editing: boolean; form: typeof EMPTY; before: typeof EMPTY };
+export const newLesson = (): Lesson => ({ id: `nota-${Date.now()}`, editing: false, form: EMPTY, before: EMPTY });
+
+export function TeachBrain({ lesson, onChange }: { lesson: Lesson; onChange: (lesson: Lesson) => void }) {
   const brain = useBrain();
-  const [form, setForm] = useState(EMPTY);
-  const [id, setId] = useState<string | null>(null);
+  const { id, editing, form, before } = lesson;
+  const unsaved = form.title !== before.title || form.source !== before.source || form.content !== before.content;
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [data, setData] = useState<Gathered | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const set = (values: Partial<typeof EMPTY>) => { setForm({ ...form, ...values }); setError(null); setMessage(null); };
+  const set = (values: Partial<typeof EMPTY>) => { onChange({ ...lesson, form: { ...form, ...values } }); setError(null); setMessage(null); setBlocked(null); };
+  const clear = () => { onChange(newLesson()); setBlocked(null); };
+  const edit = (note: Note) => {
+    if (unsaved && note.id !== id) return setBlocked(note.id);
+    const opened = { title: note.title, source: note.source, content: note.content };
+    if (note.id !== id) onChange({ id: note.id, editing: true, form: opened, before: opened });
+    setMessage(null);
+  };
 
   const load = async () => {
+    setFailed(false);
     try {
       const gathered = await brain.gather([]);
       setData(gathered);
-      if (gathered.failed.includes('caderno')) setError('O caderno ainda não foi ligado no servidor.');
+      if (gathered.failed.includes('caderno')) setFailed(true);
     } catch (cause) {
+      setFailed(true);
       setError(messageOf(cause));
     }
   };
@@ -199,8 +214,8 @@ export function TeachBrain() {
     try {
       await brain.note(note);
       setMessage(done);
-      setForm(EMPTY);
-      setId(null);
+      // Apagar outra anotação não mexe no texto que está sendo escrito.
+      if (note.id === id) clear();
       await load();
     } catch (cause) {
       setError(messageOf(cause));
@@ -211,26 +226,28 @@ export function TeachBrain() {
   const save = () => {
     const [title, source, content] = [form.title.trim(), form.source.trim(), form.content.trim()];
     if (!title || !source || !content) return setError('Preencha o tema, a origem e o que ele deve aprender.');
-    change({ id: id ?? `nota-${Date.now()}`, title, source, content }, 'Aprendido. Vale a partir da próxima pergunta.');
+    change({ id, title, source, content }, 'Aprendido. Vale a partir da próxima pergunta.');
   };
   const documents = data?.library ? parseLibrary(data.library).documents : [];
 
   return (
     <>
-      <Card title={id ? 'Corrigir anotação' : 'Ensinar algo novo'}>
+      <Card title={editing ? 'Corrigir anotação' : 'Ensinar algo novo'}>
         <TextField label="Tema" maxLength={120} value={form.title} onChange={(title) => set({ title })} />
         <TextField label="De onde veio? Livro, aula, nutricionista" maxLength={160} value={form.source} onChange={(source) => set({ source })} />
         <TextField multiline maxLength={4000} label="O que ele deve saber, com as suas palavras" value={form.content} onChange={(content) => set({ content })} />
         <Alert>{error}</Alert>
         {message ? <Muted>{message}</Muted> : null}
         <Button label={busy ? 'Salvando…' : 'Salvar no caderno'} onPress={save} />
-        {id ? <Button variant="quiet" label="Cancelar" onPress={() => { setId(null); setForm(EMPTY); }} /> : null}
+        {editing || unsaved ? <Button variant="quiet" label={editing ? 'Cancelar correção' : 'Limpar'} onPress={clear} /> : null}
         <Muted>O que você ensina vem antes das outras fontes e aparece com a origem. Resuma com as suas palavras em vez de copiar textos inteiros.</Muted>
       </Card>
       <Card title="Seu caderno">
-        {data ? data.notes.length ? data.notes.map((note) => (
+        {failed ? <><Muted>Não consegui ler o caderno. Suas anotações continuam guardadas no servidor.</Muted><Button variant="quiet" label="Tentar de novo" onPress={load} /></>
+          : data ? data.notes.length ? data.notes.map((note) => (
           <View key={note.id} style={styles.section}>
-            <Row label={note.title} detail={note.source} value="" hint="Abre para corrigir" onPress={() => { setId(note.id); setForm({ title: note.title, source: note.source, content: note.content }); setMessage(null); }} />
+            <Row label={note.title} detail={note.source} value="" hint="Abre para corrigir" onPress={() => edit(note)} />
+            <Alert>{blocked === note.id ? 'Há um texto não salvo acima. Salve ou limpe antes de abrir esta anotação.' : null}</Alert>
             <Muted>{note.content}</Muted>
             <ConfirmButton label="Apagar" confirm="Apagar anotação" explanation={`“${note.title}” sai do caderno. Não dá para desfazer.`} onConfirm={() => { change({ id: note.id, remove: true }, 'Anotação apagada.'); }} />
           </View>

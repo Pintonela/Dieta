@@ -104,3 +104,12 @@ test('a semana respeita os dias escolhidos e treina cada músculo duas vezes qua
   assert.equal(plan({ trainingFrequency: '3 a 4 dias por semana' }).guessedDays, true);
   for (const focus of [{}, { trainingFrequency: 'não treino atualmente' }, { trainingDays: 'seg', trainingType: 'cardio' }]) assert.ok('missing' in planWeek(measurement(focus as any)));
 });
+
+test('citação em lista perde só a fonte que não existe', () => {
+  const sources = [{}, {}] as any[];
+  const check = (text: string) => { const { text: clean, invented, used } = checkCitations(text, sources); return [clean, invented, used]; };
+  assert.deepEqual(check('A [Fonte 1, 7].'), ['A [Fonte 1].', 1, [1]]);
+  assert.deepEqual(check('A [Fontes 1 e 2].'), ['A [Fonte 1] [Fonte 2].', 0, [1, 2]]);
+  assert.deepEqual(check('A [Fonte 1, Fonte 9].'), ['A [Fonte 1].', 1, [1]]);
+  assert.deepEqual(check('A [fonte 9].'), ['A.', 1, []]);
+});
