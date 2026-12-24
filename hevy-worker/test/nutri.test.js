@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import worker from "../src/index.js";
+import { gradeStudies, TOPICS } from "../src/nutri.js";
+import { createTrainingDatabase } from "../test-support/d1-sqlite.js";
+
+const app = "https://dieta-hevy-proxy.example.workers.dev";
+const env = { ALLOWED_ORIGIN: "https://pintonela.github.io", ALLOWED_EMAIL: "owner@example.com" };
+const as = (email) => ({ access: { getIdentity: async () => ({ email }) } });
+const originalFetch = globalThis.fetch;
+const originalError = console.error;
+afterEach(() => { globalThis.fetch = originalFetch; console.error = originalError; });
+
+const call = async (extra, path, { body, origin = body ? app : null, ctx = as("owner@example.com"), method = body ? "POST" : "GET" } = {}) => {
+  const response = await worker.fetch(new Request(app + path, { method, headers: { ...(origin ? { Origin: origin } : {}), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body) }), { ...env, ...extra }, ctx);
+  return { status: response.status, body: await response.json() };
+};
+const article = (id, { title = "Protein and resistance training", types = ["Meta-Analysis"], year = 2024, text = "Protein helps.", extra = "", author = ["Silva", "A"] } = {}) =>
+  `<PubmedArticle><PMID Version="1">${id}</PMID><PubDate><Year>${year}</Year></PubDate><ISOAbbreviation>J Test</ISOAbbreviation><ArticleTitle>${title}</ArticleTitle><AbstractText Label="RESULTS">Numbers.</AbstractText><AbstractText Label="CONCLUSIONS">${text}</AbstractText><Author ValidYN="Y"><LastName>${author[0]}</LastName><Initials>${author[1]}</Initials></Author>${types.map((type) => `<PublicationType UI="D">${type}</PublicationType>`).join("")}${extra}</PubmedArticle>`;
+
+test("o filtro fica só com os melhores estudos e explica o resto", () => {
+  const { studies, discarded } = gradeStudies([
+    article(1, { types: ["Randomized Controlled Trial"], text: "p &lt; 0.05 &#x2265; 1.6" }), article(2), article(3, { author: ["Phillips", "SM"] }),
+    article(4, { types: ["Editorial", "Meta-Analysis"] }), article(5, { types: ["Meta-Analysis", "Retracted Publication"] }), article(6, { extra: '<CommentsCorrections RefType="RetractionIn"></CommentsCorrections>' }),
+    article(7, { types: ["Review"] }), article(8, { extra: "<DescriptorName>Animals</DescriptorName>" }), article(9, { title: "Semaglutide and protein" }),
+    article(10, { title: "Protein in older adults" }), article(11, { types: ["Randomized Controlled Trial"], text: "Low certainty of evidence." }), article(12, { types: ["Randomized Controlled Trial"], year: 1999 }),
+  ].join(""), 2026);
+  assert.deepEqual(studies.map(({ id }) => id), ["3", "2", "1"]);
+  assert.deepEqual(studies.map(({ level }) => level), ["forte", "forte", "moderada"]);
+  assert.equal(studies[0].researcher, "Phillips SM");
+  assert.equal(studies[2].conclusion, "p < 0.05 ≥ 1.6");
+  assert.deepEqual(discarded, { invalid: 3, design: 1, animals: 1, scope: 1, weaker: 3 });
+});
+
+test("o PubMed só recebe os temas fixos, e a cópia evita nova busca", async (t) => {
+  const DB = await createTrainingDatabase();
+  if (!DB) return t.skip("este Node não traz o SQLite");
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url);
+    assert.equal(url.origin, "https://eutils.ncbi.nlm.nih.gov");
+    assert.doesNotMatch(decodeURIComponent(url.href), /owner|example\.com/);
+    return url.pathname.endsWith("esearch.fcgi") ? Response.json({ esearchresult: { idlist: ["1", "2", "x&id=9"] } }) : new Response(article(1) + article(2));
+  };
+  const first = await call({ DB }, "/api/nutri/evidence?topic=proteina&q=segredo");
+  assert.equal(first.status, 200);
+  assert.equal(first.body.studies.length, 2);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].searchParams.get("id"), "1,2");
+  assert.ok(calls.every((url) => !url.href.includes("segredo")));
+  await call({ DB }, "/api/nutri/evidence?topic=proteina");
+  assert.equal(calls.length, 3);
+  DB.sqlite.exec("UPDATE orbe_nutri_evidence SET fetched_at = 1");
+  globalThis.fetch = async () => new Response("", { status: 500 });
+  assert.equal((await call({ DB }, "/api/nutri/evidence?topic=proteina")).body.studies.length, 2, "com o PubMed fora, vale a cópia antiga");
+  assert.equal((await call({ DB }, "/api/nutri/evidence?topic=treino")).status, 502);
+  assert.equal((await call({ DB }, "/api/nutri/evidence?topic=constructor")).status, 400);
+  assert.equal(Object.keys(TOPICS).length, 5);
+});
+
+test("só o dono, em página conhecida, usa o caderno e a IA", async () => {
+  const AI = { run: async () => assert.fail("não pode chamar a IA") };
+  const note = { id: "nota-1", title: "a", source: "b", content: "c" };
+  assert.equal((await call({ AI }, "/api/nutri/ai", { body: { prompt: "oi" }, ctx: as("outra@example.com") })).status, 403);
+  assert.equal((await call({ AI }, "/api/nutri/ai", { body: { prompt: "oi" }, origin: "https://mal.example" })).status, 403);
+  assert.equal((await call({ AI }, "/api/nutri/ai", { body: { prompt: "oi" }, origin: null })).status, 403);
+  assert.equal((await call({}, "/api/nutri/notes", { body: note, origin: null })).status, 403);
+  assert.equal((await call({}, "/api/nutri/notes", { ctx: as("outra@example.com") })).status, 403);
+  assert.equal((await call({ AI }, "/api/nutri/ai")).status, 405);
+  assert.equal((await call({ AI }, "/api/nutri/ai", { body: { prompt: "oi" } })).status, 503, "sem banco não há limite, então não há IA");
+});
+
+test("o caderno guarda, corrige e apaga só o que é do dono", async (t) => {
+  const DB = await createTrainingDatabase();
+  if (!DB) return t.skip("este Node não traz o SQLite");
+  const note = { id: "nota-1", title: " Proteína ", source: "Aula", content: "1,6 g por kg" };
+  assert.equal((await call({ DB }, "/api/nutri/notes", { body: note })).status, 200);
+  assert.equal((await call({ DB }, "/api/nutri/notes", { body: { ...note, content: "corrigido" } })).status, 200);
+  const { notes } = (await call({ DB }, "/api/nutri/notes")).body;
+  assert.deepEqual(notes.map(({ title, content }) => [title, content]), [["Proteína", "corrigido"]]);
+  for (const bad of [{ ...note, id: "../x" }, { ...note, title: "" }, { ...note, content: "x".repeat(4001) }]) assert.equal((await call({ DB }, "/api/nutri/notes", { body: bad })).status, 400);
+  assert.equal((await call({ DB, ALLOWED_EMAIL: "outra@example.com" }, "/api/nutri/notes", { ctx: as("outra@example.com") })).body.notes.length, 0);
+  await call({ DB }, "/api/nutri/notes", { body: { id: "nota-1", remove: true } });
+  assert.equal((await call({ DB }, "/api/nutri/notes")).body.notes.length, 0);
+});
+
+test("a IA responde, para no limite do dia e não vaza o erro", async (t) => {
+  const DB = await createTrainingDatabase();
+  if (!DB) return t.skip("este Node não traz o SQLite");
+  const logged = [];
+  console.error = (...parts) => logged.push(parts.join(" "));
+  let runs = 0;
+  const AI = { run: async (_model, { messages }) => { runs += 1; assert.equal(messages[1].content, "pergunta"); return { choices: [{ message: { content: " resposta " } }] }; } };
+  const ask = (ai = AI) => call({ DB, AI: ai }, "/api/nutri/ai", { body: { prompt: "pergunta" } });
+  assert.deepEqual((await ask()).body, { text: "resposta", left: 24 });
+  assert.equal((await ask({ run: async () => { throw new Error("SEGREDO pergunta"); } })).status, 502);
+  assert.doesNotMatch(logged.join(" "), /SEGREDO|pergunta/);
+  for (let index = 0; index < 23; index += 1) await ask();
+  assert.equal((await ask()).status, 429);
+  assert.equal(runs, 24);
+  assert.equal((await call({ DB, AI }, "/api/nutri/ai", { body: { prompt: "x".repeat(40001) } })).status, 400);
+});

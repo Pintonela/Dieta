@@ -176,7 +176,7 @@ function makeChunks(text) {
 async function extractPdfText(file) {
   const pdfjs = await loadPdfJs();
   const data = new Uint8Array(await file.arrayBuffer());
-  const pdf = await pdfjs.getDocument({ data }).promise;
+  const pdf = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
   if (pdf.numPages > 1000) {
     await pdf.destroy();
     throw new Error("PDF com mais de 1.000 páginas; arquivo ignorado nesta versão.");

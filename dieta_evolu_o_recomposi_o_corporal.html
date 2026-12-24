@@ -1549,7 +1549,7 @@
     // Alimentos com porção naturalmente contada. Gramas equivalentes ficam internos para cálculo nutricional.
     const UNIT_PORTIONS = {
       ovo:{label:'ovo',grams:60}, maca:{label:'maçã',grams:130}, banana:{label:'banana',grams:80},
-      laranja:{label:'laranja',grams:130}, pera:{label:'pera',grams:130}, pao_frances:{label:'pão francês',grams:50}
+      laranja:{label:'laranja',grams:130}, pera:{label:'pera',grams:130}, pao_frances:{label:'pão francês',plural:'pães franceses',grams:50}
     };
     function getFoodUnitConfig(item) { return getSwapOption(item) ? null : UNIT_PORTIONS[item?.key] || null; }
     function formatFoodQuantity(item, grams = item?.grams) {
@@ -1557,7 +1557,7 @@
       const portion = getFoodUnitConfig(item);
       if (!portion) return `${Math.round(amount)} g`;
       const units = Math.max(0, Math.round(amount / portion.grams));
-      return `${units} ${portion.label}${units === 1 ? '' : 's'}`;
+      return `${units} ${units === 1 ? portion.label : portion.plural || portion.label + 's'}`;
     }
     function updateFoodUnits(dayId, mealId, itemIdx, units) {
       const meal = getDayMeals(dayId).find(m => m.id === mealId);
@@ -2557,7 +2557,7 @@
 
     async function extractExamPdf(file, getOcrWorker, updateStatus) {
       const pdfjs = await loadPdfJs();
-      const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
       try {
         if (pdf.numPages > 80) throw new Error('O PDF excede o limite de 80 páginas.');
         const pages = [];
