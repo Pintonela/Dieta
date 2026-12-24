@@ -95,6 +95,7 @@ O usuário quer todas no app antes da abertura e deixou a ordem por conta do Cla
 - [x] Deslizar para o lado troca de tela, como no WhatsApp, e o destaque da barra acompanha o dedo (local, 24/12/2026; falta sentir no aparelho)
 - [x] Barra de baixo flutuante com botões parados, como a do WhatsApp no Android, com os nomes; aprovada na web (24/12/2026)
 - [ ] Perguntar "sim ou não" antes de copiar um dia da dieta
+- [ ] **Tipos de série** (pedido em 24/12/2026): as séries **válidas** aparecem só com o número (1, 2, 3). Antes delas, dois tipos, cada um com uma explicação curta: **aquecimento**, bem leve e tranquilo, e **preparatórias**, que sobem a carga aos poucos. Escada de referência, sobre a carga habitual: aquecimento bem leve × 6; preparatórias 60% × 3, 80% × 1 e 90 a 95% × 1; depois as válidas. **Quando entra:** o primeiro exercício de cada músculo principal no dia leva aquecimento, preparatórias e válidas; os seguintes do mesmo músculo pulam o aquecimento e começam nas preparatórias. Exemplo, treino de empurrar: desenvolvimento (primeiro de ombro) completo, elevação lateral sem aquecimento, crucifixo (primeiro de peito) completo de novo. O app calcula os quilos pela última carga; sem histórico, não inventa carga. No Hevy as duas vão como aquecimento. Não contam no volume da semana, na evolução nem na nota de esforço, mas contam no tempo do treino
 - [ ] Parte legal, licenças, segurança e lojas: levantamento em `docs/LANCAMENTO.md` (24/12/2026); falta executar
 
 ## Bloco 7: versão aberta a outras pessoas
@@ -111,7 +112,7 @@ Decisão do usuário em 24/12/2026: o app terá banco de treinos próprio, sem d
 - [ ] Revisão das sequências de cuidado por um fisioterapeuta antes de abrir o app para outras pessoas
 - [ ] **Cuidado com o corpo desligado na versão pública** até definir com a Anvisa: montar treino a partir de dor é tratado como dispositivo médico (ver `docs/LANCAMENTO.md`)
 - [ ] **Meta de gordura para mulheres:** o site só oferece de 10 a 12%, baixo demais para elas. O app já não mostra previsão nesse caso; falta definir faixas seguras com um profissional e corrigir também o site
-- [ ] Traduzir o passo a passo para português; os nomes ficam em inglês
+- [ ] **"Como fazer" em português** (pedido de novo em 24/12/2026, prioridade depois das PRs): traduzir passos e dicas; os nomes ficam em inglês. A fonte só tem inglês e chinês (conferido na versão 0.2.0): são 1.157 exercícios, cerca de 76 mil palavras de passos e 32 mil de dicas. Guardar a tradução em arquivo próprio, por id, para a atualização da lista não apagá-la; onde faltar, mostrar o inglês com aviso. A licença CC BY 4.0 permite, dizendo na tela que o texto foi traduzido
 - [ ] Criar exercício no banco próprio, sem precisar do Hevy (hoje vai para a conta do Hevy, e pode partir de um da lista aberta)
 - [ ] Reservas: wger (988 exercícios, 178 vídeos CC BY-SA 4, licença por item) e Free Exercise DB (domínio público, mas imagens sem licença clara: não usar)
 - [ ] Ligar os exercícios do histórico do usuário aos da lista própria, sem perder treinos
