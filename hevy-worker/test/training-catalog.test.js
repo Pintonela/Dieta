@@ -112,6 +112,13 @@ test("grava o treino uma vez só e recusa o que não faz sentido", async () => {
   assert.deepEqual(hevy.writes, [{ method: "POST", path: "/v1/workouts", body: { workout: { title: "PUSH", start_time: sent.startTime, end_time: sent.endTime, is_private: true,
     exercises: [{ exercise_template_id: "T001", superset_id: null, sets: [{ type: "normal", weight_kg: 62.5, reps: 8, distance_meters: null, duration_seconds: null }] }] } } }]);
 
+  // A nota de esforço só vai quando existe, e só nos valores que o Hevy aceita.
+  const rated = (rpe) => ({ ...sent, exercises: sent.exercises.map((exercise) => ({ ...exercise, sets: exercise.sets.map((set) => ({ ...set, rpe })) })) });
+  hevy.writes.length = 0;
+  assert.equal((await call(baseEnv, "workout/create", rated(8.5))).status, 200);
+  assert.equal(hevy.writes[0].body.workout.exercises[0].sets[0].rpe, 8.5);
+  for (const rpe of [5, 8.2, 11, "9"]) assert.equal((await call(baseEnv, "workout/create", rated(rpe))).status, 400, String(rpe));
+
   // A resposta se perdeu, mas o Hevy guardou: a nova tentativa não manda outro.
   hevy.write = ({ body }) => { hevy.workouts.push({ ...body.workout, start_time: body.workout.start_time.replace(/\.\d+Z$/, "+00:00") }); return 0; };
   assert.equal((await call(baseEnv, "workout/create", sent)).body.code, "unknown");
