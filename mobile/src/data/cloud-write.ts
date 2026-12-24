@@ -213,6 +213,15 @@ const WRITE_FUNCTION = `async function (changes, send) {
           if (kept.length !== list.length) { state.measurements = kept; changed = true; }
           continue;
         }
+        if (mark.kind === 'water') {
+          for (const field of ['water', 'waterDates']) if (!isDict(state[field])) state[field] = {};
+          if (typeof state.waterDates[mark.day] === 'string' && state.waterDates[mark.day] > mark.date) { skipped++; continue; }
+          if (state.water[mark.day] === mark.ml && state.waterDates[mark.day] === mark.date) continue;
+          state.water[mark.day] = mark.ml;
+          state.waterDates[mark.day] = mark.date;
+          changed = true;
+          continue;
+        }
         if (mark.kind === 'projection') {
           const projection = { ...(isDict(state.projection) ? state.projection : {}), ...mark.values };
           if (!same(projection, state.projection)) { state.projection = projection; changed = true; }
@@ -309,14 +318,14 @@ const WRITE_FUNCTION = `async function (changes, send) {
       }
       const measurements = (Array.isArray(state.measurements) ? state.measurements : []).filter(isDict)
         .map(({ id, date, weight, bf, waist, methodLabel, leanMass, fatMass, energy, dietaryFocus, sex, age, metrics }) => ({ id, date, weight, bf, waist, methodLabel, leanMass, fatMass, energy, dietaryFocus, sex, age, metrics: { height: isDict(metrics) ? metrics.height : null } }));
-      const { mealsByDay, checks, checkDates, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, savedDietTemplates, projection } = state;
+      const { mealsByDay, checks, checkDates, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, savedDietTemplates, projection, water, waterDates } = state;
       // Da versão anterior basta saber que existe, e o que volta nas refeições livres: quem a restaura é a nuvem.
       const savedMeals = (day, undo) => {
         const free = (Array.isArray(mealsByDay[day]) ? mealsByDay[day] : []).filter((meal) => isFree(meal) && originalOf(undo, meal.id));
         return free.length ? free.map(({ id }) => ({ id, items: originalOf(undo, id).items.map((item) => ({ name: isDict(item) ? item.name : undefined })) })) : Boolean(undo && undo.meals);
       };
       const macroDietUndoByDay = Object.fromEntries(Object.entries(isDict(state.macroDietUndoByDay) ? state.macroDietUndoByDay : {}).map(([day, undo]) => [day, { meals: savedMeals(day, undo) }]));
-      return send({ type: 'saved', skipped, body: JSON.stringify({ state: { mealsByDay, checks, checkDates, measurements, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, macroDietUndoByDay, savedDietTemplates, projection } }) });
+      return send({ type: 'saved', skipped, body: JSON.stringify({ state: { mealsByDay, checks, checkDates, measurements, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, macroDietUndoByDay, savedDietTemplates, projection, water, waterDates } }) });
     }
     send({ type: 'failed', status: 409, error: 'busy' });
   } catch (_) {

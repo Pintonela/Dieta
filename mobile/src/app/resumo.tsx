@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Alert, Button, Card, formatNumber, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate } from '@/domain/orbe-state';
 import { useTrainingSince } from '@/data/training-history';
@@ -25,18 +25,18 @@ export default function SummaryScreen() {
     refreshTraining();
   }, [refreshTraining]));
   return (
-    <Screen title="Resumo da semana" subtitle="Dieta, treinos e medidas dos últimos 7 dias" onBack={close}>
+    <Screen title="Resumo da semana" subtitle="Dieta, treino e corpo nos últimos 7 dias" onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           const summary = summarizeWeek(snapshot, training, now);
           return (
             <>
               <Card title={`${shortDate(summary.start)} a ${shortDate(summary.end)}`}>
-                {summary.highlights.map((note, index) => <Text key={note} style={index ? styles.muted : styles.body}>{note}</Text>)}
+                {summary.highlights.slice(0, 2).map((note, index) => <Text key={note} style={index ? styles.muted : styles.body}>{note}</Text>)}
+                {summary.highlights.length > 2 ? <More label="Ver mais observações">{summary.highlights.slice(2).map((note) => <Muted key={note}>{note}</Muted>)}</More> : null}
               </Card>
               <Diet diet={summary.diet} />
-              <Training summary={summary} status={trainingStatus} cloud={snapshot.source === 'cloud'} />
-              {training ? <Weeks consistency={consistencyOf(training, snapshot.measurements[0], now)} /> : null}
+              <Training summary={summary} status={trainingStatus} cloud={snapshot.source === 'cloud'} consistency={training ? consistencyOf(training, snapshot.measurements[0], now) : null} />
               <Measures measures={summary.measures} />
             </>
           );
@@ -68,12 +68,15 @@ function Diet({ diet: { days, full, average } }: { diet: WeekSummary['diet'] }) 
           );
         })}
       </View>
-      <Muted>Dourado: dia registrado por inteiro. Roxo: falta registrar. Vazio: sem registro.</Muted>
+      <Muted>Dourado: dia completo. Roxo: falta registrar. Vazio: sem registro.</Muted>
       {average ? (
         <>
-          <Row label="Calorias por dia" detail={`Plano de ${formatNumber(average.planned.kcal)} kcal`} value={`${formatNumber(average.eaten.kcal)} kcal`} />
-          <Row label="Proteína por dia" detail={`Plano de ${formatNumber(average.planned.protein)} g`} value={`${formatNumber(average.eaten.protein)} g`} />
-          <Muted>{full === 1 ? 'Conta de 1 dia registrado' : `Média de ${full} dias registrados`} por inteiro. Os outros ficam fora: o que não foi marcado pode ter sido comido.</Muted>
+          <Muted>{full === 1 ? 'Conta de 1 dia registrado' : `Média de ${full} dias registrados`} por inteiro.</Muted>
+          <More label="Ver calorias e proteína">
+            <Row label="Calorias por dia" detail={`Plano de ${formatNumber(average.planned.kcal)} kcal`} value={`${formatNumber(average.eaten.kcal)} kcal`} />
+            <Row label="Proteína por dia" detail={`Plano de ${formatNumber(average.planned.protein)} g`} value={`${formatNumber(average.eaten.protein)} g`} />
+            <Muted>Os dias incompletos ficam fora: o que não foi marcado pode ter sido comido.</Muted>
+          </More>
         </>
       ) : <Muted>A média aparece quando você registrar um dia inteiro.</Muted>}
     </Card>
@@ -82,46 +85,46 @@ function Diet({ diet: { days, full, average } }: { diet: WeekSummary['diet'] }) 
 
 const TRENDS = { up: 'Subiu', same: 'Igual', down: 'Caiu' };
 
-function Training({ summary: { training, loads }, status, cloud }: { summary: WeekSummary; status: string; cloud: boolean }) {
-  const [all, setAll] = useState(false);
+function Training({ summary: { training, loads }, status, cloud, consistency }: { summary: WeekSummary; status: string; cloud: boolean; consistency: Consistency | null }) {
   if (!training) {
     return (
-      <Card title="Treinos">
+      <Card title="Treino">
         <Muted>{!cloud ? 'Busque os dados da nuvem em Mais para ver os treinos do Hevy.' : status === 'loading' ? 'Buscando seus treinos do Hevy…' : 'Ainda não consegui ler seus treinos do Hevy.'}</Muted>
-        {cloud && status !== 'loading' ? <Button variant="quiet" label="Abrir Treinos" onPress={() => router.push('/treinos')} /> : null}
+        {cloud && status !== 'loading' ? <Button variant="quiet" label="Abrir Treino" onPress={() => router.push('/treinos')} /> : null}
       </Card>
     );
   }
   const order = { up: 0, down: 1, same: 2 };
   const sorted = [...loads].sort((a, b) => order[a.trend] - order[b.trend]);
   return (
-    <Card title="Treinos">
+    <Card title="Treino">
       {training.known ? <Text style={styles.big}>{training.trainedDays} <Text style={styles.unit}>{training.planned ? `de ${training.planned} dias planejados` : training.trainedDays === 1 ? 'dia com treino' : 'dias com treino'}</Text></Text> : null}
       {training.staleSince ? <Alert>{`Treinos lidos do Hevy até ${formatDate(training.staleSince)}. Os feitos depois ainda não aparecem.`}</Alert> : null}
-      <Row label="Séries na semana" value={training.sets === null || !training.known ? '—' : formatNumber(training.sets)} />
       {training.complete || training.staleSince ? null : <Muted>Pode haver treinos desta semana que ainda não foram lidos.</Muted>}
-      {sorted.length ? (
-        <>
-          <Muted>Maior carga da semana, comparada com a última vez antes dela:</Muted>
-          {(all ? sorted : sorted.slice(0, 5)).map((load) => (
-            <Row key={load.id} label={load.title} detail={`${TRENDS[load.trend]} · antes ${describeSet(load.before)}, em ${shortDate(load.since)}`} value={describeSet(load.now) ?? '—'} />
-          ))}
-          {sorted.length > 5 ? <Button variant="quiet" label={all ? 'Mostrar menos' : `Ver os ${sorted.length} exercícios`} onPress={() => setAll(!all)} /> : null}
-        </>
-      ) : <Muted>{training.sessions ? 'Nenhum exercício com carga desta semana tem uma vez anterior para comparar.' : training.staleSince ? 'Nenhum treino lido desta semana.' : 'Nenhum treino nesta semana.'}</Muted>}
+      <More label="Ver séries e cargas">
+        <Row label="Séries na semana" value={training.sets === null || !training.known ? '—' : formatNumber(training.sets)} />
+        {sorted.length ? (
+          <>
+            <Muted>Maior carga da semana, comparada com a última vez antes dela:</Muted>
+            {sorted.map((load) => (
+              <Row key={load.id} label={load.title} detail={`${TRENDS[load.trend]} · antes ${describeSet(load.before)}, em ${shortDate(load.since)}`} value={describeSet(load.now) ?? '—'} />
+            ))}
+          </>
+        ) : <Muted>{training.sessions ? 'Nenhum exercício com carga desta semana tem uma vez anterior para comparar.' : training.staleSince ? 'Nenhum treino lido desta semana.' : 'Nenhum treino nesta semana.'}</Muted>}
+      </More>
+      {consistency ? <More label={`Ver as últimas ${consistency.weeks.length} semanas`}><Weeks consistency={consistency} /></More> : null}
     </Card>
   );
 }
 
 /** Uma coluna por semana; a linha do objetivo fica no texto, para não depender só da cor. */
-function Weeks({ consistency }: { consistency: Consistency | null }) {
-  if (!consistency) return null;
+function Weeks({ consistency }: { consistency: Consistency }) {
   const { weeks, goal, chosen, metWeeks, knownWeeks, streak } = consistency;
   const top = Math.max(goal, ...weeks.map(({ days }) => days ?? 0));
   return (
-    <Card title="Consistência">
+    <>
       {streak === null ? <Muted>As semanas mais recentes ainda não foram lidas do Hevy, então não dá para contar a sequência.</Muted>
-        : <Text style={styles.big}>{streak} <Text style={styles.unit}>{streak === 1 ? 'semana seguida na meta' : 'semanas seguidas na meta'}</Text></Text>}
+        : <Text style={styles.body}>{streak} {streak === 1 ? 'semana seguida na meta' : 'semanas seguidas na meta'}</Text>}
       <View style={local.days}>
         {weeks.map(({ start, days, current, met }) => (
           <View key={start} accessible style={local.day}
@@ -135,9 +138,9 @@ function Weeks({ consistency }: { consistency: Consistency | null }) {
       </View>
       <Muted>Dias de treino em cada uma das últimas {weeks.length} semanas. Dourado: meta cumprida. A última coluna é a semana atual.</Muted>
       <Muted>
-        Meta de {goal} dias por semana, {chosen ? 'pelos dias que você marcou na avaliação' : 'a referência do ORBE, porque a avaliação não diz seus dias'}.{knownWeeks ? ` Cumprida em ${metWeeks} de ${knownWeeks} ${knownWeeks === 1 ? 'semana' : 'semanas'}.` : ''}
+        Meta de {goal} dias por semana, {chosen ? 'pelos dias que você marcou na avaliação' : 'a referência do app, porque a avaliação não diz seus dias'}.{knownWeeks ? ` Cumprida em ${metWeeks} de ${knownWeeks} ${knownWeeks === 1 ? 'semana' : 'semanas'}.` : ''}
       </Muted>
-    </Card>
+    </>
   );
 }
 
@@ -146,16 +149,27 @@ const METRICS: Record<Metric, { label: string; unit: string; change: string }> =
 };
 
 function Measures({ measures }: { measures: WeekSummary['measures'] }) {
-  if (!measures) return <Card title="Medidas"><Muted>Nenhuma avaliação registrada ainda.</Muted><Button variant="quiet" label="Fazer avaliação" onPress={() => router.push('/avaliar')} /></Card>;
+  if (!measures) return <Card title="Corpo"><Muted>Nenhuma avaliação registrada ainda.</Muted><Button variant="quiet" label="Fazer avaliação" onPress={() => router.push('/avaliar')} /></Card>;
+  const describe = ({ metric, change }: (typeof measures.items)[number]) => !change ? undefined
+    : Math.abs(change.difference) < 0.05 ? `Igual a ${formatDate(change.since)}`
+    : `${change.difference > 0 ? '+' : '−'}${formatNumber(Math.abs(change.difference), 1)} ${METRICS[metric].change} desde ${formatDate(change.since)}`;
+  // O destaque é a primeira medida que existe: peso, depois gordura, depois cintura.
+  const main = measures.items.find(({ value }) => value !== null);
+  const others = measures.items.filter((item) => item !== main);
   return (
-    <Card title="Medidas">
+    <Card title="Corpo">
+      {main ? (
+        <View>
+          <Text style={styles.big}>{formatNumber(main.value as number, 1)} <Text style={styles.unit}>{METRICS[main.metric].unit} · {METRICS[main.metric].label}</Text></Text>
+          {main.change ? <Text style={styles.body}>{describe(main)}</Text> : null}
+        </View>
+      ) : null}
       <Muted>{measures.inWeek ? `Avaliação de ${formatDate(measures.date)}.` : `Nenhuma avaliação nesta semana. A última é de ${formatDate(measures.date)}, há ${measures.age} dias.`}</Muted>
-      {measures.items.map(({ metric, value, change }) => {
-        const { label, unit, change: changeUnit } = METRICS[metric];
-        const detail = !change ? undefined : Math.abs(change.difference) < 0.05 ? `Igual a ${formatDate(change.since)}`
-          : `${change.difference > 0 ? '+' : '−'}${formatNumber(Math.abs(change.difference), 1)} ${changeUnit} desde ${formatDate(change.since)}`;
-        return <Row key={metric} label={label} detail={detail} value={value === null ? 'Não medido' : `${formatNumber(value, 1)} ${unit}`} />;
-      })}
+      {others.length ? (
+        <More label="Ver outras medidas">
+          {others.map((item) => <Row key={item.metric} label={METRICS[item.metric].label} detail={describe(item)} value={item.value === null ? 'Não medido' : `${formatNumber(item.value, 1)} ${METRICS[item.metric].unit}`} />)}
+        </More>
+      ) : null}
       <Button variant="quiet" label="Ver evolução" onPress={() => router.push('/evolucao')} />
     </Card>
   );

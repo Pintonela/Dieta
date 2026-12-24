@@ -1,17 +1,16 @@
 import { File, FileMode } from 'expo-file-system';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { TextField } from '@/components/form';
-import { Alert, Button, Card, formatNumber, Muted, Row, Screen, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, LinkButton, Muted, Row, Screen, StateCard, WithSnapshot } from '@/components/ui';
 import {
   buildSendScripts, describeLibraryFailure, describeReaderFailure, findImported, nameFromUri, parseReaderMessage, prepareDocument, problemOfFile,
   READ_LIBRARY_SCRIPT, READ_SCRIPT, READER_HTML, SEND_TIMEOUT_MS, SLICE_BYTES, sliceScript, toBase64, type LibraryDocument,
 } from '@/data/cloud-library';
 import { useOrbe } from '@/data/orbe-provider';
-import { colors } from '@/theme';
 
 /** Sem notícia do leitor por este tempo, a leitura é interrompida. */
 const SILENCE_MS = 90_000;
@@ -192,25 +191,22 @@ export default function ImportPdfScreen() {
     }
   };
 
+  const usable = snapshot?.source === 'cloud' && Platform.OS !== 'web';
   const content = () => {
-    if (snapshot?.source !== 'cloud') return <Card><Muted>Entre na nuvem para importar PDFs.</Muted><Button label="Entrar" onPress={() => router.push('/conectar')} /></Card>;
-    if (Platform.OS === 'web') return <Card><Muted>A importação de PDF funciona só no celular. No computador, use a Biblioteca no site do ORBE.</Muted></Card>;
+    if (snapshot?.source !== 'cloud') return <StateCard text="Entre na nuvem para importar PDFs." action="Entrar" onPress={() => router.push('/conectar')} />;
+    if (!usable) return <StateCard text="A importação de PDF funciona só no celular. No computador, use a Biblioteca no site do ORBE." />;
     if (step.name === 'reading' || step.name === 'sending') {
       return (
-        <Card title={step.name === 'reading' ? 'Lendo o PDF' : 'Enviando para a biblioteca'}>
-          <ActivityIndicator accessibilityLabel={step.label} color={colors.gold} />
-          <Muted>{step.label}</Muted>
+        <>
+          <StateCard busy text={step.label ?? 'Aguarde…'} />
           <Muted>Deixe o app aberto até terminar.</Muted>
-        </Card>
+        </>
       );
     }
     if (step.name === 'done' || step.name === 'exists') {
       return (
         <Card title={step.name === 'done' ? 'PDF importado' : twin?.same ? 'Este PDF já está na biblioteca' : 'Parece que este PDF já está na biblioteca'}>
-          <Muted>{step.name === 'done' ? `“${name.trim()}” já pode ser usado pelo ORBE Nutri nas respostas.` : `Ele aparece como “${twin?.name}”${twin?.same ? '' : ', que tem exatamente o mesmo tamanho'}. Nada foi enviado, para não repetir o documento.`}</Muted>
-          {step.name === 'exists' && !twin?.same ? <Button variant="quiet" label="É outro documento: enviar" onPress={() => send(true)} /> : null}
-          <Button label="Voltar" onPress={close} />
-          <Button variant="quiet" label="Importar outro PDF" onPress={() => { setReady(null); setStep({ name: 'choose' }); }} />
+          <Muted>{step.name === 'done' ? `“${name.trim()}” já pode ser usado pelo Norbi nas respostas.` : `Ele aparece como “${twin?.name}”${twin?.same ? '' : ', que tem exatamente o mesmo tamanho'}. Nada foi enviado, para não repetir o documento.`}</Muted>
         </Card>
       );
     }
@@ -220,26 +216,39 @@ export default function ImportPdfScreen() {
           <TextField label="Nome do livro ou artigo" maxLength={240} value={name} onChange={(value) => { setName(value); setError(null); }} />
           <Row label="Páginas" value={formatNumber(ready.pages)} />
           <Row label="Tamanho" value={megabytes(ready.document.size)} />
-          <Muted>O texto deste PDF vai para a sua nuvem do ORBE. O arquivo original continua só no aparelho. Quando você fizer perguntas, trechos podem ser enviados à IA da Cloudflare.</Muted>
-          <Alert>{error}</Alert>
-          <Button label="Enviar o texto" onPress={() => send()} />
-          <Button variant="quiet" label="Escolher outro PDF" onPress={choose} />
+          <Muted>O texto deste PDF vai para a sua nuvem. O arquivo original continua só no aparelho. Quando você fizer perguntas, trechos podem ser enviados à IA da Cloudflare.</Muted>
         </Card>
       );
     }
     return (
-      <Card title="Escolha um PDF">
-        <Muted>Livro ou artigo de até 25 MB e 1.000 páginas, com texto que dê para selecionar. Páginas escaneadas como imagem não funcionam.</Muted>
-        <Muted>O texto é tirado aqui no aparelho. Você confere antes de qualquer envio para a sua nuvem.</Muted>
-        <Alert>{error}</Alert>
-        <Button label="Escolher PDF" onPress={choose} />
-        <Button variant="quiet" label="Cancelar" onPress={close} />
+      <Card title="Escolha um livro ou artigo" help="Até 25 MB e 1.000 páginas, com texto que dê para selecionar. Páginas escaneadas como imagem não funcionam. O texto é tirado aqui no aparelho.">
+        <Muted>O Norbi usa o texto dele nas respostas. Você confere antes de enviar.</Muted>
       </Card>
+    );
+  };
+  const actions = () => {
+    if (step.name === 'reading' || step.name === 'sending') return null;
+    if (step.name === 'done' || step.name === 'exists') {
+      return (
+        <>
+          <Button label="Voltar" onPress={close} />
+          {step.name === 'exists' && !twin?.same ? <Button variant="quiet" label="É outro documento: enviar" onPress={() => send(true)} /> : null}
+          <LinkButton label="Importar outro PDF" onPress={() => { setReady(null); setStep({ name: 'choose' }); }} />
+        </>
+      );
+    }
+    const reviewing = step.name === 'review' && ready;
+    return (
+      <>
+        <Alert>{error}</Alert>
+        {reviewing ? <Button label="Enviar o texto" onPress={() => send()} /> : <Button label="Escolher PDF" onPress={choose} />}
+        {reviewing ? <LinkButton label="Escolher outro PDF" onPress={choose} /> : null}
+      </>
     );
   };
 
   return (
-    <Screen title="Importar PDF" subtitle="Biblioteca do ORBE Nutri" onBack={close}>
+    <Screen title="Importar PDF" subtitle="Biblioteca do Norbi" onBack={close} footer={usable ? actions() : undefined}>
       <WithSnapshot>{content}</WithSnapshot>
       {picked ? <PdfReader picked={picked} onProgress={(page, total) => setStep({ name: 'reading', label: `Lendo a página ${page} de ${total}` })} onFinish={finishReading} /> : null}
     </Screen>

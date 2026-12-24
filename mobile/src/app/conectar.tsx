@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CloudLogin } from '@/components/cloud-login';
 import { Button, Muted, styles as ui } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { colors, spacing } from '@/theme';
+import { BRAND, colors, spacing } from '@/theme';
 
 export default function ConnectScreen() {
   const router = useRouter();
@@ -15,9 +15,9 @@ export default function ConnectScreen() {
   return (
     <View style={[styles.screen, { paddingTop: top + spacing.sm, paddingBottom: bottom + spacing.sm }]}>
       <View style={styles.header}>
-        <Text style={ui.brand}>ORBE SAÚDE</Text>
+        <Text style={ui.brand}>{BRAND}</Text>
         <Text accessibilityRole="header" style={ui.cardTitle}>Entrar na nuvem</Text>
-        <Muted>Use a mesma conta do ORBE no navegador.</Muted>
+        <Muted>Entre com a mesma conta do site. Depois, seus dados são buscados e esta tela fecha sozinha.</Muted>
       </View>
       <CloudLogin
         onResponse={async (body) => {

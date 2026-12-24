@@ -171,3 +171,13 @@ test('reenviar cópia ou modelo não apaga a dieta de antes, e refeição livre 
   await page.write([{ kind: 'revert', day: 'ter', before: key('Arroz') }]);
   assert.equal(nameOf(page.state.mealsByDay.ter), 'Peixe');
 });
+
+test('água vai com a data, não soma duas vezes e não passa por cima de um dia mais novo', async () => {
+  const page = cloud(sample());
+  const drink = (date: string, ml: number): Change => ({ kind: 'water', day: 'qui', date, ml });
+  await page.write([drink('2026-12-24', 500)]);
+  await page.write([drink('2026-12-24', 500)]);
+  assert.deepEqual([page.state.water.qui, page.state.waterDates.qui], [500, '2026-12-24']);
+  await page.write([drink('2026-12-17', 3000)]);
+  assert.equal(page.state.water.qui, 500);
+});

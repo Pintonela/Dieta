@@ -1,9 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, Text } from 'react-native';
 
 import { Choice, MultiChoice, TextField } from '@/components/form';
-import { Alert, Button, Card, Muted, Screen, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, More, Muted, Screen, styles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { exportReport } from '@/data/report-file';
 import { readSince } from '@/data/training-history';
@@ -13,14 +13,13 @@ import { buildReport, REPORT_SECTIONS, REPORT_WEEKS, type ReportSection, type Re
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 const PERIODS = REPORT_WEEKS.map((weeks) => ({ value: String(weeks), label: `${weeks} semanas` }));
 
+const HEADER = { title: 'Relatório em PDF', subtitle: 'Para levar ao nutricionista ou médico', onBack: close };
+
 export default function ReportScreen() {
-  const { refreshTraining } = useOrbe();
+  const { refreshTraining, snapshot } = useOrbe();
   useFocusEffect(useCallback(() => refreshTraining(), [refreshTraining]));
-  return (
-    <Screen title="Relatório de evolução" subtitle="Um PDF para levar ao nutricionista ou médico" onBack={close}>
-      <WithSnapshot>{(snapshot) => <ReportForm snapshot={snapshot} />}</WithSnapshot>
-    </Screen>
-  );
+  if (snapshot) return <ReportForm snapshot={snapshot} />;
+  return <Screen {...HEADER}><WithSnapshot>{() => null}</WithSnapshot></Screen>;
 }
 
 function ReportForm({ snapshot }: { snapshot: OrbeSnapshot }) {
@@ -50,20 +49,29 @@ function ReportForm({ snapshot }: { snapshot: OrbeSnapshot }) {
     }
   }
 
+  const chosen = REPORT_SECTIONS.filter(({ value }) => sections.includes(value)).map(({ label }) => label);
   return (
-    <>
-      <Card title="O que entra">
-        <Choice required label="Período" options={PERIODS} value={weeks} onChange={setWeeks} />
-        <MultiChoice label="Partes do relatório" options={[...REPORT_SECTIONS]} values={sections} onChange={(values) => { setSections(values); setError(null); }} />
-        <TextField label="Seu nome (opcional, não fica guardado)" value={name} onChange={setName} maxLength={80} />
+    <Screen {...HEADER} footer={
+      <>
+        <Alert>{error}</Alert>
+        <Button icon={{ ios: 'doc.text', android: 'description', web: 'description' }} label={busy ? 'Gerando…' : 'Gerar PDF'} busy={busy} onPress={generate} />
+      </>
+    }>
+      <Card title="O que vai no PDF">
+        <Text style={styles.body}>Últimas {weeks} semanas</Text>
+        {chosen.length ? chosen.map((label) => <Text key={label} style={styles.body}>•  {label}</Text>) : <Muted>Nenhuma parte escolhida.</Muted>}
+        {name.trim() ? <Text style={styles.body}>•  Seu nome: {name.trim()}</Text> : null}
+        <More label="Mudar o que entra">
+          <Choice required label="Período" options={PERIODS} value={weeks} onChange={setWeeks} />
+          <MultiChoice label="Partes do relatório" options={[...REPORT_SECTIONS]} values={sections} onChange={(values) => { setSections(values); setError(null); }} />
+          <TextField label="Seu nome (opcional, não fica guardado)" value={name} onChange={setName} maxLength={80} />
+        </More>
       </Card>
       <Card title="Seus dados">
         <Muted>O arquivo contém dados de saúde. Ele só sai do aparelho se você compartilhar.</Muted>
         {Platform.OS === 'web' ? <Muted>Na janela de impressão, escolha “Salvar como PDF”.</Muted> : null}
         {loadingTraining ? <Muted>Ainda buscando seus treinos. Se gerar agora, eles podem sair incompletos.</Muted> : null}
-        <Alert>{error}</Alert>
-        <Button label={busy ? 'Gerando…' : 'Gerar PDF'} onPress={generate} />
       </Card>
-    </>
+    </Screen>
   );
 }

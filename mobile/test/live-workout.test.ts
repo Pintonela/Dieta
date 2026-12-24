@@ -78,3 +78,14 @@ test('o treino guardado no aparelho volta igual, e conteúdo estragado é ignora
   assert.deepEqual(live.parseLive(JSON.stringify(workout)), workout);
   for (const content of [null, '', '{', '{"version":1}', '{"version":1,"startedAt":"x","exercises":[]}', JSON.stringify({ ...workout, exercises: [{}] })]) assert.equal(live.parseLive(content), null);
 });
+
+test('o esforço vale para a última série de trabalho e só vai ao Hevy de 6 a 10', () => {
+  let now = live.addExercise(live.startEmpty(start), { id: 'ABC', title: 'Teste', type: 'weight_reps' }, null);
+  for (const set of [0, 1, 2]) now = live.toggleSet(live.setField(now, 0, set, 'reps', '8'), 0, set);
+  assert.ok(live.asksEffort(now.exercises[0]));
+  const sent = (effort: number | null) => live.payloadOf(live.finish(live.setEffort(now, 0, effort), start.getTime() + 3_600_000), true).exercises[0].sets.map((set) => ('rpe' in set ? set.rpe : null));
+  assert.deepEqual([sent(8.5), sent(5), sent(null)], [[null, null, 8.5], [null, null, null], [null, null, null]]);
+  const undone = live.toggleSet(live.setEffort(now, 0, 9), 0, 2);
+  assert.equal(undone.exercises[0].effort, undefined);
+  assert.ok(!live.asksEffort(undone.exercises[0]));
+});

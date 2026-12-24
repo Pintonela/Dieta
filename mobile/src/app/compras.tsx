@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { MultiChoice } from '@/components/form';
-import { Alert, Button, Card, Muted, Screen, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, More, Muted, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { useOrbe } from '@/data/orbe-provider';
 import { readShopping, writeShopping } from '@/data/snapshot-storage';
 import { DAYS, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
 import { freeMealsNotice, markOf, shoppingList, shoppingText, type ShoppingItem } from '@/domain/shopping';
+import { colors } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
 
@@ -17,9 +19,11 @@ async function readMarks(): Promise<string[]> {
 }
 
 export default function ShoppingScreen() {
+  const { loading, snapshot } = useOrbe();
+  if (!loading && snapshot) return <Shopping snapshot={snapshot} />;
   return (
     <Screen title="Lista de compras" subtitle="O que a dieta da semana pede" onBack={close}>
-      <WithSnapshot>{(snapshot) => <Shopping snapshot={snapshot} />}</WithSnapshot>
+      <WithSnapshot>{() => null}</WithSnapshot>
     </Screen>
   );
 }
@@ -77,30 +81,42 @@ function Shopping({ snapshot }: { snapshot: OrbeSnapshot }) {
     }
   }
 
+  const missing = [
+    list.freeMeals ? freeMealsNotice(list.freeMeals) : null,
+    list.emptyDays.length ? `Sem dieta: ${DAYS.filter(({ id }) => list.emptyDays.includes(id)).map(({ name }) => name).join(', ')}.` : null,
+    items.some((item) => item.unknown) && snapshot.source !== 'cloud' ? 'Para completar as quantidades, busque os dados da nuvem em Mais.' : null,
+  ].filter((notice) => notice !== null);
+
   return (
-    <>
-      <Card title="Dias da compra">
-        <MultiChoice label="Dias" options={DAYS.map(({ id, short }) => ({ value: id, label: short }))} values={days}
-          onChange={(values) => { setDays(values); setCopy(null); }} />
-        <Muted>Os pesos são do alimento pronto, como está na dieta (arroz cozido, frango grelhado). Cru, o peso é outro: esta lista não faz essa conversão.</Muted>
-        {list.freeMeals ? <Muted>{freeMealsNotice(list.freeMeals)}</Muted> : null}
-        {list.emptyDays.length ? <Muted>Sem dieta: {DAYS.filter(({ id }) => list.emptyDays.includes(id)).map(({ name }) => name).join(', ')}.</Muted> : null}
-        {items.some((item) => item.unknown) && snapshot.source !== 'cloud' ? <Muted>Para completar as quantidades, busque os dados da nuvem em Mais.</Muted> : null}
-      </Card>
+    <Screen
+      title="Lista de compras"
+      subtitle={days.length === DAYS.length ? 'Para a semana toda' : DAYS.filter(({ id }) => days.includes(id)).map(({ short }) => short).join(', ') || 'Nenhum dia escolhido'}
+      onBack={close}
+      footer={items.length ? (
+        <>
+          <Text style={styles.body}>{done === items.length ? 'Tudo comprado' : `${done} de ${items.length} já comprados`}</Text>
+          <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.goldSoft, width: `${(done / items.length) * 100}%` }]} /></View>
+          <Alert>{error}</Alert>
+          {items.length > done ? <Button icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }} label="Compartilhar o que falta" onPress={share} /> : null}
+        </>
+      ) : null}>
+      {copy ? <Card title="Copie o texto"><Text selectable style={styles.body}>{copy}</Text></Card> : null}
+      {items.length ? <Muted>Pesos do alimento pronto (arroz cozido, frango grelhado). Cru, o peso é outro.</Muted>
+        : <StateCard text={days.length ? 'Não há alimentos nos dias escolhidos.' : 'Escolha ao menos um dia.'} />}
       {list.sections.map((section) => (
         <Card key={section.id} title={section.title}>
           {section.items.map((item) => <Item key={item.id} item={item} checked={bought?.has(markOf(item)) ?? false} onPress={() => toggle(item)} />)}
         </Card>
       ))}
-      <Card>
-        {items.length ? <Muted>{done} de {items.length} já comprados. As marcações ficam só neste aparelho.</Muted>
-          : <Muted>{days.length ? 'Não há alimentos nos dias escolhidos.' : 'Escolha ao menos um dia.'}</Muted>}
-        <Alert>{error}</Alert>
-        {items.length > done ? <Button label="Compartilhar o que falta" onPress={share} /> : null}
-        {copy ? <Text selectable style={styles.body}>{copy}</Text> : null}
-        {bought?.size ? <Button variant="quiet" label="Limpar marcações" onPress={() => { setCopy(null); save(new Set()); }} /> : null}
-      </Card>
-    </>
+      {missing.length ? <Card title="Fora da lista">{missing.map((notice) => <Muted key={notice}>{notice}</Muted>)}</Card> : null}
+      <More label="Escolher os dias da compra">
+        <MultiChoice label="Dias" options={DAYS.map(({ id, short }) => ({ value: id, label: short }))} values={days}
+          onChange={(values) => { setDays(values); setCopy(null); }} />
+      </More>
+      {bought?.size ? (
+        <ConfirmButton label="Limpar marcações" explanation="Tudo volta a aparecer como não comprado. As marcações ficam só neste aparelho." confirm="Limpar" onConfirm={() => { setCopy(null); save(new Set()); }} />
+      ) : null}
+    </Screen>
   );
 }
 

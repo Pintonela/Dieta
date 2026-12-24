@@ -80,3 +80,43 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 
 - [ ] Revisão visual, assinatura própria e APK final
 - [ ] No aparelho: login, Hevy real, desmarcar alimento, troca, avaliação e tamanho das letras
+
+## Ideias do usuário para antes de abrir ao público (24/12/2026)
+
+O usuário quer todas no app antes da abertura e deixou a ordem por conta do Claude. Várias foram ditas por voz: confirmar o detalhe ao começar cada uma.
+
+- [x] Tela Evolução: o nome cabia mal no círculo da roda de baixo (local, 24/12/2026)
+- [x] (local, 24/12/2026) Tela Hoje: macros comidos no dia e em cada refeição (proteína, carboidrato, gordura e fibras). O principal continua sendo as refeições e quanto falta
+- [x] (local, 24/12/2026) Tela Hoje: água do dia, com botões para somar ml, em segundo plano
+- [ ] Tema claro e escuro, trocando sozinho com o modo do celular. O escuro é o principal; o claro usa brancos, dourado e roxo. Cores em `mobile/src/theme.ts` e `userInterfaceStyle` em `app.json`
+- [ ] Comparar com apps conhecidos do nicho, como o MacroFactor, e trazer o que for útil
+- [x] Métodos de treinadores: a pessoa ensina o método, a IA resume, compara com a base de estudos e usa em treinos, dietas e respostas, sem depender de aprovação do treinador (local, 24/12/2026)
+- [ ] Métodos ensinados valerem para todos os usuários: hoje ficam só na conta de quem ensinou. Depende do login por pessoa. Uso do nome na versão pública: conferir
+- [ ] Perguntar "sim ou não" antes de copiar um dia da dieta
+- [ ] Parte legal, licenças, segurança e lojas: levantamento em `docs/LANCAMENTO.md` (24/12/2026); falta executar
+
+## Bloco 7: versão aberta a outras pessoas
+
+Decisão do usuário em 24/12/2026: o app terá banco de treinos próprio, sem depender do Hevy, e uma área **ORBE Treinos**, com IA de treino no mesmo molde do ORBE Nutri.
+
+**Lista de exercícios própria.** Não copiar o catálogo do Hevy: os termos de 30/11/2026 (seção 16) reservam as bases de dados dele e a seção de uso proíbe copiar ou criar derivados. Treinos e rotinas são do usuário e podem ser trazidos.
+
+- [x] Lista aberta no app (local, 24/12/2026): Open Exercises Dataset (1.157 exercícios em inglês, com animação, passo a passo e dicas; CC BY 4.0, exige crédito). `node mobile/scripts/atualizar-exercicios.mjs` traz os novos e para se a licença mudar
+- [ ] Antes de abrir ao público: confirmar com o autor a origem das animações (o repositório declara a licença, mas não conta como foram feitas) e hospedar cópia própria delas
+- [x] IA de treino: objetivo, partes, foco, lugar, nível e tempo, com estudos e prática de treinador (local, 24/12/2026)
+- [x] Semana inteira pela IA de treino, com caminho para quem sabe e para quem não sabe, e nota de esforço (RPE) em cada exercício (local, 24/12/2026)
+- [x] Cuidado com o corpo ao criar treino: mobilidades por problema, sinais de alerta e parada quando piora (local, 24/12/2026)
+- [ ] Revisão das sequências de cuidado por um fisioterapeuta antes de abrir o app para outras pessoas
+- [ ] **Cuidado com o corpo desligado na versão pública** até definir com a Anvisa: montar treino a partir de dor é tratado como dispositivo médico (ver `docs/LANCAMENTO.md`)
+- [ ] Traduzir o passo a passo para português; os nomes ficam em inglês
+- [ ] Criar exercício no banco próprio, sem precisar do Hevy (hoje vai para a conta do Hevy, e pode partir de um da lista aberta)
+- [ ] Reservas: wger (988 exercícios, 178 vídeos CC BY-SA 4, licença por item) e Free Exercise DB (domínio público, mas imagens sem licença clara: não usar)
+- [ ] Ligar os exercícios do histórico do usuário aos da lista própria, sem perder treinos
+- [ ] Rotinas, treinos e descanso no banco próprio; Hevy vira importação opcional, com a chave de cada um
+- [ ] Login por pessoa: toda tela só abre depois de entrar, e a sessão vence ou pode ser encerrada
+- [ ] Todo dado salvo leva o `owner_id` de quem salvou. O servidor tira a pessoa da sessão, nunca do que o app envia, e filtra por ela em toda leitura e gravação
+- [ ] Testes com duas contas em cada rota: uma nunca lê, altera nem apaga dado da outra
+- [ ] Senha nunca guardada por nós em texto: preferir um serviço de login pronto a criar um
+- [ ] Ao trocar de conta no mesmo celular, a cópia local da anterior é apagada
+- [ ] Consentimento, exportar e apagar conta (dados de saúde)
+- [ ] ORBE Treinos: sugerir, explicar e ajustar treinos, com regras antes da IA

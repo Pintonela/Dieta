@@ -64,7 +64,7 @@ test("o PubMed só recebe os temas fixos, e a cópia evita nova busca", async (t
   assert.equal((await call({ DB }, "/api/nutri/evidence?topic=proteina")).body.studies.length, 2, "com o PubMed fora, vale a cópia antiga");
   assert.equal((await call({ DB }, "/api/nutri/evidence?topic=treino")).status, 502);
   assert.equal((await call({ DB }, "/api/nutri/evidence?topic=constructor")).status, 400);
-  assert.equal(Object.keys(TOPICS).length, 5);
+  assert.equal(Object.keys(TOPICS).length, 9);
 });
 
 test("só o dono, em página conhecida, usa o caderno e a IA", async () => {

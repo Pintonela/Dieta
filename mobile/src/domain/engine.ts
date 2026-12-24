@@ -34,7 +34,7 @@ function swapReference(item: RawFood) {
   if (!option) return null;
   const per100 = (field: 'kcal' | 'p' | 'g' | 'c' | 'f' | 'cl') => (option[field] * 100) / option.grams;
   return { kcal: per100('kcal'), p: per100('p'), g: per100('g'), c: per100('c'), f: per100('f'), availableCarbs: per100('cl'),
-    source: 'Tabela de substituições do ORBE (proxy: valor aproximado)' };
+    source: 'Tabela de substituições do app (proxy: valor aproximado)' };
 }
 
 export const unitConfig = (item: RawFood) => (swapOf(item) ? null : UNIT_PORTIONS[item.key ?? ''] ?? null);

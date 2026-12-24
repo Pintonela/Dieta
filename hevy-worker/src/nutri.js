@@ -12,9 +12,13 @@ export const TOPICS = {
   recomposicao: `("body composition"[tiab] OR "body recomposition"[tiab]) AND "fat mass"[tiab] AND ("lean mass"[tiab] OR "fat-free mass"[tiab]) AND ${RESISTANCE} AND protein[ti]`,
   manutencao: '("weight maintenance"[ti] OR "weight loss maintenance"[ti] OR "weight regain"[ti] OR "energy intake"[ti] OR satiety[ti]) AND (diet[tiab] OR protein[tiab] OR "physical activity"[tiab] OR "ultra-processed"[tiab])',
   treino: `${RESISTANCE} AND (volume[ti] OR frequency[ti] OR dose[ti] OR prescription[ti]) AND hypertrophy[tiab]`,
+  forca: `${RESISTANCE} AND (failure[ti] OR "repetitions in reserve"[tiab] OR "rest interval"[ti] OR load[ti]) AND strength[tiab]`,
+  endurance: '("endurance training"[ti] OR "interval training"[ti] OR "concurrent training"[ti] OR "training intensity distribution"[tiab]) AND (VO2max[tiab] OR "maximal oxygen uptake"[tiab] OR "endurance performance"[tiab])',
+  mobilidade: '(stretching[ti] OR "foam rolling"[ti] OR mobility[ti] OR flexibility[ti]) AND "range of motion"[tiab] AND training[tiab]',
+  potencia: '(plyometric*[ti] OR "jump training"[ti]) AND (jump[tiab] OR power[tiab])',
 };
-/** Pesquisadores de referência em proteína, composição corporal e hipertrofia. O nome ajuda a achar e desempata; não torna forte um estudo fraco. */
-const RESEARCHERS = ["Phillips SM", "Schoenfeld BJ", "Helms ER", "Aragon AA", "Krieger JW", "Morton RW", "van Loon LJ", "Burke LM", "Trexler ET", "Hall KD", "Antonio J", "Kerksick CM", "Grgic J", "Murphy CH", "Longland TM", "Tipton KD"];
+/** Pesquisadores de referência em proteína, composição corporal e treino. O nome ajuda a achar e desempata; não torna forte um estudo fraco. */
+const RESEARCHERS = ["Phillips SM", "Schoenfeld BJ", "Helms ER", "Aragon AA", "Krieger JW", "Morton RW", "van Loon LJ", "Burke LM", "Trexler ET", "Hall KD", "Antonio J", "Kerksick CM", "Grgic J", "Murphy CH", "Longland TM", "Tipton KD", "Refalo MC", "Zourdos MC", "Steele J", "Konrad A", "Behm DG", "Warneke K", "Seiler S", "Ramirez-Campillo R"];
 const CACHE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_STUDIES = 6;
 
