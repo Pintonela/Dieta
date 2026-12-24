@@ -12,6 +12,9 @@ run_worker_first = ["/api/*", "/app"]
 
 [vars]
 ALLOWED_ORIGIN = "https://pintonela.github.io"
+# Endereço e código públicos do login (aparecem na própria tela de entrar). O Worker confere com eles quem entrou.
+ACCESS_TEAM_DOMAIN = "https://lukaobr45.cloudflareaccess.com"
+ACCESS_AUD = "091bbc91dc20f2b59e1f5a773e0577d6cb12729674457122fd163f894ca8d940"
 GOOGLE_CLIENT_ID = "1080139785906-cdsvtsbm22nt9mnfaom5qim3phbn6uot.apps.googleusercontent.com"
 
 [[d1_databases]]

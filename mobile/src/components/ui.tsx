@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BAR_HEIGHT } from '@/components/tab-bar';
 import { Norbi, type Mood } from '@/components/norbi';
 import { useOrbe } from '@/data/orbe-provider';
+import { signIn, signOut } from '@/data/session';
+import { SESSION_HELP } from '@/domain/session-help';
 import { sumFiber, sumMacros, type FoodItem, type Macros, type OrbeSnapshot } from '@/domain/orbe-state';
 import { BRAND, useColors, themed, radius, spacing } from '@/theme';
 
@@ -328,9 +330,20 @@ export function ErrorMessage() {
 /** Mostra o conteúdo quando há dados; caso contrário, orienta a importação. */
 export function WithSnapshot({ children }: { children: (snapshot: OrbeSnapshot) => ReactNode }) {
   const colors = useColors();
-  const { loading, snapshot, importBackup } = useOrbe();
+  const { loading, snapshot, sessionIssue, importBackup } = useOrbe();
   if (loading) return <ActivityIndicator color={colors.gold} />;
   if (snapshot) return children(snapshot);
+  if (sessionIssue) {
+    const { title, text, action } = SESSION_HELP[sessionIssue];
+    return (
+      <Card title={title}>
+        <Muted>{text}</Muted>
+        {signIn ? <Button label={action} onPress={signIn} /> : null}
+        {sessionIssue === 'denied' && signOut ? <Button variant="quiet" label="Sair e usar outro e-mail" onPress={signOut} /> : null}
+        <ErrorMessage />
+      </Card>
+    );
+  }
   return (
     <Card title="Traga seus dados">
       <Muted>

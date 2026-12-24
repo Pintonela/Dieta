@@ -1,3 +1,4 @@
+import { withAccess } from "./access.js";
 import { handleNutri, NUTRI_ROUTES } from "./nutri.js";
 import { handlePhotos, PHOTO_ROUTES } from "./photos.js";
 import { handleTraining, TRAINING_ROUTES } from "./training.js";
@@ -678,7 +679,7 @@ async function handleDriveSearch(request, env, origin, ctx) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env, context) {
     const url = new URL(request.url);
     const driveRoute = url.pathname === "/api/drive/config" ||
       url.pathname === "/api/drive/oauth/exchange" ||
@@ -703,6 +704,7 @@ export default {
     if (request.method === "OPTIONS" && requestOrigin !== allowedOrigin) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
+    const ctx = await withAccess(request, env, context);
     if (photoRoute) return handlePhotos(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (nutriRoute) return handleNutri(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (trainingRoute) {

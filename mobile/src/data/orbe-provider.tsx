@@ -5,7 +5,7 @@ import { CloudBridge } from '@/components/cloud-bridge';
 import type { BridgeFailure } from '@/data/cloud';
 import { READ_CATALOG_SCRIPT, READ_WORKOUTS_SCRIPT } from '@/data/cloud-workouts';
 import { buildWriteScript, describeFailure, type WriteResult } from '@/data/cloud-write';
-import { readSession } from '@/data/session';
+import { readSession, type SessionIssue } from '@/data/session';
 import { deleteSnapshot, pickBackupText, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
 import type { DiaryFood } from '@/domain/diary';
 import { MAX_TEMPLATES, dietKey, type DietAdjust } from '@/domain/diet';
@@ -37,6 +37,8 @@ const TRAINING_INTERVAL_MS = 15 * 60 * 1000;
 
 type OrbeData = {
   loading: boolean;
+  /** Só no navegador: por que os dados da conta não vieram ao abrir. */
+  sessionIssue: SessionIssue | null;
   /** Já inclui as alterações que ainda não subiram. */
   snapshot: OrbeSnapshot | null;
   error: string | null;
@@ -106,6 +108,7 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 // Sem `throw` nem condição direto num `try`: com eles o React Compiler deixa este componente sem otimizar.
 export function OrbeProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
+  const [sessionIssue, setSessionIssue] = useState<SessionIssue | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
@@ -127,7 +130,8 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     let active = true;
     const open = async () => {
       const [kept, session] = await Promise.all([readSnapshot(), readSession()]);
-      const fresh = session === null ? null : parseCloudState(session);
+      if (active) setSessionIssue(session.issue);
+      const fresh = session.body === null ? null : parseCloudState(session.body);
       const mine = kept !== null && fresh !== null && isOtherAccount(JSON.parse(kept) as OrbeSnapshot, fresh) ? null : kept;
       // Outra pessoa entrou neste aparelho: nada da anterior fica.
       if (kept !== null && mine === null) await deleteSnapshot();
@@ -444,6 +448,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   const pending = saved?.pending ?? [];
   const value: OrbeData = {
     loading,
+    sessionIssue,
     snapshot: saved ? withChanges(saved.snapshot, pending) : null,
     error,
     pendingCount: pending.length,

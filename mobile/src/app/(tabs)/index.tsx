@@ -20,9 +20,9 @@ import { useColors, themed, spacing } from '@/theme';
 export default function TodayScreen() {
   const styles = useStyles();
   const local = useLocal();
-  const { setConsumed, loading, snapshot: current } = useOrbe();
+  const { setConsumed, loading, sessionIssue, snapshot: current } = useOrbe();
   // Primeiro acesso: o Norbi se apresenta antes de pedir a conta.
-  const isNew = !loading && (!current || (current.source === 'cloud' && isBlank(current)));
+  const isNew = !loading && ((!current && !sessionIssue) || (current?.source === 'cloud' && isBlank(current)));
   useEffect(() => {
     if (isNew) sawWelcome().then((seen) => { if (!seen) router.push('/bem-vindo'); }, () => {});
   }, [isNew]);

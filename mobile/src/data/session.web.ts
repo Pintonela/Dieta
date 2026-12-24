@@ -1,16 +1,21 @@
 import { WEB_CLOUD } from '@/data/cloud';
 
+export type SessionIssue = 'login' | 'denied' | 'failed';
+export type Session = { body: string | null; issue: SessionIssue | null };
+
 const WAIT_MS = 8_000;
 
-/** Quem abriu a página já entrou pelo Cloudflare Access: busca os dados da conta logo no início. `null` sem internet ou sem sessão. */
-export async function readSession(): Promise<string | null> {
+/** Quem abriu a página já entrou pelo Cloudflare Access: busca os dados da conta logo no início. Sem os dados, diz o motivo. */
+export async function readSession(): Promise<Session> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), WAIT_MS);
   try {
     const response = await fetch(`${WEB_CLOUD}/api/state`, { credentials: 'same-origin', redirect: 'manual', cache: 'no-store', signal: stop.signal });
-    return response.ok ? await response.text() : null;
+    if (response.ok) return { body: await response.text(), issue: null };
+    // Sessão vencida: o Access desvia para a tela de entrar, e o desvio chega aqui sem código.
+    return { body: null, issue: response.status === 403 ? 'denied' : response.status === 401 || response.type === 'opaqueredirect' ? 'login' : 'failed' };
   } catch {
-    return null;
+    return { body: null, issue: 'failed' };
   } finally {
     clearTimeout(timer);
   }
