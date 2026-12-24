@@ -1,15 +1,16 @@
-import { Tabs } from 'expo-router';
+import { TopTabs } from 'expo-router/js-top-tabs';
 import { StyleSheet, View } from 'react-native';
 
 import { Helper } from '@/components/helper';
 import { TabBar, TABS } from '@/components/tab-bar';
 
+/** As cinco telas ficam lado a lado: deslizar troca de tela, e tocar na barra troca na hora. */
 export default function TabsLayout() {
   return (
     <View style={local.fill}>
-      <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
-        {TABS.map(({ name, title }) => <Tabs.Screen key={name} name={name} options={{ title }} />)}
-      </Tabs>
+      <TopTabs tabBarPosition="bottom" backBehavior="firstRoute" screenOptions={{ animationEnabled: false }} tabBar={(props) => <TabBar {...props} />}>
+        {TABS.map(({ name, title }) => <TopTabs.Screen key={name} name={name} options={{ title }} />)}
+      </TopTabs>
       <Helper />
     </View>
   );
