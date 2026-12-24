@@ -1,3 +1,5 @@
+import { handleTraining, TRAINING_ROUTES } from "./training.js";
+
 const HEVY_API_URL = "https://api.hevyapp.com/v1/workouts";
 const MAX_PAGE = 5;
 const MAX_PAGE_SIZE = 20;
@@ -270,6 +272,18 @@ function normalizeSet(set) {
   };
 }
 
+// Lista com um exercício, ou vazia quando ele não tem nome.
+function normalizeExercise(exercise) {
+  if (!exercise || typeof exercise !== "object" || Array.isArray(exercise)) return [];
+  const exerciseTitle = firstString(exercise.title, exercise.name);
+  if (!exerciseTitle) return [];
+  return [{
+    title: exerciseTitle.slice(0, 120),
+    sets: Array.isArray(exercise.sets) ? Math.min(exercise.sets.length, 100) : null,
+    setDetails: Array.isArray(exercise.sets) ? exercise.sets.slice(0, 100).map(normalizeSet) : null,
+  }];
+}
+
 function normalizeWorkout(source) {
   if (!source || typeof source !== "object" || Array.isArray(source)) return null;
   const id = source.id;
@@ -294,16 +308,7 @@ function normalizeWorkout(source) {
   }
 
   const exercises = Array.isArray(source.exercises)
-    ? source.exercises.slice(0, 100).flatMap((exercise) => {
-        if (!exercise || typeof exercise !== "object" || Array.isArray(exercise)) return [];
-        const exerciseTitle = firstString(exercise.title, exercise.name);
-        if (!exerciseTitle) return [];
-        return [{
-          title: exerciseTitle.slice(0, 120),
-          sets: Array.isArray(exercise.sets) ? Math.min(exercise.sets.length, 100) : null,
-          setDetails: Array.isArray(exercise.sets) ? exercise.sets.slice(0, 100).map(normalizeSet) : null,
-        }];
-      })
+    ? source.exercises.slice(0, 100).flatMap(normalizeExercise)
     : [];
 
   return {
@@ -678,20 +683,26 @@ export default {
       url.pathname === "/api/drive/files" || url.pathname === "/api/drive/indexed" ||
       url.pathname === "/api/drive/index" || url.pathname === "/api/drive/search" ||
       /^\/api\/drive\/file\/[A-Za-z0-9_-]{10,200}$/.test(url.pathname);
-    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute) {
+    const trainingRoute = TRAINING_ROUTES.has(url.pathname);
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute) {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
     const allowedOrigin = getAllowedOrigin(env);
     const requestOrigin = request.headers.get("Origin");
     // O app do celular grava a partir de uma página deste próprio Worker, já autenticada no Access.
-    const sameOriginState = url.pathname === "/api/state" && requestOrigin === url.origin;
+    const sameOriginApp = (url.pathname === "/api/state" || trainingRoute) && requestOrigin === url.origin;
     if (!allowedOrigin ||
-        (requestOrigin !== null && requestOrigin !== allowedOrigin && !sameOriginState)) {
+        (requestOrigin !== null && requestOrigin !== allowedOrigin && !sameOriginApp)) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
     if (request.method === "OPTIONS" && requestOrigin !== allowedOrigin) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
+    }
+    if (trainingRoute) {
+      return handleTraining(request, env, requestOrigin, ctx, {
+        corsHeaders, jsonResponse, getOwnerId, isConfigured, parseBoundedInteger, readJsonBody, normalizeSet, normalizeExercise, normalizeWorkout,
+      });
     }
     if (url.pathname === "/api/state") return handleState(request, env, requestOrigin, ctx);
     if (url.pathname === "/api/drive/config") return handleDriveConfig(request, env, requestOrigin, ctx);
