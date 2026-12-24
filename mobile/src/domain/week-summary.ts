@@ -1,5 +1,5 @@
 /** Resumo dos últimos sete dias: dieta registrada, cargas e medidas. Ausente nunca vira zero. */
-import { hasUnknownFood } from './free-meal.ts';
+import { hasUnknownFood, hasUnknownMacros } from './free-meal.ts';
 import { dayIdOf, DAYS, localDateKey, sumMacros, type DayId, type Macros, type OrbeSnapshot } from './orbe-state.ts';
 import { changeOf, type Metric } from './progress.ts';
 import { exerciseKey } from './training.ts';
@@ -34,8 +34,8 @@ function dietOf(snapshot: OrbeSnapshot, now: Date) {
     };
   });
   const complete = days.filter(({ status }) => status === 'full');
-  // Com refeição livre, as calorias do dia são desconhecidas: ele fica fora da média.
-  const full = complete.filter(({ day }) => !hasUnknownFood(snapshot.mealsByDay[day]));
+  // Com refeição livre, as calorias ou os macros do dia são desconhecidos: ele fica fora da média.
+  const full = complete.filter(({ day }) => !hasUnknownMacros(snapshot.mealsByDay[day]));
   const mean = (list: Macros[]): Macros => {
     const total = sumMacros(list);
     return { kcal: total.kcal / list.length, protein: total.protein / list.length, carbs: total.carbs / list.length, fat: total.fat / list.length };

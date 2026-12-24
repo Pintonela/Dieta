@@ -6,7 +6,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Orbit } from '@/components/orbit';
 import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroProgress, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { hasUnknownFood, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
+import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
 import { consumedForDate, dayIdOf, DAYS, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros, type OrbeSnapshot } from '@/domain/orbe-state';
 import { canEditQuantity } from '@/domain/quantity';
 import { nutritionScore } from '@/domain/score';
@@ -56,7 +56,7 @@ export default function TodayScreen() {
                   </Orbit>
                   <Text style={local.left}>{complete ? 'Tudo do plano de hoje foi marcado' : left < 0.5 ? 'Calorias do plano completas' : `Faltam ${formatNumber(left)} kcal do plano`}</Text>
                 </View>
-                {hasUnknownFood(meals) ? <Muted>A refeição livre fica fora desta conta: as calorias dela não são conhecidas.</Muted> : null}
+                {hasUnknownFood(meals) ? <Muted>A refeição livre fica fora desta conta: as calorias dela não são conhecidas.</Muted> : hasUnknownMacros(meals) ? <Muted>Proteína, carboidratos e gorduras da refeição livre não entram nesta conta.</Muted> : null}
                 <MacroProgress consumed={consumed} planned={planned} />
                 <Muted>
                   {editable ? 'Dados da nuvem' : 'Dados do backup'} de{' '}
@@ -101,7 +101,7 @@ export default function TodayScreen() {
                       onPress={() => mark(meal.id, meal.items.map((_, index) => index), !allDone)}
                     />
                   ) : null}
-                  {editable && meal.items.length ? <LinkButton label={isFreeMeal(meal) ? 'Desfazer refeição livre' : 'Refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day, mealId: meal.id } })} /> : null}
+                  {editable && meal.items.length ? <LinkButton label={isFreeMeal(meal) ? 'Mudar refeição livre' : 'Tornar refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day, mealId: meal.id } })} /> : null}
                 </Card>
                 );
               })}
