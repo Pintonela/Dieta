@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { Choice, MultiChoice, RankedChoice, TextField } from '@/components/form';
 import { AskBrain, newLesson, SourceList, StudiesBrain, TeachBrain, useBrain } from '@/components/nutri-brain';
@@ -8,7 +8,8 @@ import { Alert, Button, Card, ConfirmButton, formatNumber, MacroRow, Muted, Row,
 import { useOrbe } from '@/data/orbe-provider';
 import { GOALS, goalLabels, goalsOf, MAX_GOALS, topicsOf } from '@/domain/goals';
 import { checkCitations, dietSources, type Source } from '@/domain/nutri-brain';
-import { createDraft, draftChanges, prepareDraft, latestAssessment, type AssessmentWithFocus, type NutriAnswers, type NutriDraft } from '@/domain/nutri-draft';
+import { readFreeKcal } from '@/domain/free-meal';
+import { createDraft, draftChanges, freeDayKcal, mealSlots, prepareDraft, latestAssessment, type AssessmentWithFocus, type FreePlan, type NutriAnswers, type NutriDraft } from '@/domain/nutri-draft';
 import { FOOD_LABELS } from '@/domain/nutri-foods';
 import { draftWithModel } from '@/domain/nutri-model';
 import { dayIdOf, DAYS, formatDate, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
@@ -73,6 +74,10 @@ function DietBuilder({ snapshot, assessment }: { snapshot: OrbeSnapshot; assessm
   const [days, setDays] = useState<string[]>([today]);
   const [removed, setRemoved] = useState<string[]>([]);
   const [draft, setDraft] = useState<NutriDraft | null>(null);
+  const [hasFree, setHasFree] = useState('');
+  const [freeDays, setFreeDays] = useState<string[]>([]);
+  const [freeMealId, setFreeMealId] = useState('jantar');
+  const [freeKcal, setFreeKcal] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const answersFor = (without: string[]): NutriAnswers => {
@@ -80,10 +85,21 @@ function DietBuilder({ snapshot, assessment }: { snapshot: OrbeSnapshot; assessm
       return { goal: goals[0] ?? '', others: goals.slice(1), mealCount: Number(mealCount), preferences, restrictions: restricted === 'yes' ? restrictions : restricted === 'no' ? '' : null, removed: without };
   };
   const chosenDays = DAYS.map(({ id }) => id).filter((id) => days.includes(id));
+  const slots = mealSlots(snapshot.plan?.meals[chosenDays[0] ?? today] ?? [], Number(mealCount));
+  const freeSlot = slots.some(({ id }) => id === freeMealId) ? freeMealId : slots.at(-1)!.id;
+  /** Lança a explicação quando a resposta sobre refeição livre está incompleta. */
+  const freePlan = (): FreePlan | null => {
+    if (!hasFree) throw new Error('Responda se vai ter refeição livre.');
+    if (hasFree === 'no') return null;
+    const when = chosenDays.filter((id) => freeDays.includes(id));
+    if (!when.length) throw new Error('Escolha em qual dia vai ser a refeição livre.');
+    return { days: when, mealId: freeSlot, kcal: readFreeKcal(freeKcal) };
+  };
 
   /** Regras: na hora, sem internet. Também refaz a conta quando um alimento sai. */
   const build = (without: string[]) => {
     try {
+      freePlan();
       setDraft(createDraft(snapshot, chosenDays, answersFor(without)));
       setBasis(null);
       setNotice(basis ? 'Ao tirar um alimento, a dieta foi refeita pelas regras do app, e não pela IA.' : null);
@@ -99,6 +115,7 @@ function DietBuilder({ snapshot, assessment }: { snapshot: OrbeSnapshot; assessm
     setError(null);
     try {
       // Confere tudo antes de gastar um pedido à IA.
+      freePlan();
       const prepared = prepareDraft(snapshot, chosenDays, answersFor([]));
       setStep('Lendo estudos, seu caderno e seus PDFs…');
       const topics = topicsOf(goals).slice(0, 2);
@@ -116,7 +133,7 @@ function DietBuilder({ snapshot, assessment }: { snapshot: OrbeSnapshot; assessm
   };
 
   if (draft) {
-    return <Review snapshot={snapshot} draft={draft} basis={basis} notice={notice} removed={removed} error={error} onRemoved={build} onBack={() => { setDraft(null); setBasis(null); setNotice(null); setRemoved([]); setError(null); }} />;
+    return <Review snapshot={snapshot} draft={draft} free={freePlan()} basis={basis} notice={notice} removed={removed} error={error} onRemoved={build} onBack={() => { setDraft(null); setBasis(null); setNotice(null); setRemoved([]); setError(null); }} />;
   }
   return (
     <>
@@ -143,6 +160,16 @@ function DietBuilder({ snapshot, assessment }: { snapshot: OrbeSnapshot; assessm
           {restricted === 'yes' ? <TextField multiline label="Quais? Separe por vírgula, como: leite, amendoim" value={restrictions} onChange={setRestrictions} /> : null}
           <TextField multiline label="Alimentos que você prefere (opcional)" value={preferences} onChange={setPreferences} />
           <MultiChoice label="Para quais dias" options={dayOptions} values={days} onChange={setDays} />
+          <Choice required paired label="Vai ter refeição livre?" options={[{ value: 'yes', label: 'Com' }, { value: 'no', label: 'Sem' }]} value={hasFree} onChange={setHasFree} />
+          {hasFree === 'yes' ? (
+            <>
+              <MultiChoice label="Em qual dia da semana?" options={dayOptions} values={freeDays.filter((id) => days.includes(id))} onChange={(values) => { setFreeDays(values); setDays([...new Set([...days, ...values])]); }} />
+              <Muted>O dia escolhido também recebe a dieta nova.</Muted>
+              <Choice required label="Qual refeição?" options={slots.map(({ id, title }) => ({ value: id, label: title }))} value={freeSlot} onChange={setFreeMealId} />
+              <TextField numeric label="Quantas calorias ela vai ter?" maxLength={4} value={freeKcal} onChange={setFreeKcal} />
+              <Muted>Se não souber, deixe vazio: ela fica fora das somas do dia.</Muted>
+            </>
+          ) : null}
           <Alert>{error}</Alert>
           {step ? <><ActivityIndicator accessibilityLabel={step} color={colors.gold} /><Muted>{step}</Muted></> : (
             <>
@@ -169,15 +196,31 @@ function BasisCard({ basis: { sources, rationale } }: { basis: Basis }) {
   );
 }
 
-function Review({ snapshot, draft, basis, notice, removed, error, onRemoved, onBack }: {
-  snapshot: OrbeSnapshot; draft: NutriDraft; basis: Basis | null; notice: string | null; removed: string[]; error: string | null; onRemoved: (keys: string[]) => void; onBack: () => void;
+function FreeCard({ draft, free }: { draft: NutriDraft; free: FreePlan }) {
+  const day = freeDayKcal(draft, free);
+  const title = draft.meals.find(({ id }) => id === free.mealId)?.title?.toLowerCase();
+  return (
+    <Card title="Refeição livre">
+      <Muted>No lugar de {title}: {namesOf(free.days)}.</Muted>
+      {day ? (
+        <>
+          <Text style={styles.body}>{free.days.length > 1 ? 'Cada um desses dias fica' : 'Esse dia fica'} com {formatNumber(day.total)} kcal, contra {formatNumber(draft.total.kcal)} nos outros.</Text>
+          {day.total > draft.assessment.get ? <Muted>Nesse dia você passa {formatNumber(day.total - draft.assessment.get)} kcal do seu gasto. As outras refeições não mudam para compensar.</Muted> : null}
+        </>
+      ) : <Muted>Sem calorias informadas, ela fica fora das somas.</Muted>}
+    </Card>
+  );
+}
+
+function Review({ snapshot, draft, free, basis, notice, removed, error, onRemoved, onBack }: {
+  snapshot: OrbeSnapshot; draft: NutriDraft; free: FreePlan | null; basis: Basis | null; notice: string | null; removed: string[]; error: string | null; onRemoved: (keys: string[]) => void; onBack: () => void;
 }) {
   const { applyDraft } = useOrbe();
   const [failure, setFailure] = useState<string | null>(null);
   const days = namesOf(draft.days);
   const apply = () => {
     try {
-      applyDraft(draftChanges(draft, snapshot));
+      applyDraft(draftChanges(draft, snapshot, free));
       router.replace('/planejar');
     } catch (cause) {
       setFailure(messageOf(cause));
@@ -197,6 +240,7 @@ function Review({ snapshot, draft, basis, notice, removed, error, onRemoved, onB
           Proteína: {formatNumber(draft.settings.proteinPerKg, 1)} g por kg de peso. Gorduras: {formatNumber(draft.settings.fatPercent)}% das calorias. Os carboidratos completam o dia.
         </Muted>
       </Card>
+      {free ? <FreeCard draft={draft} free={free} /> : null}
       {basis ? <BasisCard basis={basis} /> : null}
       {draft.warnings.length ? (
         <Card title="Confira antes">
@@ -207,7 +251,11 @@ function Review({ snapshot, draft, basis, notice, removed, error, onRemoved, onB
       <Alert>{error}</Alert>
       {removed.length ? <Button variant="quiet" label={`Devolver ${removed.map((key) => FOOD_LABELS[key] ?? key).join(', ')}`} onPress={() => onRemoved([])} /> : null}
       {draft.meals.map((meal) => (
-        <Card key={meal.id} title={meal.title}>
+        <Card key={meal.id}>
+          <View style={styles.row}>
+            <Text accessibilityRole="header" style={[styles.mealTitle, styles.rowLabel]}>{meal.title}</Text>
+            <Text style={styles.mealKcal}>{formatNumber(meal.items.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0))} <Text style={styles.unit}>kcal</Text></Text>
+          </View>
           {meal.items.map((item) => (
             <Row key={item.key} label={item.name ?? ''} detail={item.qty} value={`${formatNumber(Number(item.kcal) || 0)} kcal`} hint="Tira este alimento e recalcula" onPress={() => onRemoved([...removed, item.key ?? ''])} />
           ))}

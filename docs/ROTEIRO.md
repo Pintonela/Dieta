@@ -28,7 +28,8 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 - [x] Ajustar as quantidades para bater a meta, com prévia, aplicar e reverter (`buildMacroAdjustmentPreview` em `nutrition-engine.js`); alimentos prioritários
 - [x] Copiar dieta entre dias; modelos de dieta salvos
 - [x] Alimento zerado volta pela tabela; nutrientes completos do dia
-- [x] Refeição livre (o site ainda mostra 0 kcal nela)
+- [x] Refeição livre, com calorias opcionais e pergunta no ORBE Nutri (sem calorias, o site ainda mostra 0 kcal)
+- [x] Editar a refeição inteira com mais e menos
 
 ## Bloco 2: treinos completos do Hevy (PR 57, repositório ORBE-Treinos)
 
@@ -37,6 +38,8 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 - [x] Exercícios, rotinas e evolução de carga por exercício
 - [x] Catálogo completo de exercícios do Hevy, com busca e filtros (pedido em 23/12/2026)
 - [x] Criar exercício personalizado e substituir exercício em uma rotina. A API do Hevy não edita nem exclui exercícios
+- [x] Treino ao vivo a partir da rotina, com descanso e gravação no Hevy (falta testar com o Hevy real)
+- [ ] Criar rotina pelo app
 - [x] Decidir o que aproveitar da PR 57. Ela usa `pageSize` 20, acima do limite oficial, e nunca foi testada com a conta real
 
 ## Bloco 3: evolução e saúde
@@ -56,7 +59,7 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 - [x] Base inicial de conclusões conferidas e caderno em que o usuário ensina a IA
 - [x] Até três objetivos em ordem, com altura, peso, idade e sexo vindos da avaliação
 - [x] Semana de treinos sugerida pela avaliação
-- [ ] Aplicar as migrations 0003 e 0004 e testar a IA real, o PubMed e o Hevy pelo servidor publicado
+- [ ] Testar (migrations 0003 e 0004 já aplicadas) a IA real, o PubMed e o Hevy pelo servidor publicado
 - [x] Importar PDF novo pelo app (falta testar no aparelho, depois do deploy)
 
 ## Ideias para tornar o app único (sugeridas, falta o usuário escolher)
@@ -70,6 +73,7 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 
 - [ ] *Development build*, permissões e leitura por Samsung Health Data SDK e Health Connect
 - [ ] Passos, sono, atividade e Energy Score, com origem e sem duplicar
+- [ ] Calorias do relógio durante o treino ao vivo
 - [ ] Validar no aparelho, comparando com o Samsung Health
 
 ## Bloco 6: versão final

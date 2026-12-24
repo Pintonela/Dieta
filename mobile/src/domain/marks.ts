@@ -1,7 +1,7 @@
 import { toMeasurement, type AssessmentAdd, type AssessmentDelete } from './assessment.ts';
 import type { DietChange } from './diet.ts';
 import { composedFood, type RawFood } from './engine.ts';
-import { FREE_ITEM, type FreeMeal, type FreeMealUndo } from './free-meal.ts';
+import { freeItem, isFreeMeal, type FreeMeal, type FreeMealUndo } from './free-meal.ts';
 import { dayIdOf, localDateKey, parseFood, parseMeals, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
 import type { DietDraft } from './nutri-draft.ts';
 import type { ProjectionEdit } from './projection.ts';
@@ -89,8 +89,9 @@ export function withChanges(snapshot: OrbeSnapshot, pending: Change[]): OrbeSnap
       for (const dates of [consumedOn, loggedOn]) for (const key of Object.keys(dates)) if (key.startsWith(`${change.day}:`)) delete dates[key];
     }
     else if ('kind' in change && change.kind === 'freeMeal') {
-      mealsByDay[change.day] = mealsByDay[change.day]?.map((meal) => (meal.id === change.mealId ? { ...meal, items: [parseFood(FREE_ITEM)] } : meal));
-      for (const dates of [consumedOn, loggedOn]) for (const key of Object.keys(dates)) if (key.startsWith(`${change.day}:${change.mealId}:`)) delete dates[key];
+      const already = mealsByDay[change.day]?.some((meal) => meal.id === change.mealId && isFreeMeal(meal));
+      mealsByDay[change.day] = mealsByDay[change.day]?.map((meal) => (meal.id === change.mealId ? { ...meal, items: [parseFood(freeItem(change.kcal))] } : meal));
+      if (!already) for (const dates of [consumedOn, loggedOn]) for (const key of Object.keys(dates)) if (key.startsWith(`${change.day}:${change.mealId}:`)) delete dates[key];
     }
     else if ('kind' in change && change.kind === 'projection') plan = plan && { ...plan, projection: { ...plan.projection, ...change.values } };
     // Cópia, modelos, reversão e volta da refeição livre são feitos pela nuvem: aparecem quando ela responder.

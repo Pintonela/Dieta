@@ -69,10 +69,15 @@ const WRITE_FUNCTION = `async function (changes, send) {
     const meal = mealIn(meals, mealId);
     const undo = state.macroDietUndoByDay[day];
     if (change.kind === 'freeMeal') {
-      if (isFree(meal)) return 'same';
+      const kcal = change.kcal || null;
+      if (isFree(meal)) {
+        if ((meal.items[0].kcal || null) === kcal) return 'same';
+        meal.items[0].kcal = kcal;
+        return 'changed';
+      }
       if (!meal || !Array.isArray(meal.items) || !meal.items.length || JSON.stringify(meal.items.map((item) => [item.name, item.grams])) !== change.before) return 'skipped';
       state.macroDietUndoByDay[day] = backupOf(state, day).previous;
-      meal.items = [copy(FREE_ITEM)];
+      meal.items = [{ ...copy(FREE_ITEM), kcal }];
       clearDay(state.checks, day + ':' + mealId);
       clearDay(state.checkDates, day + ':' + mealId);
       if (state.priorityFoodsByDay[day]) state.priorityFoodsByDay[day] = restoreList(listOf(state.priorityFoodsByDay[day]), [], mealId);
@@ -147,7 +152,8 @@ const WRITE_FUNCTION = `async function (changes, send) {
       return 'changed';
     }
     if (change.kind === 'draft') {
-      if (dietKey(current) === dietKey(change.meals) && same(state.macroSettingsByDay[day], change.settings)) return 'same';
+      const freeKcal = (meals) => meals.filter(isFree).map((meal) => meal.items[0].kcal || null);
+      if (dietKey(current) === dietKey(change.meals) && same(freeKcal(current), freeKcal(change.meals)) && same(state.macroSettingsByDay[day], change.settings)) return 'same';
       if (dietKey(current) !== change.before) return 'skipped';
       state.macroDietUndoByDay[day] = { ...full, planningDay: state.planningDay || null, selectedDay: state.selectedDay || null };
       state.mealsByDay[day] = copy(change.meals);

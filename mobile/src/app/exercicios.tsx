@@ -6,7 +6,9 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Choice, TextField } from '@/components/form';
 import { BackBar, Button, Card, Muted, Screen, styles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
+import { useLive } from '@/data/live-provider';
 import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
+import { addExercise, swapExercise } from '@/domain/live-workout';
 import { formatDate } from '@/domain/orbe-state';
 import { describeReadFailure, exercisesOf, parseExercises, sessionDay } from '@/domain/training';
 import { EQUIPMENT, filterExercises, labelOf, mergeExercises, MUSCLES, optionsOf, type ExerciseItem } from '@/domain/training-catalog';
@@ -15,18 +17,19 @@ import { colors, radius, spacing } from '@/theme';
 const HISTORY_SCRIPT = buildReadScript('exercises');
 const close = () => (router.canGoBack() ? router.back() : router.replace('/treinos'));
 
-/** Com `routineId`, a mesma lista serve para escolher o substituto de um exercício da rotina. */
+/** Com `routineId`, a mesma lista serve para escolher o substituto na rotina; com `live`, para o treino em andamento. */
 export default function ExercisesScreen() {
-  const { routineId, index, from, fromTitle } = useLocalSearchParams<{ routineId?: string; index?: string; from?: string; fromTitle?: string }>();
-  const picking = Boolean(routineId);
+  const { routineId, index, from, fromTitle, live } = useLocalSearchParams<{ live?: string; routineId?: string; index?: string; from?: string; fromTitle?: string }>();
+  const picking = Boolean(routineId || live);
+  const { update } = useLive();
   const { loading, snapshot, training } = useOrbe();
   const { catalog, catalogStatus, loadCatalog } = useCatalog();
   const [filter, setFilter] = useState({ query: '', onlyDone: false, muscle: '', equipment: '' });
   const [filtering, setFiltering] = useState(false);
   const history = useTrainingRead(training?.sync ? HISTORY_SCRIPT : null, parseExercises);
 
-  const title = picking ? 'Escolher substituto' : 'Exercícios';
-  const subtitle = picking ? `No lugar de ${fromTitle ?? 'um exercício da rotina'}` : 'Todos os do Hevy e os que você criou';
+  const title = live === 'novo' ? 'Adicionar exercício' : picking ? 'Escolher substituto' : 'Exercícios';
+  const subtitle = live === 'novo' ? 'Toque no exercício para colocar no treino' : picking ? `No lugar de ${fromTitle ?? 'um exercício da rotina'}` : 'Todos os do Hevy e os que você criou';
   if (loading || !snapshot) return <Screen title={title} subtitle={subtitle} onBack={close}><WithSnapshot>{() => null}</WithSnapshot></Screen>;
 
   const done = history.data ?? (training && !training.sync ? exercisesOf(training.workouts) : []);
@@ -35,7 +38,11 @@ export default function ExercisesScreen() {
   const found = filterExercises(items, { ...filter, onlyDone: filter.onlyDone && !picking });
   const failure = catalogStatus !== 'idle' && catalogStatus !== 'loading' ? describeReadFailure(catalogStatus) : null;
   const chosen = [labelOf(MUSCLES, filter.muscle || null), labelOf(EQUIPMENT, filter.equipment || null)].filter(Boolean).join(' · ');
-  const open = (item: ExerciseItem) => (routineId
+  const choose = (item: ExerciseItem) => {
+    update((current) => (live === 'novo' ? addExercise(current, item, training) : swapExercise(current, Number(live), item, training)));
+    close();
+  };
+  const open = (item: ExerciseItem) => (live ? choose(item) : routineId
     ? router.push({ pathname: '/substituir', params: { routineId, index: index ?? '', from: from ?? '', to: item.id } })
     : router.push({ pathname: '/exercicio', params: { id: item.id, title: item.title } }));
 

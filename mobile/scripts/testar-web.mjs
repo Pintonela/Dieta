@@ -53,34 +53,48 @@ env.AI = { run: async (_, { messages }) => ({ choices: [{ message: { content: me
 const ctx = { access: { getIdentity: async () => ({ email: 'teste@example.com' }) } };
 
 const set = (type, weight_kg, reps, rpe = null) => ({ type, weight_kg, reps, rpe });
-const TITLES = ['Peito e tríceps', 'Costas e bíceps', 'Pernas', 'Ombros'];
+const TITLES = ['PUSH', 'PULL', 'LEGS', 'PUSH 2'];
 const kg = (index) => 40 + Math.round((90 - index) / 5) * 2.5;
 const workouts = Array.from({ length: 90 }, (_, index) => ({
   id: `treino-${index}`, title: TITLES[index % TITLES.length], updated_at: ago(1 + index * 2).toISOString(), start_time: ago(1 + index * 2).toISOString(), end_time: new Date(ago(1 + index * 2).getTime() + 3_600_000).toISOString(),
   exercises: [
-    { title: 'Supino da casa', exercise_template_id: 'SUPINO', sets: [set('warmup', 20, 15), set('normal', kg(index), 10), set('normal', kg(index), 8, 8.5), set('failure', kg(index), 6, 10)] },
-    { title: 'Barra da praça', exercise_template_id: 'BARRA', sets: [set('normal', null, 12), set('normal', null, 1)] },
-    { title: 'Prancha do tapete', exercise_template_id: 'PRANCHA', sets: [{ type: 'normal', duration_seconds: 45 }, { type: 'normal', duration_seconds: 90 }] },
-    { title: 'Esteira', sets: [{ type: 'normal', distance_meters: 5250, duration_seconds: 1830 }] },
-    { title: 'Exercício sem registro', sets: [{ type: 'normal' }] },
+    { title: 'Bench Press (Barbell)', exercise_template_id: 'SUPINO', sets: [set('warmup', 20, 15), set('normal', kg(index), 10), set('normal', kg(index), 8, 8.5), set('failure', kg(index), 6, 10)] },
+    { title: 'Pull Up', exercise_template_id: 'BARRA', sets: [set('normal', null, 12), set('normal', null, 1)] },
+    { title: 'Plank', exercise_template_id: 'PRANCHA', sets: [{ type: 'normal', duration_seconds: 45 }, { type: 'normal', duration_seconds: 90 }] },
+    { title: 'Treadmill', sets: [{ type: 'normal', distance_meters: 5250, duration_seconds: 1830 }] },
+    { title: 'Stretching', sets: [{ type: 'normal' }] },
   ],
 }));
 const template = (id, title, muscle, equipment, type = 'weight_reps', others = []) =>
   ({ id, title, type, primary_muscle_group: muscle, secondary_muscle_groups: others, equipment, is_custom: false, thumbnail_url: null });
+/** Nomes comuns, em inglês como o Hevy manda. A lista de verdade vem da conta da pessoa. */
+const NAMES = {
+  chest: 'Incline Bench Press (Barbell)|Incline Bench Press (Dumbbell)|Bench Press (Dumbbell)|Decline Bench Press (Barbell)|Chest Press (Machine)|Butterfly (Pec Deck)|Cable Fly Crossovers|Chest Fly (Dumbbell)|Push Up|Chest Dip',
+  lats: 'Lat Pulldown (Cable)|Lat Pulldown - Close Grip (Cable)|Seated Cable Row - V Grip (Cable)|Bent Over Row (Barbell)|Dumbbell Row|T Bar Row|Straight Arm Lat Pulldown (Cable)|Chin Up|Pull Up (Assisted)|Pull Up (Weighted)',
+  quadriceps: 'Squat (Barbell)|Front Squat|Hack Squat (Machine)|Leg Press (Machine)|Leg Extension (Machine)|Bulgarian Split Squat|Lunge (Dumbbell)|Goblet Squat|Step Up|Sissy Squat (Weighted)',
+  shoulders: 'Overhead Press (Barbell)|Shoulder Press (Dumbbell)|Shoulder Press (Machine)|Lateral Raise (Dumbbell)|Lateral Raise (Cable)|Lateral Raise (Machine)|Front Raise (Dumbbell)|Rear Delt Reverse Fly (Machine)|Face Pull|Arnold Press (Dumbbell)',
+  biceps: 'Bicep Curl (Barbell)|Bicep Curl (Dumbbell)|Bicep Curl (Cable)|Hammer Curl (Dumbbell)|Preacher Curl (Barbell)|Preacher Curl (Machine)|Concentration Curl|EZ Bar Biceps Curl|Incline Curl (Dumbbell)|Spider Curl (Dumbbell)',
+  triceps: 'Triceps Pushdown|Triceps Rope Pushdown|Skullcrusher (Barbell)|Triceps Extension (Dumbbell)|Triceps Extension (Cable)|Triceps Dip|Triceps Kickback (Dumbbell)|Bench Press - Close Grip (Barbell)',
+  hamstrings: 'Romanian Deadlift (Barbell)|Romanian Deadlift (Dumbbell)|Lying Leg Curl (Machine)|Seated Leg Curl (Machine)|Good Morning (Barbell)|Deadlift (Barbell)',
+  glutes: 'Hip Thrust (Barbell)|Hip Thrust (Machine)|Glute Bridge|Cable Pull Through|Glute Kickback (Machine)|Sumo Deadlift',
+  calves: 'Standing Calf Raise (Machine)|Seated Calf Raise|Calf Press (Machine)',
+  abdominals: 'Crunch|Cable Crunch|Hanging Leg Raise|Russian Twist (Weighted)|Leg Raise Parallel Bars',
+};
+const gearOf = (name) => (/Barbell|Bar /.test(name) ? 'barbell' : /Dumbbell/.test(name) ? 'dumbbell' : /Machine|Cable|Pec Deck|Pushdown|Face Pull/.test(name) ? 'machine' : 'none');
 const templates = [
-  template('SUPINO', 'Supino da casa', 'chest', 'barbell', 'weight_reps', ['triceps', 'shoulders']), template('BARRA', 'Barra da praça', 'lats', 'none', 'bodyweight_reps', ['biceps']),
-  template('PRANCHA', 'Prancha do tapete', 'abdominals', 'none', 'duration'), { ...template('CUSTOM', 'Remada do quintal', 'upper_back', 'dumbbell'), is_custom: true },
-  ...['chest', 'lats', 'quadriceps', 'shoulders', 'biceps', 'glutes'].flatMap((muscle, group) => Array.from({ length: 40 }, (_, index) =>
-    template(`INV${group}X${index}`, `Exercício inventado ${group + 1}.${index + 1}`, muscle, ['barbell', 'dumbbell', 'machine'][index % 3]))),
+  template('SUPINO', 'Bench Press (Barbell)', 'chest', 'barbell', 'weight_reps', ['triceps', 'shoulders']), template('BARRA', 'Pull Up', 'lats', 'none', 'bodyweight_reps', ['biceps']),
+  template('PRANCHA', 'Plank', 'abdominals', 'none', 'duration'), { ...template('CUSTOM', 'My Backyard Row', 'upper_back', 'dumbbell'), is_custom: true },
+  ...Object.entries(NAMES).flatMap(([muscle, names]) => names.split('|').map((name, index) => template(`${muscle.toUpperCase()}${index}`, name, muscle, gearOf(name)))),
 ];
+const events = [];
 const target = (weight_kg, start, end) => ({ type: 'normal', weight_kg, reps: null, rep_range: { start, end }, distance_meters: null, duration_seconds: null, custom_metric: null });
 const routines = [
-  { id: 'rotina-a', title: 'Peito inventado', folder_id: null, updated_at: ago(20).toISOString(), created_at: ago(40).toISOString(), exercises: [
-    { index: 0, title: 'Supino da casa', exercise_template_id: 'SUPINO', superset_id: null, rest_seconds: 90, pinned_notes: [], sets: [{ ...target(20, null, null), type: 'warmup', reps: 15, rep_range: null }, target(60, 8, 12), target(60, 8, 12)] },
-    { index: 1, title: 'Prancha do tapete', exercise_template_id: 'PRANCHA', superset_id: null, rest_seconds: null, pinned_notes: [], sets: [{ type: 'normal', duration_seconds: 60 }] }] },
+  { id: 'rotina-a', title: 'PUSH', folder_id: null, updated_at: ago(20).toISOString(), created_at: ago(40).toISOString(), exercises: [
+    { index: 0, title: 'Bench Press (Barbell)', exercise_template_id: 'SUPINO', superset_id: null, rest_seconds: 90, pinned_notes: [], sets: [{ ...target(20, null, null), type: 'warmup', reps: 15, rep_range: null }, target(60, 8, 12), target(60, 8, 12)] },
+    { index: 1, title: 'Plank', exercise_template_id: 'PRANCHA', superset_id: null, rest_seconds: null, pinned_notes: [], sets: [{ type: 'normal', duration_seconds: 60 }] }] },
   // Campo que o PUT não aceita: serve para ver o aviso de perda.
-  { id: 'rotina-b', title: 'Costas inventadas', folder_id: 3, updated_at: ago(10).toISOString(), created_at: ago(40).toISOString(), exercises: [
-    { index: 0, title: 'Barra da praça', exercise_template_id: 'BARRA', superset_id: null, rest_seconds: 120, pinned_notes: [{ id: 'n1', content: 'Sem balanço' }], campo_inventado: 'x', sets: [target(null, 6, 10)] }] },
+  { id: 'rotina-b', title: 'PULL', folder_id: 3, updated_at: ago(10).toISOString(), created_at: ago(40).toISOString(), exercises: [
+    { index: 0, title: 'Pull Up', exercise_template_id: 'BARRA', superset_id: null, rest_seconds: 120, pinned_notes: [{ id: 'n1', content: 'Sem balanço' }], campo_inventado: 'x', sets: [target(null, 6, 10)] }] },
 ];
 
 const article = (id, title, type, year) => `<PubmedArticle><PMID Version="1">${id}</PMID><PubDate><Year>${year}</Year></PubDate><ISOAbbreviation>Rev Teste</ISOAbbreviation><ArticleTitle>${title}</ArticleTitle><AbstractText Label="CONCLUSIONS">Invented conclusion for tests.</AbstractText><Author ValidYN="Y"><LastName>Phillips</LastName><Initials>SM</Initials></Author><PublicationType UI="D">${type}</PublicationType></PubmedArticle>`;
@@ -97,6 +111,13 @@ globalThis.fetch = async (input, { method = 'GET', body } = {}) => {
     templates.push({ ...template(`NOVO${templates.length}`, exercise.title, exercise.muscle_group, exercise.equipment_category, exercise.exercise_type, exercise.other_muscles), is_custom: true });
     return Response.json({ id: templates.length });
   }
+  if (method === 'POST' && pathname === '/v1/workouts') {
+    const { workout } = JSON.parse(body);
+    const saved = { ...workout, id: `feito-${workouts.length}`, updated_at: new Date().toISOString(), exercises: workout.exercises.map((exercise) => ({ ...exercise, title: templates.find(({ id }) => id === exercise.exercise_template_id)?.title ?? 'Desconhecido' })) };
+    workouts.unshift(saved);
+    events.unshift({ type: 'updated', workout: saved });
+    return Response.json({ workout: [saved] }, { status: 201 });
+  }
   const routine = routines.find(({ id }) => pathname === `/v1/routines/${id}`);
   if (method === 'PUT' && routine) {
     const sent = JSON.parse(body).routine;
@@ -108,7 +129,7 @@ globalThis.fetch = async (input, { method = 'GET', body } = {}) => {
   if (routine) return Response.json({ routine });
   if (pathname === '/v1/workouts') return list('workouts', workouts);
   if (pathname === '/v1/workouts/count') return Response.json({ workout_count: workouts.length });
-  if (pathname === '/v1/workouts/events') return list('events', []);
+  if (pathname === '/v1/workouts/events') return list('events', events);
   if (pathname === '/v1/routines') return list('routines', routines);
   if (pathname === '/v1/exercise_templates') return list('exercise_templates', templates);
   return new Response('', { status: 404 });

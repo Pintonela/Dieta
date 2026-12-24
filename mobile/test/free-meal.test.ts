@@ -7,7 +7,7 @@ import { buildWriteScript } from '../src/data/cloud-write.ts';
 import { planCarbWeek } from '../src/domain/carb-week.ts';
 import { planAdjustment, readGoal } from '../src/domain/diet.ts';
 import { totalsOf, verifiedMeals } from '../src/domain/engine.ts';
-import { createFreeMeal, createFreeMealUndo, foodsToRestore, FREE_ITEM, hasUnknownFood, isFreeMeal, isUnknownFood } from '../src/domain/free-meal.ts';
+import { createFreeMeal, createFreeMealUndo, foodsToRestore, FREE_ITEM, hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood, readFreeKcal } from '../src/domain/free-meal.ts';
 import { createMarks, queueChanges, withChanges, type Change } from '../src/domain/marks.ts';
 import { DAYS, parseCloudState, plannedForDay, type DayId } from '../src/domain/orbe-state.ts';
 import { project } from '../src/domain/projection.ts';
@@ -184,6 +184,30 @@ test('calorias desconhecidas não viram zero nas contas', async () => {
   assert.ok(week.days.length >= 2 && week.days.every(({ day }) => day !== 'qua'));
   assert.notEqual(project(read(start), now)!.planned, null);
   assert.equal(project(snapshot, now)!.planned, null);
+});
+
+test('refeição livre com calorias conta no dia, e mudar o valor não perde os alimentos de antes', async () => {
+  assert.deepEqual([readFreeKcal(' '), readFreeKcal('900')], [null, 900]);
+  for (const wrong of ['0', '20', 'mil', '9999', '1.200']) assert.throws(() => readFreeKcal(wrong), /entre 50 e 5000/);
+  const start = sample();
+  const first = await write(start, [createFreeMeal(read(start), 'qua', 'jantar', 900)]);
+  const snapshot = read(first.state);
+  const others = totalsOf(first.state.mealsByDay.qua.slice(0, 2)).kcal;
+  assert.ok(Math.abs(plannedForDay(snapshot, 'qua').kcal - others - 900) < 1e-6);
+  assert.deepEqual([isFreeMeal(snapshot.mealsByDay.qua![2]), hasUnknownFood(snapshot.mealsByDay.qua), hasUnknownMacros(snapshot.mealsByDay.qua)], [true, false, true]);
+  assert.throws(() => planAdjustment(snapshot, 'qua', readGoal({ kcal: '2000', protein: '1,6', fat: '25' }, 80, null), []), /refeição livre/);
+  first.state.mealsByDay.qua.forEach((meal: any) => meal.items.forEach((_: unknown, index: number) => {
+    first.state.checks[`qua:${meal.id}:${index}`] = true;
+    first.state.checkDates[`qua:${meal.id}:${index}`] = '2026-12-23';
+  }));
+  const { diet } = summarizeWeek(read(first.state), null, now);
+  assert.deepEqual([diet.full, diet.open, diet.average], [0, 1, null], 'proteína desconhecida não entra na média como zero');
+  assert.throws(() => createFreeMeal(snapshot, 'qua', 'jantar', 900), /já é livre/);
+  const change = createFreeMeal(snapshot, 'qua', 'jantar', 1200);
+  assert.ok(Math.abs(plannedForDay(withChanges(snapshot, [change]), 'qua').kcal - others - 1200) < 1e-6);
+  const second = await write(first.state, [change]);
+  assert.equal(second.state.mealsByDay.qua[2].items[0].kcal, 1200);
+  assert.deepEqual((await write(second.state, [back(second.state)])).state.mealsByDay.qua[2].items.map((item: any) => item.name), start.mealsByDay.qua[2].items.map((item: any) => item.name));
 });
 
 test('nota e resumo da semana tratam o dia como o site', async () => {

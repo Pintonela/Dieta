@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { buildWriteScript } from '../src/data/cloud-write.ts';
 import { parseCloudState } from '../src/domain/orbe-state.ts';
-import { createDraft, draftChanges, mealSlots, mealsByRules, prepareDraft, type NutriAnswers } from '../src/domain/nutri-draft.ts';
+import { createDraft, draftChanges, freeDayKcal, mealSlots, mealsByRules, prepareDraft, type NutriAnswers } from '../src/domain/nutri-draft.ts';
 import { GOALS } from '../src/domain/goals.ts';
 import { FOOD_LABELS, foodCatalog, readFoodRules } from '../src/domain/nutri-foods.ts';
 import { parseLibrary, sourceLabel } from '../src/domain/nutri-library.ts';
@@ -34,6 +34,18 @@ test('o núcleo e o catálogo são os do site', () => {
   assert.deepEqual(FOOD_LABELS, labels);
   assert.ok(foodCatalog().length > 15);
   assert.ok(foodCatalog().every(({ source, per100 }) => source && per100.kcal > 0));
+});
+
+test('a refeição livre entra só nos dias pedidos, com as calorias informadas', () => {
+  const snapshot = read(sample());
+  const draft = createDraft(snapshot, ['seg', 'ter'], answers());
+  const free = { days: ['ter' as const], mealId: 'jantar', kcal: 900 };
+  const [monday, tuesday] = draftChanges(draft, snapshot, free).map(({ meals }) => meals.find(({ id }) => id === 'jantar')!.items);
+  assert.ok(monday.length > 1);
+  assert.deepEqual([tuesday.length, tuesday[0].key, tuesday[0].kcal, tuesday[0].p], [1, 'refeed', 900, null]);
+  const { replaced, total } = freeDayKcal(draft, free)!;
+  assert.ok(replaced > 0 && Math.abs(total - (draft.total.kcal - replaced + 900)) < 1e-6);
+  assert.equal(freeDayKcal(draft, { ...free, kcal: null }), null);
 });
 
 test('todo objetivo e número de refeições gera um rascunho dentro da faixa', () => {
