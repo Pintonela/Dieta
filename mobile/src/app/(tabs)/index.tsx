@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
 
 import { FirstSteps } from '@/components/first-steps';
@@ -7,7 +7,7 @@ import { Orbit } from '@/components/orbit';
 import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
-import { sawWelcome } from '@/data/snapshot-storage';
+import { sawGuide, sawWelcome } from '@/data/snapshot-storage';
 import { extrasOn, isPartial } from '@/domain/diary';
 import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
 import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isBlank, isConsumed, localDateKey, plannedForDay, sumMacros, type Meal, type OrbeSnapshot } from '@/domain/orbe-state';
@@ -21,11 +21,22 @@ export default function TodayScreen() {
   const styles = useStyles();
   const local = useLocal();
   const { setConsumed, loading, sessionIssue, snapshot: current } = useOrbe();
-  // Primeiro acesso: o Norbi se apresenta antes de pedir a conta.
-  const isNew = !loading && ((!current && !sessionIssue) || (current?.source === 'cloud' && isBlank(current)));
-  useEffect(() => {
-    if (isNew) sawWelcome().then((seen) => { if (!seen) router.push('/bem-vindo'); }, () => {});
-  }, [isNew]);
+  // Sem conta, o Norbi se apresenta uma vez. Conta vazia: apresentação e, em seguida, a primeira avaliação, até ela ser salva.
+  const welcome = loading ? null : !current && !sessionIssue ? 'visitor' : current?.source === 'cloud' && isBlank(current) ? 'new' : null;
+  const greeted = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!welcome || (welcome === 'visitor' && greeted.current)) return;
+    let active = true;
+    (welcome === 'new' ? sawGuide() : sawWelcome()).then((seen) => {
+      if (!active) return;
+      if (welcome === 'new') router.push(seen ? '/primeira' : '/bem-vindo');
+      else if (!seen) {
+        greeted.current = true;
+        router.push('/bem-vindo');
+      }
+    }, () => {});
+    return () => { active = false; };
+  }, [welcome]));
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
   // O app pode voltar do segundo plano em outro dia.

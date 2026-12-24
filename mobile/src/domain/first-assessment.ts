@@ -1,0 +1,23 @@
+/** Primeira avaliação em conversa: uma pergunta por vez, nenhuma obrigatória. As contas são as mesmas da avaliação completa. */
+type Form = Record<string, string>;
+export type Ask = { id: 'goal' | 'body' | 'about' | 'activity' | 'tape' | 'training' | 'food'; title: string; text: string; fields: string[] };
+
+export const ASKS: Ask[] = [
+  { id: 'goal', title: 'O que você quer?', text: 'Escolha até três, começando pelo mais importante. A sua dieta e o seu treino partem daqui.', fields: ['primary', 'secondary', 'tertiary'] },
+  { id: 'body', title: 'Quanto você pesa e mede?', text: 'Vale o último número que você lembra. Depois a gente acompanha juntos.', fields: ['weight', 'height'] },
+  { id: 'about', title: 'Me conta de você', text: 'Com a idade e a categoria, eu calculo quanta energia você gasta por dia.', fields: ['age', 'sex'] },
+  { id: 'activity', title: 'Como é o seu dia?', text: 'Pense na semana inteira: trabalho, caminhada e treino.', fields: ['activityLevel'] },
+  { id: 'training', title: 'Quando dá para treinar?', text: 'Marque os dias que cabem na sua rotina.', fields: ['trainingDays', 'trainingLevel'] },
+  { id: 'food', title: 'Tem algo que você não pode comer?', text: 'Alergia, intolerância ou o que você evita. Se não tiver nada, é só pular.', fields: ['foodRestrictions'] },
+  { id: 'tape', title: 'Tem uma fita métrica aí?', text: 'Com ela eu estimo a sua gordura corporal. Sem fita, é só pular e medir outro dia.', fields: ['abdomen', 'waist', 'hip', 'neck'] },
+];
+
+/** O método com fita usa estas medidas. */
+export const TAPE_FIELDS: Record<string, string[]> = { male: ['abdomen', 'neck'], female: ['waist', 'hip', 'neck'] };
+
+export const isAnswered = ({ fields }: Ask, form: Form) => fields.some((id) => form[id]?.trim());
+
+/** Só diz que mediu com fita quem preencheu alguma medida dela. */
+export function finalForm(form: Form): Form {
+  return { ...form, method: ASKS.some((ask) => ask.id === 'tape' && isAnswered(ask, form)) ? 'navy' : '' };
+}
