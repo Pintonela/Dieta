@@ -1177,6 +1177,8 @@
      */
     const STORAGE_KEY = 'dieta_evolucao_adensamento_v2';
     const WATER_TARGET = 3750;
+    /** No dia de hoje, só vale a água anotada hoje: a da semana passada não conta. */
+    const waterOfDay = dayId => dayId === getWeekdayId() && state.waterDates[dayId] !== getLocalDateKey() ? 0 : (state.water[dayId] || 0);
     const REQUIRED_FRUITS = ['abacate', 'morango', 'abacaxi', 'uva', 'maçã', 'mamão'];
     const HEVY_WORKER_URL = 'https://dieta-hevy-proxy.lukaobr45.workers.dev/api/workouts';
     const STATE_WORKER_URL = HEVY_WORKER_URL.replace(/\/api\/workouts$/, '/api/state');
@@ -1549,7 +1551,7 @@
     // Alimentos com porção naturalmente contada. Gramas equivalentes ficam internos para cálculo nutricional.
     const UNIT_PORTIONS = {
       ovo:{label:'ovo',grams:60}, maca:{label:'maçã',grams:130}, banana:{label:'banana',grams:80},
-      laranja:{label:'laranja',grams:130}, pera:{label:'pera',grams:130}, pao_frances:{label:'pão francês',grams:50}
+      laranja:{label:'laranja',grams:130}, pera:{label:'pera',grams:130}, pao_frances:{label:'pão francês',plural:'pães franceses',grams:50}
     };
     function getFoodUnitConfig(item) { return getSwapOption(item) ? null : UNIT_PORTIONS[item?.key] || null; }
     function formatFoodQuantity(item, grams = item?.grams) {
@@ -1557,7 +1559,7 @@
       const portion = getFoodUnitConfig(item);
       if (!portion) return `${Math.round(amount)} g`;
       const units = Math.max(0, Math.round(amount / portion.grams));
-      return `${units} ${portion.label}${units === 1 ? '' : 's'}`;
+      return `${units} ${units === 1 ? portion.label : portion.plural || portion.label + 's'}`;
     }
     function updateFoodUnits(dayId, mealId, itemIdx, units) {
       const meal = getDayMeals(dayId).find(m => m.id === mealId);
@@ -1608,6 +1610,7 @@
         checkDates: {},
         cardio: {},
         water: {},
+        waterDates: {},
         mealsByDay,
         measurements: [
           { id: 'm-init', date: new Date().toISOString().slice(0, 10), weight: 81.0, bf: 19.0, waist: 88.0 }
@@ -1642,6 +1645,7 @@
         checkDates: parsed.checkDates && typeof parsed.checkDates === 'object' && !Array.isArray(parsed.checkDates) ? parsed.checkDates : {},
         cardio: parsed.cardio || {},
         water: parsed.water || {},
+        waterDates: parsed.waterDates && typeof parsed.waterDates === 'object' && !Array.isArray(parsed.waterDates) ? parsed.waterDates : {},
         mealsByDay: parsed.mealsByDay || def.mealsByDay,
         measurements: Array.isArray(parsed.measurements) ? parsed.measurements : def.measurements,
         photos: Array.isArray(parsed.photos) ? parsed.photos : [],
@@ -2557,7 +2561,7 @@
 
     async function extractExamPdf(file, getOcrWorker, updateStatus) {
       const pdfjs = await loadPdfJs();
-      const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
       try {
         if (pdf.numPages > 80) throw new Error('O PDF excede o limite de 80 páginas.');
         const pages = [];
@@ -3396,7 +3400,7 @@
       document.getElementById('saturdaySpecialCard').classList.toggle('hidden', !day.isSaturday);
 
       // Água
-      const waterMl = state.water[day.id] || 0;
+      const waterMl = waterOfDay(day.id);
       const pctWater = Math.min(100, Math.round((waterMl / WATER_TARGET) * 100));
       document.getElementById('waterLabel').textContent = `${waterMl.toLocaleString('pt-BR')} / ${WATER_TARGET.toLocaleString('pt-BR')} ml`;
       document.getElementById('waterBar').style.width = `${pctWater}%`;
@@ -4908,7 +4912,8 @@
         btn.addEventListener('click', () => {
           const delta = Number(btn.dataset.water) || 0;
           const dayId = state.selectedDay;
-          state.water[dayId] = Math.max(0, Math.min(6000, (state.water[dayId] || 0) + delta));
+          state.water[dayId] = Math.max(0, Math.min(6000, waterOfDay(dayId) + delta));
+          if (dayId === getWeekdayId()) state.waterDates[dayId] = getLocalDateKey();
           saveState();
           renderPlano();
           showToast(delta > 0 ? `+${delta} ml` : `${delta} ml`);

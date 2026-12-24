@@ -11,3 +11,7 @@ GOOGLE_CLIENT_ID = "1080139785906-cdsvtsbm22nt9mnfaom5qim3phbn6uot.apps.googleus
 binding = "DB"
 database_name = "dieta-app-data"
 database_id = "3dd6e042-e377-4904-b5a5-9a8108c8d0ac"
+
+# IA do ORBE Nutri. A cota gratuita diária é da conta; o Worker ainda limita os pedidos por dia.
+[ai]
+binding = "AI"

@@ -1,8 +1,8 @@
 # Proxy privado da Hevy
 
-Este Worker encaminha somente `GET /api/workouts` para o endpoint informado, `https://api.hevyapp.com/v1/workouts`, usando o header `api-key`. Os campos seguem a documentação oficial (`https://developers.hevy.com/docs`, consultada em 23/12/2026), que limita `pageSize` a 10. Cada exercício traz `sets` (quantidade) e `setDetails` (tipo, carga em kg, repetições, distância, duração e RPE de cada série); valor ausente ou fora da faixa vira `null`, e anotações não são repassadas. A normalização aceita somente um objeto com `workouts` como array e campos allowlist; uma resposta diferente falha de forma fechada com `502`. Os testes usam respostas simuladas.
+A rota `GET /api/workouts` encaminha para o endpoint informado, `https://api.hevyapp.com/v1/workouts`, usando o header `api-key`. Os campos seguem a documentação oficial (`https://developers.hevy.com/docs`, consultada em 23/12/2026), que limita `pageSize` a 10. Cada exercício traz `sets` (quantidade) e `setDetails` (tipo, carga em kg, repetições, distância, duração e RPE de cada série); valor ausente ou fora da faixa vira `null`, e anotações não são repassadas. A normalização aceita somente um objeto com `workouts` como array e campos allowlist; uma resposta diferente falha de forma fechada com `502`. Os testes usam respostas simuladas.
 
-O Worker limita `page` a 1–5 e `pageSize` a 1–20 (padrão 5), usa URL upstream fixa, rejeita redirects, aplica timeout e não retorna o corpo de erros upstream. Nenhum treino é persistido no Worker. Configure também uma regra de rate limiting para `/api/workouts` no Cloudflare.
+O Worker limita `page` a 1–5 e `pageSize` a 1–20 (padrão 5), usa URL upstream fixa, rejeita redirects, aplica timeout e não retorna o corpo de erros upstream. Esta rota não guarda treinos; o histórico guardado está em "Histórico, exercícios e rotinas". Configure também uma regra de rate limiting para `/api/workouts` no Cloudflare.
 
 O mesmo Worker sincroniza o estado do app em `GET /api/state` e `PUT /api/state`, usando o binding D1 `DB` definido em `wrangler.toml` para `dieta-app-data`. O proprietário é derivado no servidor do e-mail autenticado pelo Cloudflare Access (SHA-256); o cliente não pode escolher nem enviar um `owner_id`. A allowlist privada `ALLOWED_EMAIL` continua obrigatória. O endpoint valida JSON e versão, limita o payload a 1.800.000 bytes e responde `409` com a cópia atual quando há gravações concorrentes. A tabela `app_state` já foi criada no D1 informado; não reaplique nem altere essa migration.
 
@@ -99,3 +99,27 @@ A integração usa o **Authorization Code Model** do Google Identity Services em
 - `GET /api/drive/search?q=...`: pesquisa trechos indexados.
 
 Todas as rotas exigem a identidade permitida pelo Cloudflare Access. As chamadas à API do Drive exigem um token OAuth válido com escopo somente leitura. As respostas são privadas e usam `Cache-Control: no-store`.
+
+## Histórico, exercícios e rotinas (`/api/training/*`)
+
+Usadas pelo app do celular. Mesma proteção de `PUT /api/state`: Access, `ALLOWED_EMAIL` e origem exata; todo `POST` sem `Origin` é recusado. A chave do Hevy nunca sai do Worker. Tudo foi testado só com Hevy simulado.
+
+Antes do uso, aplique uma vez a migração, que só cria tabelas novas:
+
+```sh
+cd hevy-worker
+npx wrangler d1 execute dieta-app-data --remote --file=migrations/0003_training_history.sql
+npx wrangler d1 execute dieta-app-data --remote --file=migrations/0004_orbe_nutri_brain.sql
+```
+
+Sem ela, as rotas que dependem do banco respondem `503`, o app volta a usar `/api/workouts` e o resto do Worker não muda.
+
+- `POST sync`: importa até 2 páginas de 10 treinos por chamada e guarda onde parou; o app repete até `done`. Depois do histórico inteiro, lê só `/v1/workouts/events`, com um dia de folga. Se o Hevy tiver mais treinos que o banco, refaz a importação, no máximo uma vez por dia. Treino excluído no Hevy fica no banco, escondido, com `deleted_at`.
+- `GET workouts?limit&before`: histórico guardado, do mais novo para o mais antigo. `GET exercises` e `GET exercise?id`: exercícios já feitos e as séries de cada vez.
+- `POST catalog/sync` e `GET catalog`: cópia do catálogo do Hevy, relida depois de 7 dias, ao criar um exercício ou com `?force=1`.
+- `POST catalog/create`: cria exercício personalizado. O pedido é anotado antes do envio e nunca é reenviado sozinho; se a resposta se perde, a próxima leitura do catálogo diz se ele existe.
+- `POST workout/create`: grava um treino feito no app. Antes, procura entre os 10 mais recentes um com o mesmo início e, se achar, não envia de novo. Não usa o banco.
+- `GET routines?page` e `GET routine?id`: direto do Hevy.
+- `POST routine/replace`: relê a rotina, recusa se ela mudou e grava com `PUT` tudo o que a API aceita, trocando só o exercício. Dado que o `PUT` não aceita aparece em `losses` e exige confirmação.
+
+Os testes que usam banco precisam do SQLite do Node (22.13 ou mais novo) e são pulados em versões antigas.

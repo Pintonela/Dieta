@@ -156,7 +156,7 @@ export function buildDietDraftPrompt(context, documentSources = [], literatureSo
 function getGoalEnergyRange(focus = {}) {
   const goal = String(focus.primary || "").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (goal.includes("emagrec")) return { min: 0.80, max: 0.90, label: "emagrecimento" };
-  if (goal.includes("hipertrof")) return { min: 1.00, max: 1.08, label: "hipertrofia" };
+  if (goal.includes("hipertrof") || goal.includes("massa muscular")) return { min: 1.00, max: 1.08, label: "hipertrofia" };
   if (goal.includes("recompos")) return { min: 0.90, max: 1.00, label: "recomposição corporal" };
   if (goal.includes("manutenc")) return { min: 0.95, max: 1.05, label: "manutenção" };
   return null;

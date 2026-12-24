@@ -35,7 +35,7 @@ const routine = () => ({ id: "r1", title: "Peito", folder_id: 7, updated_at: "20
 
 /** Hevy inventado. `write` decide o que acontece com cada gravação. */
 function fakeHevy({ templates = [], routines = [routine()] } = {}) {
-  const hevy = { templates, routines, reads: [], writes: [], write: () => 200 };
+  const hevy = { workouts: [], templates, routines, reads: [], writes: [], write: () => 200 };
   globalThis.fetch = async (input, options) => {
     const url = new URL(String(input));
     assert.equal(url.origin, "https://api.hevyapp.com");
@@ -54,6 +54,7 @@ function fakeHevy({ templates = [], routines = [routine()] } = {}) {
     }
     const [page, size] = [Number(url.searchParams.get("page")), Number(url.searchParams.get("pageSize"))];
     assert.ok(size <= 100);
+    if (url.pathname === "/v1/workouts") return Response.json({ page, page_count: 1, workouts: hevy.workouts });
     return Response.json({ page, page_count: Math.max(1, Math.ceil(hevy.templates.length / size)), exercise_templates: hevy.templates.slice((page - 1) * size, page * size) });
   };
   return hevy;
@@ -78,7 +79,7 @@ const creation = (extra = {}) => ({ requestId: "pedido-0000000000001", title: "R
 test("as escritas exigem Access, origem do app e JSON, e nada chega ao Hevy sem isso", async () => {
   const hevy = fakeHevy();
   const env = { ...baseEnv, DB: { prepare: () => { throw new Error("no such table"); } } };
-  for (const path of ["catalog/create", "routine/replace"]) {
+  for (const path of ["catalog/create", "routine/replace", "workout/create"]) {
     assert.equal((await call(env, path, {}, { ctx: {} })).status, 401);
     assert.equal((await call(env, path, {}, { ctx: { access: { getIdentity: async () => ({ email: "outra@example.com" }) } } })).status, 403);
     assert.equal((await call(env, path, {}, { origin: "https://attacker.example" })).status, 403);
@@ -91,6 +92,50 @@ test("as escritas exigem Access, origem do app e JSON, e nada chega ao Hevy sem 
   assert.equal((await call(env, "catalog/create", creation())).status, 503);
   assert.equal((await call(env, "catalog")).status, 503);
   assert.deepEqual([hevy.reads.length, hevy.writes.length], [0, 0]);
+});
+
+test("grava o treino uma vez só e recusa o que não faz sentido", async () => {
+  const hevy = fakeHevy();
+  const start = new Date(Date.now() - 3_600_000);
+  const workout = (extra = {}) => ({ title: "PUSH", startTime: start.toISOString(), endTime: new Date().toISOString(), isPrivate: true,
+    exercises: [{ templateId: "T001", sets: [{ type: "normal", weightKg: 62.5, reps: 8, distanceMeters: null, durationSeconds: null }] }], ...extra });
+  const sets = (set) => ({ exercises: [{ templateId: "T001", sets: [{ ...workout().exercises[0].sets[0], ...set }] }] });
+  for (const wrong of [{ title: " " }, { isPrivate: undefined }, { endTime: start.toISOString() }, { endTime: new Date(Date.now() + 3_600_000).toISOString() },
+    { startTime: new Date(Date.now() - 30 * 3_600_000).toISOString() }, { exercises: [] }, sets({ reps: 8.5 }), sets({ reps: null }), sets({ weightKg: -1 }), sets({ type: "outro" })]) {
+    assert.equal((await call(baseEnv, "workout/create", workout(wrong))).status, 400, JSON.stringify(wrong));
+  }
+  assert.deepEqual([hevy.reads.length, hevy.writes.length], [0, 0]);
+
+  hevy.write = () => 201;
+  const sent = workout();
+  assert.deepEqual(await call(baseEnv, "workout/create", sent), { status: 200, body: { saved: true } });
+  assert.deepEqual(hevy.writes, [{ method: "POST", path: "/v1/workouts", body: { workout: { title: "PUSH", start_time: sent.startTime, end_time: sent.endTime, is_private: true,
+    exercises: [{ exercise_template_id: "T001", superset_id: null, sets: [{ type: "normal", weight_kg: 62.5, reps: 8, distance_meters: null, duration_seconds: null }] }] } } }]);
+
+  // A nota de esforço só vai quando existe, e só nos valores que o Hevy aceita.
+  const rated = (rpe) => ({ ...sent, exercises: sent.exercises.map((exercise) => ({ ...exercise, sets: exercise.sets.map((set) => ({ ...set, rpe })) })) });
+  hevy.writes.length = 0;
+  assert.equal((await call(baseEnv, "workout/create", rated(8.5))).status, 200);
+  assert.equal(hevy.writes[0].body.workout.exercises[0].sets[0].rpe, 8.5);
+  for (const rpe of [5, 8.2, 11, "9"]) assert.equal((await call(baseEnv, "workout/create", rated(rpe))).status, 400, String(rpe));
+
+  // A resposta se perdeu, mas o Hevy guardou: a nova tentativa não manda outro.
+  hevy.write = ({ body }) => { hevy.workouts.push({ ...body.workout, start_time: body.workout.start_time.replace(/\.\d+Z$/, "+00:00") }); return 0; };
+  assert.equal((await call(baseEnv, "workout/create", sent)).body.code, "unknown");
+  assert.deepEqual(await call(baseEnv, "workout/create", sent), { status: 200, body: { saved: true } });
+  assert.equal(hevy.writes.length, 2);
+  hevy.workouts = [];
+  hevy.write = () => 400;
+  assert.equal((await call(baseEnv, "workout/create", sent)).body.code, "rejected");
+  for (const status of [401, 403, 429]) {
+    hevy.write = () => status;
+    assert.equal((await call(baseEnv, "workout/create", sent)).body.code, "unknown", String(status));
+  }
+  hevy.writes.length = 3;
+  // Sem conseguir conferir, não envia.
+  hevy.workouts = null;
+  assert.equal((await call(baseEnv, "workout/create", sent)).status, 502);
+  assert.equal(hevy.writes.length, 3);
 });
 
 test("guarda o catálogo inteiro, relê só quando pedido e tira o que saiu do Hevy", async (t) => {

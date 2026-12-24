@@ -1,3 +1,4 @@
+import { handleNutri, NUTRI_ROUTES } from "./nutri.js";
 import { handleTraining, TRAINING_ROUTES } from "./training.js";
 
 const HEVY_API_URL = "https://api.hevyapp.com/v1/workouts";
@@ -684,14 +685,15 @@ export default {
       url.pathname === "/api/drive/index" || url.pathname === "/api/drive/search" ||
       /^\/api\/drive\/file\/[A-Za-z0-9_-]{10,200}$/.test(url.pathname);
     const trainingRoute = TRAINING_ROUTES.has(url.pathname);
-    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute) {
+    const nutriRoute = NUTRI_ROUTES.has(url.pathname);
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute && !nutriRoute) {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
     const allowedOrigin = getAllowedOrigin(env);
     const requestOrigin = request.headers.get("Origin");
     // O app do celular grava a partir de uma página deste próprio Worker, já autenticada no Access.
-    const sameOriginApp = (url.pathname === "/api/state" || trainingRoute) && requestOrigin === url.origin;
+    const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute) && requestOrigin === url.origin;
     if (!allowedOrigin ||
         (requestOrigin !== null && requestOrigin !== allowedOrigin && !sameOriginApp)) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
@@ -699,6 +701,7 @@ export default {
     if (request.method === "OPTIONS" && requestOrigin !== allowedOrigin) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
+    if (nutriRoute) return handleNutri(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (trainingRoute) {
       return handleTraining(request, env, requestOrigin, ctx, {
         corsHeaders, jsonResponse, getOwnerId, isConfigured, parseBoundedInteger, readJsonBody, normalizeSet, normalizeExercise, normalizeWorkout,
