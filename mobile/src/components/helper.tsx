@@ -1,6 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, AppState, Modal, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Norbi, type Growth, type Mood } from '@/components/norbi';
@@ -89,7 +89,8 @@ export function Helper() {
       </Animated.View>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable accessibilityLabel="Fechar a ajuda" onPress={() => setOpen(false)} style={local.shade} />
-        <View accessibilityViewIsModal style={[local.sheet, { paddingBottom: insets.bottom + spacing.md }]}>
+        {/* Com letra grande, o conteúdo rola em vez de sair da tela. */}
+        <ScrollView accessibilityViewIsModal style={[local.sheet, { maxHeight: height - insets.top - spacing.xl }]} contentContainerStyle={[local.sheetContent, { paddingBottom: insets.bottom + spacing.md }]}>
           <View style={styles.row}>
             <Norbi mood={MOODS[humor]} size={104} growth={growth} />
             <View style={[styles.rowLabel, local.bubble]}>
@@ -106,7 +107,7 @@ export function Helper() {
           <MenuTile icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label={live ? 'Continuar treino' : 'Criar um treino'} onPress={() => go(live ? '/treino' : '/novo-treino')} />
           {weeks.length ? <Muted>Meu broto cresce com você: {trained} das últimas {weeks.length} semanas com treino.</Muted> : null}
           <Button variant="quiet" label="Fechar" onPress={() => setOpen(false)} />
-        </View>
+        </ScrollView>
       </Modal>
     </>
   );
@@ -117,6 +118,7 @@ const local = StyleSheet.create({
   face: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.goldSoft, backgroundColor: colors.cardElevated, boxShadow: '0 6px 16px rgba(0, 0, 0, 0.45)' },
   pressed: { transform: [{ scale: 0.94 }] },
   shade: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.6)' },
-  sheet: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: spacing.md, padding: spacing.md, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.surface },
+  sheet: { flexGrow: 0, width: '100%', maxWidth: 720, alignSelf: 'center', borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.surface },
+  sheetContent: { gap: spacing.md, padding: spacing.md },
   bubble: { gap: spacing.xs },
 });
