@@ -35,6 +35,7 @@ export default function MoreScreen() {
                         ? `${pendingCount} ${pendingCount === 1 ? 'alteração ainda não chegou' : 'alterações ainda não chegaram'} à nuvem. Se você remover os dados agora, ${pendingCount === 1 ? 'ela será perdida' : 'elas serão perdidas'}.`
                         : 'Os dados saem deste aparelho. A nuvem não muda.'}
                     </Muted>
+                    <Muted>Isto só existe aqui e será apagado de vez: treinos guardados no app, treino aberto, cuidados com o corpo e marcações da lista de compras.</Muted>
                     <Button variant="quiet" label="Cancelar" onPress={() => setConfirming(false)} />
                     {pendingCount ? <Button variant="quiet" label="Enviar alterações agora" onPress={retrySync} /> : null}
                     <Button
