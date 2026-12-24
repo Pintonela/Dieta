@@ -62,6 +62,13 @@ test("o PubMed só recebe os temas fixos, e a cópia evita nova busca", async (t
   DB.sqlite.exec("UPDATE orbe_nutri_evidence SET fetched_at = 1");
   globalThis.fetch = async () => new Response("", { status: 500 });
   assert.equal((await call({ DB }, "/api/nutri/evidence?topic=proteina")).body.studies.length, 2, "com o PubMed fora, vale a cópia antiga");
+  // Resposta 200 sem nenhum artigo também é falha: não apaga a cópia boa nem fica guardada.
+  for (const [ids, xml] of [[["1"], "<ERROR>busy</ERROR>"], [[], ""]]) {
+    globalThis.fetch = async (input) => String(input).includes("esearch") ? Response.json({ esearchresult: { idlist: ids } }) : new Response(xml);
+    assert.equal((await call({ DB }, "/api/nutri/evidence?topic=proteina")).body.studies.length, 2);
+    assert.equal((await call({ DB }, "/api/nutri/evidence?topic=treino")).status, 502);
+  }
+  globalThis.fetch = async () => new Response("", { status: 500 });
   assert.equal((await call({ DB }, "/api/nutri/evidence?topic=treino")).status, 502);
   assert.equal((await call({ DB }, "/api/nutri/evidence?topic=constructor")).status, 400);
   assert.equal(Object.keys(TOPICS).length, 9);
