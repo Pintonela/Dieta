@@ -73,6 +73,7 @@ export function prepareDraft(snapshot: OrbeSnapshot, days: DayId[], answers: Nut
   if (!assessment.weight || !assessment.get) {
     throw new Error('A avaliação mais recente não tem tudo para calcular o gasto diário: peso, altura, idade, sexo e nível de atividade. Avaliações antigas não são usadas para completar.');
   }
+  if (assessment.body?.age && assessment.body.age < 18) throw new Error('As contas do app são para adultos. Antes dos 18 anos, monte a dieta com um profissional.');
   if (!days.length) throw new Error('Escolha pelo menos um dia.');
   const goal = GOALS.find(({ value }) => value === answers.goal);
   if (!goal) throw new Error('Escolha o objetivo.');

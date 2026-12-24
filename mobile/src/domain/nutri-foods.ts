@@ -76,6 +76,8 @@ const POSITIVE = /^(?:eu )?(?:gosto(?: muito)? de|prefiro|adoro|amo|quero|costum
 const HEADING = /^(?:tenho )?(?:alergias?|intolerancias?|restricao|restricoes|nao como|evito|evitar|nao gosto)(?: a| ao| de)?$/;
 /** Quem escreve isto está falando do que não come, mesmo no campo de preferências. */
 const ALWAYS_EXCLUDES = /vegan|vegetarian|celiac|gluten|lactose|aplv|caseina|proteina do leite/;
+/** Condição de saúde interrompe o rascunho, mesmo escrita como preferência: a dieta por regras não foi feita para ela. */
+const HEALTH = /gravid|gestan|amament|lactante|renal|\brins?\b|hepatic|figado|hipertens|pressao alta|colesterol|acido urico|\bgota\b|bariatric|anorex|bulimi|transtorno|compulsao|remedio|medicament/;
 const FILLER = /^(?:sou|tenho|comer|a|o|as|os|de) (?=\S)/;
 
 /** Separa a frase em pedaços e diz se cada um nega o alimento. A negação vale até um "gosto de" ou o fim da frase. */
@@ -114,7 +116,7 @@ export function readFoodRules(restrictions: string, preferences: string): FoodRu
     if (NONE.test(original)) continue;
     const known = KNOWN.get(phrase);
     // Preferência que fala de alergia, saúde ou proibição é tratada como restrição.
-    const risky = negative || ALWAYS_EXCLUDES.test(phrase) || /alerg|intoler|nao |sem |evit|doenca|diabet|restri|menos |exceto|nunca|faz mal|passo mal/.test(`${original} `);
+    const risky = negative || ALWAYS_EXCLUDES.test(phrase) || HEALTH.test(phrase) || /alerg|intoler|nao |sem |evit|doenca|diabet|restri|menos |exceto|nunca|faz mal|passo mal/.test(`${original} `);
     if (!known || (!risky && !known.wanted.length)) (risky ? rules.unknown : rules.ignored).push(original);
     else if (risky) known.keys.forEach((key) => rules.excluded.add(key));
     else rules.preferred.push({ text: phrase, keys: known.wanted });
