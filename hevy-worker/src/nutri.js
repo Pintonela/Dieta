@@ -25,7 +25,7 @@ const withoutTags = (text) => text.split("<").map((part, index) => (index ? part
 const decode = (text) => withoutTags(text).replace(/&(?:#x([0-9a-f]+)|#(\d+)|(lt|gt|quot|apos|amp));/gi, (_, hex, decimal, name) => {
   if (name) return ENTITIES[name.toLowerCase()];
   const code = hex ? parseInt(hex, 16) : Number(decimal);
-  return code <= 0x10ffff ? String.fromCodePoint(code) : "";
+  return code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : "";
 }).replace(/\s+/g, " ").trim();
 
 const STRONG = /^(Meta-Analysis|Network Meta-Analysis|Systematic Review|Practice Guideline|Guideline)$/;
@@ -176,8 +176,9 @@ export async function handleNutri(request, env, origin, ctx, { corsHeaders, json
   const { pathname } = new URL(request.url);
   const allowed = pathname === "/api/nutri/ai" ? ["POST"] : pathname === "/api/nutri/notes" ? ["GET", "POST"] : ["GET"];
   if (!allowed.includes(request.method)) return reply({ error: "Method not allowed" }, 405);
-  // Gravar ou gastar a cota exige uma página conhecida.
-  if (request.method === "POST" && !origin) return reply({ error: "Origin required" }, 403);
+  // Só páginas conhecidas. Na leitura da própria origem o navegador não manda Origin, mas prova a origem em Sec-Fetch-Site, que a página não consegue mudar.
+  const samePage = request.method === "GET" && request.headers.get("Sec-Fetch-Site") === "same-origin";
+  if (!origin && !samePage) return reply({ error: "Origin required" }, 403);
   const ownerId = await getOwnerId(ctx, env);
   if (!ownerId) return reply({ error: "Forbidden" }, 403);
   if (pathname === "/api/nutri/evidence") return handleEvidence(request, env, reply);
