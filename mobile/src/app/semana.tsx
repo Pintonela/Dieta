@@ -1,8 +1,7 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
 
 import { Button, Card, Muted, Row, Screen, WithSnapshot } from '@/components/ui';
-import { useOrbe } from '@/data/orbe-provider';
+import { useCatalog, useOrbe } from '@/data/orbe-provider';
 import { goalLabels, goalsOf } from '@/domain/goals';
 import { latestAssessment } from '@/domain/nutri-draft';
 import { formatDate } from '@/domain/orbe-state';
@@ -13,11 +12,8 @@ import { planWeek } from '@/domain/training-week';
 const close = () => (router.canGoBack() ? router.back() : router.replace('/treinos'));
 
 export default function WeekScreen() {
-  const { snapshot, training, catalog, loadCatalog } = useOrbe();
-  const cloud = snapshot?.source === 'cloud';
-  useEffect(() => {
-    if (cloud) loadCatalog();
-  }, [cloud, loadCatalog]);
+  const { training } = useOrbe();
+  const { catalog } = useCatalog();
   return (
     <Screen title="Semana de treinos" subtitle="Sugerida pela sua avaliação" onBack={close}>
       <WithSnapshot>

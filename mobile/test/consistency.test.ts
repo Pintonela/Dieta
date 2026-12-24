@@ -28,3 +28,12 @@ test('a semana atual entra quando a meta já foi cumprida, e uma falha encerra a
   assert.equal(consistencyOf(training([...DATES, [12, 22], [12, 23]]), assessment('seg,qua,sex'), now)!.streak, 3);
   assert.equal(consistencyOf(training(DATES.filter(([, day]) => day !== 18)), assessment('seg,qua,sex'), now)!.streak, 0);
 });
+
+test('semana que não foi lida do Hevy fica ausente, e não zerada', () => {
+  const stale = { ...training(DATES.filter(([month, day]) => month < 12 || day <= 9)), fetchedAt: new Date(2026, 11, 9, 20).toISOString() };
+  const result = consistencyOf(stale, assessment('seg,qua,sex'), now)!;
+  assert.deepEqual(result.weeks.slice(-3).map(({ days }) => days), [null, null, null]);
+  assert.equal(result.streak, null);
+  const paused = { ...training(DATES), sync: { done: true, stored: 9, expected: 9, syncedAt: stale.fetchedAt, paused: true } };
+  assert.equal(consistencyOf(paused, undefined, now)!.weeks[7].days, null, 'vale a última leitura do servidor, não a do celular');
+});

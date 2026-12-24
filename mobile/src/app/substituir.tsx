@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { Alert, Button, Card, Muted, Row, Screen, WithSnapshot } from '@/components/ui';
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
-import { useOrbe, useTrainingRead } from '@/data/orbe-provider';
+import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { describeReadFailure, groupTargets, parseRoutineDetail } from '@/domain/training';
 import { outcomeOf, type SendOutcome } from '@/domain/training-catalog';
 
@@ -22,11 +22,13 @@ const MESSAGES: Partial<Record<SendOutcome, string>> = {
 
 export default function ReplaceScreen() {
   const { routineId, index, from, to } = useLocalSearchParams<{ routineId: string; index: string; from: string; to: string }>();
-  const { catalog, loadCatalog, readTraining } = useOrbe();
+  const { readTraining } = useOrbe();
+  const { catalog, catalogStatus, loadCatalog } = useCatalog();
   const read = useTrainingRead(routineId ? buildReadScript(`routine?id=${encodeURIComponent(routineId)}`) : null, parseRoutineDetail);
   const [state, setState] = useState<'idle' | 'sending' | SendOutcome>('idle');
   const sending = useRef(false);
-  useFocusEffect(useCallback(() => loadCatalog(), [loadCatalog]));
+  // De volta da tela de entrar: nada foi alterado, então dá para tentar de novo.
+  useFocusEffect(useCallback(() => setState((value) => (value === 'login' ? 'idle' : value)), []));
 
   const position = Number(index);
   const current = read.data?.routine.exercises[position];
@@ -55,7 +57,15 @@ export default function ReplaceScreen() {
       );
     }
     if (current?.templateId !== from) return <Card><Muted>A rotina mudou no Hevy. Abra as rotinas de novo para escolher.</Muted><Button label="Ver rotinas" onPress={finish} /></Card>;
-    if (!after) return <Card><Muted>Buscando o exercício escolhido…</Muted></Card>;
+    if (!after) {
+      const problem = catalogStatus === 'idle' || catalogStatus === 'loading' ? null : describeReadFailure(catalogStatus);
+      return (
+        <Card>
+          <Muted>{problem?.message ?? 'Buscando o exercício escolhido…'}</Muted>
+          {problem?.action ? <Button label={problem.action} onPress={catalogStatus === 'login' ? () => router.push('/conectar') : () => loadCatalog(true)} /> : null}
+        </Card>
+      );
+    }
     const { routine, losses } = read.data;
     const settled = state !== 'idle' && state !== 'sending';
     return (

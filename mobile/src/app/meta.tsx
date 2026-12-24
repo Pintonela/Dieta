@@ -7,7 +7,7 @@ import { TrendChart } from '@/components/trend-chart';
 import { Alert, Button, Card, formatNumber, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, localDateKey, type OrbeSnapshot } from '@/domain/orbe-state';
-import { lowDietWarning, missingReason, project, readSpend, TARGETS, type Projection, type SpendSource } from '@/domain/projection';
+import { lowDietWarning, missingBasis, missingReason, project, readSpend, TARGETS, type Projection, type SpendSource } from '@/domain/projection';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/evolucao'));
 const kg = (value: number, digits = 1) => `${formatNumber(value, digits)} kg`;
@@ -23,7 +23,7 @@ export default function GoalScreen() {
           const goal = project(snapshot);
           return (
             <>
-              {goal ? <Goal goal={goal} snapshot={snapshot} /> : <Card><Muted>A previsão precisa de uma avaliação com peso e gordura.</Muted><Button label="Nova avaliação" onPress={() => router.push('/avaliar')} /></Card>}
+              {goal ? <Goal goal={goal} snapshot={snapshot} /> : <Card><Muted>{missingBasis(snapshot)}</Muted><Button label="Nova avaliação" onPress={() => router.push('/avaliar')} /></Card>}
             </>
           );
         }}

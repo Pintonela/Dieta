@@ -90,12 +90,14 @@ export function dietSources(question: string, topics: Topic[], gathered: Gathere
 export function checkCitations(text: string, sources: Source[], label = 'Fonte') {
   const used = new Set<number>();
   let invented = 0;
-  const pattern = new RegExp(`\\[${label} (\\d+)\\]`, 'g');
-  const clean = text.replace(pattern, (whole, digits) => {
-    const number = Number(digits);
-    if (!sources[number - 1]) return invented++, '';
-    used.add(number);
-    return whole;
+  // O modelo também escreve listas, como [Fonte 1, 7] e [Fontes 1 e 3].
+  const pattern = new RegExp(`\\[${label}s?(?=\\D*\\d)(?:\\d|[\\s,;]|\\be\\b|${label}s?)+\\]`, 'gi');
+  const clean = text.replace(pattern, (whole) => {
+    const numbers = [...new Set((whole.match(/\d+/g) ?? []).map(Number))];
+    const real = numbers.filter((number) => sources[number - 1]);
+    invented += numbers.length - real.length;
+    real.forEach((number) => used.add(number));
+    return real.map((number) => `[${label} ${number}]`).join(' ');
   }).replace(/\*\*|^#+ /gm, '').replace(/ +([.,])/g, '$1').trim();
   return { text: clean, invented, used: [...used].sort((a, b) => a - b) };
 }

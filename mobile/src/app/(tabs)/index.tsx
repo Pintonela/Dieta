@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Orbit } from '@/components/orbit';
 import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroProgress, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
@@ -17,9 +17,19 @@ export default function TodayScreen() {
   const { setConsumed } = useOrbe();
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
+  // O app pode voltar do segundo plano em outro dia.
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => { if (state === 'active') setNow(new Date()); });
+    return () => listener.remove();
+  }, []);
 
   const day = dayIdOf(now);
   const dateKey = localDateKey(now);
+  /** Depois da meia-noite, o toque era para a dieta de ontem: mostra a de hoje em vez de marcar o alimento errado. */
+  const mark = (mealId: string, indexes: number[], done: boolean) => {
+    if (localDateKey() === dateKey) setConsumed(mealId, indexes, done);
+    else setNow(new Date());
+  };
   const dayName = DAYS.find((entry) => entry.id === day)?.name;
 
   return (
@@ -77,7 +87,7 @@ export default function TodayScreen() {
                       <CheckRow
                         key={index}
                         {...row}
-                        checked={isDone(index)} onPress={() => setConsumed(meal.id, [index], !isDone(index))}
+                        checked={isDone(index)} onPress={() => mark(meal.id, [index], !isDone(index))}
                         onEdit={canEditQuantity(item) || canSwap(item) ? () => router.push({ pathname: '/editar', params: { day, mealId: meal.id, index } }) : undefined}
                       />
                     ) : (
@@ -88,7 +98,7 @@ export default function TodayScreen() {
                     <Button
                       variant="quiet"
                       label={allDone ? 'Desmarcar refeição' : 'Marcar refeição inteira'}
-                      onPress={() => setConsumed(meal.id, meal.items.map((_, index) => index), !allDone)}
+                      onPress={() => mark(meal.id, meal.items.map((_, index) => index), !allDone)}
                     />
                   ) : null}
                   {editable && meal.items.length ? <LinkButton label={isFreeMeal(meal) ? 'Desfazer refeição livre' : 'Refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day, mealId: meal.id } })} /> : null}

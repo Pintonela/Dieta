@@ -148,10 +148,10 @@ function Week({ training }: { training: Training }) {
   return (
     <Card>
       <View>
-        <Text style={styles.big}>{days} <Text style={styles.unit}>com treino</Text></Text>
-        <Muted>Últimos 7 dias{week.complete ? '' : ' · pode haver mais treinos nesse período'}</Muted>
+        <Text style={styles.big}>{week.known ? days : '—'} <Text style={styles.unit}>com treino</Text></Text>
+        <Muted>Últimos 7 dias{week.staleSince ? ` · lidos do Hevy até ${formatDate(week.staleSince)}` : week.complete ? '' : ' · pode haver mais treinos nesse período'}</Muted>
       </View>
-      <View accessible accessibilityLabel={`${days} com treino nos últimos 7 dias`} style={local.week}>
+      <View accessible accessibilityLabel={week.known ? `${days} com treino nos últimos 7 dias` : 'Treinos dos últimos 7 dias ainda não lidos'} style={local.week}>
         {week.days.map((day) => (
           <View key={day.key} style={local.day}>
             <View style={[local.planet, day.trained && local.planetOn]} />
@@ -161,9 +161,9 @@ function Week({ training }: { training: Training }) {
       </View>
       <View style={styles.macros}>
         {[
-          { label: 'Treinos', value: formatNumber(week.sessions) },
+          { label: 'Treinos', value: week.known ? formatNumber(week.sessions) : '—' },
           { label: 'Duração', value: minutes(week.durationSeconds) },
-          { label: 'Séries', value: week.sets === null ? '—' : formatNumber(week.sets) },
+          { label: 'Séries', value: week.sets === null || !week.known ? '—' : formatNumber(week.sets) },
         ].map((entry) => (
           <View key={entry.label} style={styles.macro}>
             <Text style={styles.small}>{entry.label}</Text>

@@ -143,8 +143,13 @@ export function previousTop({ workouts }: Pick<Training, 'workouts'>, workout: W
   return null;
 }
 
+/** Até que dia os treinos do Hevy são conhecidos: depois dele, a falta de treino é desconhecida, e não zero. */
+export const readUntil = ({ sync, fetchedAt }: Training) => localDateKey(new Date(sync?.syncedAt ?? fetchedAt));
+
 /** Hoje e os seis dias anteriores, no horário local. */
-export function lastSevenDays({ workouts, more }: Training, now = new Date()) {
+export function lastSevenDays(training: Training, now = new Date()) {
+  const { workouts, more } = training;
+  const until = readUntil(training);
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index);
     return { date, key: localDateKey(date) };
@@ -158,7 +163,10 @@ export function lastSevenDays({ workouts, more }: Training, now = new Date()) {
     trainedDays: trained.size,
     durationSeconds: sumKnown(sessions.map((workout) => workout.durationSeconds)),
     sets: sumKnown(sessions.map(setsOf)),
-    /** Falso quando os treinos recebidos não chegam ao começo da janela. */
-    complete: !more || workouts.some((workout) => keyOf(workout) < days[0].key),
+    /** Último dia lido do Hevy, quando não é hoje; `known` é falso se nenhum dia da janela foi lido. */
+    staleSince: until < days[6].key ? until : null,
+    known: until >= days[0].key,
+    /** Falso quando os treinos recebidos não cobrem a janela inteira. */
+    complete: until >= days[6].key && (!more || workouts.some((workout) => keyOf(workout) < days[0].key)),
   };
 }

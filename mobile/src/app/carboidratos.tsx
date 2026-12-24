@@ -36,7 +36,8 @@ function WeekForm({ snapshot, suggestion }: { snapshot: OrbeSnapshot; suggestion
   const [done, setDone] = useState<string | null>(null);
   const loads: WeekLoads = { ...(suggestion?.loads ?? REST), ...edits };
   const covered = DAYS.filter(({ id }) => canDistribute(snapshot.mealsByDay[id]));
-  const undoable = covered.length > 0 && covered.every(({ id }) => snapshot.plan?.revertible.includes(id));
+  // Dia que não precisou mudar não tem versão anterior: a volta vale para os outros.
+  const undoable = covered.filter(({ id }) => snapshot.plan?.revertible.includes(id));
   const attempt = (action: () => void) => {
     try {
       action();
@@ -71,9 +72,9 @@ function WeekForm({ snapshot, suggestion }: { snapshot: OrbeSnapshot; suggestion
             setDone('Dieta da semana ajustada');
           })} />
         ) : <Button label="Ver como a semana fica" onPress={() => attempt(() => setPreview(planCarbWeek(snapshot, loads)))} />}
-        {!preview && undoable ? (
-          <ConfirmButton label="Voltar a semana à dieta anterior" explanation="Todos os dias voltam a ser como eram antes da última mudança de dieta de cada um. As quantidades de agora não ficam guardadas." confirm="Voltar à anterior"
-            onConfirm={() => attempt(() => { revertDay(...covered.map(({ id }) => id)); setDone('Voltando à dieta anterior'); })} />
+        {!preview && undoable.length ? (
+          <ConfirmButton label="Voltar à dieta anterior" explanation={`${undoable.map(({ name }) => name).join(', ')}: ${undoable.length === 1 ? 'volta' : 'voltam'} a ser como antes da última mudança de dieta de cada dia, mesmo que ela não tenha sido feita aqui. As quantidades de agora não ficam guardadas.`} confirm="Voltar à anterior"
+            onConfirm={() => attempt(() => { revertDay(...undoable.map(({ id }) => id)); setDone('Voltando à dieta anterior'); })} />
         ) : null}
         <Button variant="quiet" label="Cancelar" onPress={close} />
         <Muted>{preview ? 'Depois de aplicar, você pode voltar à dieta anterior por aqui ou em Planejar.' : 'Nada muda até você aplicar.'}</Muted>

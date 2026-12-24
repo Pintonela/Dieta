@@ -76,7 +76,7 @@ function Template({ template, day, onApply, onDelete }: { template: TemplateSumm
       {open ? (
         <>
           <MultiChoice label="Usar em" options={dayOptions} values={days} onChange={setDays} />
-          {days.length ? <Button label="Usar este modelo" onPress={() => onApply(days as DayId[])} /> : null}
+          {days.length ? <ConfirmButton label="Usar este modelo" confirm="Trocar a dieta" explanation="A dieta e as marcações dos dias escolhidos dão lugar ao modelo. Dá para voltar em Planejar." onConfirm={() => onApply(days as DayId[])} /> : null}
           <ConfirmButton label="Excluir modelo" explanation="O modelo sai do app e do site. As dietas dos dias não mudam." confirm="Excluir de vez" onConfirm={onDelete} />
         </>
       ) : null}
