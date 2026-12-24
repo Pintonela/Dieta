@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 
 import { RestAlarm } from '@/components/rest-alarm';
 import { LiveProvider } from '@/data/live-provider';
+import { paintBrowser } from '@/data/look-storage';
 import { OrbeProvider } from '@/data/orbe-provider';
 import { palettes, useScheme } from '@/theme';
 
@@ -16,6 +17,7 @@ export default function RootLayout() {
   const scheme = useScheme();
   // O fundo atrás das telas aparece ao abrir o teclado e ao trocar de tela.
   useEffect(() => {
+    paintBrowser(palettes[scheme].background);
     SystemUI.setBackgroundColorAsync(palettes[scheme].background).catch(() => {});
   }, [scheme]);
   return (

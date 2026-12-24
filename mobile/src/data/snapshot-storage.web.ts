@@ -7,6 +7,7 @@ const LIVE_KEY = 'orbe-treino';
 const PLANS_KEY = 'orbe-meus-treinos';
 const CARE_KEY = 'orbe-cuidados';
 const LIGHT_KEY = 'orbe-semana-leve';
+const GUIDE_KEY = 'orbe-primeira-avaliacao';
 
 export async function readSnapshot() {
   return localStorage.getItem(KEY);
@@ -23,11 +24,18 @@ export async function deleteSnapshot() {
   localStorage.removeItem(PLANS_KEY);
   localStorage.removeItem(CARE_KEY);
   localStorage.removeItem(LIGHT_KEY);
+  localStorage.removeItem(GUIDE_KEY);
 }
 
 export const sawWelcome = async () => localStorage.getItem('orbe-boas-vindas') !== null;
 export async function keepWelcome() {
   localStorage.setItem('orbe-boas-vindas', '1');
+}
+
+/** Se esta conta já viu a apresentação e pode ir direto à primeira avaliação. Some ao trocar de conta. */
+export const sawGuide = async () => localStorage.getItem(GUIDE_KEY) !== null;
+export async function keepGuide() {
+  localStorage.setItem(GUIDE_KEY, '1');
 }
 
 export async function readLight() {

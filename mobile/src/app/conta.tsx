@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { LookChoice } from '@/components/look-choice';
 import { Button, Card, ErrorMessage, More, Muted, Row, Screen, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { signOut } from '@/data/session';
@@ -25,6 +26,7 @@ export default function AccountScreen() {
               <SyncStatus />
               <Button label={snapshot.source === 'cloud' ? 'Atualizar da nuvem' : 'Entrar e buscar da nuvem'} onPress={() => router.push('/conectar')} />
             </Card>
+            <Card title="Aparência"><LookChoice /></Card>
             {snapshot.hevy ? <Card title="Hevy"><Muted>O Norbi não usa mais o Hevy. Traga uma última vez o que é seu.</Muted><Button variant="quiet" label="Trazer do Hevy" onPress={() => router.push('/trazer-hevy')} /></Card> : null}
             {signOut ? <Card title="Sair"><Muted>{pendingCount ? 'Envie as alterações antes de sair, para não perdê-las.' : 'Seus dados saem deste aparelho e continuam na sua conta.'}</Muted><Button variant="quiet" label="Sair da conta" disabled={pendingCount > 0} onPress={() => { void clear().then(signOut); }} /></Card> : null}
             <ErrorMessage />

@@ -1,4 +1,7 @@
+import { useSyncExternalStore } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
+
+import { keepLook, readLook } from '@/data/look-storage';
 
 /** Nome mostrado no alto das telas. Trocar de marca começa aqui. */
 export const BRAND = 'NORBI';
@@ -65,8 +68,35 @@ const light: Colors = {
 };
 export const palettes = { dark, light };
 
-/** Segue o modo do celular; sem resposta dele, fica o escuro. */
-export const useScheme = () => (useColorScheme() === 'light' ? 'light' : 'dark');
+export type Look = 'light' | 'dark' | 'phone';
+export const LOOKS: { value: Look; label: string }[] = [{ value: 'light', label: 'Claro' }, { value: 'dark', label: 'Escuro' }, { value: 'phone', label: 'Igual ao celular' }];
+
+/** Aparência escolhida. É do aparelho, não da conta: continua depois de sair. */
+const kept = readLook();
+let look: Look = kept === 'light' || kept === 'dark' ? kept : 'phone';
+const watchers = new Set<() => void>();
+const watch = (run: () => void) => {
+  watchers.add(run);
+  return () => { watchers.delete(run); };
+};
+const current = () => look;
+export function setLook(next: Look) {
+  look = next;
+  watchers.forEach((run) => run());
+  try {
+    keepLook(next);
+  } catch {
+    // Sem espaço para guardar, vale até fechar o app.
+  }
+}
+export const useLook = () => useSyncExternalStore(watch, current, current);
+
+/** O que a pessoa escolheu; sem escolha, o modo do celular; sem resposta dele, o escuro. */
+export function useScheme(): 'light' | 'dark' {
+  const phone = useColorScheme();
+  const chosen = useLook();
+  return chosen === 'phone' ? (phone === 'light' ? 'light' : 'dark') : chosen;
+}
 export const useColors = () => palettes[useScheme()];
 
 type Sheet = Parameters<typeof StyleSheet.create>[0];

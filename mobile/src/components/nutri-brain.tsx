@@ -17,11 +17,11 @@ import { formatDate, localDateKey, type Measurement } from '@/domain/orbe-state'
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível concluir.');
 const open = (url: string) => { Linking.openURL(url).catch(() => {}); };
 
-/** Parte de uma tela com etapas: o voltar do aparelho faz o mesmo que a seta, em vez de fechar tudo. */
-export function Page({ onBack, ...props }: ComponentProps<typeof Screen> & { onBack: () => void }) {
+/** Parte de uma tela com etapas: o voltar do aparelho faz o mesmo que a seta, em vez de fechar tudo. Sem `onBack`, não há para onde voltar. */
+export function Page({ onBack, ...props }: ComponentProps<typeof Screen> & { onBack?: () => void }) {
   useFocusEffect(useCallback(() => {
     if (Platform.OS === 'web') return;
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => { onBack(); return true; });
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => { onBack?.(); return true; });
     return () => listener.remove();
   }, [onBack]));
   return <Screen {...props} onBack={onBack} />;

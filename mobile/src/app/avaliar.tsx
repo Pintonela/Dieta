@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Text, View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 
+import { AssessmentResult } from '@/components/assessment-result';
 import { Choice, MultiChoice, NumberFields, RankedChoice, TextField } from '@/components/form';
-import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, More, Muted, Screen, StateCard, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { ACTIVITIES, BASICS, CIRCUMFERENCES, FOCUS, LEVELS, MANUAL_SOURCES, methodFields, METHODS, parseDate, previewAssessment, SEXES } from '@/domain/assessment';
+import { TAPE_FIELDS } from '@/domain/first-assessment';
 import { GOALS, goalsOf } from '@/domain/goals';
 import { DAYS, formatDate, localDateKey } from '@/domain/orbe-state';
 import { themed, spacing } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/evolucao'));
-/** O método Navy usa estas circunferências; nos outros elas são opcionais. */
-const NAVY_FIELDS: Record<string, string[]> = { male: ['abdomen', 'neck'], female: ['waist', 'hip', 'neck'] };
 /** Cada método em palavras simples. O nome técnico fica na ajuda do cartão e no resultado. */
 const PLAIN: Record<string, { label: string; how: string }> = {
   navy: { label: 'Fita métrica', how: 'Você mede algumas partes do corpo com uma fita, e uma conta estima a gordura.' },
@@ -118,7 +118,7 @@ function AssessmentForm() {
       {step === 0 ? <You form={form} set={set} /> : null}
       {step === 1 ? <Measures form={form} set={set} onMissingSex={() => go(0)} /> : null}
       {step === 2 ? <Goals form={form} set={set} /> : null}
-      {step === LAST ? <Result form={form} /> : null}
+      {step === LAST ? <AssessmentResult form={form} /> : null}
     </Screen>
   );
 }
@@ -138,7 +138,7 @@ function You({ form, set }: StepProps) {
 }
 
 function Measures({ form, set, onMissingSex }: StepProps & { onMissingSex: () => void }) {
-  const needed = form.method === 'navy' ? NAVY_FIELDS[form.sex] ?? [] : [];
+  const needed = form.method === 'navy' ? TAPE_FIELDS[form.sex] ?? [] : [];
   const fields = form.method ? [...CIRCUMFERENCES.filter(({ id }) => needed.includes(id)), ...methodFields(form.method, form.sex)] : [];
   const others = CIRCUMFERENCES.filter(({ id }) => !needed.includes(id));
   const filled = others.filter(({ id }) => form[id]).length;
@@ -178,33 +178,6 @@ function Goals({ form, set }: StepProps) {
         {FOCUS.map(({ id, label, options }) => <Choice key={id} label={label} options={options} value={form[id] ?? ''} onChange={(value) => set(id, value)} />)}
         <TextField multiline label="Alimentos que você gosta" value={form.foodPreferences ?? ''} onChange={(value) => set('foodPreferences', value)} />
       </More>
-    </Card>
-  );
-}
-
-function Result({ form }: { form: Record<string, string> }) {
-  const styles = useStyles();
-  // Os passos anteriores já recusaram número inválido.
-  const { result, energy } = previewAssessment(form);
-  const main = result.bf !== null ? `${formatNumber(result.bf, 1)}%` : result.whtr !== null ? formatNumber(result.whtr, 3) : null;
-  return (
-    <Card title="Resultado" help="Massa magra é o peso do corpo sem a gordura: músculos, ossos, órgãos e água. Metabolismo basal é a energia que o corpo gasta por dia mesmo parado, só para funcionar.">
-      <Muted>Avaliação de {form.date}</Muted>
-      {main ? (
-        <View>
-          <Text style={styles.big}>{main} <Text style={styles.unit}>{result.bf === null ? 'cintura ÷ altura' : 'de gordura'}</Text></Text>
-          <Muted>{result.methodLabel}. {result.message}</Muted>
-        </View>
-      ) : <Muted>{form.method ? result.message : 'Gordura não medida. Você pode salvar mesmo assim, com ao menos uma medida.'}</Muted>}
-      {form.weight ? <Row label="Peso" value={`${form.weight.trim().replace('.', ',')} kg`} /> : null}
-      {result.leanMass !== null ? <Row label="Massa magra" value={`${formatNumber(result.leanMass, 1)} kg`} /> : null}
-      {energy.tmb !== null && energy.get !== null ? (
-        <>
-          <Row label="Você gasta por dia, cerca de" value={`${formatNumber(energy.get)} kcal`} />
-          <Row label="Metabolismo basal" value={`${formatNumber(energy.tmb)} kcal`} />
-        </>
-      ) : <Muted>{energy.status === 'missing' ? 'Para estimar quanto você gasta por dia, preencha todo o passo 1.' : energy.message}</Muted>}
-      <Muted>São estimativas, não um diagnóstico.</Muted>
     </Card>
   );
 }
