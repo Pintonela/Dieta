@@ -81,7 +81,7 @@ export function suggestLoads({ measurements }: OrbeSnapshot, training: Training 
 
 const names = (meals: RawMeal[]) => JSON.stringify(meals.map(({ id, items }) => [id, items.map(({ name }) => name)]));
 const between = (value: number, [low, high]: readonly [number, number]) => Math.min(high, Math.max(low, value));
-const NOT_STAPLE = /banana|laranja|ma[cç][aã]|pera|manga|uva|mam[aã]o|mel[aã]o|melancia|morango|goiaba|kiwi|abacaxi|fruta|suco|passa|t[aâ]mara|a[cç][uú]car|\bmel\b|geleia|doce|chocolate|refrigerante|whey|feij|lentilha|gr[aã]o/i;
+const NOT_STAPLE = /banana|laranja|ma[cç][aã](?!rr)|\bpera|manga|uva|mam[aã]o|mel[aã]o|melancia|morango|goiaba|kiwi|abacaxi|fruta|suco|passa|t[aâ]mara|a[cç][uú]car|\bmel\b|geleia|doce|chocolate|refrigerante|whey|feij|lentilha|gr[aã]o/i;
 
 /** Arroz, pão, aveia, batata, massa: a maior parte da energia vem de carboidrato. Fruta, feijão e açúcar ficam de fora. */
 function isStaple(item: RawFood) {
@@ -161,7 +161,8 @@ export function planCarbWeek(snapshot: OrbeSnapshot, loads: WeekLoads): CarbWeek
       if (after.kcal < total.kcal && after.kcal < (latest?.tmb ?? 0)) return null;
       const weight = latest?.weight ?? 0;
       const energy = after.p * 4 + after.c * 4 + after.g * 9;
-      const settings = balance({ kcal: Math.round(energy), proteinPerKg: weight ? between(after.p / weight, LIMITS.protein) : 1.6, fatPercent: between(((after.g * 9) / energy) * 100, LIMITS.fat), carbsPercent: 0, assessmentWeight: weight, assessmentDate: latest?.date ?? null });
+      // Sem peso na avaliação, não se inventa meta por quilo.
+      const settings = !weight ? null : balance({ kcal: Math.round(energy), proteinPerKg: between(after.p / weight, LIMITS.protein), fatPercent: between(((after.g * 9) / energy) * 100, LIMITS.fat), carbsPercent: 0, assessmentWeight: weight, assessmentDate: latest.date });
       const saved = plan.bases[id];
       // Se os alimentos mudaram depois do último ajuste, a base antiga traria de volta os que saíram.
       const base = saved && names(saved) === names(old) ? copyOf(saved) : old;
