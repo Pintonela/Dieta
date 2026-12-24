@@ -1,7 +1,7 @@
 import type { Topic } from './goals.ts';
 
 /**
- * Conhecimento com que o ORBE Nutri já nasce. Resumos próprios, conferidos no resumo de cada estudo no PubMed em 23/12/2026.
+ * Conhecimento com que o ORBE Nutri já nasce. Resumos próprios, conferidos no resumo de cada estudo no PubMed em 23/12/2026; os de treino, em 24/12/2026.
  * Só entra aqui o que a fonte afirma; o limite de cada estudo vai junto.
  */
 export type Principle = { id: string; topic: Topic; title: string; content: string; pmid: string; source: string };
@@ -27,4 +27,40 @@ export const BASE: Principle[] = [
     content: 'Com o mesmo volume, treinar cada músculo 2 vezes por semana trouxe mais ganho do que 1 vez. Não ficou claro se 3 vezes é melhor do que 2.' },
   { id: 'treino-series', topic: 'treino', pmid: '37414459', source: 'Revisão com metanálise em rede de 2023', title: 'O que mais funciona no treino',
     content: 'Todas as formas de musculação superaram não treinar. Para hipertrofia, a primeira da lista foi carga mais alta, várias séries e 2 treinos por semana; o que mais pesou foi fazer várias séries.' },
+  { id: 'treino-volume-faixa', topic: 'treino', pmid: '35291645', source: 'Baz-Valle e colaboradores, 2022 (revisão sistemática)', title: 'Quantas séries por semana',
+    content: 'Para homens jovens e treinados, de 12 a 20 séries semanais por músculo parece uma boa faixa. Passar de 20 não ajudou coxa nem bíceps, mas ajudou tríceps.' },
+  { id: 'treino-divisao', topic: 'treino', pmid: '38595233', source: 'Ramos-Campo e colaboradores, 2024 (metanálise)', title: 'Corpo inteiro ou dividido',
+    content: 'Com o mesmo número de séries, corpo inteiro e treino dividido deram ganhos parecidos de força e músculo. Vale a preferência.' },
+  { id: 'treino-falha', topic: 'forca', pmid: '38970765', source: 'Robinson e colaboradores, 2024 (metarregressões)', title: 'Quão perto da falha',
+    content: 'O músculo cresceu mais quando as séries terminaram perto da falha. Para força, a distância da falha quase não mudou o resultado. Os autores pedem cautela.' },
+  { id: 'treino-falha-nao-precisa', topic: 'forca', pmid: '36334240', source: 'Refalo e colaboradores, 2023 (metanálise)', title: 'Não precisa falhar sempre',
+    content: 'Levar toda série até a falha não se mostrou melhor para ganhar músculo do que parar um pouco antes.' },
+  { id: 'treino-descanso', topic: 'forca', pmid: '39205815', source: 'Singer e colaboradores, 2024 (metanálise)', title: 'Descanso entre séries',
+    content: 'Descansar mais de 60 segundos trouxe uma pequena vantagem para ganhar músculo. Acima de 90 segundos não apareceu diferença clara.' },
+  { id: 'treino-carga', topic: 'forca', pmid: '28834797', source: 'Schoenfeld e colaboradores, 2017 (metanálise, 21 estudos)', title: 'Peso alto ou baixo',
+    content: 'Para força máxima, cargas altas ganham. Para músculo, cargas altas e baixas renderam parecido, com as séries feitas até a falha.' },
+  { id: 'treino-rir', topic: 'forca', pmid: '26049792', source: 'Zourdos e colaboradores, 2016 (estudo com 29 pessoas)', title: 'Repetições na reserva',
+    content: 'Contar quantas repetições ainda sairiam é uma forma prática de regular o esforço: esforço 10 é nenhuma sobrando, 9 é uma. Quem tem experiência usa toda a escala melhor.' },
+  { id: 'treino-manter', topic: 'forca', pmid: '33629972', source: 'Spiering e colaboradores, 2021 (revisão)', title: 'O mínimo para manter',
+    content: 'Pessoas mais novas mantiveram força e músculo por até 32 semanas com 1 treino por semana, desde que a carga continuasse alta. Pessoas mais velhas podem precisar de 2 treinos, com 2 a 3 séries.' },
+  { id: 'treino-idosos', topic: 'forca', pmid: '31343601', source: 'Posição da NSCA, 2019', title: 'Musculação para idosos',
+    content: 'A musculação combate a perda de força e de músculo e ajuda na independência. O programa precisa ser adaptado a cada pessoa.' },
+  { id: 'treino-oms', topic: 'endurance', pmid: '33239350', source: 'Diretrizes da OMS, 2020', title: 'Quanto se mexer por semana',
+    content: 'Para adultos: de 150 a 300 minutos moderados ou de 75 a 150 minutos intensos por semana, e também fortalecer os músculos.' },
+  { id: 'treino-intervalado', topic: 'endurance', pmid: '26243014', source: 'Milanović e colaboradores, 2015 (metanálise)', title: 'Intervalado ou contínuo',
+    content: 'Os dois melhoram muito o fôlego de adultos saudáveis. O intervalado teve uma pequena vantagem, maior com esforços mais longos.' },
+  { id: 'treino-polarizado', topic: 'endurance', pmid: '38717713', source: 'Silva Oliveira e colaboradores, 2024 (metanálise com atletas)', title: 'Muito leve e um pouco forte',
+    content: 'Fazer a maior parte leve e uma parte pequena bem forte melhorou mais o fôlego máximo de atletas. Nas outras medidas de desempenho, foi parecido.' },
+  { id: 'treino-junto', topic: 'endurance', pmid: '34757594', source: 'Schumann e colaboradores, 2022 (metanálise, 43 estudos)', title: 'Cardio atrapalha a musculação?',
+    content: 'Fazer os dois não atrapalhou o ganho de músculo nem de força máxima. A força explosiva pode cair um pouco, mais quando tudo é no mesmo treino.' },
+  { id: 'treino-alongar', topic: 'mobilidade', pmid: '37301370', source: 'Konrad e colaboradores, 2024 (metanálise, 77 estudos)', title: 'Alongamento e flexibilidade',
+    content: 'Alongar com constância aumenta a amplitude. O alongamento parado rendeu mais do que o de balanço.' },
+  { id: 'treino-alongar-limites', topic: 'mobilidade', pmid: '40513717', source: 'Consenso de 20 especialistas, 2025', title: 'O que o alongamento não faz',
+    content: 'Alongar melhora a amplitude, mas não faz o músculo crescer de forma relevante, não corrige postura, não acelera a recuperação e não previne toda lesão.' },
+  { id: 'treino-forca-amplitude', topic: 'mobilidade', pmid: '36622555', source: 'Alizadeh e colaboradores, 2023 (metanálise, 55 estudos)', title: 'Musculação também solta',
+    content: 'Musculação com carga aumentou a amplitude tanto quanto alongar. Só com o peso do corpo, não houve melhora clara.' },
+  { id: 'treino-rolo', topic: 'mobilidade', pmid: '35616852', source: 'Konrad e colaboradores, 2022 (metanálise)', title: 'Rolo de espuma',
+    content: 'Usar o rolo por mais de 4 semanas aumentou a amplitude nas coxas. No tornozelo, não.' },
+  { id: 'treino-saltos', topic: 'potencia', pmid: '32390728', source: 'Makaruk e colaboradores, 2020 (metanálise)', title: 'Treino de saltos',
+    content: 'Treinos de saltos aumentaram de forma moderada a altura do salto de adultos saudáveis.' },
 ];
