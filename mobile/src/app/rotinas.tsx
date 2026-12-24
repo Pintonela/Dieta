@@ -15,12 +15,11 @@ export default function RoutinesScreen() {
   // `changed` muda depois de uma substituição e faz a lista ser lida de novo.
   const { changed } = useLocalSearchParams<{ changed?: string }>();
   return (
-    <Screen title="Rotinas" subtitle="Seus treinos planejados no Hevy">
+    <Screen title="Rotinas" subtitle="Seus treinos planejados no Hevy" onBack={close}>
       <WithSnapshot>
         {(snapshot) => (
           <>
             {snapshot.source === 'cloud' ? <Routines key={changed} /> : <Card><Muted>Entre na nuvem para ver suas rotinas.</Muted><Button label="Entrar e buscar" onPress={() => router.push('/conectar')} /></Card>}
-            <Button variant="quiet" label="Voltar" onPress={close} />
           </>
         )}
       </WithSnapshot>

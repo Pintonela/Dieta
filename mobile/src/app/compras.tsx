@@ -18,9 +18,8 @@ async function readMarks(): Promise<string[]> {
 
 export default function ShoppingScreen() {
   return (
-    <Screen title="Lista de compras" subtitle="O que a dieta da semana pede">
+    <Screen title="Lista de compras" subtitle="O que a dieta da semana pede" onBack={close}>
       <WithSnapshot>{(snapshot) => <Shopping snapshot={snapshot} />}</WithSnapshot>
-      <Button variant="quiet" label="Voltar" onPress={close} />
     </Screen>
   );
 }

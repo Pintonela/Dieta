@@ -26,7 +26,7 @@ export default function ExerciseScreen() {
   const about = catalog?.exercises.find((entry) => entry.id === id);
   const name = about?.title ?? history?.title ?? title ?? 'Exercício';
   return (
-    <Screen title={name} subtitle="Sua evolução nos treinos do Hevy">
+    <Screen title={name} subtitle="Sua evolução nos treinos do Hevy" onBack={close}>
       <WithSnapshot>
         {() => (
           <>
@@ -40,7 +40,6 @@ export default function ExerciseScreen() {
             {training?.sync && !training.sync.done ? <Muted>O histórico ainda está sendo importado: pode haver treinos mais antigos.</Muted> : null}
             {read.data?.more ? <Muted>Mostra as vezes mais recentes; há outras mais antigas.</Muted> : null}
             {about ? <About exercise={about} /> : null}
-            <Button variant="quiet" label="Voltar" onPress={close} />
           </>
         )}
       </WithSnapshot>

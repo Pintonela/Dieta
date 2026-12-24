@@ -239,7 +239,7 @@ export default function ImportPdfScreen() {
   };
 
   return (
-    <Screen title="Importar PDF" subtitle="Biblioteca do ORBE Nutri">
+    <Screen title="Importar PDF" subtitle="Biblioteca do ORBE Nutri" onBack={close}>
       <WithSnapshot>{content}</WithSnapshot>
       {picked ? <PdfReader picked={picked} onProgress={(page, total) => setStep({ name: 'reading', label: `Lendo a página ${page} de ${total}` })} onFinish={finishReading} /> : null}
     </Screen>

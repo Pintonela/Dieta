@@ -25,7 +25,7 @@ export default function SummaryScreen() {
     refreshTraining();
   }, [refreshTraining]));
   return (
-    <Screen title="Resumo da semana" subtitle="Dieta, treinos e medidas dos últimos 7 dias">
+    <Screen title="Resumo da semana" subtitle="Dieta, treinos e medidas dos últimos 7 dias" onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           const summary = summarizeWeek(snapshot, training, now);
@@ -38,7 +38,6 @@ export default function SummaryScreen() {
               <Training summary={summary} status={trainingStatus} cloud={snapshot.source === 'cloud'} />
               {training ? <Weeks consistency={consistencyOf(training, snapshot.measurements[0], now)} /> : null}
               <Measures measures={summary.measures} />
-              <Button variant="quiet" label="Voltar" onPress={close} />
             </>
           );
         }}
@@ -52,7 +51,7 @@ const STATUS: Record<DietDay['status'], string> = { full: 'registrado por inteir
 function Diet({ diet: { days, full, average } }: { diet: WeekSummary['diet'] }) {
   return (
     <Card title="Dieta">
-      <Text style={styles.big}>{average ? `${formatNumber((average.eaten.kcal / average.planned.kcal) * 100)}%` : '—'} <Text style={styles.unit}>das calorias do plano</Text></Text>
+      {average ? <Text style={styles.big}>{formatNumber((average.eaten.kcal / average.planned.kcal) * 100)}% <Text style={styles.unit}>das calorias do plano</Text></Text> : null}
       <View style={local.days}>
         {days.map((entry) => {
           const share = entry.planned.kcal ? entry.eaten.kcal / entry.planned.kcal : 0;

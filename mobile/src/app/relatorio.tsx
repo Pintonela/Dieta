@@ -17,7 +17,7 @@ export default function ReportScreen() {
   const { refreshTraining } = useOrbe();
   useFocusEffect(useCallback(() => refreshTraining(), [refreshTraining]));
   return (
-    <Screen title="Relatório de evolução" subtitle="Um PDF para levar ao nutricionista ou médico">
+    <Screen title="Relatório de evolução" subtitle="Um PDF para levar ao nutricionista ou médico" onBack={close}>
       <WithSnapshot>{(snapshot) => <ReportForm snapshot={snapshot} />}</WithSnapshot>
     </Screen>
   );
@@ -63,7 +63,6 @@ function ReportForm({ snapshot }: { snapshot: OrbeSnapshot }) {
         {loadingTraining ? <Muted>Ainda buscando seus treinos. Se gerar agora, eles podem sair incompletos.</Muted> : null}
         <Alert>{error}</Alert>
         <Button label={busy ? 'Gerando…' : 'Gerar PDF'} onPress={generate} />
-        <Button variant="quiet" label="Voltar" onPress={close} />
       </Card>
     </>
   );

@@ -11,6 +11,8 @@ const DEFAULT_TARGET = 11;
 /** O site grava este gasto quando ninguém informou nenhum: não conta como escolha da pessoa. */
 const SITE_DEFAULT_GET = 2700;
 const KCAL_PER_KG = 7700;
+/** Ritmo máximo usual para preservar massa magra: 1% do peso por semana. */
+const MAX_WEEKLY_LOSS = 0.01;
 
 export type SpendSource = 'assessment' | 'typed' | 'missing';
 export type Projection = {
@@ -42,14 +44,34 @@ export function spendOf({ plan, measurements }: OrbeSnapshot): { value: number |
   return measured ? { value: measured, source: 'assessment' } : { value: null, source: 'missing' };
 }
 
+/** Média diária da dieta planejada; null se a semana não está completa ou tem refeição livre. */
+export function plannedMean(snapshot: OrbeSnapshot) {
+  const days = DAYS.filter(({ id }) => snapshot.mealsByDay[id]?.length && !hasUnknownFood(snapshot.mealsByDay[id]));
+  return days.length === DAYS.length ? days.reduce((total, { id }) => total + plannedForDay(snapshot, id).kcal, 0) / DAYS.length : null;
+}
+
+const whole = (value: number) => String(Math.round(value)).replace(/\B(?=(\d{3})+$)/g, '.');
+
+/** Dieta baixa demais ou perda rápida demais, só com dados da avaliação mais recente. null: nada a avisar ou falta dado. */
+export function lowDietWarning(snapshot: OrbeSnapshot): string | null {
+  const planned = plannedMean(snapshot);
+  if (planned === null) return null;
+  const { tmb, weight } = snapshot.measurements[0] ?? {};
+  const ending = 'Reveja as calorias e converse com um nutricionista ou médico antes de seguir.';
+  if (tmb && planned < tmb) return `Sua dieta tem em média ${whole(planned)} kcal por dia, abaixo do seu metabolismo basal estimado de ${whole(tmb)} kcal. ${ending}`;
+  const { value: spend } = spendOf(snapshot);
+  if (spend === null || !weight) return null;
+  const share = ((spend - planned) * 7) / KCAL_PER_KG / weight;
+  return share > MAX_WEEKLY_LOSS ? `A perda prevista passa de 1% do seu peso por semana, um ritmo que aumenta o risco de perder músculo. ${ending}` : null;
+}
+
 export function project(snapshot: OrbeSnapshot, now = new Date()): Projection | null {
   const complete = snapshot.measurements.filter((entry): entry is Projection['basis'] => entry.weight !== null && entry.bodyFat !== null);
   const [basis] = complete;
   if (!basis) return null;
   const targetBf = Math.min(12, Math.max(10, snapshot.plan?.projection.targetBf ?? DEFAULT_TARGET));
   const { value: spend, source: spendSource } = spendOf(snapshot);
-  const days = DAYS.filter(({ id }) => snapshot.mealsByDay[id]?.length && !hasUnknownFood(snapshot.mealsByDay[id]));
-  const planned = days.length === DAYS.length ? days.reduce((total, { id }) => total + plannedForDay(snapshot, id).kcal, 0) / DAYS.length : null;
+  const planned = plannedMean(snapshot);
   const dailyDeficit = planned === null || spend === null ? null : spend - planned;
   const weeklyLoss = dailyDeficit !== null && dailyDeficit > 0 ? (dailyDeficit * 7) / KCAL_PER_KG : 0;
   const fatMass = basis.weight * (basis.bodyFat / 100);

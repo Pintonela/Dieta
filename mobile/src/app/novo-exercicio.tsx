@@ -52,7 +52,7 @@ export default function NewExerciseScreen() {
   };
 
   return (
-    <Screen title="Criar exercício" subtitle="Vai para a sua conta do Hevy">
+    <Screen title="Criar exercício" subtitle="Vai para a sua conta do Hevy" onBack={close}>
       <WithSnapshot>
         {() => {
           if (snapshot?.source !== 'cloud') return <Card><Muted>Entre na nuvem para criar exercícios.</Muted><Button label="Entrar" onPress={() => router.push('/conectar')} /></Card>;
