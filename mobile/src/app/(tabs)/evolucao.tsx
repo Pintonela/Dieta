@@ -88,7 +88,8 @@ export default function ProgressScreen() {
 
 function GoalTile({ snapshot }: { snapshot: OrbeSnapshot }) {
   const goal = project(snapshot);
-  const warning = goal && lowDietWarning(snapshot);
+  // O aviso não depende da meta: vale também para quem não informou a gordura.
+  const warning = lowDietWarning(snapshot);
   const from = goal ? `Pela avaliação de ${formatDate(goal.basis.date)}.` : '';
   const detail = !goal ? missingBasis(snapshot)
     : goal.fatToLose <= 0 ? `Meta atingida. ${from}`

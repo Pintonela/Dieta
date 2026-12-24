@@ -92,6 +92,8 @@ O usuário quer todas no app antes da abertura e deixou a ordem por conta do Cla
 - [ ] Comparar com apps conhecidos do nicho, como o MacroFactor, e trazer o que for útil
 - [x] Métodos de treinadores: a pessoa ensina o método, a IA resume, compara com a base de estudos e usa em treinos, dietas e respostas, sem depender de aprovação do treinador (local, 24/12/2026)
 - [ ] Métodos ensinados valerem para todos os usuários: hoje ficam só na conta de quem ensinou. Depende do login por pessoa. Uso do nome na versão pública: conferir
+- [x] Deslizar para o lado troca de tela, como no WhatsApp, e o destaque da barra acompanha o dedo (local, 24/12/2026; falta sentir no aparelho)
+- [x] Barra de baixo flutuante com botões parados, como a do WhatsApp no Android, com os nomes; aprovada na web (24/12/2026)
 - [ ] Perguntar "sim ou não" antes de copiar um dia da dieta
 - [ ] Parte legal, licenças, segurança e lojas: levantamento em `docs/LANCAMENTO.md` (24/12/2026); falta executar
 
@@ -108,6 +110,7 @@ Decisão do usuário em 24/12/2026: o app terá banco de treinos próprio, sem d
 - [x] Cuidado com o corpo ao criar treino: mobilidades por problema, sinais de alerta e parada quando piora (local, 24/12/2026)
 - [ ] Revisão das sequências de cuidado por um fisioterapeuta antes de abrir o app para outras pessoas
 - [ ] **Cuidado com o corpo desligado na versão pública** até definir com a Anvisa: montar treino a partir de dor é tratado como dispositivo médico (ver `docs/LANCAMENTO.md`)
+- [ ] **Meta de gordura para mulheres:** o site só oferece de 10 a 12%, baixo demais para elas. O app já não mostra previsão nesse caso; falta definir faixas seguras com um profissional e corrigir também o site
 - [ ] Traduzir o passo a passo para português; os nomes ficam em inglês
 - [ ] Criar exercício no banco próprio, sem precisar do Hevy (hoje vai para a conta do Hevy, e pode partir de um da lista aberta)
 - [ ] Reservas: wger (988 exercícios, 178 vídeos CC BY-SA 4, licença por item) e Free Exercise DB (domínio público, mas imagens sem licença clara: não usar)

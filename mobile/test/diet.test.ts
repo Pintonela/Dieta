@@ -245,6 +245,17 @@ test('avisa dieta abaixo do basal ou perda rápida demais, só com dados present
   assert.equal(lowDietWarning(partial), null);
 });
 
+test('as metas de 10 a 12% não valem para mulheres, e o aviso de dieta baixa continua', () => {
+  const base = read(sample());
+  const using = (sex: 'male' | 'female' | null, changes = {}) => ({ ...base, measurements: [{ ...base.measurements[0], body: { height: 165, age: 30, sex }, ...changes }] });
+  assert.ok(project(using('male'), now));
+  assert.ok(project(using(null), now));
+  assert.equal(project(using('female'), now), null);
+  assert.match(missingBasis(using('female')), /baixas demais para mulheres/);
+  assert.match(lowDietWarning(using('female', { tmb: 9000 }))!, /metabolismo basal/);
+  assert.match(lowDietWarning(using('male', { tmb: 9000, bodyFat: null }))!, /metabolismo basal/);
+});
+
 test('pontuação só aparece com o dia inteiro registrado', () => {
   const snapshot = read({ ...sample(), checks: {}, checkDates: {} });
   assert.equal(nutritionScore(snapshot, now).status, 'no_data');
