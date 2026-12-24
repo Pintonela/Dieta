@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { Alert, Button, Card, Muted, Row, Screen, SyncStatus, WithSnapshot } from '@/components/ui';
+import { TextField } from '@/components/form';
+import { Alert, Button, Card, formatNumber, Muted, Row, Screen, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { foodsToRestore, isFreeMeal } from '@/domain/free-meal';
+import { foodsToRestore, isFreeMeal, readFreeKcal } from '@/domain/free-meal';
 import { DAYS, type DayId } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
@@ -11,6 +12,7 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/plane
 export default function FreeMealScreen() {
   const { day, mealId } = useLocalSearchParams<{ day: DayId; mealId: string }>();
   const { freeMeal, undoFreeMeal } = useOrbe();
+  const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const dayName = DAYS.find((entry) => entry.id === day)?.name.toLowerCase() ?? '';
   const attempt = (action: (day: DayId, mealId: string) => void) => {
@@ -36,22 +38,35 @@ export default function FreeMealScreen() {
           }
           const free = isFreeMeal(meal);
           const previous = foodsToRestore(snapshot, day, mealId);
+          const known = free ? meal.items[0].kcal : 0;
+          const kcal = typed ?? (known ? String(Math.round(known)) : '');
+          const save = () => attempt((onDay, id) => freeMeal(onDay, id, readFreeKcal(kcal)));
+          const field = (
+            <>
+              <TextField numeric label="Quantas calorias você imagina? (opcional)" maxLength={4} value={kcal} onChange={(value) => { setTyped(value); setError(null); }} />
+              <Muted>Um lanche completo costuma passar de 1.000 kcal. Se deixar vazio, a refeição fica fora das somas do dia.</Muted>
+            </>
+          );
           return (
             <Card title={meal.title}>
               {!free ? (
                 <>
                   <Muted>Você come o que quiser nesta refeição. Estes alimentos saem do plano e ficam guardados para voltar depois:</Muted>
                   {meal.items.map((item, index) => <Row key={index} label={item.name} detail={item.quantity} value="" />)}
-                  <Muted>As calorias da refeição livre não são conhecidas. Por isso ela fica fora das somas, e o dia não recebe nota se você a marcar como consumida.</Muted>
+                  {field}
+                  <Muted>O dia não recebe nota se você marcar a refeição livre como consumida.</Muted>
                   <Muted>As marcações desta refeição são retiradas. A mudança vale para toda {dayName}, até você desfazer, e substitui a “dieta anterior” guardada para este dia.</Muted>
-                  <Button label="Tornar refeição livre" onPress={() => attempt(freeMeal)} />
+                  <Button label="Tornar refeição livre" onPress={save} />
                 </>
               ) : previous ? (
                 <>
+                  <Muted>{known ? `Hoje conta como ${formatNumber(known)} kcal.` : 'Hoje as calorias dela não são conhecidas.'}</Muted>
+                  {field}
+                  {typed !== null ? <Button label="Salvar calorias" onPress={save} /> : null}
                   <Muted>Estes alimentos voltam, com as marcações que tinham antes:</Muted>
                   {previous.map((name, index) => <Row key={index} label={name} value="" />)}
                   <Muted>A marcação feita na refeição livre é retirada. As outras refeições não mudam.</Muted>
-                  <Button label="Voltar ao que era" onPress={() => attempt(undoFreeMeal)} />
+                  <Button variant="quiet" label="Voltar ao que era" onPress={() => attempt(undoFreeMeal)} />
                 </>
               ) : (
                 <Muted>Os alimentos de antes aparecem aqui quando a mudança chegar à nuvem. Se ela já chegou, a dieta deste dia foi mudada depois e eles não estão mais guardados: em Planejar, copie outro dia ou use um modelo salvo.</Muted>
