@@ -30,7 +30,8 @@
           "image": "./assets/images/orbe-icon.png",
           "imageWidth": 120
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,
