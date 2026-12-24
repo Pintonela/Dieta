@@ -85,6 +85,26 @@ export function withGrams(item: FoodItem, grams: number): FoodItem {
 export const findFood = (snapshot: OrbeSnapshot, { day, mealId, index }: FoodTarget) =>
   snapshot.mealsByDay[day]?.find((meal) => meal.id === mealId)?.items[index];
 
+export const gramsOf = (item: FoodItem) => item.grams ?? 0;
+
+/** Um toque em mais ou menos: uma unidade, 5 g até 50 g e 10 g daí em diante, sempre em números redondos. */
+export function stepGrams(item: FoodItem, direction: 1 | -1) {
+  const grams = gramsOf(item);
+  const unit = unitOf(item);
+  const size = unit ? unit.grams : grams < 50 || (grams === 50 && direction < 0) ? 5 : 10;
+  const steps = grams / size;
+  const next = Math.round((direction > 0 ? Math.floor(steps + 1e-6) + 1 : Math.ceil(steps - 1e-6) - 1) * size * 10) / 10;
+  // Sem referência nas tabelas, zerar perderia a composição.
+  if (next > MAX_GRAMS || next < 0 || (next === 0 && !hasReference(item))) return grams;
+  return next;
+}
+
+/** Texto que o campo de quantidade aceitaria para estes gramas. */
+export function inputFor(item: FoodItem, grams: number) {
+  const unit = unitOf(item);
+  return String(unit ? Math.round(grams / unit.grams) : grams).replace('.', ',');
+}
+
 /** Devolve null quando a quantidade não mudou. */
 export function createQuantityEdit(snapshot: OrbeSnapshot, target: FoodTarget, input: string): QuantityEdit | null {
   const item = findFood(snapshot, target);

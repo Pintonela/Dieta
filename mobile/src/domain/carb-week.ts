@@ -1,7 +1,7 @@
 /** Carboidratos da semana conforme o treino: mais nos dias pesados, menos no descanso, com o mesmo total planejado. */
 import { balance, dietKey, LIMITS, type Adjustment } from './diet.ts';
 import { composedFood, copyOf, formatRawQuantity, totalsOf, unitConfig, verifiedMeals, type MacroTotals, type RawFood, type RawMeal } from './engine.ts';
-import { hasUnknownFood } from './free-meal.ts';
+import { hasUnknownMacros } from './free-meal.ts';
 import { dayIdOf, DAYS, formatDate, localDateKey, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
 import { parseDays, planWeek } from './training-week.ts';
 import { setsOf, type Training } from './workouts.ts';
@@ -123,7 +123,7 @@ function reach(meals: RawMeal[], target: number): RawMeal[] | null {
 }
 
 /** Dia com refeição livre fica fora da distribuição: os carboidratos dela são desconhecidos. */
-export const canDistribute = (meals: Parameters<typeof hasUnknownFood>[0]) => Boolean(meals?.some(({ items }) => items.length)) && !hasUnknownFood(meals);
+export const canDistribute = (meals: Parameters<typeof hasUnknownMacros>[0]) => Boolean(meals?.some(({ items }) => items.length)) && !hasUnknownMacros(meals);
 
 export type CarbDay = { day: DayId; load: Load } & Omit<Adjustment, 'targets'>;
 export type CarbWeek = { days: CarbDay[]; before: number; after: number; swing: number };

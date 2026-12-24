@@ -6,7 +6,7 @@ import { installNutritionEngine } from '../../nutrition-engine.js';
 import { buildWriteScript } from '../src/data/cloud-write.ts';
 import { createMarks, queueChanges, removeSent, withChanges, type Change } from '../src/domain/marks.ts';
 import { parseCloudState, plannedForDay } from '../src/domain/orbe-state.ts';
-import { canEditQuantity, createQuantityEdit, findFood, formatQuantity, parseAmount, UNIT_PORTIONS } from '../src/domain/quantity.ts';
+import { canEditQuantity, createQuantityEdit, findFood, formatQuantity, inputFor, parseAmount, stepGrams, UNIT_PORTIONS } from '../src/domain/quantity.ts';
 
 const html = readFileSync(new URL('../../dieta_evolu_o_recomposi_o_corporal.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 /** Porções, trocas, texto da quantidade e tabelas extraídos do próprio site. */
@@ -35,6 +35,15 @@ const sample = (): any => ({
 const read = (state: unknown) => parseCloudState(JSON.stringify({ state }), wednesday);
 const at = (index: number) => ({ day: 'qua' as const, mealId: 'cafe', index });
 const edit = (index: number, input: string, state = sample()) => createQuantityEdit(read(state), at(index), input)!;
+
+test('mais e menos andam em números redondos e não zeram alimento sem referência', () => {
+  const [oats, egg] = read(sample()).mealsByDay.qua![0].items;
+  const at = (grams: number, item = oats) => [stepGrams({ ...item, grams }, -1), stepGrams({ ...item, grams }, 1)];
+  assert.deepEqual([at(45), at(47), at(50), at(120), at(5), at(0)], [[40, 50], [45, 50], [45, 60], [110, 130], [0, 10], [0, 5]]);
+  assert.deepEqual(at(120, egg), [60, 180]);
+  assert.deepEqual(at(5, { ...oats, key: 'inventado', name: 'Inventado' }), [5, 10]);
+  assert.equal(inputFor(egg, 180), '3');
+});
 
 async function write(state: any, changes: Change[]) {
   let puts = 0;

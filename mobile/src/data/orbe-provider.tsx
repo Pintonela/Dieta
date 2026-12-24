@@ -13,7 +13,7 @@ import { dayIdOf, parseBackup, parseCloudState, type DayId, type OrbeSnapshot } 
 import { createAssessment } from '@/domain/assessment';
 import type { DietDraft } from '@/domain/nutri-draft';
 import type { ProjectionEdit } from '@/domain/projection';
-import { createQuantityEdit, type FoodTarget } from '@/domain/quantity';
+import { createQuantityEdit, findFood, inputFor, type FoodTarget } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
 import { createSwap } from '@/domain/swaps';
 import { parseCatalog, type Catalog } from '@/domain/training-catalog';
@@ -46,6 +46,8 @@ type OrbeData = {
   setConsumed: (mealId: string, indexes: number[], done: boolean) => void;
   /** Lança um erro com a explicação quando a quantidade digitada não serve. */
   setQuantity: (target: FoodTarget, input: string) => void;
+  /** Vários alimentos de uma vez, em um só envio. */
+  setGrams: (changes: { target: FoodTarget; grams: number }[]) => void;
   /** `null` devolve o alimento original; `all` vale para a semana inteira. */
   swapFood: (target: FoodTarget, option: SwapOption | null, all: boolean) => void;
   addAssessment: (form: Record<string, string>) => void;
@@ -59,7 +61,7 @@ type OrbeData = {
   copyDay: (from: DayId, days: DayId[]) => void;
   revertDay: (...days: DayId[]) => void;
   /** Troca os alimentos pela refeição livre, guardando-os para `undoFreeMeal`. */
-  freeMeal: (day: DayId, mealId: string) => void;
+  freeMeal: (day: DayId, mealId: string, kcal: number | null) => void;
   undoFreeMeal: (day: DayId, mealId: string) => void;
   saveTemplate: (name: string, day: DayId) => void;
   applyTemplate: (id: string, days: DayId[]) => void;
@@ -182,6 +184,17 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     if (edit) enqueue(current, [edit]);
   }
 
+  function setGrams(changes: { target: FoodTarget; grams: number }[]) {
+    const current = editable();
+    const snapshot = withChanges(current.snapshot, current.pending);
+    const edits = changes.flatMap(({ target, grams }) => {
+      const item = findFood(snapshot, target);
+      if (!item) throw new Error('A refeição mudou. Volte e abra de novo.');
+      return createQuantityEdit(snapshot, target, inputFor(item, grams)) ?? [];
+    });
+    if (edits.length) enqueue(current, edits);
+  }
+
   function swapFood(target: FoodTarget, option: SwapOption | null, all: boolean) {
     const current = editable();
     enqueue(current, [createSwap(withChanges(current.snapshot, current.pending), target, option, all)]);
@@ -229,9 +242,9 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     enqueue(current, days.map((day) => ({ kind: 'revert', day, before: dietKey(plan.meals[day] ?? []) })));
   }
 
-  function freeMeal(day: DayId, mealId: string) {
+  function freeMeal(day: DayId, mealId: string, kcal: number | null) {
     const { current } = synced();
-    enqueue(current, [createFreeMeal(current.snapshot, day, mealId)]);
+    enqueue(current, [createFreeMeal(current.snapshot, day, mealId, kcal)]);
   }
 
   function undoFreeMeal(day: DayId, mealId: string) {
@@ -366,6 +379,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     loadFromCloud,
     setConsumed,
     setQuantity,
+    setGrams,
     swapFood,
     addAssessment,
     deleteAssessment,

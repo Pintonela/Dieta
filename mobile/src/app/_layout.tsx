@@ -1,6 +1,7 @@
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { LiveProvider } from '@/data/live-provider';
 import { OrbeProvider } from '@/data/orbe-provider';
 import { colors } from '@/theme';
 
@@ -13,8 +14,10 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <OrbeProvider>
-        <Stack screenOptions={{ headerShown: false }} />
-        <StatusBar style="light" />
+        <LiveProvider>
+          <Stack screenOptions={{ headerShown: false }} />
+          <StatusBar style="light" />
+        </LiveProvider>
       </OrbeProvider>
     </ThemeProvider>
   );

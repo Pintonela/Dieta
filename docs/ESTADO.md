@@ -16,7 +16,7 @@ O workflow **ORBE AI Auditor** (API da OpenAI) não inicia sozinho: o GitHub blo
 
 ## Etapa nas PRs 67 a 77, em sequência (23/12/2026)
 
-Sem auditor, merge ou deploy. O auditor só aceita base `main`: auditar uma PR, fazer o merge, apontar a próxima para a `main` e repetir. Antes do merge da 68, aplicar as migrations 0003 e 0004. Revisão visual feita na web com dados inventados: barra fixa de volta, listas em Planejar, cartão do ORBE Nutri em Hoje e aviso de dieta abaixo do basal ou perda acima de 1% do peso por semana.
+**Em 24/12/2026:** 67 e 68 na `main` e em produção; migrations 0003 e 0004 aplicadas; ORBE Auditor deixou de ser obrigatório (seguem `tests` e `Audit gate`), trocado por revisão com agentes. Por decisão do usuário, a 69 e as seguintes esperam a rodada abaixo, uma nova revisão de todas e só então o merge, uma por vez: apontar a base para a `main`, fechar e reabrir, esperar os testes. Revisão visual feita na web com dados inventados: barra fixa de volta, listas em Planejar, cartão do ORBE Nutri em Hoje e aviso de dieta abaixo do basal ou perda acima de 1% do peso por semana.
 
 Blocos 1 a 4 na branch `feat/cargas-treino`, testados com testes automáticos e na web com nuvem, Hevy, PubMed e IA simulados. Nada confirmado no aparelho nem com serviços reais, exceto a busca do PubMed, rodada uma vez com a API verdadeira.
 
@@ -31,6 +31,16 @@ Blocos 1 a 4 na branch `feat/cargas-treino`, testados com testes automáticos e 
 - **Importar PDF** (`cloud-library.ts`, `importar-pdf.tsx`): leitura em WebView isolado, sem sessão nem rede; só o texto vai ao Worker. O Worker passou a aceitar a própria origem em `/api/drive/index`. Só funciona no celular e depois do deploy; falta testar no aparelho.
 - **Treinos** (`hevy-worker/src/training*.js`): histórico no D1, catálogo, criar e substituir exercício.
 - **Para publicar:** aplicar `0003_training_history.sql` e `0004_orbe_nutri_brain.sql`; o binding `[ai]` já está no `wrangler.toml`. O CI usa Node 20, sem SQLite: os testes do Worker com banco são pulados lá.
+
+## Rodada de 24/12/2026 (local, ainda fora das PRs)
+
+Pedido do usuário: telas que criança e idoso entendam, sem perder função nem elegância. Exercícios em inglês, como no Hevy dele. Testado com testes automáticos e na web com dados inventados; nada no aparelho nem com o Hevy real.
+
+- **Treino ao vivo** (`live-workout.ts`, `live-provider.tsx`, `treino.tsx`): começa por uma rotina ou livre; séries, descanso com aviso, troca e inclusão de exercício. Fica em `orbe-treino.json` no aparelho até ser salvo. Só séries marcadas vão para o Hevy, por `POST /api/training/workout/create` (`training-workout.js`), que procura antes um treino com o mesmo início para não duplicar. Superséries da rotina não são levadas. O aviso do descanso só toca com o app aberto; com a tela bloqueada exige `expo-notifications`, a testar no APK.
+- **Refeição livre com calorias**: pergunta no ORBE Nutri (com ou sem, dia, refeição e kcal) e campo na tela da refeição. Só as calorias são conhecidas: macros continuam ausentes, e o dia fica fora das médias e do ajuste de meta.
+- **Editor por refeição** (`refeicao.tsx`): mais e menos em cada alimento, um só Salvar. Planejar mostra um cartão por refeição; Ajustar começa por perder, manter ou ganhar.
+- **Faltam:** criar rotina pelo app e calorias do relógio (Bloco 5).
+- **Ideia do usuário, sem decisão:** abrir o app para outras pessoas. Hoje o Worker aceita um só `ALLOWED_EMAIL`; as tabelas já têm `owner_id`.
 
 ## App Expo (`mobile/`)
 

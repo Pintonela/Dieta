@@ -5,7 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, formatNumber, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
+import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
+import { startEmpty } from '@/domain/live-workout';
 import { DAYS, dayIdOf, formatDate, localDateKey } from '@/domain/orbe-state';
 import { exerciseKey } from '@/domain/training';
 import { describeSet, type Exercise, joinWorkouts, lastSevenDays, parseTraining, previousTop, SET_NAMES, setsOf, topSet, type Training, type Workout } from '@/domain/workouts';
@@ -20,6 +22,7 @@ type Older = { key: string; workouts: Workout[]; next: string | null; failed: bo
 
 export default function TrainingScreen() {
   const { loading, snapshot, training, trainingStatus, refreshTraining, readTraining } = useOrbe();
+  const { live, begin } = useLive();
   const insets = useSafeAreaInsets();
   const [stored, setStored] = useState<Older | null>(null);
   const [reading, setReading] = useState<string | null>(null);
@@ -78,12 +81,22 @@ export default function TrainingScreen() {
             <Text accessibilityRole="header" style={styles.title}>Treinos</Text>
             <Text style={styles.muted}>Seus treinos do Hevy</Text>
           </View>
+          {snapshot.source === 'cloud' || live ? (
+            <Card title={live ? 'Treino em andamento' : 'Vamos treinar?'}>
+              {live ? <><Muted>{live.title}</Muted><Button label="Continuar treino" onPress={() => router.push('/treino')} /></> : (
+                <>
+                  <Button label="Começar por uma rotina" onPress={() => router.push('/rotinas')} />
+                  {live === null ? <Button variant="quiet" label="Treino livre, sem rotina" onPress={() => { begin(startEmpty()); router.push('/treino'); }} /> : null}
+                </>
+              )}
+            </Card>
+          ) : null}
           {training ? <Week training={training} /> : null}
           {snapshot.source === 'cloud' ? (
             <Card>
               <Row label="Semana de treinos" detail="Sugerida pela sua avaliação" value="" onPress={() => router.push('/semana')} />
               <Row label="Exercícios" detail="Todos os do Hevy e a sua evolução em cada um" value="" onPress={() => router.push('/exercicios')} />
-              <Row label="Rotinas" detail="Ver e substituir exercícios" value="" onPress={() => router.push('/rotinas')} />
+              <Row label="Rotinas" detail="Seus treinos prontos para começar" value="" onPress={() => router.push('/rotinas')} />
             </Card>
           ) : null}
           <Status cloud={snapshot.source === 'cloud'} />

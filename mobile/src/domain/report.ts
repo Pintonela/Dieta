@@ -2,7 +2,7 @@
  * Relatório de evolução para levar a um profissional: HTML completo, A4, sem nada externo.
  * Função pura. Ausente aparece como "não informado", nunca zero. Sem diagnóstico nem recomendação.
  */
-import { hasUnknownFood } from './free-meal.ts';
+import { hasUnknownFood, hasUnknownMacros } from './free-meal.ts';
 import { goalsOf, GOALS } from './goals.ts';
 import { DAYS, formatDate, localDateKey, sumMacros, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
 import { exerciseKey } from './training.ts';
@@ -138,12 +138,12 @@ function goalsSection(latest: Measurement | undefined) {
 function dietSection(snapshot: OrbeSnapshot, training: Training | null, now: Date) {
   const days = DAYS.flatMap(({ id, name }) => {
     const meals = (snapshot.mealsByDay[id] ?? []).filter(({ items }) => items.length);
-    return meals.length ? [{ name, meals, open: hasUnknownFood(meals), total: sumMacros(meals.flatMap(({ items }) => items)) }] : [];
+    return meals.length ? [{ name, meals, open: hasUnknownFood(meals), partial: hasUnknownMacros(meals), total: sumMacros(meals.flatMap(({ items }) => items)) }] : [];
   });
   const row = (label: string, { kcal, protein, carbs, fat }: ReturnType<typeof sumMacros>, meals: string): Row =>
     [label, meals, plain(kcal, 0), plain(protein, 0), plain(carbs, 0), plain(fat, 0)];
-  // Dia com refeição livre não tem total conhecido: fica fora da média.
-  const closed = days.filter(({ open }) => !open);
+  // Dia com refeição livre não tem macros conhecidos: fica fora da média.
+  const closed = days.filter(({ partial }) => !partial);
   const total = sumMacros(closed.map((day) => day.total));
   const count = closed.length || 1;
   const average = { kcal: total.kcal / count, protein: total.protein / count, carbs: total.carbs / count, fat: total.fat / count };
@@ -163,8 +163,8 @@ function dietSection(snapshot: OrbeSnapshot, training: Training | null, now: Dat
     '<h3>Dieta planejada (atual)</h3>',
     days.length
       ? table(['Dia', 'Refeições', 'kcal', 'Proteína (g)', 'Carboidratos (g)', 'Gorduras (g)'], [
-        ...days.map((day) => (day.open ? [day.name, String(day.meals.length), 'não informado: tem refeição livre', MISSING, MISSING, MISSING] : row(day.name, day.total, String(day.meals.length)))),
-        ...(closed.length ? [row(`<strong>Média de ${closed.length} ${closed.length === 1 ? 'dia' : 'dias'} ${closed.length < days.length ? 'com calorias conhecidas' : 'com dieta'}</strong>`, average, plain(meanMeals, 1))] : []),
+        ...days.map((day) => (day.open ? [day.name, String(day.meals.length), 'não informado: tem refeição livre', MISSING, MISSING, MISSING] : day.partial ? [day.name, String(day.meals.length), plain(day.total.kcal, 0), MISSING, MISSING, MISSING] : row(day.name, day.total, String(day.meals.length)))),
+        ...(closed.length ? [row(`<strong>Média de ${closed.length} ${closed.length === 1 ? 'dia' : 'dias'} ${closed.length < days.length ? 'com calorias e macros conhecidos' : 'com dieta'}</strong>`, average, plain(meanMeals, 1))] : []),
       ]) + [...menus].map(([menu, names]) => `<div class="menu"><h4>${names.join(', ')}</h4><ul>${menu}</ul></div>`).join('')
       : note('Dieta planejada: não informada.'),
     `<h3>Registro de consumo: últimos 7 dias (${date(start)} a ${date(end)})</h3>`,
