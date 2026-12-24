@@ -126,6 +126,7 @@ createServer(async (request, response) => {
   const origin = 'https://orbe.example.workers.dev';
   const headers = new Headers({ 'Content-Type': request.headers['content-type'] ?? 'application/json' });
   if (request.method !== 'GET') headers.set('Origin', origin);
+  headers.set('Sec-Fetch-Site', 'same-origin');
   const result = await worker.fetch(new Request(origin + request.url, { method: request.method, headers, body: chunks.length ? Buffer.concat(chunks) : undefined }), env, ctx);
   response.writeHead(result.status, { ...cors, 'Content-Type': 'application/json' }).end(await result.text());
 }).listen(CLOUD_PORT, '127.0.0.1');
