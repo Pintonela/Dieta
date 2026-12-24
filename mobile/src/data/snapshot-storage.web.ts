@@ -2,6 +2,10 @@ import * as DocumentPicker from 'expo-document-picker';
 
 /** Versão usada apenas na prévia pelo navegador. */
 const KEY = 'orbe-snapshot';
+const SHOPPING_KEY = 'orbe-compras';
+const LIVE_KEY = 'orbe-treino';
+const PLANS_KEY = 'orbe-meus-treinos';
+const CARE_KEY = 'orbe-cuidados';
 
 export async function readSnapshot() {
   return localStorage.getItem(KEY);
@@ -13,6 +17,43 @@ export async function writeSnapshot(content: string) {
 
 export async function deleteSnapshot() {
   localStorage.removeItem(KEY);
+  localStorage.removeItem(SHOPPING_KEY);
+  localStorage.removeItem(LIVE_KEY);
+  localStorage.removeItem(PLANS_KEY);
+  localStorage.removeItem(CARE_KEY);
+}
+
+export async function readCare() {
+  return localStorage.getItem(CARE_KEY);
+}
+
+export async function writeCare(content: string) {
+  localStorage.setItem(CARE_KEY, content);
+}
+
+export async function readPlans() {
+  return localStorage.getItem(PLANS_KEY);
+}
+
+export async function writePlans(content: string) {
+  localStorage.setItem(PLANS_KEY, content);
+}
+
+export async function readShopping() {
+  return localStorage.getItem(SHOPPING_KEY);
+}
+
+export async function writeShopping(content: string) {
+  localStorage.setItem(SHOPPING_KEY, content);
+}
+
+export async function readLive() {
+  return localStorage.getItem(LIVE_KEY);
+}
+
+export async function writeLive(content: string | null) {
+  if (content === null) localStorage.removeItem(LIVE_KEY);
+  else localStorage.setItem(LIVE_KEY, content);
 }
 
 export async function pickBackupText() {

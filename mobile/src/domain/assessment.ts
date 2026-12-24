@@ -1,5 +1,6 @@
 import { calculateBodyAssessment, calculateEnergyExpenditure, getSkinfoldSites, type AssessmentInput } from './body-assessment-engine.mjs';
-import { localDateKey, type Measurement } from './orbe-state.ts';
+import { goalsOf } from './goals.ts';
+import { localDateKey, parseMeasurement, type Measurement } from './orbe-state.ts';
 
 type Choice = { value: string; label: string };
 export type Field = { id: string; label: string; unit: string; min: number; max: number };
@@ -18,15 +19,14 @@ export const MANUAL_SOURCES: Choice[] = [
   { value: 'dxa', label: 'Exame DXA' }, { value: 'professional', label: 'Avaliação profissional' }, { value: 'other', label: 'Outro método' },
 ];
 const same = (...values: string[]) => values.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }));
-const GOALS = same('emagrecimento', 'hipertrofia', 'recomposição corporal', 'manutenção');
 export const FOCUS: { id: string; label: string; options: Choice[] }[] = [
-  { id: 'primary', label: 'Objetivo principal', options: GOALS },
-  { id: 'secondary', label: 'Objetivo secundário', options: GOALS },
   { id: 'horizon', label: 'Prazo', options: same('8 a 12 semanas', '3 a 6 meses', 'mais de 6 meses') },
   { id: 'trainingFrequency', label: 'Frequência de treino', options: same('não treino atualmente', '1 a 2 dias por semana', '3 a 4 dias por semana', '5 a 6 dias por semana', 'todos os dias') },
   { id: 'trainingType', label: 'Tipo de treino', options: same('musculação', 'cardio', 'treino misto', 'esporte', 'outro') },
   { id: 'mealCount', label: 'Refeições por dia', options: [...same('3', '4', '5'), { value: '6', label: '6 ou mais' }] },
 ];
+
+export const LEVELS: Choice[] = same('iniciante', 'intermediário', 'avançado');
 
 const cm = (id: string, label: string, min: number, max: number): Field => ({ id, label, unit: 'cm', min, max });
 const mm = (id: string, label: string, max = 80): Field => ({ id, label, unit: 'mm', min: 1, max });
@@ -105,7 +105,10 @@ export function createAssessment(form: AssessmentInput, now = new Date()): Asses
   const source = result.method === 'manual' ? form.manualSource || 'dxa'
     : result.method === 'navy' ? 'circumference-equation'
     : result.method.startsWith('jp') ? 'skinfold-equation' : result.method;
-  const focus = Object.fromEntries([...FOCUS.map(({ id }) => id), 'foodPreferences', 'foodRestrictions'].map((id) => [id, form[id]?.trim() ?? '']));
+  const [primary = '', secondary = '', tertiary = ''] = goalsOf(form);
+  const focus: Record<string, string> = { primary, secondary, ...Object.fromEntries([...FOCUS.map(({ id }) => id), 'foodPreferences', 'foodRestrictions'].map((id) => [id, form[id]?.trim() ?? ''])) };
+  // Campos que o site ainda não tem: só entram quando preenchidos.
+  for (const [id, value] of Object.entries({ tertiary, trainingDays: form.trainingDays, trainingLevel: form.trainingLevel })) if (value) focus[id] = value;
   return { kind: 'assessment', record: {
     id: `m-${now.getTime()}`, date,
     weight: metrics.weight, bf: result.bf, waist: metrics.armyWaistAverage ?? metrics.abdomen ?? metrics.waist,
@@ -114,4 +117,7 @@ export function createAssessment(form: AssessmentInput, now = new Date()): Asses
   } };
 }
 
-export const toMeasurement = ({ id, date, weight, bf, waist }: AssessmentRecord): Measurement => ({ id, date, weight, bodyFat: bf, waist });
+/** Excluir vale para o registro inteiro, inclusive as medidas que o app não mostra. */
+export type AssessmentDelete = { kind: 'assessmentDelete'; id: string };
+
+export const toMeasurement = (record: AssessmentRecord): Measurement => parseMeasurement(record);

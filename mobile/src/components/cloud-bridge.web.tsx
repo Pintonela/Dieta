@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PREVIEW_CLOUD, type BridgeFailure } from '@/data/cloud';
 
 /** No navegador roda o mesmo script do celular, mas só contra a nuvem simulada de `npm run teste`. */
-export function CloudBridge<T>({ script, onResult }: { script: string; onResult: (result: T | BridgeFailure) => void }) {
+export function CloudBridge<T>({ script, onResult }: { script: string; timeout?: number; onResult: (result: T | BridgeFailure) => void }) {
   const [task] = useState(script);
   const latest = useRef(onResult);
   useEffect(() => {
