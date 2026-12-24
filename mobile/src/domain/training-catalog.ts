@@ -41,7 +41,7 @@ export function parseCatalog(body: string): Catalog {
 }
 
 /** Exercício da lista; `done` traz quantas vezes foi feito, ou null se nunca apareceu nos treinos. */
-export type ExerciseItem = CatalogExercise & { done: { sessions: number; lastTime: string } | null };
+export type ExerciseItem = CatalogExercise & { done: { sessions: number; lastTime: string } | null; aliases?: string[] };
 
 /** Junta o catálogo aos exercícios já feitos, inclusive os que não existem mais no Hevy. */
 export function mergeExercises(catalog: CatalogExercise[], history: ExerciseSummary[]): ExerciseItem[] {
@@ -63,7 +63,7 @@ export function filterExercises(items: ExerciseItem[], { query, onlyDone, muscle
   const words = simplify(query).split(/\s+/).filter(Boolean);
   const found = items.filter((item) =>
     (!onlyDone || item.done) && (!muscle || item.muscle === muscle || item.otherMuscles.includes(muscle)) && (!equipment || item.equipment === equipment) &&
-    words.every((entry) => simplify(item.title).includes(entry)));
+    (!words.length || [item.title, ...(item.aliases ?? [])].some((name) => { const text = simplify(name); return words.every((entry) => text.includes(entry)); })));
   return onlyDone
     ? found.sort((a, b) => b.done!.lastTime.localeCompare(a.done!.lastTime))
     : found.sort((a, b) => Number(a.muscle !== muscle) - Number(b.muscle !== muscle) || a.title.localeCompare(b.title, 'pt-BR'));

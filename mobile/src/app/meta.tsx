@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 import { Choice, TextField } from '@/components/form';
 import { TrendChart } from '@/components/trend-chart';
-import { Alert, Button, Card, formatNumber, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, localDateKey, type OrbeSnapshot } from '@/domain/orbe-state';
 import { lowDietWarning, missingBasis, missingReason, project, readSpend, TARGETS, type Projection, type SpendSource } from '@/domain/projection';
@@ -17,13 +17,13 @@ const SOURCES: Record<SpendSource, string> = {
 
 export default function GoalScreen() {
   return (
-    <Screen title="Sua meta" subtitle="Quanto falta e de onde vem a conta" onBack={close}>
+    <Screen title="Sua meta" subtitle="Quanto falta para chegar lá" onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           const goal = project(snapshot);
           return (
             <>
-              {goal ? <Goal goal={goal} snapshot={snapshot} /> : <Card><Muted>{missingBasis(snapshot)}</Muted><Button label="Nova avaliação" onPress={() => router.push('/avaliar')} /></Card>}
+              {goal ? <Goal goal={goal} snapshot={snapshot} /> : <StateCard text={missingBasis(snapshot)} action="Nova avaliação" onPress={() => router.push('/avaliar')} />}
             </>
           );
         }}
@@ -48,7 +48,7 @@ function Goal({ goal, snapshot }: { goal: Projection; snapshot: OrbeSnapshot }) 
   const saveSpend = (value: string) => attempt(() => { setProjection({ getDaily: readSpend(value) }); setSpend(value); });
   return (
     <>
-      <Card title="Previsão">
+      <Card title="Previsão" help="O corpo não perde peso em linha reta, e a conta supõe que você mantém a massa magra: músculos, ossos, órgãos e água.">
         <View>
           <Text style={styles.big}>{goal.fatToLose <= 0 ? 'Meta atingida' : goal.date ? formatDate(localDateKey(goal.date)) : 'Sem previsão'}</Text>
           <Muted>
@@ -57,11 +57,11 @@ function Goal({ goal, snapshot }: { goal: Projection; snapshot: OrbeSnapshot }) 
           </Muted>
         </View>
         <Alert>{lowDietWarning(snapshot)}</Alert>
+        <Muted>É uma estimativa, pela avaliação de {formatDate(goal.basis.date)}.</Muted>
         {goal.progress !== null ? <Row label="Caminho percorrido" detail="Desde a primeira avaliação com gordura" value={`${Math.round(goal.progress * 100)}%`} /> : null}
         {goal.curve.length > 1 ? <TrendChart points={goal.curve} unit="kg" label="Peso previsto" /> : null}
-        <Muted>É uma estimativa: o corpo não perde peso em linha reta, e a conta supõe que a massa magra se mantém.</Muted>
       </Card>
-      <Card title="Escolhas">
+      <Card title="Mudar a meta" help="Gasto diário é a energia que seu corpo usa em um dia inteiro, contando o descanso e os exercícios.">
         <Choice required label="Gordura corporal desejada" options={TARGETS.map((value) => ({ value: String(value), label: `${formatNumber(value, value % 1 ? 1 : 0)}%` }))} value={String(goal.targetBf)} onChange={(value) => attempt(() => setProjection({ targetBf: Number(value) }))} />
         <TextField numeric label="Gasto diário (kcal)" value={spend} onChange={setSpend} />
         <Muted>{SOURCES[goal.spendSource]}.</Muted>
@@ -70,15 +70,18 @@ function Goal({ goal, snapshot }: { goal: Projection; snapshot: OrbeSnapshot }) 
         <Alert>{error}</Alert>
         <SyncStatus />
       </Card>
-      <Card title="A conta">
-        <Row label="Gasto diário" value={goal.spend === null ? '—' : `${formatNumber(goal.spend)} kcal`} />
-        <Row label="Dieta planejada" detail="Média dos sete dias" value={goal.planned === null ? '—' : `${formatNumber(goal.planned)} kcal`} />
-        {goal.dailyDeficit !== null ? <Row label={goal.dailyDeficit >= 0 ? 'Déficit por dia' : 'Excesso por dia'} detail={`${formatNumber(Math.abs(goal.dailyDeficit) * 7)} kcal por semana`} value={`${formatNumber(Math.abs(goal.dailyDeficit))} kcal`} /> : null}
-        <Row label="Perda prevista por semana" detail="1 kg de gordura vale cerca de 7.700 kcal" value={goal.dailyDeficit === null ? '—' : kg(goal.weeklyLoss, 2)} />
-        <Row label="Peso e gordura de partida" detail={`Avaliação de ${formatDate(goal.basis.date)}`} value={`${kg(goal.basis.weight)} · ${formatNumber(goal.basis.bodyFat, 1)}%`} />
-        <Row label="Massa magra" value={kg(goal.leanMass)} />
-        <Row label="Massa de gordura" value={kg(goal.fatMass)} />
-        <Row label="Peso na meta" value={kg(goal.targetWeight)} />
+      <Card>
+        <More label="Ver a conta passo a passo">
+          <Muted>Comer menos do que você gasta faz o corpo usar a gordura guardada. O nome disso é déficit calórico.</Muted>
+          <Row label="Você gasta por dia" value={goal.spend === null ? '—' : `${formatNumber(goal.spend)} kcal`} />
+          <Row label="Sua dieta tem por dia" detail="Média dos sete dias" value={goal.planned === null ? '—' : `${formatNumber(goal.planned)} kcal`} />
+          {goal.dailyDeficit !== null ? <Row label={goal.dailyDeficit >= 0 ? 'Você come a menos, por dia' : 'Você come a mais, por dia'} detail={`${formatNumber(Math.abs(goal.dailyDeficit) * 7)} kcal por semana`} value={`${formatNumber(Math.abs(goal.dailyDeficit))} kcal`} /> : null}
+          <Row label="Perda prevista por semana" detail="1 kg de gordura vale cerca de 7.700 kcal" value={goal.dailyDeficit === null ? '—' : kg(goal.weeklyLoss, 2)} />
+          <Row label="Peso e gordura de partida" detail={`Avaliação de ${formatDate(goal.basis.date)}`} value={`${kg(goal.basis.weight)} · ${formatNumber(goal.basis.bodyFat, 1)}%`} />
+          <Row label="Massa magra" value={kg(goal.leanMass)} />
+          <Row label="Massa de gordura" value={kg(goal.fatMass)} />
+          <Row label="Peso na meta" value={kg(goal.targetWeight)} />
+        </More>
       </Card>
     </>
   );

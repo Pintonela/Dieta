@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "ORBE Saúde",
+    "name": "Norbi",
     "slug": "orbe-saude",
     "version": "1.2.0",
     "orientation": "portrait",
-    "icon": "./assets/images/orbe-icon.png",
+    "icon": "./assets/images/norbi-icon.png",
     "scheme": "orbesaude",
     "userInterfaceStyle": "dark",
     "android": {
@@ -13,13 +13,13 @@
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#17121f",
-        "foregroundImage": "./assets/images/orbe-icon.png"
+        "foregroundImage": "./assets/images/norbi-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/orbe-icon.png"
+      "favicon": "./assets/images/norbi-icon.png"
     },
     "plugins": [
       "expo-router",
@@ -27,8 +27,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#17121f",
-          "image": "./assets/images/orbe-icon.png",
-          "imageWidth": 120
+          "image": "./assets/images/norbi-foreground.png",
+          "imageWidth": 200
         }
       ],
       "expo-sharing"

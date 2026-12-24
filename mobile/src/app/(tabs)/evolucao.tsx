@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TrendChart } from '@/components/trend-chart';
-import { Alert, Button, Card, ConfirmButton, formatNumber, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, formatNumber, MenuTile, More, Muted, Row, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, type Measurement, type OrbeSnapshot } from '@/domain/orbe-state';
 import { lowDietWarning, missingBasis, missingReason, project } from '@/domain/projection';
@@ -16,25 +16,37 @@ const METRICS: { id: Metric; label: string; unit: string }[] = [
   { id: 'waist', label: 'Cintura', unit: 'cm' },
 ];
 
+/** Quantas avaliações aparecem antes de "Ver todas". */
+const RECENT = 3;
+
 const show = (value: number | null, unit: string) => (value === null ? '—' : `${formatNumber(value, 1)} ${unit}`);
 
 export default function ProgressScreen() {
   const [selected, setSelected] = useState<Metric>('weight');
   const metric = METRICS.find((entry) => entry.id === selected) ?? METRICS[0];
   return (
-    <Screen title="Evolução" subtitle="Avaliações e medidas">
+    <Screen title="Evolução" subtitle="Como seu corpo está mudando">
       <WithSnapshot>
         {(snapshot) => {
           const { measurements, source } = snapshot;
-          const add = source === 'cloud' ? <Button label="Nova avaliação" onPress={() => router.push('/avaliar')} /> : null;
-          if (!measurements.length) return <Card><Muted>Nenhuma avaliação registrada ainda.</Muted>{add}</Card>;
+          const editable = source === 'cloud';
+          const add = () => router.push('/avaliar');
+          const row = (entry: Measurement, index: number) => <HistoryRow key={`${entry.id}-${index}`} entry={entry} editable={editable} />;
+          if (!measurements.length) {
+            return (
+              <StateCard text="Nenhuma avaliação registrada ainda."
+                action={editable ? 'Nova avaliação' : undefined} onPress={add} />
+            );
+          }
           const [latest] = measurements;
           const points = seriesOf(measurements, selected);
           const change = changeOf(measurements, selected);
           return (
             <>
-              <Card>
-                <Muted>Última avaliação · {formatDate(latest.date)}</Muted>
+              {editable ? <Button icon={{ ios: 'plus', android: 'add', web: 'add' }} label="Nova avaliação" onPress={add} /> : null}
+              {editable ? <SyncStatus /> : null}
+              <Card title="Última avaliação" help="Toque em peso, gordura ou cintura para ver o gráfico dessa medida.">
+                <Muted>Feita em {formatDate(latest.date)}</Muted>
                 <View style={local.tabs}>
                   {METRICS.map((entry) => (
                     <Pressable
@@ -52,22 +64,19 @@ export default function ProgressScreen() {
                 </View>
                 {change ? (
                   <Text style={styles.body}>
-                    {Math.abs(change.difference) < 0.05 ? 'Igual a' : `${change.difference > 0 ? '+' : '−'}${show(Math.abs(change.difference), selected === 'bodyFat' ? 'pontos' : metric.unit)} desde`} {formatDate(change.since)}
+                    {metric.label}: {Math.abs(change.difference) < 0.05 ? 'igual a' : `${change.difference > 0 ? '+' : '−'}${show(Math.abs(change.difference), selected === 'bodyFat' ? 'pontos' : metric.unit)} desde`} {formatDate(change.since)}
                   </Text>
                 ) : null}
-                {add}
-                {add ? <SyncStatus /> : null}
-              </Card>
-              <Card><Row label="Resumo da semana" detail="Dieta, cargas e medidas em uma tela" value="" onPress={() => router.push('/resumo')} />
-              <Row label="Relatório em PDF" detail="Para levar ao nutricionista ou médico" value="" onPress={() => router.push('/relatorio')} /></Card>
-              <GoalCard snapshot={snapshot} />
-              <Card title={metric.label}>
                 {points.length > 1
                   ? <TrendChart key={selected} points={points} unit={metric.unit} label={metric.label} />
                   : <Muted>{points.length ? 'O gráfico aparece a partir da segunda avaliação com esta medida.' : 'Nenhuma avaliação tem esta medida.'}</Muted>}
               </Card>
-              <Card title="Histórico">
-                {measurements.map((entry, index) => <HistoryRow key={`${entry.id}-${index}`} entry={entry} editable={source === 'cloud'} />)}
+              <GoalTile snapshot={snapshot} />
+              <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Resumo da semana" detail="Dieta, treino e corpo em uma tela" onPress={() => router.push('/resumo')} />
+              <MenuTile icon={{ ios: 'doc.text', android: 'description', web: 'description' }} label="Relatório em PDF" detail="Para levar ao nutricionista ou médico" onPress={() => router.push('/relatorio')} />
+              <Card title="Histórico" help="Toque em uma avaliação para ver tudo. Massa magra é o peso do corpo sem a gordura: músculos, ossos, órgãos e água. Metabolismo basal é a energia que o corpo gasta por dia mesmo parado, só para funcionar.">
+                {measurements.slice(0, RECENT).map(row)}
+                {measurements.length > RECENT ? <More label={`Ver todas (${measurements.length})`}>{measurements.slice(RECENT).map((entry, index) => row(entry, index + RECENT))}</More> : null}
               </Card>
             </>
           );
@@ -77,24 +86,18 @@ export default function ProgressScreen() {
   );
 }
 
-function GoalCard({ snapshot }: { snapshot: OrbeSnapshot }) {
+function GoalTile({ snapshot }: { snapshot: OrbeSnapshot }) {
   const goal = project(snapshot);
-  if (!goal) return <Card title="Sua meta"><Muted>{missingBasis(snapshot)}</Muted></Card>;
+  const warning = goal && lowDietWarning(snapshot);
+  const from = goal ? `Pela avaliação de ${formatDate(goal.basis.date)}.` : '';
+  const detail = !goal ? missingBasis(snapshot)
+    : goal.fatToLose <= 0 ? `Meta atingida. ${from}`
+    : `Faltam ${formatNumber(goal.fatToLose, 1)} kg de gordura. ${missingReason(goal) ?? `Cerca de ${goal.weeks} ${goal.weeks === 1 ? 'semana' : 'semanas'}, se você seguir a dieta.`} ${from}`;
   return (
-    <Card title={`Meta de ${formatNumber(goal.targetBf, 1)}% de gordura`}>
-      <View>
-        <Text style={styles.big}>
-          {goal.fatToLose <= 0 ? 'Atingida' : goal.weeks === null ? 'Sem previsão' : goal.weeks}
-          {goal.fatToLose > 0 && goal.weeks !== null ? <Text style={styles.unit}> {goal.weeks === 1 ? 'semana' : 'semanas'}</Text> : null}
-        </Text>
-        <Muted>
-          {goal.fatToLose <= 0 ? `Pela avaliação de ${formatDate(goal.basis.date)}.`
-            : missingReason(goal) ?? `Faltam ${formatNumber(goal.fatToLose, 1)} kg de gordura, se a dieta planejada for seguida. Pela avaliação de ${formatDate(goal.basis.date)}.`}
-        </Muted>
-      </View>
-      <Alert>{lowDietWarning(snapshot)}</Alert>
-      <Button variant="quiet" label="Ver a conta e mudar a meta" onPress={() => router.push('/meta')} />
-    </Card>
+    <>
+      <MenuTile icon={{ ios: 'flag', android: 'flag', web: 'flag' }} label={goal ? `Sua meta: ${formatNumber(goal.targetBf, 1)}% de gordura` : 'Sua meta'} detail={detail} onPress={() => router.push('/meta')} />
+      {warning ? <Card><Alert>{warning}</Alert></Card> : null}
+    </>
   );
 }
 

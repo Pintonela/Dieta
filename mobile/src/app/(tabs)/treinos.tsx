@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, formatNumber, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
+import { Button, Card, Heading, formatNumber, MenuTile, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
@@ -53,14 +53,22 @@ export default function TrainingScreen() {
     setReading(null);
   }
 
-  if (loading || !snapshot) return <Screen title="Treinos" subtitle="Seus treinos do Hevy"><WithSnapshot>{() => null}</WithSnapshot></Screen>;
+  const cloud = snapshot?.source === 'cloud';
+  const sync = training?.sync;
+  // Falha, login ou histórico incompleto aparecem no alto; com tudo em dia, a situação fica no fim.
+  const attention = !cloud || !training || trainingStatus === 'login' || trainingStatus === 'failed' || Boolean(sync && (!sync.done || (sync.paused && trainingStatus === 'idle')));
+
+  if (loading || !snapshot) return <Screen title="Treino" subtitle="Seus treinos do Hevy"><WithSnapshot>{() => null}</WithSnapshot></Screen>;
   return (
     <FlatList
       style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}
+      contentContainerStyle={[styles.content, styles.underHelper, { paddingTop: insets.top + spacing.md }]}
       data={workouts}
       keyExtractor={(workout) => workout.id}
       initialNumToRender={6}
+      // Puxar para baixo atualiza, já que o fim da lista pode estar longe.
+      onRefresh={cloud ? () => refreshTraining(true) : undefined}
+      refreshing={false}
       onEndReachedThreshold={0.6}
       onEndReached={() => {
         if (!older?.failed) readOlder();
@@ -76,31 +84,29 @@ export default function TrainingScreen() {
       }}
       ListHeaderComponent={
         <View style={local.stack}>
-          <View>
-            <Text style={styles.brand}>ORBE SAÚDE</Text>
-            <Text accessibilityRole="header" style={styles.title}>Treinos</Text>
-            <Text style={styles.muted}>Seus treinos do Hevy</Text>
-          </View>
-          {snapshot.source === 'cloud' || live ? (
-            <Card title={live ? 'Treino em andamento' : 'Vamos treinar?'}>
-              {live ? <><Muted>{live.title}</Muted><Button label="Continuar treino" onPress={() => router.push('/treino')} /></> : (
-                <>
-                  <Button label="Começar por uma rotina" onPress={() => router.push('/rotinas')} />
-                  {live === null ? <Button variant="quiet" label="Treino livre, sem rotina" onPress={() => { begin(startEmpty()); router.push('/treino'); }} /> : null}
-                </>
-              )}
+          <Heading brand title="Treino" subtitle="Seus treinos do Hevy" />
+          {live ? (
+            <Card title="Treino em andamento">
+              <Muted>{live.title}</Muted>
+              <Button icon={PLAY} label="Continuar treino" onPress={() => router.push('/treino')} />
+            </Card>
+          ) : cloud ? (
+            <Card title="Vamos treinar?">
+              <Button icon={PLAY} label="Começar treino" onPress={() => router.push('/rotinas')} />
+              {live === null ? <Button variant="quiet" label="Treino livre, sem rotina" onPress={() => { begin(startEmpty()); router.push('/treino'); }} /> : null}
             </Card>
           ) : null}
+          <MenuTile highlight icon={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} label="Criar treino com o Norbi" detail="Musculação, cardio, mobilidade e mais" onPress={() => router.push('/novo-treino')} />
+          {attention ? <Status cloud={cloud} /> : trainingStatus === 'loading' ? <Muted>Buscando treinos novos…</Muted> : null}
           {training ? <Week training={training} /> : null}
-          {snapshot.source === 'cloud' ? (
-            <Card>
-              <Row label="Semana de treinos" detail="Sugerida pela sua avaliação" value="" onPress={() => router.push('/semana')} />
-              <Row label="Exercícios" detail="Todos os do Hevy e a sua evolução em cada um" value="" onPress={() => router.push('/exercicios')} />
-              <Row label="Rotinas" detail="Seus treinos prontos para começar" value="" onPress={() => router.push('/rotinas')} />
-            </Card>
+          {cloud ? (
+            <>
+              <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Minha semana" detail="O que treinar em cada dia" onPress={() => router.push('/semana')} />
+              <MenuTile icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label="Exercícios" detail="Como fazer e a sua evolução" onPress={() => router.push('/exercicios')} />
+              <MenuTile icon={{ ios: 'list.bullet', android: 'list_alt', web: 'list_alt' }} label="Rotinas" detail="Ver e editar seus treinos prontos" onPress={() => router.push('/rotinas')} />
+            </>
           ) : null}
-          <Status cloud={snapshot.source === 'cloud'} />
-          {training && !training.workouts.length ? <Card><Muted>Nenhum treino encontrado no Hevy.</Muted></Card> : null}
+          {training && !training.workouts.length ? <StateCard text="Nenhum treino encontrado no Hevy." /> : null}
         </View>
       }
       ListFooterComponent={
@@ -114,12 +120,14 @@ export default function TrainingScreen() {
           ) : null}
           {training?.sync?.done && next === null && workouts.length ? <Muted>Este é o começo do seu histórico no Hevy.</Muted> : null}
           {training?.more && !training.sync && workouts.length ? <Muted>Estes são os {workouts.length} treinos mais recentes.</Muted> : null}
+          {attention ? null : <Status cloud={cloud} />}
         </View>
       }
     />
   );
 }
 
+const PLAY = { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' } as const;
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const monthOf = (workout: Workout) => {
   const start = new Date(workout.startTime);
@@ -148,8 +156,9 @@ function Status({ cloud }: { cloud: boolean }) {
           Atualizado em {moment(sync?.syncedAt ?? training.fetchedAt)}.
         </Muted>
       ) : null}
+      {cloud ? null : <Muted>Entre para buscar seus treinos do Hevy.</Muted>}
       {!cloud || trainingStatus === 'login'
-        ? <Button label="Entrar e buscar" onPress={() => router.push('/conectar')} />
+        ? <Button variant={cloud ? 'quiet' : 'primary'} label="Entrar e buscar" onPress={() => router.push('/conectar')} />
         : trainingStatus !== 'loading' ? <Button variant="quiet" label="Atualizar treinos" onPress={() => refreshTraining(true)} /> : null}
     </Card>
   );
@@ -212,7 +221,7 @@ function WorkoutCard({ previousIn, workout }: { previousIn: Workout[]; workout: 
           <Text style={styles.small}>{when}</Text>
           {details ? <Text style={styles.small}>{details}</Text> : null}
         </View>
-        {count ? <Text style={local.toggle}>{open ? 'Fechar' : 'Ver'}</Text> : null}
+        {count ? <Text style={styles.linkLabel}>{open ? 'Fechar' : 'Ver'}</Text> : null}
       </Pressable>
       {open ? workout.exercises.map((exercise, index) => (
         <ExerciseSets key={index} exercise={exercise} previous={previousTop({ workouts: previousIn }, workout, exercise.title)} />
@@ -246,5 +255,4 @@ const local = StyleSheet.create({
   day: { flex: 1, alignItems: 'center', gap: spacing.xs },
   planet: { width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: colors.track },
   planetOn: { backgroundColor: colors.goldSoft, borderColor: colors.goldSoft },
-  toggle: { color: colors.purpleBright, fontSize: 14, fontWeight: '700' },
 });

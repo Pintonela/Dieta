@@ -13,6 +13,7 @@ import { dayIdOf, parseBackup, parseCloudState, type DayId, type OrbeSnapshot } 
 import { createAssessment } from '@/domain/assessment';
 import type { DietDraft } from '@/domain/nutri-draft';
 import type { ProjectionEdit } from '@/domain/projection';
+import { addWater } from '@/domain/water';
 import { createQuantityEdit, findFood, inputFor, type FoodTarget } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
 import { createSwap } from '@/domain/swaps';
@@ -53,6 +54,8 @@ type OrbeData = {
   addAssessment: (form: Record<string, string>) => void;
   deleteAssessment: (id: string) => void;
   setProjection: (values: ProjectionEdit['values']) => void;
+  /** Soma água ao dia de hoje; negativo tira. */
+  drink: (ml: number) => void;
   /** Marca como não consumido o que ainda não foi registrado hoje. */
   finishDay: (day: DayId, open: { mealId: string; indexes: number[] }[]) => void;
   /** As mudanças de dieta partem do que está na nuvem: lançam um erro se ainda há algo para enviar. */
@@ -83,8 +86,17 @@ type OrbeData = {
 
 const OrbeContext = createContext<OrbeData | null>(null);
 
+/** Respostas de leitura guardadas por pouco tempo: voltar a uma tela não refaz a busca. */
+const READ_CACHE_MS = 60_000;
+const readCache = new Map<string, { at: number; body: string }>();
+const cachedRead = (script: string) => {
+  const entry = readCache.get(script);
+  return entry && Date.now() - entry.at < READ_CACHE_MS ? entry.body : null;
+};
+
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Erro inesperado.');
 
+// Sem `throw` nem condição direto num `try`: com eles o React Compiler deixa este componente sem otimizar.
 export function OrbeProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -146,10 +158,13 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
 
   async function importBackup() {
     setError(null);
-    try {
+    const load = async () => {
       if (latest.current?.pending.length) throw new Error('Há alterações aguardando envio. Atualize da nuvem antes de importar.');
       const content = await pickBackupText();
       if (content !== null) await store({ snapshot: parseBackup(content), pending: [], training: latest.current?.training });
+    };
+    try {
+      await load();
     } catch (cause) {
       setError(messageOf(cause));
     }
@@ -157,14 +172,18 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
 
   async function loadFromCloud(body: string) {
     setError(null);
-    try {
+    const load = async () => {
       const pending = latest.current?.pending ?? [];
       await store({ snapshot: parseCloudState(body), pending, training: latest.current?.training });
       // Acabou de entrar: a tela Treinos pode buscar de novo.
       trainingAttempt.current = 0;
       setTrainingStatus((status) => (status === 'loading' ? status : 'idle'));
+      readCache.clear();
       if (pending.length) send();
       else setSyncStatus('idle');
+    };
+    try {
+      await load();
     } catch (cause) {
       setError(messageOf(cause));
     }
@@ -210,6 +229,12 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
 
   function setProjection(values: ProjectionEdit['values']) {
     enqueue(editable(), [{ kind: 'projection', values }]);
+  }
+
+  function drink(ml: number) {
+    const current = latest.current;
+    if (!current || current.snapshot.source !== 'cloud') return;
+    enqueue(current, [addWater(withChanges(current.snapshot, current.pending), ml)]);
   }
 
   function finishDay(day: DayId, open: { mealId: string; indexes: number[] }[]) {
@@ -293,12 +318,15 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       setSyncMessage(describeFailure(result));
       return;
     }
-    try {
+    const apply = (body: string, skipped: boolean) => {
       const pending = removeSent(current.pending, sent);
-      store({ ...current, snapshot: parseCloudState(result.body), pending }).catch(() => setError('Não foi possível salvar neste aparelho.'));
+      store({ ...current, snapshot: parseCloudState(body), pending }).catch(() => setError('Não foi possível salvar neste aparelho.'));
       if (pending.length) send();
       else setSyncStatus('idle');
-      setSyncMessage(result.skipped ? 'A dieta mudou no site e uma alteração não foi aplicada: confira os alimentos.' : null);
+      setSyncMessage(skipped ? 'A dieta mudou no site e uma alteração não foi aplicada: confira os alimentos.' : null);
+    };
+    try {
+      apply(result.body, Boolean(result.skipped));
     } catch (cause) {
       setSyncStatus('failed');
       setSyncMessage(messageOf(cause));
@@ -310,8 +338,10 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     return new Promise<TrainingReadResult>((resolve) => setReads((list) => [...list, { id: ++readId.current, script, timeout, resolve }]));
   }
 
-  function finishRead({ id, resolve }: TrainingRead, result: TrainingReadResult) {
+  function finishRead({ id, script, resolve }: TrainingRead, result: TrainingReadResult) {
     setReads((list) => list.filter((entry) => entry.id !== id));
+    // Um envio pode ter mudado o que as telas já leram.
+    if (script.includes('POST')) readCache.clear();
     resolve(result);
   }
 
@@ -340,11 +370,15 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     const current = latest.current;
     if (result.type !== 'loaded') return setTrainingStatus(result.type);
     if (!current) return setTrainingStatus('idle');
-    try {
-      const training = parseTraining(result.body);
+    const apply = (body: string) => {
+      const training = parseTraining(body);
+      readCache.clear();
       store({ ...current, training }).catch(() => setError('Não foi possível salvar neste aparelho.'));
       if (training.sync && !training.sync.done && !training.sync.paused) setTrainingRound((round) => round + 1);
       else setTrainingStatus('idle');
+    };
+    try {
+      apply(result.body);
     } catch {
       setTrainingStatus('failed');
     }
@@ -352,13 +386,15 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
 
   async function clear(discardPending = false) {
     setError(null);
+    const pending = latest.current?.pending ?? [];
     try {
-      assertCanClear(latest.current?.pending ?? [], discardPending);
+      assertCanClear(pending, discardPending);
       setSyncStatus('idle');
       setSyncMessage(null);
       setTrainingStatus('idle');
       trainingAttempt.current = 0;
       setReads([]);
+      readCache.clear();
       setCatalog(null);
       setCatalogStatus('idle');
       await store(null);
@@ -384,6 +420,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     addAssessment,
     deleteAssessment,
     setProjection,
+    drink,
     finishDay,
     applyDiet,
     applyDraft,
@@ -446,9 +483,13 @@ export function useTrainingRead<T>(script: string | null, parse: (body: string) 
   useEffect(() => {
     if (!script) return;
     let active = true;
-    read.current(script).then((answer) => {
+    // Tentar de novo sempre busca; só a primeira leitura aproveita a resposta recente.
+    const recent = attempt === 0 ? cachedRead(script) : null;
+    const reading = recent === null ? read.current(script) : Promise.resolve<TrainingReadResult>({ type: 'loaded', body: recent });
+    reading.then((answer) => {
       if (!active) return;
       if (answer.type !== 'loaded') return setResult({ key, data: null, failure: failureOf(answer) });
+      if (recent === null) readCache.set(script, { at: Date.now(), body: answer.body });
       try {
         setResult({ key, data: parse(answer.body), failure: null });
       } catch {
@@ -458,7 +499,7 @@ export function useTrainingRead<T>(script: string | null, parse: (body: string) 
     return () => {
       active = false;
     };
-  }, [key, script, parse]);
+  }, [key, attempt, script, parse]);
   const current = result?.key === key ? result : null;
   const expired = useRef(false);
   useEffect(() => {
