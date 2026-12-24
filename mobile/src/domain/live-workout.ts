@@ -66,14 +66,22 @@ function lastSets(training: Pick<Training, 'workouts'> | null, templateId: strin
 const typed = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(Math.round(value * 100) / 100).replace('.', ','));
 const emptySet = (): LiveSet => ({ type: 'normal', done: false, hint: '', weight: '', reps: '', distance: '', duration: '' });
 
-/** A rotina manda; o que ela não diz vem da última vez, na mesma posição. */
+/** Aquecimento só se compara com aquecimento: senão a série leve herdaria a carga cheia da última vez. */
+function sameKind(sets: RoutineSet[], index: number, last: SetDetail[]) {
+  const warm = (set: { type: SetDetail['type'] }) => set.type === 'warmup';
+  const place = sets.slice(0, index).filter((set) => warm(set) === warm(sets[index])).length;
+  return last.filter((set) => warm(set) === warm(sets[index]))[place];
+}
+
+/** A rotina manda; o que ela não diz vem da última vez, na mesma série. */
 function prepareSet(target: RoutineSet | null, before: SetDetail | undefined): LiveSet {
   const range = target && (target.repsFrom !== null || target.repsTo !== null)
     ? [target.repsFrom, target.repsTo].filter((value, index, list) => value !== null && list.indexOf(value) === index).join(' a ') : '';
   return {
     type: target?.type ?? before?.type ?? 'normal', done: false, hint: range ? `Meta: ${range} repetições` : '',
     weight: typed(target?.weightKg ?? before?.weightKg), reps: typed(target?.reps ?? before?.reps),
-    distance: typed(target?.distanceMeters ?? before?.distanceMeters), duration: typed(target?.durationSeconds ?? before?.durationSeconds),
+    // Com tempo combinado, a distância é o resultado de hoje: não se copia a antiga.
+    distance: typed(target?.distanceMeters ?? (target?.durationSeconds ? null : before?.distanceMeters)), duration: typed(target?.durationSeconds ?? before?.durationSeconds),
   };
 }
 
@@ -86,7 +94,7 @@ export function startRoutine(routine: Routine, catalog: Catalog, training: Pick<
     return [{
       templateId, title, last, restSeconds: restSeconds ?? DEFAULT_REST,
       fields: fieldsOf(catalog.find(({ id }) => id === templateId)?.type, sets?.length ? sets : last),
-      sets: sets?.length ? sets.map((set, index) => prepareSet(set, last[index])) : [prepareSet(null, last[0])],
+      sets: sets?.length ? sets.map((set, index) => prepareSet(set, sameKind(sets, index, last))) : [prepareSet(null, last[0])],
     }];
   });
   if (!exercises.length) throw new Error('Esta rotina não tem exercícios para treinar.');
