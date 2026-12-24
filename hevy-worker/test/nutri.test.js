@@ -11,8 +11,8 @@ const originalFetch = globalThis.fetch;
 const originalError = console.error;
 afterEach(() => { globalThis.fetch = originalFetch; console.error = originalError; });
 
-const call = async (extra, path, { body, origin = body ? app : null, ctx = as("owner@example.com"), method = body ? "POST" : "GET" } = {}) => {
-  const response = await worker.fetch(new Request(app + path, { method, headers: { ...(origin ? { Origin: origin } : {}), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body) }), { ...env, ...extra }, ctx);
+const call = async (extra, path, { body, origin = body ? app : null, ctx = as("owner@example.com"), method = body ? "POST" : "GET", site = body ? null : "same-origin" } = {}) => {
+  const response = await worker.fetch(new Request(app + path, { method, headers: { ...(origin ? { Origin: origin } : {}), ...(site ? { "Sec-Fetch-Site": site } : {}), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body) }), { ...env, ...extra }, ctx);
   return { status: response.status, body: await response.json() };
 };
 const article = (id, { title = "Protein and resistance training", types = ["Meta-Analysis"], year = 2024, text = "Protein helps.", extra = "", author = ["Silva", "A"] } = {}) =>
@@ -37,7 +37,7 @@ test("textos dos estudos viram texto puro, com cada código lido uma vez", () =>
   assert.equal(read("Ganho de <i>massa</i> <b>magra</b> &amp; for&#231;a"), "Ganho de massa magra & força");
   assert.equal(read("A <scr<script>ipt>x</script> B"), "A script>x B");
   assert.equal(read("resto <script"), "resto script");
-  assert.equal(read("p &amp;lt; 1 &#99999999; fim"), "p &lt; 1 fim");
+  assert.equal(read("p &amp;lt; 1 &#99999999;&#xD800; fim"), "p &lt; 1 fim");
 });
 
 test("o PubMed só recebe os temas fixos, e a cópia evita nova busca", async (t) => {
@@ -74,6 +74,11 @@ test("só o dono, em página conhecida, usa o caderno e a IA", async () => {
   assert.equal((await call({ AI }, "/api/nutri/ai", { body: { prompt: "oi" }, origin: "https://mal.example" })).status, 403);
   assert.equal((await call({ AI }, "/api/nutri/ai", { body: { prompt: "oi" }, origin: null })).status, 403);
   assert.equal((await call({}, "/api/nutri/notes", { body: note, origin: null })).status, 403);
+  assert.equal((await call({}, "/api/nutri/notes", { body: note, origin: null, site: "same-origin" })).status, 403);
+  for (const path of ["/api/nutri/notes", "/api/nutri/evidence?topic=treino"]) {
+    for (const site of [null, "none", "same-site", "cross-site"]) assert.equal((await call({}, path, { site })).status, 403, `${path} ${site}`);
+  }
+  assert.equal((await call({}, "/api/nutri/notes", { origin: env.ALLOWED_ORIGIN, site: null })).status, 503, "o site conhecido passa da checagem");
   assert.equal((await call({}, "/api/nutri/notes", { ctx: as("outra@example.com") })).status, 403);
   assert.equal((await call({ AI }, "/api/nutri/ai")).status, 405);
   assert.equal((await call({ AI }, "/api/nutri/ai", { body: { prompt: "oi" } })).status, 503, "sem banco não há limite, então não há IA");
