@@ -5,8 +5,9 @@ import type { Field } from '@/domain/assessment';
 import { colors, radius, spacing } from '@/theme';
 
 /** Opções em botões. Tocar na escolhida desmarca, a não ser que `required`. */
-export function Choice({ label, options, value, onChange, required }: {
-  label: string; options: { value: string; label: string }[]; value: string; onChange: (value: string) => void; required?: boolean;
+/** Com `paired`, as opções formam duas colunas iguais. */
+export function Choice({ label, options, value, onChange, required, paired }: {
+  label: string; options: { value: string; label: string }[]; value: string; onChange: (value: string) => void; required?: boolean; paired?: boolean;
 }) {
   return (
     <View style={local.group}>
@@ -20,8 +21,63 @@ export function Choice({ label, options, value, onChange, required }: {
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               onPress={() => onChange(active && !required ? '' : option.value)}
+              style={({ pressed }) => [local.option, paired && local.optionPaired, active && local.optionOn, pressed && ui.pressed]}>
+              <Text style={[ui.body, active && local.optionLabelOn]}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Escolha de vários: dias da semana, alimentos. */
+export function MultiChoice({ label, options, values, onChange }: {
+  label: string; options: { value: string; label: string }[]; values: string[]; onChange: (values: string[]) => void;
+}) {
+  return (
+    <View style={local.group}>
+      <Text style={ui.muted}>{label}</Text>
+      <View style={local.options}>
+        {options.map((option) => {
+          const active = values.includes(option.value);
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: active }}
+              onPress={() => onChange(active ? values.filter((value) => value !== option.value) : [...values, option.value])}
               style={({ pressed }) => [local.option, active && local.optionOn, pressed && ui.pressed]}>
               <Text style={[ui.body, active && local.optionLabelOn]}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Escolha em ordem: o primeiro toque é o 1º lugar. Tocar de novo tira e os seguintes sobem. */
+export function RankedChoice({ label, options, values, onChange, max }: {
+  label: string; options: { value: string; label: string }[]; values: string[]; onChange: (values: string[]) => void; max: number;
+}) {
+  return (
+    <View style={local.group}>
+      <Text style={ui.muted}>{label}</Text>
+      <View style={local.options}>
+        {options.map((option) => {
+          const place = values.indexOf(option.value) + 1;
+          const full = !place && values.length >= max;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="button"
+              accessibilityLabel={place ? `${option.label}, ${place}º lugar` : option.label}
+              accessibilityState={{ selected: place > 0, disabled: full }}
+              disabled={full}
+              onPress={() => onChange(place ? values.filter((value) => value !== option.value) : [...values, option.value])}
+              style={({ pressed }) => [local.option, place > 0 && local.optionOn, full && local.optionOff, pressed && ui.pressed]}>
+              <Text style={[ui.body, place > 0 && local.optionLabelOn]}>{place ? `${place}. ` : ''}{option.label}</Text>
             </Pressable>
           );
         })}
@@ -50,8 +106,8 @@ export function NumberFields({ fields, form, onChange }: { fields: Field[]; form
   );
 }
 
-export function TextField({ label, value, onChange, multiline, numeric }: {
-  label: string; value: string; onChange: (value: string) => void; multiline?: boolean; numeric?: boolean;
+export function TextField({ label, value, onChange, multiline, numeric, maxLength }: {
+  label: string; value: string; onChange: (value: string) => void; multiline?: boolean; numeric?: boolean; maxLength?: number;
 }) {
   return (
     <View style={local.group}>
@@ -59,7 +115,7 @@ export function TextField({ label, value, onChange, multiline, numeric }: {
       <TextInput
         accessibilityLabel={label}
         inputMode={numeric ? 'numeric' : 'text'}
-        maxLength={multiline ? 500 : 10}
+        maxLength={maxLength ?? (multiline ? 500 : 10)}
         multiline={multiline}
         onChangeText={onChange}
         style={[local.input, multiline && local.multiline]}
@@ -72,11 +128,13 @@ export function TextField({ label, value, onChange, multiline, numeric }: {
 const local = StyleSheet.create({
   group: { gap: spacing.sm },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  option: { minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  option: { minHeight: 56, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  optionPaired: { flexBasis: '45%', flexGrow: 1, alignItems: 'center' },
   optionOn: { backgroundColor: colors.goldSoft, borderColor: colors.goldSoft },
+  optionOff: { opacity: 0.45 },
   optionLabelOn: { color: colors.background, fontWeight: '700' },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   field: { flexGrow: 1, flexBasis: 130, justifyContent: 'flex-end', gap: spacing.sm },
-  input: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, fontSize: 18, paddingHorizontal: spacing.md },
+  input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, fontSize: 18, paddingHorizontal: spacing.md },
   multiline: { minHeight: 88, paddingVertical: spacing.sm, textAlignVertical: 'top', fontSize: 16 },
 });

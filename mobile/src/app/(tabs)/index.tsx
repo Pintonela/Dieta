@@ -1,22 +1,36 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { Orbit } from '@/components/orbit';
-import { Button, Card, CheckRow, formatNumber, MacroProgress, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
-import { consumedForDate, dayIdOf, DAYS, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros } from '@/domain/orbe-state';
+import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
+import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros, type Meal, type OrbeSnapshot } from '@/domain/orbe-state';
 import { canEditQuantity } from '@/domain/quantity';
+import { nutritionScore } from '@/domain/score';
 import { canSwap } from '@/domain/swaps';
+import { waterOf, WATER_TARGET } from '@/domain/water';
 import { colors, spacing } from '@/theme';
 
 export default function TodayScreen() {
   const { setConsumed } = useOrbe();
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
+  // O app pode voltar do segundo plano em outro dia.
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => { if (state === 'active') setNow(new Date()); });
+    return () => listener.remove();
+  }, []);
 
   const day = dayIdOf(now);
   const dateKey = localDateKey(now);
+  /** Depois da meia-noite, o toque era para a dieta de ontem: mostra a de hoje em vez de marcar o alimento errado. */
+  const mark = (mealId: string, indexes: number[], done: boolean) => {
+    if (localDateKey() === dateKey) setConsumed(mealId, indexes, done);
+    else setNow(new Date());
+  };
   const dayName = DAYS.find((entry) => entry.id === day)?.name;
 
   return (
@@ -24,69 +38,50 @@ export default function TodayScreen() {
       <WithSnapshot>
         {(snapshot) => {
           const meals = snapshot.mealsByDay[day] ?? [];
-          if (!meals.length) return <Card><Muted>Não há dieta planejada para hoje.</Muted></Card>;
+          if (!meals.length) {
+            return (
+              <>
+                <StateCard text="Não há dieta planejada para hoje." />
+                <TrainingTile today={dateKey} />
+                {snapshot.source === 'cloud' ? <WaterCard snapshot={snapshot} now={now} /> : null}
+                <Shortcuts />
+              </>
+            );
+          }
           const planned = plannedForDay(snapshot, day);
           const consumed = consumedForDate(snapshot, now);
+          const known = planned.kcal > 0;
           const left = Math.max(0, planned.kcal - consumed.kcal);
           const complete = meals.every((meal) => meal.items.every((_, index) => isConsumed(snapshot, day, meal.id, index, dateKey)));
           const editable = snapshot.source === 'cloud';
+          // Refeição já respondida, mesmo que como "não comi". Uma pulada antes da última respondida não volta a ser a próxima.
+          const answered = meals.map((meal) => meal.items.length > 0 && meal.items.every((_, index) => isConsumed(snapshot, day, meal.id, index, dateKey) || snapshot.loggedOn?.[`${day}:${meal.id}:${index}`] === dateKey));
+          const nextIndex = editable ? meals.findIndex((meal, index) => index > answered.lastIndexOf(true) && meal.items.length > 0) : -1;
+          const card = (meal: Meal, next: boolean) => <MealCard key={meal.id} snapshot={snapshot} now={now} meal={meal} next={next} mark={mark} />;
           return (
             <>
               <Card>
                 <View
                   accessible
-                  accessibilityLabel={`Consumido: ${formatNumber(consumed.kcal)} de ${formatNumber(planned.kcal)} quilocalorias. Faltam ${formatNumber(left)}.`}
+                  accessibilityLabel={known ? `Consumido: ${formatNumber(consumed.kcal)} de ${formatNumber(planned.kcal)} quilocalorias. Faltam ${formatNumber(left)}.` : 'As calorias do plano de hoje não são conhecidas.'}
                   style={local.hero}>
                   <Orbit progress={consumed.kcal / planned.kcal} size={224} stroke={12}>
-                    <Text style={local.kcal} maxFontSizeMultiplier={1.3}>{formatNumber(consumed.kcal)}</Text>
-                    <Text style={styles.muted} maxFontSizeMultiplier={1.3}>de {formatNumber(planned.kcal)} kcal</Text>
+                    <Text style={local.kcal} maxFontSizeMultiplier={1.3}>{known ? formatNumber(consumed.kcal) : '—'}</Text>
+                    <Text style={styles.muted} maxFontSizeMultiplier={1.3}>{known ? `de ${formatNumber(planned.kcal)} kcal` : 'kcal'}</Text>
                   </Orbit>
-                  <Text style={local.left}>{complete ? 'Tudo do plano de hoje foi marcado' : left < 0.5 ? 'Calorias do plano completas' : `Faltam ${formatNumber(left)} kcal do plano`}</Text>
+                  <Text style={local.left}>{complete ? 'Tudo do plano de hoje foi marcado' : !known ? 'Calorias de hoje desconhecidas' : left < 0.5 ? 'Calorias do plano completas' : `Faltam ${formatNumber(left)} kcal do plano`}</Text>
                 </View>
-                <MacroProgress consumed={consumed} planned={planned} />
-                <Muted>
-                  {editable ? 'Dados da nuvem' : 'Dados do backup'} de{' '}
-                  {formatDate(localDateKey(new Date(snapshot.importedAt)))}.
-                </Muted>
-                {editable ? <SyncStatus /> : <Muted>Para marcar o que comeu, busque os dados da nuvem em Mais.</Muted>}
+                <MacroStrip items={meals.flatMap(({ items }) => items)} eaten={eatenOn(snapshot, now)} />
+                {hasUnknownMacros(meals) && !hasUnknownFood(meals) ? <Muted>Os macros da refeição livre não entram nesta conta.</Muted> : null}
+                {hasUnknownFood(meals) ? <Muted>A refeição livre fica fora desta conta: as calorias e os macros dela não são conhecidos.</Muted> : null}
+                {editable ? <SyncStatus /> : <Muted>Dados do backup de {formatDate(localDateKey(new Date(snapshot.importedAt)))}. Para marcar o que comeu, busque os dados da nuvem em Mais.</Muted>}
               </Card>
-              {meals.map((meal) => {
-                const isDone = (index: number) => isConsumed(snapshot, day, meal.id, index, dateKey);
-                const total = sumMacros(meal.items).kcal;
-                const eaten = sumMacros(meal.items.filter((_, index) => isDone(index))).kcal;
-                const allDone = meal.items.length > 0 && meal.items.every((_, index) => isDone(index));
-                return (
-                <Card key={meal.id}>
-                  <View style={styles.row}>
-                    <Orbit progress={allDone ? 1 : eaten / total} size={44} stroke={4} />
-                    <View style={styles.rowLabel}>
-                      <Text accessibilityRole="header" style={styles.cardTitle}>{meal.title}</Text>
-                      <Text style={styles.small}>{meal.time ? `${meal.time} · ` : ''}{formatNumber(eaten)} de {formatNumber(total)} kcal</Text>
-                    </View>
-                  </View>
-                  {meal.items.map((item, index) => {
-                    const row = { label: item.name, detail: item.quantity, value: `${formatNumber(item.kcal)} kcal` };
-                    return editable ? (
-                      <CheckRow
-                        key={index}
-                        {...row}
-                        checked={isDone(index)} onPress={() => setConsumed(meal.id, [index], !isDone(index))}
-                        onEdit={canEditQuantity(item) || canSwap(item) ? () => router.push({ pathname: '/editar', params: { day, mealId: meal.id, index } }) : undefined}
-                      />
-                    ) : (
-                      <Row key={index} {...row} label={`${isDone(index) ? '✓ ' : ''}${item.name}`} />
-                    );
-                  })}
-                  {editable && meal.items.length > 1 ? (
-                    <Button
-                      variant="quiet"
-                      label={allDone ? 'Desmarcar refeição' : 'Marcar refeição inteira'}
-                      onPress={() => setConsumed(meal.id, meal.items.map((_, index) => index), !allDone)}
-                    />
-                  ) : null}
-                </Card>
-                );
-              })}
+              {nextIndex >= 0 ? card(meals[nextIndex], true) : null}
+              <TrainingTile today={dateKey} />
+              {meals.map((meal, index) => (index === nextIndex ? null : card(meal, false)))}
+              {editable ? <WaterCard snapshot={snapshot} now={now} /> : null}
+              {editable ? <More label="Ver a nota do dia"><DayScore snapshot={snapshot} now={now} /></More> : null}
+              <Shortcuts />
             </>
           );
         }}
@@ -95,8 +90,139 @@ export default function TodayScreen() {
   );
 }
 
+/** A próxima refeição mostra os alimentos; as outras abrem quando a pessoa pede. */
+function MealCard({ snapshot, now, meal, next, mark }: {
+  snapshot: OrbeSnapshot; now: Date; meal: Meal; next: boolean; mark: (mealId: string, indexes: number[], done: boolean) => void;
+}) {
+  const day = dayIdOf(now);
+  const editable = snapshot.source === 'cloud';
+  const isDone = (index: number) => isConsumed(snapshot, day, meal.id, index, localDateKey(now));
+  const total = sumMacros(meal.items).kcal;
+  const eaten = sumMacros(meal.items.filter((_, index) => isDone(index))).kcal;
+  const allDone = meal.items.length > 0 && meal.items.every((_, index) => isDone(index));
+  const foods = (
+    <>
+      {meal.items.map((item, index) => {
+        const row = { label: item.name, detail: item.quantity, value: isUnknownFood(item) ? '— kcal' : `${formatNumber(item.kcal)} kcal` };
+        return editable ? (
+          <CheckRow
+            key={index}
+            {...row}
+            checked={isDone(index)} onPress={() => mark(meal.id, [index], !isDone(index))}
+            onEdit={canEditQuantity(item) || canSwap(item) ? () => router.push({ pathname: '/editar', params: { day, mealId: meal.id, index } }) : undefined}
+          />
+        ) : (
+          <Row key={index} {...row} label={`${isDone(index) ? '✓ ' : ''}${item.name}`} />
+        );
+      })}
+      {editable && meal.items.length ? <LinkButton label={isFreeMeal(meal) ? 'Mudar refeição livre' : 'Tornar refeição livre'} onPress={() => router.push({ pathname: '/livre', params: { day, mealId: meal.id } })} /> : null}
+    </>
+  );
+  return (
+    <Card>
+      <View style={styles.row}>
+        <Orbit progress={allDone ? 1 : eaten / total} size={44} stroke={4} />
+        <View style={styles.rowLabel}>
+          {next ? <Text style={local.next}>Próxima refeição</Text> : null}
+          <Text accessibilityRole="header" style={styles.cardTitle}>{meal.title}</Text>
+          <Text style={styles.small}>{meal.time ? `${meal.time} · ` : ''}{hasUnknownFood([meal]) && !total ? 'calorias desconhecidas' : `${formatNumber(eaten)} de ${formatNumber(total)} kcal`}</Text>
+        </View>
+      </View>
+      {editable && meal.items.length ? (
+        <Button
+          variant={next ? 'primary' : 'quiet'}
+          icon={allDone ? undefined : { ios: 'checkmark', android: 'check', web: 'check' }}
+          label={allDone ? 'Desmarcar refeição' : 'Comi tudo'}
+          onPress={() => mark(meal.id, meal.items.map((_, index) => index), !allDone)}
+        />
+      ) : null}
+      {meal.items.length && !hasUnknownMacros([meal]) ? <MacroStrip items={meal.items} /> : null}
+      {next ? foods : meal.items.length ? <More label="Ver alimentos">{foods}</More> : <Muted>Sem alimentos nesta refeição.</Muted>}
+    </Card>
+  );
+}
+
+/** Fica depois das refeições, que são o principal. */
+function WaterCard({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
+  const { drink } = useOrbe();
+  const ml = waterOf(snapshot, now);
+  return (
+    <Card title="Água de hoje">
+      <Text style={styles.body}><Text style={styles.value}>{formatNumber(ml)} ml</Text> de {formatNumber(WATER_TARGET)} ml</Text>
+      <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.purpleBright, width: `${Math.min(100, (ml / WATER_TARGET) * 100)}%` }]} /></View>
+      <View style={local.pair}>
+        <View style={local.half}><Button variant="quiet" label="+ 250 ml" onPress={() => drink(250)} /></View>
+        <View style={local.half}><Button variant="quiet" label="+ 500 ml" onPress={() => drink(500)} /></View>
+      </View>
+      {ml > 0 ? <LinkButton label="Tirar 250 ml" onPress={() => drink(-250)} /> : null}
+    </Card>
+  );
+}
+
+/** Só o que o aparelho já sabe: a falta de treino na cópia não quer dizer que a pessoa não treinou. */
+function TrainingTile({ today }: { today: string }) {
+  const { training } = useOrbe();
+  const { live } = useLive();
+  const icon = { ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' } as const;
+  if (live) return <MenuTile icon={icon} label="Continuar treino" detail={live.title} onPress={() => router.push('/treino')} />;
+  const done = training?.workouts.filter((workout) => localDateKey(new Date(workout.startTime)) === today) ?? [];
+  return done.length ? <MenuTile icon={icon} label="Treino de hoje feito" detail={done.map(({ title }) => title).join(', ')} onPress={() => router.push('/treinos')} /> : null;
+}
+
+function Shortcuts() {
+  return (
+    <>
+      <MenuTile icon={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }} label="Norbi" detail="Monta sua dieta e responde com base em estudos" onPress={() => router.push('/nutri')} />
+      <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Resumo da semana" detail="Dieta, cargas e medidas em uma tela" onPress={() => router.push('/resumo')} />
+    </>
+  );
+}
+
+/** Só pontua com o dia inteiro registrado: o que falta marcar não conta como "não comi". */
+function DayScore({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
+  const { finishDay } = useOrbe();
+  const [error, setError] = useState<string | null>(null);
+  const day = dayIdOf(now);
+  const today = localDateKey(now);
+  const score = nutritionScore(snapshot, now);
+  const finish = () => {
+    try {
+      finishDay(day, (snapshot.mealsByDay[day] ?? []).map((meal) => ({
+        mealId: meal.id, indexes: meal.items.flatMap((_, index) => (snapshot.loggedOn?.[`${day}:${meal.id}:${index}`] === today ? [] : [index])),
+      })));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir o dia.');
+    }
+  };
+  return (
+    <Card title="Qualidade do dia">
+      {score.status === 'scored' ? (
+        <>
+          <Text style={styles.big}>{score.score} <Text style={styles.unit}>de 100</Text></Text>
+          <Row label="Frutas e hortaliças" detail={`${formatNumber(score.fruitVegetableGrams ?? 0)} g de 400 g por dia`} value={`${score.fruitVegetablePoints} de 50`} />
+          <Row label="Feijões e outras leguminosas" detail={score.beansObserved ? 'Presentes hoje' : 'Nenhum hoje'} value={`${score.beansPoints} de 50`} />
+          <Muted>Olha só esses dois hábitos, pelo que você marcou. Não avalia calorias nem saúde.</Muted>
+        </>
+      ) : score.status === 'unavailable' ? (
+        <Muted>Sem nota hoje: você marcou {score.unknownCount ? 'uma refeição livre, sem lista de alimentos' : 'uma fruta ou hortaliça sem peso'}.</Muted>
+      ) : score.logged === score.total ? (
+        <Muted>Dia concluído sem nenhum alimento marcado. Não há o que pontuar.</Muted>
+      ) : (
+        <>
+          <Muted>{score.logged} de {score.total} alimentos registrados. Quando terminar de comer, conclua o dia para ver a nota de frutas, hortaliças e feijões.</Muted>
+          {score.logged ? <ConfirmButton label="Concluir o dia" explanation="O que não está marcado será registrado como não consumido hoje. Você ainda pode marcar depois." confirm="Concluir" onConfirm={finish} /> : null}
+        </>
+      )}
+      <Alert>{error}</Alert>
+    </Card>
+  );
+}
+
 const local = StyleSheet.create({
+  next: { color: colors.goldSoft, fontSize: 15, fontWeight: '700' },
   hero: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   kcal: { color: colors.text, fontSize: 48, lineHeight: 54, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  pair: { flexDirection: 'row', gap: spacing.sm },
+  half: { flex: 1 },
   left: { color: colors.goldSoft, fontSize: 15, fontWeight: '700', textAlign: 'center' },
 });
