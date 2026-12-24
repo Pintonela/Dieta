@@ -7,7 +7,7 @@ import { TrendChart } from '@/components/trend-chart';
 import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, localDateKey, type OrbeSnapshot } from '@/domain/orbe-state';
-import { lowDietWarning, missingBasis, missingReason, project, readSpend, TARGETS, type Projection, type SpendSource } from '@/domain/projection';
+import { lowDietWarning, missingBasis, missingReason, project, readSpend, TARGETS, unsafeTarget, type Projection, type SpendSource } from '@/domain/projection';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/evolucao'));
 const kg = (value: number, digits = 1) => `${formatNumber(value, digits)} kg`;
@@ -21,9 +21,13 @@ export default function GoalScreen() {
       <WithSnapshot>
         {(snapshot) => {
           const goal = project(snapshot);
+          const warning = lowDietWarning(snapshot);
           return (
             <>
-              {goal ? <Goal goal={goal} snapshot={snapshot} /> : <StateCard text={missingBasis(snapshot)} action="Nova avaliação" onPress={() => router.push('/avaliar')} />}
+              {goal ? <Goal goal={goal} snapshot={snapshot} />
+                : unsafeTarget(snapshot) ? <StateCard text={missingBasis(snapshot)} />
+                : <StateCard text={missingBasis(snapshot)} action="Nova avaliação" onPress={() => router.push('/avaliar')} />}
+              {!goal && warning ? <Card><Alert>{warning}</Alert></Card> : null}
             </>
           );
         }}
