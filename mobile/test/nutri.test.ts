@@ -73,6 +73,7 @@ test('só a avaliação mais recente vale, sem m-init e sem completar com a anti
   const incomplete = sample([assessment('m-1', '2026-01-01'), { id: 'm-3', date: '2026-12-21', weight: 79 }]);
   assert.throws(() => createDraft(read(incomplete), ['seg'], answers()), /Avaliações antigas não são usadas/);
   assert.throws(() => createDraft(read(sample([assessment('m-init', '2026-12-22')])), ['seg'], answers()), /Não há avaliação/);
+  assert.throws(() => createDraft(read(sample([assessment('m-1', '2026-12-10', { age: 16 })])), ['seg'], answers()), /são para adultos/);
 });
 
 test('restrições entendidas tiram o alimento; as outras impedem o rascunho', () => {
@@ -103,6 +104,8 @@ test('restrição escrita nas preferências também conta', () => {
   assert.ok(readFoodRules('', 'alergia a camarão').excluded.has('tilapia'));
   assert.deepEqual(readFoodRules('', 'pão sem glúten').unknown, ['pao sem gluten']);
   assert.deepEqual(readFoodRules('', 'comida caseira, arroz'), { excluded: new Set(), preferred: [{ text: 'arroz', keys: ['arroz'] }], unknown: [], ignored: ['comida caseira'] });
+  for (const text of ['estou grávida', 'arroz, pressão alta', 'tenho problema renal']) assert.ok(readFoodRules('', text).unknown.length, text);
+  assert.deepEqual(readFoodRules('', 'gosto de feijão feito na panela de pressão').unknown, []);
   assert.ok(readFoodRules('', 'leite, não tomo leite').excluded.has('iogurte'));
   for (const text of ['gosto de tudo, menos peixe', 'nunca como peixe, frango', 'leite me faz mal, ovo', 'tudo exceto peixe']) assert.ok(readFoodRules('', text).unknown.length, text);
   // Quem prefere ovo não está pedindo macarrão, embora alergia a ovo tire os dois.

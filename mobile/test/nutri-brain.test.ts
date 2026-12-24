@@ -47,6 +47,8 @@ test('a avaliação guarda a ordem e os dias, e deixa fora o que não foi dito',
 
 test('as fontes vêm na ordem certa e só quando tratam da pergunta', () => {
   assert.deepEqual(topicsForQuestion('quanta proteína para secar?', []), ['proteina', 'emagrecimento']);
+  assert.deepEqual(topicsForQuestion('como descobrir minha proteína?', []), ['proteina']);
+  assert.deepEqual(topicsForQuestion('o que é RIR?', []), ['forca']);
   assert.deepEqual(topicsForQuestion('e aí?', ['manutenção']), ['manutencao']);
   const sources = sourcesFor('quanta proteína por dia?', ['proteina'], gathered());
   assert.deepEqual(sources.map(({ kind }) => kind), ['caderno', 'base', 'base', 'estudo', 'estudo']);
