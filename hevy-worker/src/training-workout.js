@@ -3,16 +3,19 @@ import { hevyGet, HevyError, hevySend, isRecord } from "./training.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KINDS = new Set(["normal", "warmup", "dropset", "failure"]);
+/** Valores de esforço (RPE) que o Hevy aceita. */
+const EFFORTS = new Set([6, 7, 7.5, 8, 8.5, 9, 9.5, 10]);
 const isId = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value);
 const within = (value, max) => value === null || (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max);
 const whole = (value, max) => within(value, max) && (value === null || Number.isInteger(value));
 
 function parseSet(set) {
   if (!isRecord(set) || !KINDS.has(set.type)) return null;
-  const { type, weightKg, reps, distanceMeters, durationSeconds } = set;
+  const { type, weightKg, reps, distanceMeters, durationSeconds, rpe = null } = set;
   if (!within(weightKg, 2000) || !whole(reps, 10000) || !whole(distanceMeters, 1000000) || !whole(durationSeconds, 86400)) return null;
+  if (rpe !== null && !EFFORTS.has(rpe)) return null;
   if (reps === null && distanceMeters === null && durationSeconds === null) return null;
-  return { type, weight_kg: weightKg, reps, distance_meters: distanceMeters, duration_seconds: durationSeconds };
+  return { type, weight_kg: weightKg, reps, distance_meters: distanceMeters, duration_seconds: durationSeconds, ...(rpe === null ? {} : { rpe }) };
 }
 
 function parseWorkout(body, now) {
