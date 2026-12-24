@@ -9,7 +9,7 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/plane
 export default function NutrientsScreen() {
   const { day } = useLocalSearchParams<{ day: DayId }>();
   return (
-    <Screen title="Nutrientes" subtitle={`Dieta de ${DAYS.find((entry) => entry.id === day)?.name.toLowerCase()}`}>
+    <Screen title="Nutrientes" subtitle={`Dieta de ${DAYS.find((entry) => entry.id === day)?.name.toLowerCase()}`} onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           const meals = snapshot.plan?.meals[day];
@@ -24,7 +24,6 @@ export default function NutrientsScreen() {
                 ))}
               </Card>
               <Card title="De onde vêm os números">{sources.map((source) => <Muted key={source}>{source}</Muted>)}</Card>
-              <Button variant="quiet" label="Voltar" onPress={close} />
             </>
           );
         }}

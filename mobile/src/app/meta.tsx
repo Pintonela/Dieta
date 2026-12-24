@@ -7,7 +7,7 @@ import { TrendChart } from '@/components/trend-chart';
 import { Alert, Button, Card, formatNumber, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, localDateKey, type OrbeSnapshot } from '@/domain/orbe-state';
-import { project, missingReason, readSpend, TARGETS, type Projection, type SpendSource } from '@/domain/projection';
+import { lowDietWarning, missingReason, project, readSpend, TARGETS, type Projection, type SpendSource } from '@/domain/projection';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/evolucao'));
 const kg = (value: number, digits = 1) => `${formatNumber(value, digits)} kg`;
@@ -17,14 +17,13 @@ const SOURCES: Record<SpendSource, string> = {
 
 export default function GoalScreen() {
   return (
-    <Screen title="Sua meta" subtitle="Quanto falta e de onde vem a conta">
+    <Screen title="Sua meta" subtitle="Quanto falta e de onde vem a conta" onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           const goal = project(snapshot);
           return (
             <>
               {goal ? <Goal goal={goal} snapshot={snapshot} /> : <Card><Muted>A previsão precisa de uma avaliação com peso e gordura.</Muted><Button label="Nova avaliação" onPress={() => router.push('/avaliar')} /></Card>}
-              <Button variant="quiet" label="Voltar" onPress={close} />
             </>
           );
         }}
@@ -57,6 +56,7 @@ function Goal({ goal, snapshot }: { goal: Projection; snapshot: OrbeSnapshot }) 
               : missingReason(goal) ?? `Cerca de ${goal.weeks} ${goal.weeks === 1 ? 'semana' : 'semanas'}, se a dieta planejada for seguida.`}
           </Muted>
         </View>
+        <Alert>{lowDietWarning(snapshot)}</Alert>
         {goal.progress !== null ? <Row label="Caminho percorrido" detail="Desde a primeira avaliação com gordura" value={`${Math.round(goal.progress * 100)}%`} /> : null}
         {goal.curve.length > 1 ? <TrendChart points={goal.curve} unit="kg" label="Peso previsto" /> : null}
         <Muted>É uma estimativa: o corpo não perde peso em linha reta, e a conta supõe que a massa magra se mantém.</Muted>

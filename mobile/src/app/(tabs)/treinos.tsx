@@ -180,8 +180,8 @@ function WorkoutCard({ previousIn, workout }: { previousIn: Workout[]; workout: 
   const start = new Date(workout.startTime);
   const sets = setsOf(workout);
   const count = workout.exercises.length;
+  const when = `${DAYS.find((entry) => entry.id === dayIdOf(start))?.short}, ${formatDate(localDateKey(start))} às ${clock(start)}`;
   const details = [
-    `${DAYS.find((entry) => entry.id === dayIdOf(start))?.short}, ${formatDate(localDateKey(start))} às ${clock(start)}`,
     workout.durationSeconds === null ? null : minutes(workout.durationSeconds),
     count ? `${count} ${count === 1 ? 'exercício' : 'exercícios'}` : null,
     sets === null ? null : `${sets} ${sets === 1 ? 'série' : 'séries'}`,
@@ -196,7 +196,8 @@ function WorkoutCard({ previousIn, workout }: { previousIn: Workout[]; workout: 
         style={({ pressed }) => [styles.row, styles.checkRow, pressed && styles.pressed]}>
         <View style={styles.rowLabel}>
           <Text style={styles.cardTitle}>{workout.title}</Text>
-          <Text style={styles.small}>{details}</Text>
+          <Text style={styles.small}>{when}</Text>
+          {details ? <Text style={styles.small}>{details}</Text> : null}
         </View>
         {count ? <Text style={local.toggle}>{open ? 'Fechar' : 'Ver'}</Text> : null}
       </Pressable>
