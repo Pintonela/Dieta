@@ -14,6 +14,9 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/plane
 const nameOf = (day: DayId) => DAYS.find((entry) => entry.id === day)?.name;
 const macrosOf = ({ kcal, p, c, g }: { kcal: number; p: number; c: number; g: number }) => ({ kcal, protein: p, carbs: c, fat: g });
 const typed = (value: number, digits = 0) => String(Number(value.toFixed(digits))).replace('.', ',');
+/** Aviso antes de aplicar, e não só depois: comer menos que o metabolismo basal pede acompanhamento. */
+const lowGoalWarning = (kcal: number, tmb: number | null) => (tmb && kcal < tmb
+  ? `${formatNumber(kcal)} kcal ficam abaixo do seu metabolismo basal estimado de ${formatNumber(tmb)} kcal. Aumente as calorias ou converse com um nutricionista ou médico antes de seguir.` : null);
 const AIMS = [{ value: 'emagrecimento', label: 'Perder peso' }, { value: 'manutenção', label: 'Manter o peso' }, { value: 'ganho de massa muscular', label: 'Ganhar músculos' }];
 const FIELDS = [
   { id: 'protein', label: 'Proteína', unit: 'g por kg', min: 0.8, max: 2.2 },
@@ -77,12 +80,12 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
         footer={
           <>
             <Alert>{error}</Alert>
-            <Muted>Depois de aplicar, você pode voltar à dieta anterior em Planejar.</Muted>
+            <Muted>Depois de aplicar, você pode voltar à dieta anterior na aba Dieta.</Muted>
             <Button label="Aplicar neste dia" onPress={() => attempt(() => { applyDiet(preview.change); close(); })} />
             <LinkButton label="Mudar a meta" onPress={() => { setPreview(null); setError(null); }} />
           </>
         }>
-        <Preview preview={preview} />
+        <Preview preview={preview} tmb={source?.tmb ?? null} />
       </Screen>
     );
   }
@@ -98,6 +101,7 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
       <Card title="O que você quer?">
         {source?.get ? <Choice required label="Toque em uma opção" options={AIMS} value={AIMS.find(({ value }) => kcalFor(value) === form.kcal)?.value ?? ''} onChange={(aim) => change('kcal', kcalFor(aim))} /> : calories}
         {goal ? <Text style={styles.big}>{formatNumber(goal.kcal)} <Text style={styles.unit}>kcal por dia</Text></Text> : <Alert>{problem}</Alert>}
+        <Alert>{goal ? lowGoalWarning(goal.kcal, source?.tmb ?? null) : null}</Alert>
         {source ? (
           <Muted>
             Avaliação de {formatDate(source.date)}: {source.weight ? `${formatNumber(source.weight, 1)} kg` : 'sem peso'} · {source.get ? `você gasta cerca de ${formatNumber(source.get)} kcal por dia` : 'sem gasto diário calculado'}.
@@ -121,15 +125,16 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
   );
 }
 
-function Preview({ preview: { after, before, targets, foods, change } }: { preview: Adjustment }) {
+function Preview({ preview: { after, before, targets, foods, change }, tmb }: { preview: Adjustment; tmb: number | null }) {
   const gap = after.kcal - targets.kcal;
   return (
     <>
     <Card>
       <View>
         <Text style={styles.big}>{formatNumber(after.kcal)} <Text style={styles.unit}>kcal</Text></Text>
-        <Muted>Hoje a dieta tem {formatNumber(before.kcal)} kcal. A meta é {formatNumber(targets.kcal)}.</Muted>
+        <Muted>Agora a dieta deste dia tem {formatNumber(before.kcal)} kcal. A meta é {formatNumber(targets.kcal)}.</Muted>
       </View>
+      <Alert>{lowGoalWarning(after.kcal, tmb)}</Alert>
       <MacroRow macros={macrosOf(after)} />
       {Math.abs(gap) > targets.kcal * 0.05 ? (
         <Muted>

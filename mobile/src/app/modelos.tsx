@@ -47,7 +47,7 @@ export default function TemplatesScreen() {
             {part === 'copy' ? copying ? (
               <Card title={`Copiar ${dayName} para`}>
                 <MultiChoice label="Escolha um ou mais dias" options={dayOptions.filter(({ value }) => value !== day)} values={days} onChange={setDays} />
-                <Muted>A dieta e a meta desses dias são trocadas, e as marcações de consumo deles são apagadas. Dá para voltar em Planejar.</Muted>
+                <Muted>A dieta e a meta desses dias são trocadas, e as marcações de consumo deles são apagadas. Dá para voltar na aba Dieta.</Muted>
               </Card>
             ) : <StateCard text="Não há dieta neste dia para copiar." /> : (
               <>
@@ -91,7 +91,7 @@ function Template({ template, day, onApply, onDelete }: { template: TemplateSumm
       {open ? (
         <>
           <MultiChoice label="Em quais dias?" options={dayOptions} values={days} onChange={setDays} />
-          {days.length ? <ConfirmButton label="Usar esta dieta" confirm="Trocar a dieta" explanation="A dieta e as marcações dos dias escolhidos dão lugar a esta. Dá para voltar em Planejar." onConfirm={() => onApply(days as DayId[])} /> : null}
+          {days.length ? <ConfirmButton label="Usar esta dieta" confirm="Trocar a dieta" explanation="A dieta e as marcações dos dias escolhidos dão lugar a esta. Dá para voltar na aba Dieta." onConfirm={() => onApply(days as DayId[])} /> : null}
           <ConfirmButton label="Excluir" explanation="A dieta salva sai do app e do site. As dietas dos dias não mudam." confirm="Excluir de vez" onConfirm={onDelete} />
         </>
       ) : null}
