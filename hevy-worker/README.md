@@ -118,6 +118,7 @@ Sem ela, as rotas que dependem do banco respondem `503`, o app volta a usar `/ap
 - `GET workouts?limit&before`: histórico guardado, do mais novo para o mais antigo. `GET exercises` e `GET exercise?id`: exercícios já feitos e as séries de cada vez.
 - `POST catalog/sync` e `GET catalog`: cópia do catálogo do Hevy, relida depois de 7 dias, ao criar um exercício ou com `?force=1`.
 - `POST catalog/create`: cria exercício personalizado. O pedido é anotado antes do envio e nunca é reenviado sozinho; se a resposta se perde, a próxima leitura do catálogo diz se ele existe.
+- `POST workout/create`: grava um treino feito no app. Antes, procura entre os 10 mais recentes um com o mesmo início e, se achar, não envia de novo. Não usa o banco.
 - `GET routines?page` e `GET routine?id`: direto do Hevy.
 - `POST routine/replace`: relê a rotina, recusa se ela mudou e grava com `PUT` tudo o que a API aceita, trocando só o exercício. Dado que o `PUT` não aceita aparece em `losses` e exige confirmação.
 
