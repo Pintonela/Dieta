@@ -1,4 +1,5 @@
 /** Junta o que o ORBE Nutri sabe: caderno da pessoa, base inicial, PubMed filtrado e PDFs. */
+import { methodsFor, methodsForQuestion, plainNotes } from './coach-methods.ts';
 import { GOALS, type Topic } from './goals.ts';
 import { BASE } from './nutri-base.ts';
 import { normalize } from './nutri-foods.ts';
@@ -9,9 +10,9 @@ export type Study = { id: string; title: string; journal: string | null; year: n
 export type Evidence = { topic: Topic; fetchedAt: string; studies: Study[]; discarded: number };
 export type Note = { id: string; title: string; source: string; content: string };
 /** Fonte numerada mostrada à pessoa e à IA. */
-export type Source = { kind: 'caderno' | 'base' | 'estudo' | 'pdf'; name: string; content: string; url: string | null; level?: string };
+export type Source = { kind: 'caderno' | 'base' | 'estudo' | 'pdf' | 'treinador'; name: string; content: string; url: string | null; level?: string };
 
-export const TOPIC_NAMES: Record<Topic, string> = { proteina: 'Proteína e músculo', emagrecimento: 'Emagrecimento sem perder músculo', recomposicao: 'Recomposição corporal', manutencao: 'Manter o peso', treino: 'Volume e frequência de treino' };
+export const TOPIC_NAMES: Record<Topic, string> = { proteina: 'Proteína e músculo', emagrecimento: 'Emagrecimento sem perder músculo', recomposicao: 'Recomposição corporal', manutencao: 'Manter o peso', treino: 'Volume e frequência de treino', forca: 'Força, esforço e descanso', endurance: 'Cardio e resistência', mobilidade: 'Mobilidade e alongamento', potencia: 'Saltos e potência' };
 export const pubmedUrl = (id: string) => `https://pubmed.ncbi.nlm.nih.gov/${id}/`;
 
 const word = (value: unknown) => (typeof value === 'string' && value ? value : null);
@@ -45,13 +46,17 @@ export function parseGathered(body: string): Gathered {
   };
 }
 
-const studySource = (study: Study): Source => ({ kind: 'estudo', level: study.level, url: pubmedUrl(study.id), content: study.conclusion, name: `${study.title}${[study.author, study.journal, study.year].filter(Boolean).length ? ` (${[study.author, study.journal, study.year].filter(Boolean).join(', ')})` : ''}` });
-const baseSource = (entry: (typeof BASE)[number]): Source => ({ kind: 'base', url: pubmedUrl(entry.pmid), content: entry.content, name: `${entry.title}. ${entry.source}` });
+export const studySource = (study: Study): Source => ({ kind: 'estudo', level: study.level, url: pubmedUrl(study.id), content: study.conclusion, name: `${study.title}${[study.author, study.journal, study.year].filter(Boolean).length ? ` (${[study.author, study.journal, study.year].filter(Boolean).join(', ')})` : ''}` });
+export const baseSource = (entry: (typeof BASE)[number]): Source => ({ kind: 'base', url: pubmedUrl(entry.pmid), content: entry.content, name: `${entry.title}. ${entry.source}` });
 
 /** Tema pelo que foi perguntado; sem palavra conhecida, valem os objetivos. */
 export function topicsForQuestion(question: string, goals: string[]): Topic[] {
   const text = normalize(question);
   const found: Topic[] = [
+    ...(/along|flexib|mobilid|amplitude/.test(text) ? ['mobilidade' as const] : []),
+    ...(/cardio|corrida|correr|caminh|bicicleta|endurance|folego|vo2/.test(text) ? ['endurance' as const] : []),
+    ...(/salto|pliomet|potencia|explos/.test(text) ? ['potencia' as const] : []),
+    ...(/forca|falha|descans|reserva|rpe|rir/.test(text) ? ['forca' as const] : []),
     ...(/trein|serie|muscula|exercic|frequencia/.test(text) ? ['treino' as const] : []),
     ...(/protein|whey|hipertrof|massa|musculo/.test(text) ? ['proteina' as const] : []),
     ...(/emagrec|deficit|gordura|perder peso|secar|cutting/.test(text) ? ['emagrecimento' as const] : []),
@@ -70,7 +75,8 @@ export function sourcesFor(question: string, topics: Topic[], { evidence, notes,
   const ranked = <T,>(items: T[], text: (item: T) => string, limit: number) => items.map((item) => ({ item, score: matches(terms, text(item)) }))
     .filter(({ score }) => score > 0).sort((a, b) => b.score - a.score).slice(0, limit).map(({ item }) => item);
   return [
-    ...ranked(notes, ({ title, content }) => `${title} ${content}`, 2).map((note): Source => ({ kind: 'caderno', name: `${note.title} (${note.source})`, content: note.content, url: null })),
+    ...ranked(plainNotes(notes), ({ title, content }) => `${title} ${content}`, 2).map((note): Source => ({ kind: 'caderno', name: `${note.title} (${note.source})`, content: note.content, url: null })),
+    ...methodsForQuestion(terms, topics, notes),
     ...ranked(BASE.filter(({ topic }) => topics.includes(topic)), ({ title, content }) => `${title} ${content}`, 2).map(baseSource),
     // Os estudos estão em inglês: vale o tema, e não a palavra.
     ...topics.flatMap((topic) => evidence.find((entry) => entry.topic === topic)?.studies.slice(0, topics.length > 1 ? 1 : 2) ?? []).slice(0, 2).map(studySource),
@@ -83,7 +89,7 @@ export function dietSources(question: string, topics: Topic[], gathered: Gathere
   const all = sourcesFor(question, topics, gathered);
   const seen = new Set<string>();
   const studies = topics.flatMap((topic) => gathered.evidence.find((entry) => entry.topic === topic)?.studies.find(({ id }) => !seen.has(id) && seen.add(id)) ?? []).slice(0, 2).map(studySource);
-  return { documents: all.filter(({ kind }) => kind === 'caderno' || kind === 'pdf').slice(0, 3), studies: studies.length ? studies : BASE.filter(({ topic }) => topics.includes(topic)).slice(0, 2).map(baseSource) };
+  return { documents: all.filter(({ kind, name }) => kind === 'caderno' || kind === 'pdf' || (kind === 'treinador' && methodsFor(topics, gathered.notes).some(({ name: known }) => known === name))).slice(0, 3), studies: studies.length ? studies : BASE.filter(({ topic }) => topics.includes(topic)).slice(0, 2).map(baseSource) };
 }
 
 /** Tira do texto as citações de fontes que não existem e devolve só as que foram usadas. */

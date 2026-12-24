@@ -7,9 +7,12 @@ export type DayId = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
 export type Macros = { kcal: number; protein: number; carbs: number; fat: number };
 /** `grams` e `key` faltam em dados salvos por versões antigas do app: buscar da nuvem os completa. */
 export type FoodItem = Macros & { name: string; quantity: string; grams?: number | null; key?: string;
+  /** `null` ou ausente é não informado, e não zero. */
+  fiber?: number | null;
   /** Presente quando o alimento foi trocado: é o que volta em "Voltar ao original". */
   original?: FoodItem;
 };
+export type Water = Partial<Record<DayId, { ml: number; date: string }>>;
 export type Meal = { id: string; title: string; time: string; items: FoodItem[] };
 export type Measurement = {
   id: string;
@@ -57,6 +60,8 @@ export type OrbeSnapshot = {
   consumedOn: Record<string, string>;
   /** Data em que o item foi marcado ou desmarcado: diz se o dia foi todo registrado. */
   loggedOn?: Record<string, string>;
+  /** Água de cada dia da semana, com a data em que foi anotada. Sem data não entra: pode ser da semana passada. */
+  water?: Water;
   plan?: DietPlan;
   measurements: Measurement[];
 };
@@ -139,6 +144,7 @@ export function parseFood(entry: unknown): FoodItem {
     protein: amount(item.p),
     carbs: amount(item.c),
     fat: amount(item.g),
+    fiber: item.f === null || item.f === undefined || item.f === '' || !Number.isFinite(Number(item.f)) ? null : Number(item.f),
     ...(isDict(item._original) && item._original.name !== item.name ? { original: parseFood({ ...item._original, _original: null }) } : {}),
   };
 }
@@ -233,7 +239,22 @@ function parseState(raw: unknown, now: Date): OrbeSnapshot {
     .map(parseMeasurement)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 
-  return { schema: 1, importedAt: now.toISOString(), mealsByDay, consumedOn, loggedOn, plan: parsePlan(raw), measurements };
+  return { schema: 1, importedAt: now.toISOString(), mealsByDay, consumedOn, loggedOn, water: parseWater(raw), plan: parsePlan(raw), measurements };
+}
+
+function parseWater(raw: Dict): Water {
+  const dates = isDict(raw.waterDates) ? raw.waterDates : {};
+  const amounts = isDict(raw.water) ? raw.water : {};
+  return Object.fromEntries(DAYS.flatMap(({ id }) => {
+    const ml = Number(amounts[id]);
+    return typeof dates[id] === 'string' && Number.isFinite(ml) && ml >= 0 ? [[id, { ml, date: dates[id] }]] : [];
+  }));
+}
+
+/** Soma só o que é conhecido; `complete` diz se faltou o dado de algum alimento. */
+export function sumFiber(items: FoodItem[]) {
+  const known = items.filter(({ fiber }) => typeof fiber === 'number');
+  return { grams: known.reduce((sum, { fiber }) => sum + (fiber ?? 0), 0), known: known.length > 0, complete: known.length === items.length };
 }
 
 export function sumMacros(items: Macros[]): Macros {
@@ -256,13 +277,11 @@ export function isConsumed(snapshot: OrbeSnapshot, day: DayId, mealId: string, i
   return snapshot.consumedOn[`${day}:${mealId}:${index}`] === dateKey;
 }
 
-/** Soma apenas itens marcados na própria data; marcações antigas não contam. */
-export function consumedForDate(snapshot: OrbeSnapshot, date = new Date()): Macros {
+/** Apenas itens marcados na própria data; marcações antigas não contam. */
+export function eatenOn(snapshot: OrbeSnapshot, date = new Date()): FoodItem[] {
   const day = dayIdOf(date);
   const dateKey = localDateKey(date);
-  return sumMacros(
-    (snapshot.mealsByDay[day] ?? []).flatMap((meal) =>
-      meal.items.filter((_, index) => isConsumed(snapshot, day, meal.id, index, dateKey)),
-    ),
-  );
+  return (snapshot.mealsByDay[day] ?? []).flatMap((meal) => meal.items.filter((_, index) => isConsumed(snapshot, day, meal.id, index, dateKey)));
 }
+
+export const consumedForDate = (snapshot: OrbeSnapshot, date = new Date()): Macros => sumMacros(eatenOn(snapshot, date));
