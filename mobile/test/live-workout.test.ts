@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import * as live from '../src/domain/live-workout.ts';
 import type { Routine } from '../src/domain/training.ts';
-import type { Training } from '../src/domain/workouts.ts';
+import { setNames, type Training } from '../src/domain/workouts.ts';
 
 const start = new Date('2026-12-24T10:00:00.000Z');
 const blank = { weightKg: null, reps: null, distanceMeters: null, durationSeconds: null };
@@ -101,4 +101,27 @@ test('o aquecimento não herda a carga cheia, e a distância antiga não vira a 
   const run = { ...routine, exercises: [{ ...routine.exercises[0], sets: [{ ...target, repsFrom: null, repsTo: null, durationSeconds: 180, type: 'normal' as const }] }] };
   const [set] = live.startRoutine(run, [{ id: 'X', type: 'distance_duration' }], before([done('normal', null, { reps: null, distanceMeters: 5000, durationSeconds: 1800 })])).exercises[0].sets;
   assert.deepEqual([set.distance, set.duration], ['', '180']);
+});
+
+test('aquecimento e preparatórias seguem a carga da Série 1 até a pessoa escrever a dela', () => {
+  const picked = { id: 'X', title: 'X', type: 'weight_reps' };
+  const { addExercise, addLadder, finish, hintOf, lastOf, payloadOf, setField, startEmpty, swapExercise, takesLadder, toggleSet } = live;
+  let now = addLadder(addExercise(startEmpty(), picked, null), 0, true);
+  const weights = () => now.exercises[0].sets.map(({ weight }) => weight);
+  assert.deepEqual(setNames(now.exercises[0].sets), ['Aquecimento', 'Preparatória 1', 'Preparatória 2', 'Preparatória 3', 'Série 1', 'Série 2', 'Série 3']);
+  assert.match(hintOf(now.exercises[0], now.exercises[0].sets[1]), /60%.*Escreva a carga/);
+  now = setField(now, 0, 4, 'weight', '100');
+  assert.deepEqual(weights(), ['40', '60', '80', '92,5', '100', '', '']);
+  now = setField(now, 0, 2, 'weight', '70');
+  now = toggleSet(now, 0, 0, 0);
+  assert.equal(now.restUntil, 45_000);
+  now = setField(now, 0, 4, 'weight', '6');
+  assert.deepEqual(weights().slice(0, 5), ['40', '4', '70', '5', '6']);
+  assert.equal(takesLadder(now.exercises[0]), false);
+  assert.equal(lastOf(now.exercises[0], 1), undefined);
+  now = swapExercise(now, 0, { ...picked, id: 'Y', title: 'Y' }, null);
+  assert.deepEqual(setNames(now.exercises[1].sets), ['Preparatória 1', 'Preparatória 2', 'Preparatória 3', 'Série 1', 'Série 2', 'Série 3']);
+  now = setField(now, 1, 3, 'weight', '50');
+  now = finish(toggleSet(now, 1, 0));
+  assert.deepEqual(payloadOf(now, true).exercises[1].sets.map(({ type, weightKg, reps }) => [type, weightKg, reps]), [['warmup', 30, 3]]);
 });

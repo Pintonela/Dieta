@@ -1,22 +1,30 @@
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
 
+import { RestAlarm } from '@/components/rest-alarm';
 import { LiveProvider } from '@/data/live-provider';
 import { OrbeProvider } from '@/data/orbe-provider';
-import { colors } from '@/theme';
+import { palettes, useScheme } from '@/theme';
 
-const theme = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: colors.background, card: colors.surface, text: colors.text, primary: colors.purpleBright },
-};
+const themeOf = (base: typeof DarkTheme, { background, surface, text, purpleBright }: (typeof palettes)['dark']) =>
+  ({ ...base, colors: { ...base.colors, background, card: surface, text, primary: purpleBright } });
+const themes = { dark: themeOf(DarkTheme, palettes.dark), light: themeOf(DefaultTheme, palettes.light) };
 
 export default function RootLayout() {
+  const scheme = useScheme();
+  // O fundo atrás das telas aparece ao abrir o teclado e ao trocar de tela.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(palettes[scheme].background).catch(() => {});
+  }, [scheme]);
   return (
-    <ThemeProvider value={theme}>
+    <ThemeProvider value={themes[scheme]}>
       <OrbeProvider>
         <LiveProvider>
           <Stack screenOptions={{ headerShown: false }} />
-          <StatusBar style="light" />
+          <RestAlarm />
+          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         </LiveProvider>
       </OrbeProvider>
     </ThemeProvider>

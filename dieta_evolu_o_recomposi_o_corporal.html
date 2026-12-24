@@ -1646,6 +1646,8 @@
         cardio: parsed.cardio || {},
         water: parsed.water || {},
         waterDates: parsed.waterDates && typeof parsed.waterDates === 'object' && !Array.isArray(parsed.waterDates) ? parsed.waterDates : {},
+        // Diário por data, gravado pelo app: o site não o mostra, mas não pode apagá-lo ao salvar.
+        ...(parsed.diary && typeof parsed.diary === 'object' && !Array.isArray(parsed.diary) ? { diary: parsed.diary } : {}),
         mealsByDay: parsed.mealsByDay || def.mealsByDay,
         measurements: Array.isArray(parsed.measurements) ? parsed.measurements : def.measurements,
         photos: Array.isArray(parsed.photos) ? parsed.photos : [],

@@ -1,5 +1,6 @@
 /** Leitura do backup JSON exportado pelo ORBE web. Sem dependências de interface. */
 import type { MacroSettings, MacroTotals, RawMeal } from './engine.ts';
+import { extraItem, extrasOn, parseDiary, type Diary } from './diary.ts';
 import { readFreeOriginals } from './free-meal.ts';
 
 export type DayId = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
@@ -62,6 +63,8 @@ export type OrbeSnapshot = {
   loggedOn?: Record<string, string>;
   /** Água de cada dia da semana, com a data em que foi anotada. Sem data não entra: pode ser da semana passada. */
   water?: Water;
+  /** Por data: o que foi comido, o que veio de fora do plano e o peso. */
+  diary?: Diary;
   plan?: DietPlan;
   measurements: Measurement[];
 };
@@ -239,7 +242,7 @@ function parseState(raw: unknown, now: Date): OrbeSnapshot {
     .map(parseMeasurement)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 
-  return { schema: 1, importedAt: now.toISOString(), mealsByDay, consumedOn, loggedOn, water: parseWater(raw), plan: parsePlan(raw), measurements };
+  return { schema: 1, importedAt: now.toISOString(), mealsByDay, consumedOn, loggedOn, water: parseWater(raw), diary: parseDiary(raw.diary), plan: parsePlan(raw), measurements };
 }
 
 function parseWater(raw: Dict): Water {
@@ -277,11 +280,12 @@ export function isConsumed(snapshot: OrbeSnapshot, day: DayId, mealId: string, i
   return snapshot.consumedOn[`${day}:${mealId}:${index}`] === dateKey;
 }
 
-/** Apenas itens marcados na própria data; marcações antigas não contam. */
+/** Itens marcados na própria data, mais o que veio de fora do plano; marcações antigas não contam. */
 export function eatenOn(snapshot: OrbeSnapshot, date = new Date()): FoodItem[] {
   const day = dayIdOf(date);
   const dateKey = localDateKey(date);
-  return (snapshot.mealsByDay[day] ?? []).flatMap((meal) => meal.items.filter((_, index) => isConsumed(snapshot, day, meal.id, index, dateKey)));
+  const planned = (snapshot.mealsByDay[day] ?? []).flatMap((meal) => meal.items.filter((_, index) => isConsumed(snapshot, day, meal.id, index, dateKey)));
+  return [...planned, ...extrasOn(snapshot, dateKey).map(extraItem)];
 }
 
 export const consumedForDate = (snapshot: OrbeSnapshot, date = new Date()): Macros => sumMacros(eatenOn(snapshot, date));

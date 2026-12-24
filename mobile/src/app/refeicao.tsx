@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Stepper } from '@/components/stepper';
-import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, More, Muted, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, More, Muted, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { DAYS, sumMacros, type DayId, type Meal } from '@/domain/orbe-state';
 import { canEditQuantity, gramsOf, stepGrams, withGrams } from '@/domain/quantity';
@@ -28,6 +28,7 @@ export default function MealScreen() {
 }
 
 function MealForm({ day, meal }: { day: DayId; meal: Meal }) {
+  const styles = useStyles();
   const { setGrams } = useOrbe();
   // O nome vai junto: se o alimento for trocado, a quantidade escolhida para o anterior não vale mais.
   const [chosen, setChosen] = useState<Record<number, { name: string; grams: number }>>({});

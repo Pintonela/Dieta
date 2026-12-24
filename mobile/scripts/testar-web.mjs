@@ -27,7 +27,12 @@ const meals = (extra) => [
 ];
 const row = { version: 1, state_json: JSON.stringify({
   mealsByDay: Object.fromEntries(['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'].map((day, index) => [day, meals(index * 5)])),
-  checks: {}, checkDates: {}, water: {}, waterDates: {}, macroDietBaseByDay: {}, photos: [], exams: [],
+  checks: {}, checkDates: {}, water: {},
+  // Quatro semanas inventadas de peso e comida, para ver a tendência e o gasto real. Um dia em cada sete fica incompleto.
+  diary: Object.fromEntries(Array.from({ length: 27 }, (_, index) => index + 1).map((ago) => [dateOf(ago), {
+    ...(ago % 3 ? { weight: Math.round((79 + ago * 0.06 + 0.5 * Math.sin(ago * 2.4)) * 10) / 10 } : {}),
+    total: { kcal: 2100 + (ago % 4) * 60, p: 150, c: 220, g: 65, n: ago % 7 ? 12 : 5, of: 12 },
+  }])), waterDates: {}, macroDietBaseByDay: {}, photos: [], exams: [],
   measurements: [[13, 79.4, 17.2, 85], [48, 80.1, null, 86.5], [95, 81.6, 18.9, 88]].map(([days, weight, bf, waist], index) => ({ id: `teste-${index}`, date: dateOf(days), weight, bf, waist,
     sex: 'male', age: 35, metrics: { height: 178 }, energy: { status: 'calculated', tmb: 1700, get: 2400 },
     dietaryFocus: { primary: 'recomposição corporal', secondary: 'hipertrofia', tertiary: 'ganho de massa muscular', trainingDays: 'seg,ter,qui,sex', trainingLevel: 'intermediário', trainingType: 'musculação', mealCount: '4' } })),

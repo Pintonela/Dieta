@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Platform, Text } from 'react-native';
 
 import { Choice, MultiChoice, TextField } from '@/components/form';
-import { Alert, Button, Card, More, Muted, Screen, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, More, Muted, Screen, useStyles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { exportReport } from '@/data/report-file';
 import { readSince } from '@/data/training-history';
@@ -23,6 +23,7 @@ export default function ReportScreen() {
 }
 
 function ReportForm({ snapshot }: { snapshot: OrbeSnapshot }) {
+  const styles = useStyles();
   const { training, trainingStatus, readTraining } = useOrbe();
   const [weeks, setWeeks] = useState('8');
   const [sections, setSections] = useState<string[]>(() => REPORT_SECTIONS.map(({ value }) => value));

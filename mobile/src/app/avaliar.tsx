@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Text, View } from 'react-native';
 
 import { Choice, MultiChoice, NumberFields, RankedChoice, TextField } from '@/components/form';
-import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { ACTIVITIES, BASICS, CIRCUMFERENCES, FOCUS, LEVELS, MANUAL_SOURCES, methodFields, METHODS, parseDate, previewAssessment, SEXES } from '@/domain/assessment';
 import { GOALS, goalsOf } from '@/domain/goals';
 import { DAYS, formatDate, localDateKey } from '@/domain/orbe-state';
-import { colors, spacing } from '@/theme';
+import { themed, spacing } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/evolucao'));
 /** O método Navy usa estas circunferências; nos outros elas são opcionais. */
@@ -38,6 +38,7 @@ export default function AssessmentScreen() {
 }
 
 function AssessmentForm() {
+  const local = useLocal();
   const { addAssessment } = useOrbe();
   const [form, setForm] = useState<Record<string, string>>(() => ({ date: formatDate(localDateKey()), manualSource: 'dxa' }));
   const [step, setStep] = useState(0);
@@ -180,6 +181,7 @@ function Goals({ form, set }: StepProps) {
 }
 
 function Result({ form }: { form: Record<string, string> }) {
+  const styles = useStyles();
   // Os passos anteriores já recusaram número inválido.
   const { result, energy } = previewAssessment(form);
   const main = result.bf !== null ? `${formatNumber(result.bf, 1)}%` : result.whtr !== null ? formatNumber(result.whtr, 3) : null;
@@ -205,10 +207,10 @@ function Result({ form }: { form: Record<string, string> }) {
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   steps: { flexDirection: 'row', gap: spacing.sm },
   step: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.track },
-  stepOn: { backgroundColor: colors.goldSoft },
+  stepOn: { backgroundColor: colors.progress },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },
-});
+}));

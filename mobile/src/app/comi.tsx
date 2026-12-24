@@ -1,0 +1,102 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+
+import { Choice, TextField } from '@/components/form';
+import { Alert, Button, Card, formatNumber, LinkButton, More, Muted, Row, Screen, StateCard, SyncStatus, WithSnapshot } from '@/components/ui';
+import { useOrbe } from '@/data/orbe-provider';
+import { choiceUnit, extrasOn, foodFrom, readGrams, searchFoods, typedFood, type DiaryFood, type FoodChoice } from '@/domain/diary';
+import { localDateKey } from '@/domain/orbe-state';
+
+const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível somar.');
+const kcalOf = (kcal: number | null) => (kcal === null ? '— kcal' : `${formatNumber(kcal)} kcal`);
+const BLANK = { kcal: '', p: '', c: '', g: '' };
+
+export default function ExtraScreen() {
+  const { addExtra, deleteExtra } = useOrbe();
+  const [when, setWhen] = useState('hoje');
+  const [search, setSearch] = useState('');
+  const [picked, setPicked] = useState<FoodChoice | null>(null);
+  const [amount, setAmount] = useState('');
+  const [byHand, setByHand] = useState<typeof BLANK | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const now = new Date();
+  const date = localDateKey(when === 'hoje' ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const unit = picked ? choiceUnit(picked) : undefined;
+  const reset = () => { setSearch(''); setPicked(null); setAmount(''); setByHand(null); setError(null); };
+  const choose = (choice: FoodChoice) => {
+    const of = choiceUnit(choice);
+    setPicked(choice);
+    setAmount(String(of ? Math.max(1, Math.round(choice.usual / of.grams)) : Math.round(choice.usual)));
+    setError(null);
+  };
+  /** Gramas do que está escrito; null enquanto o número não serve. */
+  const grams = () => {
+    try {
+      return readGrams(amount) * (unit?.grams ?? 1);
+    } catch {
+      return null;
+    }
+  };
+  const add = (create: () => DiaryFood) => {
+    try {
+      addExtra(date, create());
+      reset();
+    } catch (cause) {
+      setError(messageOf(cause));
+    }
+  };
+  const field = (id: keyof typeof BLANK, label: string) => <TextField key={id} decimal label={label} maxLength={6} value={byHand?.[id] ?? ''} onChange={(value) => { setByHand({ ...BLANK, ...byHand, [id]: value }); setError(null); }} />;
+  const weight = grams();
+  return (
+    <Screen title="Comi algo fora do plano" subtitle="Soma ao dia, e a sua dieta não muda" onBack={close}>
+      <WithSnapshot>
+        {(snapshot) => {
+          if (snapshot.source !== 'cloud') return <StateCard text="Para anotar o que comeu, busque os dados da nuvem em Mais." action="Voltar" onPress={close} />;
+          const extras = extrasOn(snapshot, date);
+          const found = searchFoods(snapshot, search);
+          return (
+            <>
+              {picked ? (
+                <Card title={picked.name}>
+                  <TextField decimal label={unit ? `Quantos? (1 ${unit.label} tem ${unit.grams} g)` : 'Quantos gramas?'} maxLength={6} value={amount} onChange={(value) => { setAmount(value); setError(null); }} />
+                  {weight ? <Row strong label="Vai somar" value={kcalOf(foodFrom(picked, weight).kcal)} /> : null}
+                  <Alert>{error}</Alert>
+                  <Button label="Somar ao dia" onPress={() => add(() => foodFrom(picked, readGrams(amount) * (unit?.grams ?? 1)))} />
+                  <LinkButton label="Escolher outro" onPress={reset} />
+                </Card>
+              ) : byHand ? (
+                <Card title="Escrever à mão">
+                  <TextField label="O que você comeu?" maxLength={60} value={search} onChange={(value) => { setSearch(value); setError(null); }} />
+                  {field('kcal', 'Calorias (kcal)')}
+                  <Muted>Olhe no rótulo ou dê um palpite. Se não souber, deixe vazio: o alimento fica anotado, mas fora da soma.</Muted>
+                  <More label="Informar os macros">{field('p', 'Proteína (g)')}{field('c', 'Carboidratos (g)')}{field('g', 'Gorduras (g)')}</More>
+                  <Alert>{error}</Alert>
+                  <Button label="Somar ao dia" onPress={() => add(() => typedFood({ name: search, ...byHand }))} />
+                  <LinkButton label="Voltar à busca" onPress={() => { setByHand(null); setError(null); }} />
+                </Card>
+              ) : (
+                <Card>
+                  <Choice required paired label="Quando?" options={[{ value: 'hoje', label: 'Hoje' }, { value: 'ontem', label: 'Ontem' }]} value={when} onChange={setWhen} />
+                  <TextField label="O que você comeu?" maxLength={60} value={search} onChange={setSearch} />
+                  {!search.trim() && found.length ? <Muted>Você já somou antes:</Muted> : null}
+                  {found.map((choice) => <Row key={choice.name} label={choice.name} detail="Por 100 g" value={kcalOf(choice.per100.kcal)} hint="Escolhe este alimento" onPress={() => choose(choice)} />)}
+                  {search.trim() && !found.length ? <Muted>Não está na lista. Escreva à mão: basta o nome e as calorias.</Muted> : null}
+                  <Button variant="quiet" label="Escrever à mão" onPress={() => { setByHand(BLANK); setError(null); }} />
+                </Card>
+              )}
+              {extras.length ? (
+                <Card title={when === 'hoje' ? 'Fora do plano hoje' : 'Fora do plano ontem'}>
+                  {extras.map((food) => (
+                    <Row key={food.id} label={food.name} detail={`${food.qty ? `${food.qty} · ` : ''}Toque para tirar`} value={kcalOf(food.kcal)} hint="Tira do dia" onPress={() => deleteExtra(date, food.id)} />
+                  ))}
+                </Card>
+              ) : null}
+              <SyncStatus />
+            </>
+          );
+        }}
+      </WithSnapshot>
+    </Screen>
+  );
+}

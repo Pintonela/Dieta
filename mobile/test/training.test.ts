@@ -153,6 +153,6 @@ test('séries iguais da rotina viram uma linha, com faixa de repetições', () =
   ] }, { title: 'Sem séries', sets: null }] }] }));
   assert.equal(routines[0].title, 'Rotina sem nome');
   assert.deepEqual(groupTargets(routines[0].exercises[0].sets!).map(({ label, target }) => [label, target]), [
-    ['Série 1', '20 kg × 15'], ['Séries 2 a 3', '60 kg × 8 a 12'], ['Série 4', '10 ou mais repetições'], ['Série 5', null]]);
+    ['Aquecimento', '20 kg × 15'], ['Séries 1 a 2', '60 kg × 8 a 12'], ['Série 3', '10 ou mais repetições'], ['Série 4', null]]);
   assert.equal(routines[0].exercises[1].sets, null);
 });

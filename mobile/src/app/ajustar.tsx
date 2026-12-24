@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Choice, MultiChoice, NumberFields } from '@/components/form';
-import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, More, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { balance, goalSource, initialSettings, planAdjustment, readGoal, type Adjustment } from '@/domain/diet';
 import { macroTargets, totalsOf, verifiedMeals } from '@/domain/engine';
@@ -37,6 +37,7 @@ export default function AdjustScreen() {
 }
 
 function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
+  const styles = useStyles();
   const { applyDiet } = useOrbe();
   const source = goalSource(snapshot.measurements);
   const [form, setForm] = useState<Record<string, string>>(() => {
@@ -126,6 +127,7 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
 }
 
 function Preview({ preview: { after, before, targets, foods, change }, tmb }: { preview: Adjustment; tmb: number | null }) {
+  const styles = useStyles();
   const gap = after.kcal - targets.kcal;
   return (
     <>

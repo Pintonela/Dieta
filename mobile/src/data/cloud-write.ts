@@ -182,6 +182,41 @@ const WRITE_FUNCTION = `async function (changes, send) {
     clearDay(state.checkDates, day);
     return 'changed';
   };
+  const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
+  const dayOf = (date) => (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date) ? WEEK[new Date(date + 'T12:00:00').getDay()] : null);
+  const pad = (value) => String(value).padStart(2, '0');
+  const today = () => { const now = new Date(); return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()); };
+  const entryOf = (state, date) => {
+    if (!isDict(state.diary)) state.diary = {};
+    if (!isDict(state.diary[date])) state.diary[date] = {};
+    return state.diary[date];
+  };
+  /** Guarda por data o que foi comido do plano: a marca da semana que vem ocupa o lugar da de hoje. A função recebida diz quais datas refazer. */
+  const keepTotals = (state, fresh) => {
+    for (const day of WEEK) {
+      const dates = new Set(Object.values(ofDay(state.checkDates, day)).filter((date) => typeof date === 'string' && dayOf(date) === day));
+      for (const date of dates) {
+        const total = { kcal: 0, p: 0, c: 0, g: 0, n: 0, of: 0 };
+        for (const meal of listOf(state.mealsByDay[day])) {
+          if (!isDict(meal)) continue;
+          listOf(meal.items).forEach((item, index) => {
+            const key = day + ':' + meal.id + ':' + index;
+            total.of++;
+            if (state.checkDates[key] !== date) return;
+            total.n++;
+            if (!state.checks[key] || !isDict(item)) return;
+            if (item.key === FREE_ITEM.key && !(Number(item.kcal) > 0)) total.open = true;
+            for (const field of ['kcal', 'p', 'c', 'g']) total[field] += Number(item[field]) || 0;
+          });
+        }
+        if (!total.n) continue;
+        for (const field of ['kcal', 'p', 'c', 'g']) total[field] = Math.round(total[field] * 10) / 10;
+        const saved = isDict(state.diary) && isDict(state.diary[date]) && isDict(state.diary[date].total) ? state.diary[date].total : null;
+        // Um dia que já passou só é refeito se ganhou registros: a dieta de agora pode não ser a daquele dia.
+        if (!saved || fresh(date) || total.n > saved.n) entryOf(state, date).total = total;
+      }
+    }
+  };
   const fail = async (response) => {
     let error = '';
     try { error = String((await response.json()).error || ''); } catch (_) {}
@@ -197,6 +232,7 @@ const WRITE_FUNCTION = `async function (changes, send) {
       if (!isDict(state) || !isDict(state.mealsByDay)) return send({ type: 'failed', status: 0, error: 'empty' });
       if (!isDict(state.checks)) state.checks = {};
       if (!isDict(state.checkDates)) state.checkDates = {};
+      keepTotals(state, () => false);
       let skipped = 0;
       let changed = false;
       for (const mark of changes) {
@@ -219,6 +255,24 @@ const WRITE_FUNCTION = `async function (changes, send) {
           if (state.water[mark.day] === mark.ml && state.waterDates[mark.day] === mark.date) continue;
           state.water[mark.day] = mark.ml;
           state.waterDates[mark.day] = mark.date;
+          changed = true;
+          continue;
+        }
+        if (mark.kind === 'extra' || mark.kind === 'extraDelete') {
+          const entry = entryOf(state, mark.date);
+          const list = listOf(entry.extras);
+          const id = mark.kind === 'extra' ? mark.food.id : mark.id;
+          const exists = list.some((food) => isDict(food) && food.id === id);
+          if (exists === (mark.kind === 'extra')) continue;
+          entry.extras = mark.kind === 'extra' ? [...list, mark.food] : list.filter((food) => !isDict(food) || food.id !== id);
+          changed = true;
+          continue;
+        }
+        if (mark.kind === 'weigh') {
+          const entry = entryOf(state, mark.date);
+          if ((entry.weight ?? null) === mark.kg) continue;
+          if (mark.kg === null) delete entry.weight;
+          else entry.weight = mark.kg;
           changed = true;
           continue;
         }
@@ -307,6 +361,8 @@ const WRITE_FUNCTION = `async function (changes, send) {
         changed = true;
       }
       if (changed) {
+        const touched = new Set([today(), ...changes.filter((change) => !change.kind).map((change) => change.date)]);
+        keepTotals(state, (date) => touched.has(date));
         const response = await request({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -318,14 +374,14 @@ const WRITE_FUNCTION = `async function (changes, send) {
       }
       const measurements = (Array.isArray(state.measurements) ? state.measurements : []).filter(isDict)
         .map(({ id, date, weight, bf, waist, methodLabel, leanMass, fatMass, energy, dietaryFocus, sex, age, metrics }) => ({ id, date, weight, bf, waist, methodLabel, leanMass, fatMass, energy, dietaryFocus, sex, age, metrics: { height: isDict(metrics) ? metrics.height : null } }));
-      const { mealsByDay, checks, checkDates, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, savedDietTemplates, projection, water, waterDates } = state;
+      const { mealsByDay, checks, checkDates, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, savedDietTemplates, projection, water, waterDates, diary } = state;
       // Da versão anterior basta saber que existe, e o que volta nas refeições livres: quem a restaura é a nuvem.
       const savedMeals = (day, undo) => {
         const free = (Array.isArray(mealsByDay[day]) ? mealsByDay[day] : []).filter((meal) => isFree(meal) && originalOf(undo, meal.id));
         return free.length ? free.map(({ id }) => ({ id, items: originalOf(undo, id).items.map((item) => ({ name: isDict(item) ? item.name : undefined })) })) : Boolean(undo && undo.meals);
       };
       const macroDietUndoByDay = Object.fromEntries(Object.entries(isDict(state.macroDietUndoByDay) ? state.macroDietUndoByDay : {}).map(([day, undo]) => [day, { meals: savedMeals(day, undo) }]));
-      return send({ type: 'saved', skipped, body: JSON.stringify({ state: { mealsByDay, checks, checkDates, measurements, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, macroDietUndoByDay, savedDietTemplates, projection, water, waterDates } }) });
+      return send({ type: 'saved', skipped, body: JSON.stringify({ state: { mealsByDay, checks, checkDates, measurements, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, macroDietUndoByDay, savedDietTemplates, projection, water, waterDates, diary } }) });
     }
     send({ type: 'failed', status: 409, error: 'busy' });
   } catch (_) {

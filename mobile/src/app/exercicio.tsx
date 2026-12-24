@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TrendChart } from '@/components/trend-chart';
-import { Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
 import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { findInLibrary, getLibrary } from '@/data/use-library';
@@ -76,6 +76,7 @@ export default function ExerciseScreen() {
 }
 
 function Guide({ guide }: { guide: LibraryExercise }) {
+  const styles = useStyles();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   return (
@@ -112,6 +113,7 @@ function About({ exercise }: { exercise: CatalogExercise }) {
 }
 
 function Summary({ history, assisted }: { history: ExerciseHistory; assisted: boolean }) {
+  const styles = useStyles();
   const progress = progressOf(history);
   if (!progress) return <Card title="Sua evolução"><Muted>O Hevy não tem carga, repetições, distância nem tempo registrados neste exercício.</Muted></Card>;
   const change = progress.difference;

@@ -1,10 +1,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Page, SourceList } from '@/components/nutri-brain';
-import { Alert, Button, Card, ConfirmButton, LinkButton, More, Muted, styles } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, LinkButton, More, Muted, useStyles } from '@/components/ui';
 import { useLive } from '@/data/live-provider';
 import { useCatalog, useOrbe } from '@/data/orbe-provider';
 import { findInLibrary, getLibrary } from '@/data/use-library';
@@ -13,8 +13,8 @@ import { cares } from '@/domain/body-care';
 import { exercisesOf } from '@/domain/training';
 import { mergeExercises, type Catalog } from '@/domain/training-catalog';
 import { describeSets, KINDS, minutesOf, removeFromPlan, startPlan, swapInPlan, type Links, type PlanExercise, type WorkoutPlan } from '@/domain/workout-plan';
-import type { Training } from '@/domain/workouts';
-import { colors, radius, spacing } from '@/theme';
+import { WARM_SHARE, type Training } from '@/domain/workouts';
+import { themed, radius, spacing } from '@/theme';
 
 /** Liga a lista aberta aos exercícios do Hevy, para o treino poder ser gravado lá. */
 export function useTools(catalog: Catalog | null, training: Training | null) {
@@ -30,6 +30,8 @@ export function useTools(catalog: Catalog | null, training: Training | null) {
 }
 
 export function Progress({ at, count }: { at: number; count: number }) {
+  const styles = useStyles();
+  const local = useLocal();
   return (
     <View accessible accessibilityLabel={`Passo ${at + 1} de ${count}`} style={local.progress}>
       <Text style={styles.muted}>Passo {at + 1} de {count}</Text>
@@ -40,6 +42,7 @@ export function Progress({ at, count }: { at: number; count: number }) {
 
 /** Opção grande com explicação embaixo. */
 export function Option({ label, detail, on, radio, onPress }: { label: string; detail: string; on: boolean; radio?: boolean; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole={radio ? 'radio' : 'checkbox'} accessibilityState={{ checked: on }} aria-checked={on} onPress={onPress} style={({ pressed }) => [styles.tile, on && styles.tileOn, pressed && styles.pressed]}>
       <View style={[styles.check, on && styles.checkOn]}>{on ? <Text style={styles.checkMark}>✓</Text> : null}</View>
@@ -50,6 +53,7 @@ export function Option({ label, detail, on, radio, onPress }: { label: string; d
 
 /** Com `onEdit`, o treino faz parte de uma semana ainda não guardada: cada mudança volta para ela na hora. */
 export function PlanView({ initial, saved, notice, onKeep, onEdit, onBack, onDelete }: { initial: WorkoutPlan; saved?: boolean; notice: string | null; onKeep?: (plan: WorkoutPlan) => Promise<void>; onEdit?: (plan: WorkoutPlan) => void; onBack: () => void; onDelete?: () => void }) {
+  const styles = useStyles();
   const { training, snapshot } = useOrbe();
   const { catalog } = useCatalog();
   const tools = useTools(catalog, training);
@@ -105,7 +109,11 @@ export function PlanView({ initial, saved, notice, onKeep, onEdit, onBack, onDel
 }
 
 function PlanRow({ exercise, open, onOpen, onSwap, onRemove }: { exercise: PlanExercise; open: boolean; onOpen: () => void; onSwap?: () => void; onRemove?: () => void }) {
-  const warm = exercise.kind === 'musculacao' ? exercise.sets.filter(({ warmup }) => warmup).length : 0;
+  const styles = useStyles();
+  const local = useLocal();
+  const before = exercise.kind === 'musculacao' ? exercise.sets.filter(({ warmup }) => warmup) : [];
+  const prep = before.filter(({ share }) => share && share > WARM_SHARE).length;
+  const warm = before.length - prep;
   return (
     <View style={styles.section}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} onPress={onOpen} style={({ pressed }) => [styles.row, styles.checkRow, pressed && styles.pressed]}>
@@ -113,12 +121,15 @@ function PlanRow({ exercise, open, onOpen, onSwap, onRemove }: { exercise: PlanE
         <View style={styles.rowLabel}>
           <Text style={styles.cardTitle}>{exercise.title}</Text>
           <Text style={styles.body}>{describeSets(exercise)}</Text>
+          {before.length ? <Text style={styles.small}>Antes: {[warm ? 'aquecimento' : null, prep ? `${prep} ${prep === 1 ? 'preparatória' : 'preparatórias'}` : null].filter(Boolean).join(' e ')}</Text> : null}
         </View>
       </Pressable>
       {open ? (
         <>
           <Text style={styles.body}>{exercise.effort}</Text>
-          <Muted>{[warm ? `${warm} séries leves antes, para preparar` : null, exercise.rest ? `Descanso de ${exercise.rest} segundos` : null].filter(Boolean).join(' · ')}</Muted>
+          {warm ? <Muted>Aquecimento: bem leve e tranquilo, só para esquentar.</Muted> : null}
+          {prep ? <Muted>Preparatórias: poucas repetições, subindo a carga aos poucos até chegar na de trabalho.</Muted> : null}
+          <Muted>{[exercise.rest ? `Descanso de ${exercise.rest} segundos` : null].filter(Boolean).join(' · ')}</Muted>
           <LinkButton label="Ver como se faz" onPress={() => router.push({ pathname: '/exercicio', params: { id: exercise.id, title: exercise.title } })} />
           {onSwap ? <Button variant="quiet" label="Trocar por outro" onPress={onSwap} /> : null}
           {onRemove ? <Button variant="quiet" label="Tirar do treino" onPress={onRemove} /> : null}
@@ -128,10 +139,10 @@ function PlanRow({ exercise, open, onOpen, onSwap, onRemove }: { exercise: PlanE
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   progress: { gap: spacing.sm },
   segments: { flexDirection: 'row', gap: spacing.xs },
   segment: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.border },
-  segmentOn: { backgroundColor: colors.goldSoft },
+  segmentOn: { backgroundColor: colors.progress },
   thumb: { width: 72, height: 72, borderRadius: radius.md, backgroundColor: '#ffffff' },
-});
+}));

@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CloudLogin } from '@/components/cloud-login';
-import { Button, Muted, styles as ui } from '@/components/ui';
+import { Button, Muted, useStyles as useUi } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { BRAND, colors, spacing } from '@/theme';
+import { BRAND, themed, spacing } from '@/theme';
 
 export default function ConnectScreen() {
+  const ui = useUi();
+  const styles = useStyles();
   const router = useRouter();
   const { loadFromCloud } = useOrbe();
   const { top, bottom } = useSafeAreaInsets();
@@ -32,8 +34,8 @@ export default function ConnectScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   header: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.xs },
   footer: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
-});
+}));

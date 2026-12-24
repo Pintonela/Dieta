@@ -5,7 +5,7 @@
 import { careExercises } from './body-care.ts';
 import { checkCitations, type Source } from './nutri-brain.ts';
 import {
-  ACTIVITIES, careParts, focusName, KINDS, minutesOf, muscleName, notesOf, options, ORDER, purposeOf, put, rulesSources, secondsOf, shape, withWarmup,
+  ACTIVITIES, careParts, focusName, KINDS, minutesOf, muscleName, notesOf, options, ORDER, purposeOf, put, rulesSources, shape, total, withWarmup,
   type Answers, type Focus, type Kind, type PlanExercise, type Purpose, type Tools, type WorkoutPlan,
 } from './workout-plan.ts';
 import { isDict } from './workouts.ts';
@@ -52,7 +52,6 @@ export function checkWeek({ days, extras, place, activity, minutes, care }: Week
 }
 
 const dayAnswers = ({ days: _, extras, volume: __, ...rest }: WeekAnswers, focus: Focus): Answers => ({ ...rest, focus, kinds: KINDS.map(({ value }) => value).filter((kind) => kind === 'musculacao' || extras.includes(kind)) });
-const total = (exercises: PlanExercise[]) => exercises.reduce((sum, exercise) => sum + secondsOf(exercise), 0);
 const work = ({ sets }: PlanExercise) => sets.filter(({ warmup }) => !warmup).length;
 const resize = (exercise: PlanExercise, count: number): PlanExercise => ({ ...exercise, sets: Array.from({ length: count }, () => ({ ...exercise.sets[0] })) });
 
@@ -77,7 +76,7 @@ function strengthDay(answers: Answers, tools: Tools, wanted: Map<string, number>
       if (last && work(last) < (missing === 1 || !fresh ? 4 : 3)) next = items.map((item) => (item === last ? resize(item, work(item) + 1) : item));
       else if (fresh && items.length < MAX_EXERCISES && (missing > 1 || !last)) next = [...items, resize(put('musculacao', muscle, fresh, tools.links, shape('musculacao', muscle, fresh, answers)), 2)];
     }
-    if (next && (!items.length || total(withWarmup(next)) <= seconds * 1.05)) items = next;
+    if (next && (!items.length || total(withWarmup(next, answers.minutes)) <= seconds * 1.05)) items = next;
     else open.delete(muscle);
   }
   return items.sort((a, b) => muscles.indexOf(a.muscle!) - muscles.indexOf(b.muscle!));
@@ -90,7 +89,7 @@ function extrasFor(answers: Answers, tools: Tools): PlanExercise[] {
     return options(tools, answers, kind).slice(0, EXTRA_COUNT[kind]).map((entry) => put(kind, null, entry, tools.links, shape(kind, null, entry, answers)));
   });
 }
-const inOrder = (exercises: PlanExercise[]) => withWarmup(KINDS.flatMap(({ value }) => exercises.filter(({ kind }) => kind === value)));
+const inOrder = (exercises: PlanExercise[], minutes: number) => withWarmup(KINDS.flatMap(({ value }) => exercises.filter(({ kind }) => kind === value)), minutes);
 
 /** Séries de trabalho de cada músculo na semana inteira. */
 export function weeklySets(plans: WorkoutPlan[]) {
@@ -148,7 +147,7 @@ export function planProgram(week: WeekAnswers, tools: Tools, sources: Source[] =
       left.set(muscle, { sets: before.sets - done, days: before.days - 1 });
       if (done) turns.set(muscle, (turns.get(muscle) ?? 0) + 1);
     }
-    return { id: `${id}-${index + 1}`, title: `Treino ${index + 1}: ${focusName(focus)}`, answers, exercises: [...care.before, ...inOrder([...extras, ...strength]), ...care.after], notes: notesOf(answers, age).filter((note) => !/por semana|vezes/.test(note)), rationale: '', sources, createdAt: now.toISOString(), week: { id, title, place: index, target: weeklyTarget(week) } };
+    return { id: `${id}-${index + 1}`, title: `Treino ${index + 1}: ${focusName(focus)}`, answers, exercises: [...care.before, ...inOrder([...extras, ...strength], week.minutes), ...care.after], notes: notesOf(answers, age).filter((note) => !/por semana|vezes/.test(note)), rationale: '', sources, createdAt: now.toISOString(), week: { id, title, place: index, target: weeklyTarget(week) } };
   });
 }
 export const weekAsAnswers = (week: WeekAnswers) => dayAnswers(week, week.days[0] ?? 'corpo');
@@ -177,9 +176,9 @@ export function buildWeekPrompt(plans: WorkoutPlan[], tools: Tools, sources: Sou
 }
 
 /** Troca só a musculação, no mesmo lugar: a sequência de cuidado continua antes e depois. */
-const withStrength = (exercises: PlanExercise[], strength: PlanExercise[]) => {
+const withStrength = (exercises: PlanExercise[], strength: PlanExercise[], minutes: number) => {
   const first = exercises.findIndex(({ kind }) => kind === 'musculacao');
-  return withWarmup([...exercises.slice(0, first), ...strength, ...exercises.slice(first).filter(({ kind }) => kind !== 'musculacao')]);
+  return withWarmup([...exercises.slice(0, first), ...strength, ...exercises.slice(first).filter(({ kind }) => kind !== 'musculacao')], minutes);
 };
 
 /** Encaixa as escolhas da IA nas vagas. Qualquer troca de músculo, repetição ou falta recusa a semana inteira. */
@@ -205,7 +204,7 @@ export function readWeek(text: string, plans: WorkoutPlan[], tools: Tools, sourc
       if (!found || found.muscle !== slot.muscle) return { error: 'A IA trocou o músculo de uma vaga.' };
       strength.push(resize(put('musculacao', slot.muscle, found.entry, tools.links, shape('musculacao', slot.muscle, found.entry, plan.answers)), work(slot)));
     }
-    result.push({ ...plan, sources, rationale, exercises: withStrength(plan.exercises, strength) });
+    result.push({ ...plan, sources, rationale, exercises: withStrength(plan.exercises, strength, plan.answers.minutes) });
   }
   if (result.some((plan) => minutesOf(plan.exercises) > plan.answers.minutes * 1.25)) return { error: 'Os treinos da IA não couberam no seu tempo.' };
   return { plans: result };

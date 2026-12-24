@@ -1,8 +1,10 @@
+import { StyleSheet, useColorScheme } from 'react-native';
+
 /** Nome mostrado no alto das telas. Trocar de marca começa aqui. */
 export const BRAND = 'NORBI';
 
-/** Paleta do app: dourado é ação e progresso; roxo é apoio. */
-export const colors = {
+/** Paleta do app: dourado é ação e progresso; roxo é apoio. O escuro é o principal. */
+const dark = {
   background: '#0f0b16',
   surface: '#15101e',
   card: '#1b1526',
@@ -10,10 +12,18 @@ export const colors = {
   /** Fundo da aba aberta na barra de baixo. */
   highlight: '#4a3770',
   border: 'rgba(197, 161, 91, 0.35)',
+  /** Botão principal e item escolhido; `onAction` é o que se escreve em cima. */
+  action: '#e0c78f',
+  onAction: '#0f0b16',
   purple: '#7654a8',
+  onPurple: '#f4eff8',
   purpleBright: '#a98bd6',
   gold: '#c5a15b',
+  /** Texto, ícone e linha em dourado. */
   goldSoft: '#e0c78f',
+  /** Barra, anel e linha preenchidos em dourado. */
+  progress: '#e0c78f',
+  mascot: '#e0c78f',
   /** Trilho dos anéis e barras. */
   track: '#30263f',
   /** Cores dos macros em gráficos, conferidas para daltonismo sobre `card`. */
@@ -24,7 +34,49 @@ export const colors = {
   text: '#f4eff8',
   muted: '#b8acbf',
   danger: '#f0a3a3',
-} as const;
+};
+export type Colors = typeof dark;
+
+/** No claro, o dourado de texto e de linha escurece para dar leitura; o dos botões continua igual. */
+const light: Colors = {
+  background: '#f8f5fb',
+  surface: '#f3eef8',
+  card: '#ffffff',
+  cardElevated: '#efe7f8',
+  highlight: '#e6dbf5',
+  border: 'rgba(118, 84, 13, 0.3)',
+  action: '#e0c78f',
+  onAction: '#0f0b16',
+  purple: '#7654a8',
+  onPurple: '#ffffff',
+  purpleBright: '#6a45a3',
+  gold: '#76540d',
+  goldSoft: '#76540d',
+  progress: '#a17313',
+  mascot: '#d0a24a',
+  track: '#e2d9ec',
+  protein: '#1f8a63',
+  carbs: '#7c55c7',
+  fat: '#a06d0e',
+  fiber: '#c04a61',
+  text: '#1d1529',
+  muted: '#5c5068',
+  danger: '#b3261e',
+};
+export const palettes = { dark, light };
+
+/** Segue o modo do celular; sem resposta dele, fica o escuro. */
+export const useScheme = () => (useColorScheme() === 'light' ? 'light' : 'dark');
+export const useColors = () => palettes[useScheme()];
+
+type Sheet = Parameters<typeof StyleSheet.create>[0];
+/** Folha de estilo que muda com o modo. Uso: `const useLocal = themed((colors) => ({ ... }))`. */
+export function themed<S extends Sheet>(build: (colors: Colors) => S & Sheet) {
+  const sheets = { dark: StyleSheet.create<S>(build(dark)), light: StyleSheet.create<S>(build(light)) };
+  return function useSheet() {
+    return sheets[useScheme()];
+  };
+}
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 export const radius = { sm: 10, md: 16, lg: 22 } as const;

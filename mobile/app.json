@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/norbi-icon.png",
     "scheme": "orbesaude",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.orbe.saude",
       "versionCode": 3,
@@ -26,12 +26,24 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#17121f",
+          "backgroundColor": "#f8f5fb",
           "image": "./assets/images/norbi-foreground.png",
-          "imageWidth": 200
+          "imageWidth": 200,
+          "dark": {
+            "backgroundColor": "#17121f",
+            "image": "./assets/images/norbi-foreground.png"
+          }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

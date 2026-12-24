@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Alert, Button, Card, More, MenuTile, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, More, MenuTile, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { READ_ROUTINES_SCRIPT } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
@@ -72,6 +72,7 @@ function Routines() {
 }
 
 function RoutineCard({ routine }: { routine: Routine }) {
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { live, begin } = useLive();
@@ -111,7 +112,7 @@ function RoutineCard({ routine }: { routine: Routine }) {
               value={exercise.sets === null ? '—' : `${exercise.sets.length} ${exercise.sets.length === 1 ? 'série' : 'séries'}`}
             />
             {groupTargets(exercise.sets ?? []).map((group) => (
-              <Row key={group.label} label={group.label} detail={group.type && group.type !== 'normal' ? SET_NAMES[group.type] : undefined} value={group.target ?? '—'} />
+              <Row key={group.label} label={group.label} detail={group.type && group.type !== 'normal' && group.type !== 'warmup' ? SET_NAMES[group.type] : undefined} value={group.target ?? '—'} />
             ))}
           </View>
         );

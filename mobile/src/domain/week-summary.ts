@@ -1,4 +1,5 @@
 /** Resumo dos últimos sete dias: dieta registrada, cargas e medidas. Ausente nunca vira zero. */
+import { extraItem, extrasOn, isPartial } from './diary.ts';
 import { hasUnknownFood, hasUnknownMacros } from './free-meal.ts';
 import { dayIdOf, DAYS, localDateKey, sumMacros, type DayId, type Macros, type OrbeSnapshot } from './orbe-state.ts';
 import { changeOf, type Metric } from './progress.ts';
@@ -11,6 +12,8 @@ export type DietDay = {
   /** `full`: tudo foi marcado ou concluído. `part`: falta registrar. `none`: nada registrado. `empty`: sem dieta. */
   status: 'full' | 'part' | 'none' | 'empty';
   planned: Macros; eaten: Macros;
+  /** Algo fora do plano sem os macros informados. */
+  partial: boolean;
   /** Tem refeição livre, de calorias desconhecidas: não há porcentagem para mostrar. */
   open: boolean;
 };
@@ -25,17 +28,18 @@ function dietOf(snapshot: OrbeSnapshot, now: Date) {
     const items = (snapshot.mealsByDay[day] ?? []).flatMap((meal) => meal.items.map((item, position) => ({ item, id: `${day}:${meal.id}:${position}` })));
     const eaten = items.filter(({ id }) => snapshot.consumedOn[id] === key);
     const logged = items.filter(({ id }) => snapshot.loggedOn?.[id] === key || snapshot.consumedOn[id] === key).length;
+    const extras = extrasOn(snapshot, key);
     const { short, name } = DAYS.find(({ id }) => id === day)!;
     return {
       key, day, short, name, today: index === 6,
       status: !items.length ? 'empty' : logged === items.length ? 'full' : logged ? 'part' : 'none',
-      open: hasUnknownFood(snapshot.mealsByDay[day]),
-      planned: sumMacros(items.map(({ item }) => item)), eaten: sumMacros(eaten.map(({ item }) => item)),
+      open: hasUnknownFood(snapshot.mealsByDay[day]) || extras.some(({ kcal }) => kcal === null), partial: extras.some(isPartial),
+      planned: sumMacros(items.map(({ item }) => item)), eaten: sumMacros([...eaten.map(({ item }) => item), ...extras.map(extraItem)]),
     };
   });
   const complete = days.filter(({ status }) => status === 'full');
   // Com refeição livre, as calorias ou os macros do dia são desconhecidos: ele fica fora da média.
-  const full = complete.filter(({ day }) => !hasUnknownMacros(snapshot.mealsByDay[day]));
+  const full = complete.filter(({ day, open, partial }) => !open && !partial && !hasUnknownMacros(snapshot.mealsByDay[day]));
   const mean = (list: Macros[]): Macros => {
     const total = sumMacros(list);
     return { kcal: total.kcal / list.length, protein: total.protein / list.length, carbs: total.carbs / list.length, fat: total.fat / list.length };
@@ -93,7 +97,7 @@ export function summarizeWeek(snapshot: OrbeSnapshot, training: Training | null,
 function highlightsOf({ diet, training, loads, measures }: ReturnType<typeof gather>) {
   const notes: string[] = [];
   const { open } = diet;
-  if (open) notes.push(`${open} ${open === 1 ? 'dia registrado tem' : 'dias registrados têm'} refeição livre e ${open === 1 ? 'fica' : 'ficam'} fora da média: as calorias não são conhecidas.`);
+  if (open) notes.push(`${open} ${open === 1 ? 'dia registrado tem' : 'dias registrados têm'} refeição livre ou comida sem todos os valores e ${open === 1 ? 'fica' : 'ficam'} fora da média.`);
   if (diet.full < 3 && diet.full + open < 3) notes.push(`${diet.full + open ? `Só ${diet.full + open} ${diet.full + open === 1 ? 'dia foi registrado' : 'dias foram registrados'} por inteiro` : 'Nenhum dia foi registrado por inteiro'}. Com três ou mais, dá para avaliar a dieta. Use “Concluir o dia” em Hoje.`);
   else if (diet.full >= 3) {
     const { eaten, planned } = diet.average!;

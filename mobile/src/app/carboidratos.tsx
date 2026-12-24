@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 import { Choice } from '@/components/form';
 import { Page } from '@/components/nutri-brain';
-import { Alert, Button, Card, ConfirmButton, formatNumber, LinkButton, MacroRow, More, Muted, Row, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, formatNumber, LinkButton, MacroRow, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
 import { useOrbe } from '@/data/orbe-provider';
 import { canDistribute, planCarbWeek, suggestLoads, type CarbWeek, type Load, type WeekLoads } from '@/domain/carb-week';
@@ -112,6 +112,7 @@ function WeekForm({ snapshot, suggestion }: { snapshot: OrbeSnapshot; suggestion
 }
 
 function Preview({ preview: { days, before, after, swing } }: { preview: CarbWeek }) {
+  const styles = useStyles();
   const [selected, setSelected] = useState<DayId>(days[0].day);
   const entry = days.find(({ day }) => day === selected);
   const gap = (after - before) / before;

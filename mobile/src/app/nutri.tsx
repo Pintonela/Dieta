@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { MethodsBrain } from '@/components/coach-methods';
 import { Choice, MultiChoice, RankedChoice, TextField } from '@/components/form';
 import { AskBrain, newLesson, Page, SourceList, StudiesBrain, TeachBrain, useBrain } from '@/components/nutri-brain';
-import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, MenuTile, More, Muted, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, MenuTile, More, Muted, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { GOALS, goalLabels, goalsOf, MAX_GOALS, topicsOf } from '@/domain/goals';
 import { checkCitations, dietSources, type Source } from '@/domain/nutri-brain';
@@ -14,7 +14,7 @@ import { createDraft, draftChanges, freeDayKcal, mealSlots, prepareDraft, latest
 import { FOOD_LABELS } from '@/domain/nutri-foods';
 import { draftWithModel } from '@/domain/nutri-model';
 import { dayIdOf, DAYS, formatDate, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
-import { colors, spacing } from '@/theme';
+import { themed, spacing } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível concluir.');
@@ -77,6 +77,8 @@ export default function NutriScreen() {
 }
 
 function Progress({ at }: { at: number }) {
+  const styles = useStyles();
+  const local = useLocal();
   return (
     <View accessible accessibilityLabel={`Passo ${at + 1} de ${STEPS.length}: ${STEPS[at]}`} style={local.progress}>
       <Text style={styles.muted}>Passo {at + 1} de {STEPS.length}</Text>
@@ -85,9 +87,13 @@ function Progress({ at }: { at: number }) {
   );
 }
 
-const Answer = ({ label, text }: { label: string; text: string }) => <View><Text style={styles.small}>{label}</Text><Text style={styles.body}>{text}</Text></View>;
+const Answer = ({ label, text }: { label: string; text: string }) => {
+  const styles = useStyles();
+  return <View><Text style={styles.small}>{label}</Text><Text style={styles.body}>{text}</Text></View>;
+};
 
 function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeSnapshot; assessment: AssessmentWithFocus; hidden: boolean; onBack: () => void }) {
+  const styles = useStyles();
   const { focus } = assessment;
   const today = dayIdOf();
   const brain = useBrain();
@@ -265,6 +271,7 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
 }
 
 function BasisCard({ basis: { sources, rationale } }: { basis: Basis }) {
+  const styles = useStyles();
   const { text } = checkCitations(checkCitations(rationale, sources.studies, 'ESTUDO').text, sources.documents, 'PDF');
   return (
     <Card title="Por que esta dieta">
@@ -277,6 +284,7 @@ function BasisCard({ basis: { sources, rationale } }: { basis: Basis }) {
 }
 
 function FreeCard({ draft, free }: { draft: NutriDraft; free: FreePlan }) {
+  const styles = useStyles();
   const day = freeDayKcal(draft, free);
   const title = draft.meals.find(({ id }) => id === free.mealId)?.title?.toLowerCase();
   return (
@@ -295,6 +303,7 @@ function FreeCard({ draft, free }: { draft: NutriDraft; free: FreePlan }) {
 function Review({ snapshot, draft, free, basis, notice, removed, error, onRemoved, onBack }: {
   snapshot: OrbeSnapshot; draft: NutriDraft; free: FreePlan | null; basis: Basis | null; notice: string | null; removed: string[]; error: string | null; onRemoved: (keys: string[]) => void; onBack: () => void;
 }) {
+  const styles = useStyles();
   const { applyDraft } = useOrbe();
   const [failure, setFailure] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -369,9 +378,9 @@ function Review({ snapshot, draft, free, basis, notice, removed, error, onRemove
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   progress: { gap: spacing.sm },
   segments: { flexDirection: 'row', gap: spacing.sm },
   segment: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.track },
-  segmentOn: { backgroundColor: colors.gold },
-});
+  segmentOn: { backgroundColor: colors.progress },
+}));

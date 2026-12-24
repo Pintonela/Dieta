@@ -3,7 +3,7 @@ import { Linking, Text, View } from 'react-native';
 
 import { TextField } from '@/components/form';
 import { Page, useBrain } from '@/components/nutri-brain';
-import { Alert, Button, Card, ConfirmButton, LinkButton, MenuTile, More, Muted, StateCard, styles } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, LinkButton, MenuTile, More, Muted, StateCard, useStyles } from '@/components/ui';
 import { COACH_IDEAS, COACH_NAME } from '@/domain/coach-base';
 import { buildMethodPrompt, MAX_MATERIAL, methodNotes, methodsOf, readCoachForm, readMethod, verdictText, type CoachForm, type CoachMethod, type MethodIdea } from '@/domain/coach-methods';
 import { TOPIC_NAMES } from '@/domain/nutri-brain';
@@ -13,6 +13,7 @@ const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 
 const open = (url: string) => { Linking.openURL(url).catch(() => {}); };
 
 export function MethodsBrain({ onBack }: { onBack: () => void }) {
+  const styles = useStyles();
   const brain = useBrain();
   const [writing, setWriting] = useState(false);
   const [form, setForm] = useState(EMPTY);

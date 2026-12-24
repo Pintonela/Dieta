@@ -4,7 +4,7 @@ import { Text, TextInput, View } from 'react-native';
 
 import { Choice } from '@/components/form';
 import { Stepper } from '@/components/stepper';
-import { Alert, Button, Card, formatNumber, MacroRow, More, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, MacroRow, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { DAYS, type DayId, type FoodItem } from '@/domain/orbe-state';
 import { amountOf, canEditQuantity, findFood, gramsOf, inputFor, parseAmount, stepGrams, unitOf, withGrams, type FoodTarget } from '@/domain/quantity';
@@ -34,6 +34,7 @@ export default function EditScreen() {
 }
 
 function SwapList({ item, target }: { item: FoodItem; target: FoodTarget }) {
+  const styles = useStyles();
   const { swapFood } = useOrbe();
   const [scope, setScope] = useState('day');
   /** Troca da semana toda à espera de confirmação; `null` é a volta ao alimento original. */
@@ -79,6 +80,7 @@ function SwapList({ item, target }: { item: FoodItem; target: FoodTarget }) {
 }
 
 function QuantityForm({ item, target, children }: { item: FoodItem; target: FoodTarget; children: ReactNode }) {
+  const styles = useStyles();
   const { setQuantity } = useOrbe();
   const [input, setInput] = useState(() => amountOf(item));
   const [error, setError] = useState<string | null>(null);

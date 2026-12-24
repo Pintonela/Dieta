@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 import { CareStep, useCareStep } from '@/components/body-care';
 import { Choice } from '@/components/form';
 import { Page, useBrain } from '@/components/nutri-brain';
-import { Alert, Button, Card, MenuTile, Muted, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, MenuTile, Muted, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { ProgramView, WeekBuilder } from '@/components/week-builder';
 import { Option, PlanView, Progress, useTools } from '@/components/workout-plan-view';
 import { useCatalog, useOrbe } from '@/data/orbe-provider';
@@ -52,6 +52,7 @@ export default function NewWorkoutScreen() {
 }
 
 function Builder({ snapshot, onKeep, onLeave }: { snapshot: OrbeSnapshot; onLeave: () => void; onKeep: (plan: WorkoutPlan) => Promise<void> }) {
+  const styles = useStyles();
   const assessment = latestAssessment(snapshot);
   const { training } = useOrbe();
   const { catalog } = useCatalog();

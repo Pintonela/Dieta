@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 
 import { MultiChoice, TextField } from '@/components/form';
 import { useBrain } from '@/components/nutri-brain';
-import { Alert, Button, Card, ConfirmButton, Muted, styles } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, Muted, useStyles } from '@/components/ui';
 import { useCare } from '@/data/use-care';
 import { areaOf, AREAS, blockText, buildCarePrompt, CARE_WARNING, readCare, SIGNS, STOP_SIGNS, understand, type Area, type Care, type Sign } from '@/domain/body-care';
 import { formatDate } from '@/domain/orbe-state';
@@ -39,9 +39,13 @@ export function useCareStep() {
 }
 
 /** Sempre à vista onde o app recomenda algo para o corpo, nunca atrás de um toque. */
-export const CareWarning = () => <Card title="Antes de seguir"><Text style={styles.body}>{CARE_WARNING}</Text><Text style={styles.body}>Durante o treino, pare na hora se sentir: {STOP_SIGNS.map((sign) => sign.charAt(0).toLowerCase() + sign.slice(1)).join('; ')}.</Text></Card>;
+export const CareWarning = () => {
+  const styles = useStyles();
+  return <Card title="Antes de seguir"><Text style={styles.body}>{CARE_WARNING}</Text><Text style={styles.body}>Durante o treino, pare na hora se sentir: {STOP_SIGNS.map((sign) => sign.charAt(0).toLowerCase() + sign.slice(1)).join('; ')}.</Text></Card>;
+};
 
 export function CareStep({ step, cloud }: { step: ReturnType<typeof useCareStep>; cloud: boolean }) {
+  const styles = useStyles();
   const { saved, areas, signs, text, write, add, setAreas, setSigns, allow } = step;
   const brain = useBrain();
   const [busy, setBusy] = useState(false);
@@ -87,6 +91,7 @@ export function CareStep({ step, cloud }: { step: ReturnType<typeof useCareStep>
 
 /** Depois de cada exercício da sequência. */
 export function FeelingCard({ title, onFine, onWorse }: { title: string; onFine: () => void; onWorse: () => void }) {
+  const styles = useStyles();
   return (
     <Card title={title}>
       <Text style={styles.body}>Como o seu corpo ficou depois deste exercício?</Text>
@@ -98,6 +103,7 @@ export function FeelingCard({ title, onFine, onWorse }: { title: string; onFine:
 
 /** Toma a tela do treino: a pessoa precisa ler antes de seguir. */
 export function StopCard({ area, onEnd, onGoOn }: { area: Area | 'geral'; onEnd: () => void; onGoOn: () => void }) {
+  const styles = useStyles();
   return (
     <>
       <Card title="Pare agora">

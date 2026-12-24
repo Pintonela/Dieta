@@ -1,8 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, useStyles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate } from '@/domain/orbe-state';
 import { useTrainingSince } from '@/data/training-history';
@@ -10,12 +10,13 @@ import { consistencyOf, type Consistency } from '@/domain/consistency';
 import type { Metric } from '@/domain/progress';
 import { summarizeWeek, type DietDay, type WeekSummary } from '@/domain/week-summary';
 import { describeSet } from '@/domain/workouts';
-import { colors, spacing } from '@/theme';
+import { themed, spacing } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 const shortDate = (key: string) => formatDate(key).slice(0, 5);
 
 export default function SummaryScreen() {
+  const styles = useStyles();
   const { trainingStatus, refreshTraining } = useOrbe();
   // Oito semanas de consistência, com um dia de folga.
   const training = useTrainingSince(57);
@@ -49,6 +50,8 @@ export default function SummaryScreen() {
 const STATUS: Record<DietDay['status'], string> = { full: 'registrado por inteiro', part: 'registrado em parte', none: 'sem registro', empty: 'sem dieta' };
 
 function Diet({ diet: { days, full, average } }: { diet: WeekSummary['diet'] }) {
+  const styles = useStyles();
+  const local = useLocal();
   return (
     <Card title="Dieta">
       {average ? <Text style={styles.big}>{formatNumber((average.eaten.kcal / average.planned.kcal) * 100)}% <Text style={styles.unit}>das calorias do plano</Text></Text> : null}
@@ -86,6 +89,7 @@ function Diet({ diet: { days, full, average } }: { diet: WeekSummary['diet'] }) 
 const TRENDS = { up: 'Subiu', same: 'Igual', down: 'Caiu' };
 
 function Training({ summary: { training, loads }, status, cloud, consistency }: { summary: WeekSummary; status: string; cloud: boolean; consistency: Consistency | null }) {
+  const styles = useStyles();
   if (!training) {
     return (
       <Card title="Treino">
@@ -119,6 +123,8 @@ function Training({ summary: { training, loads }, status, cloud, consistency }: 
 
 /** Uma coluna por semana; a linha do objetivo fica no texto, para não depender só da cor. */
 function Weeks({ consistency }: { consistency: Consistency }) {
+  const styles = useStyles();
+  const local = useLocal();
   const { weeks, goal, chosen, metWeeks, knownWeeks, streak } = consistency;
   const top = Math.max(goal, ...weeks.map(({ days }) => days ?? 0));
   return (
@@ -149,6 +155,7 @@ const METRICS: Record<Metric, { label: string; unit: string; change: string }> =
 };
 
 function Measures({ measures }: { measures: WeekSummary['measures'] }) {
+  const styles = useStyles();
   if (!measures) return <Card title="Corpo"><Muted>Nenhuma avaliação registrada ainda.</Muted><Button variant="quiet" label="Fazer avaliação" onPress={() => router.push('/avaliar')} /></Card>;
   const describe = ({ metric, change }: (typeof measures.items)[number]) => !change ? undefined
     : Math.abs(change.difference) < 0.05 ? `Igual a ${formatDate(change.since)}`
@@ -175,12 +182,12 @@ function Measures({ measures }: { measures: WeekSummary['measures'] }) {
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   days: { flexDirection: 'row', gap: spacing.xs },
   day: { flex: 1, alignItems: 'center', gap: spacing.xs },
   track: { width: 20, height: 96, justifyContent: 'flex-end', borderRadius: 6, overflow: 'hidden', backgroundColor: colors.track },
   trackEmpty: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
-  fill: { width: '100%', borderRadius: 6, backgroundColor: colors.goldSoft },
+  fill: { width: '100%', borderRadius: 6, backgroundColor: colors.progress },
   fillPart: { backgroundColor: colors.purple },
   today: { color: colors.text, fontWeight: '700' },
-});
+}));

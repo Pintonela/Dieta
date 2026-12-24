@@ -71,6 +71,7 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 
 ## Bloco 5: relógio (PR 59)
 
+- [ ] **Qualquer relógio, não só Samsung** (pedido em 24/12/2026): no Android, ler do **Health Connect**, onde Samsung Health, Mi Fitness (Xiaomi), Garmin e Google Health (Fitbit) gravam. No iPhone, ler do app **Saúde** da Apple (HealthKit), o que exige uma versão do Norbi para iPhone. O que chega muda com a marca e o modelo: mostrar só o que existe. Samsung Health Data SDK fica como extra, se faltar algo no Health Connect
 - [ ] *Development build*, permissões e leitura por Samsung Health Data SDK e Health Connect
 - [ ] Passos, sono, atividade e Energy Score, com origem e sem duplicar
 - [ ] Calorias do relógio durante o treino ao vivo
@@ -88,15 +89,33 @@ O usuário quer todas no app antes da abertura e deixou a ordem por conta do Cla
 - [x] Tela Evolução: o nome cabia mal no círculo da roda de baixo (local, 24/12/2026)
 - [x] (local, 24/12/2026) Tela Hoje: macros comidos no dia e em cada refeição (proteína, carboidrato, gordura e fibras). O principal continua sendo as refeições e quanto falta
 - [x] (local, 24/12/2026) Tela Hoje: água do dia, com botões para somar ml, em segundo plano
-- [ ] Tema claro e escuro, trocando sozinho com o modo do celular. O escuro é o principal; o claro usa brancos, dourado e roxo. Cores em `mobile/src/theme.ts` e `userInterfaceStyle` em `app.json`
-- [ ] Comparar com apps conhecidos do nicho, como o MacroFactor, e trazer o que for útil
+- [x] Tema claro e escuro, trocando sozinho com o modo do celular (24/12/2026). As duas paletas ficam em `mobile/src/theme.ts`; telas usam `useColors()` e folhas de estilo `themed((colors) => ({ ... }))`. Falta ver no aparelho
+- [x] Comparar com apps conhecidos do nicho (24/12/2026): MacroFactor, Hevy, RP Hypertrophy, Yazio, Cronometer. Resultado na seção “Ideias da comparação”. No som do fim do descanso, a fala do Norbi e a gravação própria foram descartadas pelo usuário: fica um aviso curto, uma vez, e só a vibração continua
 - [x] Métodos de treinadores: a pessoa ensina o método, a IA resume, compara com a base de estudos e usa em treinos, dietas e respostas, sem depender de aprovação do treinador (local, 24/12/2026)
 - [ ] Métodos ensinados valerem para todos os usuários: hoje ficam só na conta de quem ensinou. Depende do login por pessoa. Uso do nome na versão pública: conferir
 - [x] Deslizar para o lado troca de tela, como no WhatsApp, e o destaque da barra acompanha o dedo (local, 24/12/2026; falta sentir no aparelho)
 - [x] Barra de baixo flutuante com botões parados, como a do WhatsApp no Android, com os nomes; aprovada na web (24/12/2026)
-- [ ] Perguntar "sim ou não" antes de copiar um dia da dieta
-- [ ] **Tipos de série** (pedido em 24/12/2026): as séries **válidas** aparecem só com o número (1, 2, 3). Antes delas, dois tipos, cada um com uma explicação curta: **aquecimento**, bem leve e tranquilo, e **preparatórias**, que sobem a carga aos poucos. Escada de referência, sobre a carga habitual: aquecimento bem leve × 6; preparatórias 60% × 3, 80% × 1 e 90 a 95% × 1; depois as válidas. **Quando entra:** o primeiro exercício de cada músculo principal no dia leva aquecimento, preparatórias e válidas; os seguintes do mesmo músculo pulam o aquecimento e começam nas preparatórias. Exemplo, treino de empurrar: desenvolvimento (primeiro de ombro) completo, elevação lateral sem aquecimento, crucifixo (primeiro de peito) completo de novo. O app calcula os quilos pela última carga; sem histórico, não inventa carga. No Hevy as duas vão como aquecimento. Não contam no volume da semana, na evolução nem na nota de esforço, mas contam no tempo do treino
+- [x] Perguntar "sim ou não" antes de copiar um dia da dieta (local, 24/12/2026)
+- [x] Fim do descanso como despertador (pedido em 24/12/2026): aviso próprio, curto como uma notificação, que toca uma vez (`mobile/scripts/gerar-som.mjs`) e vibração até tocar em "Parar", em qualquer tela do app (local; falta sentir no celular; com a tela bloqueada, só com notificação no APK)
+- [ ] **Mais referências de treinadores para dieta e treino** (pedido em 24/12/2026): Lucas Fiuza, Coach Tchellow, Samuel Meller e Vitor Bizzo. Pesquisar o que ensinam em público, resumir com palavras nossas e conferir nos estudos, como foi feito com Mr. Saizen
+- [x] **Tipos de série** (local, 24/12/2026; visto na web, falta PR e celular). Músculo pequeno depois de um grande vai direto às válidas; com menos de 60 minutos, só a preparatória de 80%; rotina do Hevy ganha as séries por botão: as séries **válidas** aparecem só com o número (1, 2, 3). Antes delas, dois tipos, cada um com uma explicação curta: **aquecimento**, bem leve e tranquilo, e **preparatórias**, que sobem a carga aos poucos. Escada de referência, sobre a carga habitual: aquecimento bem leve × 6; preparatórias 60% × 3, 80% × 1 e 90 a 95% × 1; depois as válidas. **Quando entra:** o primeiro exercício de cada músculo principal no dia leva aquecimento, preparatórias e válidas; os seguintes do mesmo músculo pulam o aquecimento e começam nas preparatórias. Exemplo, treino de empurrar: desenvolvimento (primeiro de ombro) completo, elevação lateral sem aquecimento, crucifixo (primeiro de peito) completo de novo. O app calcula os quilos pela última carga; sem histórico, não inventa carga. No Hevy as duas vão como aquecimento. Não contam no volume da semana, na evolução nem na nota de esforço, mas contam no tempo do treino
 - [ ] Parte legal, licenças, segurança e lojas: levantamento em `docs/LANCAMENTO.md` (24/12/2026); falta executar
+
+## Ideias da comparação com outros apps (24/12/2026)
+
+As seis primeiras foram aprovadas e feitas em 24/12/2026 (vistas na web com dados inventados, falta o celular). As outras esperam escolha:
+
+- [x] **Comi algo fora do plano**: buscar um alimento na tabela e somar ao dia. Hoje o app e o site só trocam ou mudam a quantidade do que já está na dieta; todos os apps comparados permitem
+- [x] **Guardar o que foi comido em cada dia**: hoje a marcação vale para o dia da semana, e a da semana anterior é substituída. Sem esse histórico não há gasto real nem comparação de meses
+- [x] **Peso rápido e linha de tendência** (MacroFactor): anotar só o peso, em poucos segundos, sem abrir uma avaliação. A linha suaviza a oscilação de água. Não conta como avaliação física
+- [x] **Gasto real aprendido** (MacroFactor): dieta registrada menos a energia da mudança de peso. Só com dias inteiros registrados; o MacroFactor pausa com mais de 3 dias sem registro em 7. Mostrar como estimativa, ao lado do GET da avaliação, e perguntar antes de mudar a dieta. Depende do histórico diário e do peso rápido; a janela usada pelo MacroFactor é de 21 dias
+- [x] **Carga sugerida para a próxima vez** (MacroFactor Workouts): por regra, com as repetições, o esforço já anotado e o salto de peso do aparelho. Mantém, sobe ou reduz, sempre dizendo o motivo
+- [x] **Novo recorde** no treino ao vivo (Hevy), com o Norbi comemorando
+- [ ] **Séries por músculo na semana** (Hevy, na versão paga): mostrar em Treino, com a mesma meta que o app usa ao montar a semana
+- [ ] **Código de barras** com a Open Food Facts: licença ODbL (citar a fonte; não misturar com a nossa tabela, por causa do compartilhamento pela mesma licença). Conferir antes a cobertura de produtos brasileiros. Exige câmera
+- [ ] **Semana leve** quando o rendimento cai (RP Hypertrophy): sugerir, nunca impor
+
+Para depois: calculadora de anilhas, exercícios em dupla (superset), widget na tela inicial. Fora: foto do prato com calorias por IA (erra a porção e custa por uso), rede social e jejum como destaque.
 
 ## Bloco 7: versão aberta a outras pessoas
 
@@ -112,7 +131,7 @@ Decisão do usuário em 24/12/2026: o app terá banco de treinos próprio, sem d
 - [ ] Revisão das sequências de cuidado por um fisioterapeuta antes de abrir o app para outras pessoas
 - [ ] **Cuidado com o corpo desligado na versão pública** até definir com a Anvisa: montar treino a partir de dor é tratado como dispositivo médico (ver `docs/LANCAMENTO.md`)
 - [ ] **Meta de gordura para mulheres:** o site só oferece de 10 a 12%, baixo demais para elas. O app já não mostra previsão nesse caso; falta definir faixas seguras com um profissional e corrigir também o site
-- [ ] **"Como fazer" em português** (pedido de novo em 24/12/2026, prioridade depois das PRs): traduzir passos e dicas; os nomes ficam em inglês. A fonte só tem inglês e chinês (conferido na versão 0.2.0): são 1.157 exercícios, cerca de 76 mil palavras de passos e 32 mil de dicas. Guardar a tradução em arquivo próprio, por id, para a atualização da lista não apagá-la; onde faltar, mostrar o inglês com aviso. A licença CC BY 4.0 permite, dizendo na tela que o texto foi traduzido
+- [ ] **"Como fazer" em português, aos poucos** (decisão de 24/12/2026): não traduzir tudo de uma vez. A cada atualização do app, traduzir os exercícios mais usados desde a anterior, tirados dos treinos feitos; com mais pessoas, só a contagem por exercício, sem dizer quem fez. Os nomes ficam em inglês. Guardar a tradução em arquivo próprio, por id, para a atualização da lista não apagá-la; onde faltar, mostrar o inglês com aviso. A fonte só tem inglês e chinês (conferido na versão 0.2.0). A licença CC BY 4.0 permite, dizendo na tela que o texto foi traduzido
 - [ ] Criar exercício no banco próprio, sem precisar do Hevy (hoje vai para a conta do Hevy, e pode partir de um da lista aberta)
 - [ ] Reservas: wger (988 exercícios, 178 vídeos CC BY-SA 4, licença por item) e Free Exercise DB (domínio público, mas imagens sem licença clara: não usar)
 - [ ] Ligar os exercícios do histórico do usuário aos da lista própria, sem perder treinos

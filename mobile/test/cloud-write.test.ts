@@ -57,7 +57,7 @@ test('grava a marcação como o site e preserva fotos, exames e o resto', async 
   const expected = sample();
   expected.checks['qua:cafe:0'] = true;
   expected.checkDates['qua:cafe:0'] = '2026-12-23';
-  assert.deepEqual(server.state, expected);
+  assert.deepEqual(server.state, { ...expected, diary: { '2026-12-23': { total: { kcal: 100, p: 1, c: 1, g: 1, n: 1, of: 2 } } } });
   assert.equal(consumedForDate(parseCloudState(result.body), wednesday).kcal, 100);
   assert.ok(!result.body.includes('base64') && !result.body.includes('grande'));
 });

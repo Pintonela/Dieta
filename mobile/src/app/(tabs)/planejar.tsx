@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Alert, Button, Card, ConfirmButton, formatNumber, LinkButton, MacroRow, MenuTile, More, Muted, Row, Screen, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, formatNumber, LinkButton, MacroRow, MenuTile, More, Muted, Row, Screen, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
 import { useOrbe } from '@/data/orbe-provider';
 import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
@@ -12,6 +12,7 @@ import { canEditQuantity } from '@/domain/quantity';
 import { canSwap } from '@/domain/swaps';
 
 export default function PlanScreen() {
+  const styles = useStyles();
   const today = dayIdOf(new Date());
   const [selected, setSelected] = useState<DayId>(today);
   const { revertDay } = useOrbe();

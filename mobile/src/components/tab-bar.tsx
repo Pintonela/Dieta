@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { Icon } from '@/components/ui';
-import { colors } from '@/theme';
+import { useColors, themed } from '@/theme';
 
 export const TABS: { name: string; title: string; icon: Icon }[] = [
   { name: 'index', title: 'Hoje', icon: { ios: 'sun.max', android: 'today', web: 'today' } },
@@ -23,6 +23,8 @@ const STEPS = TABS.map((_, index) => index);
 
 /** Barra flutuante: o conteúdo passa por trás. Botões parados, sempre no mesmo lugar; o destaque anda junto com o dedo quando a tela desliza. */
 export function TabBar({ state, navigateToTab, position }: MaterialTopTabBarProps) {
+  const colors = useColors();
+  const local = useLocal();
   const { bottom } = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width - GAP * 2, 560);
   // A borda de 1 ponto fica dentro da largura.
@@ -64,7 +66,7 @@ export function TabBar({ state, navigateToTab, position }: MaterialTopTabBarProp
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   float: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 28, alignItems: 'center' },
   capsule: { flexDirection: 'row', height: CAPSULE, padding: INSET, borderRadius: CAPSULE / 2, borderCurve: 'continuous', backgroundColor: colors.cardElevated, borderWidth: 1, borderColor: colors.border, boxShadow: '0 6px 20px rgba(0, 0, 0, 0.45)', userSelect: 'none' },
   pill: { position: 'absolute', top: INSET, bottom: INSET, left: INSET, borderRadius: 24, borderCurve: 'continuous', backgroundColor: colors.highlight },
@@ -74,4 +76,4 @@ const local = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   label: { color: colors.muted, fontSize: 13, lineHeight: 17, fontWeight: '600' },
   labelOn: { color: colors.goldSoft, fontWeight: '700' },
-});
+}));
