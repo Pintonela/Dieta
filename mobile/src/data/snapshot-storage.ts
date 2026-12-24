@@ -4,6 +4,8 @@ const file = () => new File(Paths.document, 'orbe-snapshot.json');
 const reportFile = () => new File(Paths.cache, 'relatorio-de-evolucao.pdf');
 const shoppingFile = () => new File(Paths.document, 'orbe-compras.json');
 
+const plansFile = () => new File(Paths.document, 'orbe-meus-treinos.json');
+const careFile = () => new File(Paths.document, 'orbe-cuidados.json');
 const liveFile = () => new File(Paths.document, 'orbe-treino.json');
 
 export async function readSnapshot(): Promise<string | null> {
@@ -19,7 +21,7 @@ export async function writeSnapshot(content: string) {
 
 /** Apaga tudo o que o app guarda, inclusive as marcações de compra, o treino aberto e o último relatório em PDF. */
 export async function deleteSnapshot() {
-  for (const target of [file(), shoppingFile(), reportFile(), liveFile()]) if (target.exists) await target.delete();
+  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile()]) if (target.exists) await target.delete();
 }
 
 /** Marcações da lista de compras: ficam só neste aparelho. */
@@ -30,6 +32,30 @@ export async function readShopping(): Promise<string | null> {
 
 export async function writeShopping(content: string) {
   const target = shoppingFile();
+  if (!target.exists) target.create();
+  await target.write(content);
+}
+
+/** Treinos que a pessoa guardou: ficam só neste aparelho. */
+export async function readPlans(): Promise<string | null> {
+  const target = plansFile();
+  return target.exists ? target.text() : null;
+}
+
+export async function writePlans(content: string) {
+  const target = plansFile();
+  if (!target.exists) target.create();
+  await target.write(content);
+}
+
+/** O que a pessoa contou do próprio corpo: fica só neste aparelho. */
+export async function readCare(): Promise<string | null> {
+  const target = careFile();
+  return target.exists ? target.text() : null;
+}
+
+export async function writeCare(content: string) {
+  const target = careFile();
   if (!target.exists) target.create();
   await target.write(content);
 }

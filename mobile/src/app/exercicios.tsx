@@ -1,21 +1,38 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Choice, TextField } from '@/components/form';
-import { BackBar, Button, Card, Muted, Screen, styles, WithSnapshot } from '@/components/ui';
+import { BackBar, Button, Card, LinkButton, Muted, Screen, styles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
+import { getLibrary } from '@/data/use-library';
 import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
+import { LIBRARY_PREFIX, withLibrary } from '@/domain/exercise-library';
 import { addExercise, swapExercise } from '@/domain/live-workout';
 import { formatDate } from '@/domain/orbe-state';
-import { describeReadFailure, exercisesOf, parseExercises, sessionDay } from '@/domain/training';
-import { EQUIPMENT, filterExercises, labelOf, mergeExercises, MUSCLES, optionsOf, type ExerciseItem } from '@/domain/training-catalog';
+import { describeReadFailure, exercisesOf, parseExercises, sessionDay, type ExerciseSummary } from '@/domain/training';
+import { EQUIPMENT, filterExercises, labelOf, mergeExercises, MUSCLES, optionsOf, type Catalog, type ExerciseItem } from '@/domain/training-catalog';
+import type { Training } from '@/domain/workouts';
 import { colors, radius, spacing } from '@/theme';
 
 const HISTORY_SCRIPT = buildReadScript('exercises');
 const close = () => (router.canGoBack() ? router.back() : router.replace('/treinos'));
+
+const ADD = { ios: 'plus', android: 'add', web: 'add' } as const;
+const EMPTY = { query: '', onlyDone: false, muscle: '', equipment: '' };
+const isOpen = ({ id }: ExerciseItem) => id.startsWith(LIBRARY_PREFIX);
+
+/** Separado do filtro e com useMemo explícito, porque o React Compiler só memoriza hooks que chamam outros: a lista inteira só é remontada quando o catálogo ou o histórico mudam, e não a cada tecla. */
+function useItems(picking: boolean, from: string | undefined, catalog: Catalog | null, training: Training | null, history: ExerciseSummary[] | null) {
+  return useMemo(() => {
+    // Para a rotina, só serve o que existe no Hevy hoje.
+    if (picking) return mergeExercises(catalog?.exercises ?? [], []).filter(({ id }) => id !== from);
+    const done = history ?? (training && !training.sync ? exercisesOf(training.workouts) : []);
+    return withLibrary(mergeExercises(catalog?.exercises ?? [], done), getLibrary());
+  }, [picking, from, catalog, training, history]);
+}
 
 /** Com `routineId`, a mesma lista serve para escolher o substituto na rotina; com `live`, para o treino em andamento. */
 export default function ExercisesScreen() {
@@ -24,20 +41,22 @@ export default function ExercisesScreen() {
   const { update } = useLive();
   const { loading, snapshot, training } = useOrbe();
   const { catalog, catalogStatus, loadCatalog } = useCatalog();
-  const [filter, setFilter] = useState({ query: '', onlyDone: false, muscle: '', equipment: '' });
+  const [filter, setFilter] = useState(EMPTY);
   const [filtering, setFiltering] = useState(false);
   const history = useTrainingRead(training?.sync ? HISTORY_SCRIPT : null, parseExercises);
+  const items = useItems(picking, from, catalog, training, history.data);
 
   const title = live === 'novo' ? 'Adicionar exercício' : picking ? 'Escolher substituto' : 'Exercícios';
-  const subtitle = live === 'novo' ? 'Toque no exercício para colocar no treino' : picking ? `No lugar de ${fromTitle ?? 'um exercício da rotina'}` : 'Todos os do Hevy e os que você criou';
+  const subtitle = live === 'novo' ? 'Toque no exercício para colocar no treino' : picking ? `No lugar de ${fromTitle ?? 'um exercício da rotina'}` : 'Os do Hevy, os que você criou e a lista aberta';
   if (loading || !snapshot) return <Screen title={title} subtitle={subtitle} onBack={close}><WithSnapshot>{() => null}</WithSnapshot></Screen>;
 
-  const done = history.data ?? (training && !training.sync ? exercisesOf(training.workouts) : []);
-  // Para a rotina, só serve o que existe no Hevy hoje.
-  const items = picking ? mergeExercises(catalog?.exercises ?? [], []).filter(({ id }) => id !== from) : mergeExercises(catalog?.exercises ?? [], done);
-  const found = filterExercises(items, { ...filter, onlyDone: filter.onlyDone && !picking });
+  const matching = filterExercises(items, { ...filter, onlyDone: filter.onlyDone && !picking });
+  // Os do Hevy primeiro: são os que já servem para treinos e rotinas.
+  const found = [...matching.filter((item) => !isOpen(item)), ...matching.filter(isOpen)];
   const failure = catalogStatus !== 'idle' && catalogStatus !== 'loading' ? describeReadFailure(catalogStatus) : null;
   const chosen = [labelOf(MUSCLES, filter.muscle || null), labelOf(EQUIPMENT, filter.equipment || null)].filter(Boolean).join(' · ');
+  const canCreate = !picking && snapshot.source === 'cloud';
+  const query = filter.query.trim();
   const choose = (item: ExerciseItem) => {
     update((current) => (live === 'novo' ? addExercise(current, item, training) : swapExercise(current, Number(live), item, training)));
     close();
@@ -64,7 +83,7 @@ export default function ExercisesScreen() {
               <Text style={styles.muted}>{subtitle}</Text>
             </View>
             <Card>
-              <TextField label="Procurar pelo nome, como aparece no Hevy" value={filter.query} onChange={(query) => setFilter({ ...filter, query })} maxLength={60} />
+              <TextField label="Procurar pelo nome, em inglês" value={filter.query} onChange={(query) => setFilter({ ...filter, query })} maxLength={60} />
               {picking ? null : (
                 <Choice required label="Mostrar" options={[{ value: 'all', label: 'Todos' }, { value: 'done', label: 'Já fiz' }]}
                   value={filter.onlyDone ? 'done' : 'all'} onChange={(value) => setFilter({ ...filter, onlyDone: value === 'done' })} />
@@ -73,10 +92,12 @@ export default function ExercisesScreen() {
                 <>
                   <Choice label="Músculo" options={optionsOf(MUSCLES)} value={filter.muscle} onChange={(muscle) => setFilter({ ...filter, muscle })} />
                   <Choice label="Equipamento" options={optionsOf(EQUIPMENT)} value={filter.equipment} onChange={(equipment) => setFilter({ ...filter, equipment })} />
+                  {catalog?.done && catalogStatus === 'idle' ? <LinkButton label="Atualizar a lista do Hevy" onPress={() => loadCatalog(true)} /> : null}
                 </>
               ) : null}
               <Button variant="quiet" label={filtering ? 'Fechar filtros' : chosen ? `Filtro: ${chosen}` : 'Filtrar por músculo ou equipamento'} onPress={() => setFiltering(!filtering)} />
             </Card>
+            {canCreate && found.length ? <Button variant="quiet" icon={ADD} label="Criar exercício" onPress={() => router.push('/novo-exercicio')} /> : null}
             {catalogStatus === 'loading' ? <Muted>{catalog ? 'Atualizando os exercícios…' : 'Buscando os exercícios do Hevy…'}</Muted> : null}
             {failure ? <Muted>{failure.message}</Muted> : null}
             {failure?.action ? <Button label={failure.action} onPress={catalogStatus === 'login' ? () => router.push('/conectar') : () => loadCatalog(true)} /> : null}
@@ -87,13 +108,12 @@ export default function ExercisesScreen() {
               </>
             ) : null}
             {history.failure && !picking ? <Muted>Não foi possível buscar o que você já fez.</Muted> : null}
-            {items.length ? <Muted>{found.length} {found.length === 1 ? 'exercício' : 'exercícios'}</Muted> : null}
-          </View>
-        }
-        ListFooterComponent={
-          <View style={local.stack}>
-            {!picking && catalog ? <Button label="Criar exercício" onPress={() => router.push('/novo-exercicio')} /> : null}
-            {catalog?.done && catalogStatus === 'idle' ? <Button variant="quiet" label="Atualizar a lista" onPress={() => loadCatalog(true)} /> : null}
+            {found.length ? <Muted>{found.length} {found.length === 1 ? 'exercício' : 'exercícios'}</Muted> : items.length ? (
+              <Card title="Nenhum exercício encontrado">
+                <Button variant="quiet" label="Limpar busca e filtros" onPress={() => setFilter(EMPTY)} />
+                {canCreate ? <Button icon={ADD} label={query ? `Criar “${query}”` : 'Criar exercício'} onPress={() => router.push({ pathname: '/novo-exercicio', params: query ? { title: query } : {} })} /> : null}
+              </Card>
+            ) : null}
           </View>
         }
       />
@@ -102,7 +122,7 @@ export default function ExercisesScreen() {
 }
 
 function ExerciseRow({ item, onPress }: { item: ExerciseItem; onPress: () => void }) {
-  const about = [labelOf(MUSCLES, item.muscle), labelOf(EQUIPMENT, item.equipment), item.custom ? 'criado por você' : null].filter(Boolean).join(' · ');
+  const about = [labelOf(MUSCLES, item.muscle), labelOf(EQUIPMENT, item.equipment), item.custom ? 'criado por você' : isOpen(item) ? 'lista aberta' : null].filter(Boolean).join(' · ');
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, local.item, pressed && styles.pressed]}>
       <View style={local.image}>

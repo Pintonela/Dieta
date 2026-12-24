@@ -27,7 +27,7 @@ const meals = (extra) => [
 ];
 const row = { version: 1, state_json: JSON.stringify({
   mealsByDay: Object.fromEntries(['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'].map((day, index) => [day, meals(index * 5)])),
-  checks: {}, checkDates: {}, macroDietBaseByDay: {}, photos: [], exams: [],
+  checks: {}, checkDates: {}, water: {}, waterDates: {}, macroDietBaseByDay: {}, photos: [], exams: [],
   measurements: [[13, 79.4, 17.2, 85], [48, 80.1, null, 86.5], [95, 81.6, 18.9, 88]].map(([days, weight, bf, waist], index) => ({ id: `teste-${index}`, date: dateOf(days), weight, bf, waist,
     sex: 'male', age: 35, metrics: { height: 178 }, energy: { status: 'calculated', tmb: 1700, get: 2400 },
     dietaryFocus: { primary: 'recomposição corporal', secondary: 'hipertrofia', tertiary: 'ganho de massa muscular', trainingDays: 'seg,ter,qui,sex', trainingLevel: 'intermediário', trainingType: 'musculação', mealCount: '4' } })),
@@ -49,7 +49,33 @@ const DB = {
 };
 const env = { ALLOWED_ORIGIN: 'https://pintonela.github.io', ALLOWED_EMAIL: 'teste@example.com', HEVY_API_KEY: 'teste', DB };
 // IA inventada: responde com um texto fixo que cita a primeira fonte e, no pedido de dieta, falha de propósito para mostrar o caminho das regras.
-env.AI = { run: async (_, { messages }) => ({ choices: [{ message: { content: messages[1].content.startsWith('TAREFA') ? 'sem dieta' : 'Resposta inventada para teste: comece por cerca de 1,6 g por kg [Fonte 1]. Esta citação não existe [Fonte 99].' } }] }) };
+/** Semana inventada: em cada vaga, o último exercício livre do músculo pedido. */
+const fakeWeek = (prompt) => {
+  const list = [...prompt.matchAll(/^(E\d+) \| ([^|]+) \| /gm)].map(([, code, muscle]) => ({ code, muscle }));
+  const treinos = [...prompt.matchAll(/^Treino \d+: [^|\n]+ \| (.+)$/gm)].map(([, slots]) => {
+    const used = new Set();
+    return slots.split(' | ').map((slot) => {
+      const found = list.findLast(({ code, muscle }) => muscle === slot.replace(/ \(\d+ séries\)$/, '') && !used.has(code));
+      used.add(found?.code);
+      return found?.code;
+    });
+  });
+  return JSON.stringify({ treinos, motivo: 'Resposta inventada para teste: séries divididas em dois dias [Fonte 1].' });
+};
+/** Treino inventado, só com códigos que o app ofereceu: os primeiros de cada parte. */
+const fakeWorkout = (prompt) => {
+  const taken = {};
+  const exercicios = [...prompt.matchAll(/^(E\d+) \| (\w+)(.*)$/gm)].flatMap(([, id, kind, rest]) => {
+    // Um por músculo; nas outras partes, dois.
+    const group = kind === 'musculacao' ? rest.split('|')[1] : kind;
+    taken[group] = (taken[group] ?? 0) + 1;
+    if (taken[group] > (kind === 'musculacao' ? 1 : 2)) return [];
+    const timed = rest.includes('por tempo') || kind === 'mobilidade' || kind === 'alongamento';
+    return { id, series: kind === 'musculacao' ? 3 : 1, min: timed ? 30 : 8, max: timed ? 40 : 12, descanso: 90 };
+  });
+  return JSON.stringify({ exercicios, motivo: 'Resposta inventada para teste: séries divididas entre os músculos [Fonte 1]. Esta citação não existe [Fonte 99].' });
+};
+env.AI = { run: async (_, { messages }) => ({ choices: [{ message: { content: messages[1].content.startsWith('Você organiza o método') ? JSON.stringify({ ideias: [{ assunto: 'treino', titulo: 'Ideia inventada para teste', ideia: 'Faça duas séries bem feitas por exercício e anote a carga em todo treino.', estudo: 1, relacao: 'parte' }, { assunto: 'forca', titulo: 'Segunda ideia de teste', ideia: 'Descanse três minutos nos exercícios grandes antes da próxima série.', estudo: null, relacao: 'sem' }, { assunto: 'treino', titulo: 'Deve sair', ideia: 'Use testosterona para render mais no treino.', estudo: null, relacao: 'sem' }] }) : messages[1].content.startsWith('Você classifica') ? JSON.stringify({ areas: /escadas/.test(messages[1].content) ? ['joelho'] : [], sinais: [] }) : messages[1].content.startsWith('Você escolhe os exercícios de UMA semana') ? fakeWeek(messages[1].content) : messages[1].content.startsWith('Você monta UM treino') ? fakeWorkout(messages[1].content) : messages[1].content.startsWith('TAREFA') ? 'sem dieta' : 'Resposta inventada para teste: comece por cerca de 1,6 g por kg [Fonte 1]. Esta citação não existe [Fonte 99].' } }] }) };
 const ctx = { access: { getIdentity: async () => ({ email: 'teste@example.com' }) } };
 
 const set = (type, weight_kg, reps, rpe = null) => ({ type, weight_kg, reps, rpe });

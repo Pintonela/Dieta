@@ -128,13 +128,13 @@ export function TextField({ label, value, onChange, multiline, numeric, maxLengt
 const local = StyleSheet.create({
   group: { gap: spacing.sm },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  option: { minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  option: { minHeight: 56, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   optionPaired: { flexBasis: '45%', flexGrow: 1, alignItems: 'center' },
   optionOn: { backgroundColor: colors.goldSoft, borderColor: colors.goldSoft },
   optionOff: { opacity: 0.45 },
   optionLabelOn: { color: colors.background, fontWeight: '700' },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   field: { flexGrow: 1, flexBasis: 130, justifyContent: 'flex-end', gap: spacing.sm },
-  input: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, fontSize: 18, paddingHorizontal: spacing.md },
+  input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, fontSize: 18, paddingHorizontal: spacing.md },
   multiline: { minHeight: 88, paddingVertical: spacing.sm, textAlignVertical: 'top', fontSize: 16 },
 });

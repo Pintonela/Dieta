@@ -1,6 +1,8 @@
 /** Treino em andamento: fica no aparelho até ser gravado no Hevy. */
 import type { CatalogExercise } from './training-catalog.ts';
 import type { Routine, RoutineSet } from './training.ts';
+import type { Area } from './body-care.ts';
+import { LIBRARY_PREFIX } from './exercise-library.ts';
 import { isDict, type SetDetail, type Training } from './workouts.ts';
 
 export type LiveField = 'weight' | 'reps' | 'distance' | 'duration';
@@ -10,6 +12,11 @@ export type LiveExercise = {
   templateId: string; title: string; fields: LiveField[]; restSeconds: number;
   /** Séries da última vez, para mostrar ao lado. */
   last: SetDetail[]; sets: LiveSet[];
+  /** Esforço da última série, de 0 a 10. `undefined`: ainda não perguntado; `null`: a pessoa pulou. */
+  effort?: number | null;
+  /** Área do corpo que este exercício cuida, e como a pessoa se sentiu depois dele. */
+  care?: Area;
+  felt?: 'bem' | 'pior';
 };
 export type LiveWorkout = {
   version: 1; title: string; startedAt: string;
@@ -18,6 +25,8 @@ export type LiveWorkout = {
   /** Instante em que o descanso acaba, em milissegundos. */
   restUntil: number | null;
   exercises: LiveExercise[];
+  /** Área que piorou, ou `geral` num exercício comum: o treino para até a pessoa ler o alerta. */
+  worse?: Area | 'geral' | null;
 };
 
 export const FIELD_LABELS: Record<LiveField, string> = { weight: 'kg', reps: 'Repetições', distance: 'Metros', duration: 'Segundos' };
@@ -115,12 +124,49 @@ export function stepField(live: LiveWorkout, index: number, set: number, field: 
   return setField(live, index, set, field, typed(Math.min(LIMITS[field], Math.max(0, value + STEPS[field] * direction))));
 }
 
+/**
+ * Escala de esforço (RPE) ligada às repetições que ainda sairiam: Zourdos e colaboradores, 2016 (PubMed 26049792).
+ * O Hevy só aceita de 6 a 10; abaixo disso a nota fica no aparelho.
+ */
+export const EFFORTS: { value: number; label: string }[] = [
+  { value: 10, label: 'Nenhuma' }, { value: 9.5, label: 'Talvez 1' }, { value: 9, label: '1' }, { value: 8.5, label: '1 ou 2' }, { value: 8, label: '2' },
+  { value: 7.5, label: '2 ou 3' }, { value: 7, label: '3' }, { value: 6, label: '4' }, { value: 5, label: '5 ou mais' },
+];
+export const effortText = (effort: number) => `esforço ${String(effort).replace('.', ',')} de 10`;
+/** Só faz sentido em séries de trabalho contadas em repetições. */
+const lastWork = ({ fields, sets }: LiveExercise) => (fields.includes('reps') ? sets.findLastIndex(({ done, type }) => done && type !== 'warmup') : -1);
+export const asksEffort = (exercise: LiveExercise) => exercise.sets.length > 0 && exercise.sets.every(({ done }) => done) && lastWork(exercise) >= 0;
+export const setEffort = (live: LiveWorkout, index: number, effort: number | null | undefined) => changeExercise(live, index, (exercise) => ({ ...exercise, effort }));
+
+export const asksFeeling = ({ care, felt, sets }: LiveExercise) => Boolean(care) && !felt && sets.length > 0 && sets.every(({ done }) => done);
+export const feltFine = (live: LiveWorkout, index: number) => changeExercise(live, index, (exercise) => ({ ...exercise, felt: 'bem' }));
+/** Piorou: para o descanso, tira o que falta da sequência daquela área e levanta o alerta. */
+export function feltWorse(live: LiveWorkout, index: number): LiveWorkout {
+  const area = live.exercises[index].care;
+  if (!area) {
+    // Exercício comum: ficam só as séries feitas, sem pedir nota de esforço.
+    return { ...live, restUntil: null, worse: 'geral', exercises: live.exercises.flatMap((exercise, position): LiveExercise[] => {
+      if (position !== index) return [exercise];
+      const sets = exercise.sets.filter(({ done }) => done);
+      return sets.length ? [{ ...exercise, sets, effort: exercise.effort ?? null }] : [];
+    }) };
+  }
+  return { ...live, restUntil: null, worse: area, exercises: live.exercises.flatMap((exercise, position): LiveExercise[] => {
+    if (exercise.care !== area) return [exercise];
+    const sets = exercise.sets.filter(({ done }) => done);
+    return sets.length ? [{ ...exercise, sets, felt: position === index ? 'pior' : exercise.felt ?? 'bem' }] : [];
+  }) };
+}
+export const readAlert = (live: LiveWorkout): LiveWorkout => ({ ...live, worse: null });
+
 /** Marca a série e começa o descanso; desmarcar não mexe nele. */
 export function toggleSet(live: LiveWorkout, index: number, set: number, now = Date.now()): LiveWorkout {
   const exercise = live.exercises[index];
-  if (exercise.sets[set].done) return changeSet(live, index, set, (entry) => ({ ...entry, done: false }));
+  // Mexer nas séries pede a nota de esforço de novo: ela fala da última.
+  const clean = changeExercise(live, index, (entry) => ({ ...entry, effort: undefined, felt: undefined }));
+  if (exercise.sets[set].done) return changeSet(clean, index, set, (entry) => ({ ...entry, done: false }));
   readSet(exercise, exercise.sets[set]);
-  const next = changeSet(live, index, set, (entry) => ({ ...entry, done: true }));
+  const next = changeSet(clean, index, set, (entry) => ({ ...entry, done: true }));
   const over = next.exercises.every(({ sets }) => sets.every(({ done }) => done));
   return { ...next, restUntil: exercise.restSeconds && !over ? now + exercise.restSeconds * 1000 : null };
 }
@@ -129,7 +175,9 @@ export function toggleSet(live: LiveWorkout, index: number, set: number, now = D
 function readSet({ fields }: LiveExercise, set: LiveSet) {
   const value = (field: LiveField) => (fields.includes(field) ? numberOf(set[field], field) : null);
   const read = { type: set.type, weightKg: value('weight'), reps: value('reps'), distanceMeters: value('distance'), durationSeconds: value('duration') };
-  const missing = fields.find((field) => field !== 'weight' && !value(field));
+  // Em cardio, basta o tempo ou a distância.
+  const either = Boolean(read.distanceMeters || read.durationSeconds);
+  const missing = fields.find((field) => field !== 'weight' && !value(field) && !(either && (field === 'distance' || field === 'duration')));
   if (missing) throw new Error(missing === 'reps' ? 'Escreva quantas repetições você fez.' : missing === 'duration' ? 'Escreva quantos segundos durou.' : 'Escreva quantos metros você fez.');
   return read;
 }
@@ -193,10 +241,16 @@ export function changeDuration(live: LiveWorkout, minutes: number, now = Date.no
 }
 export const reopen = (live: LiveWorkout): LiveWorkout => ({ ...live, finishedAt: null });
 
+/** Exercícios da lista aberta não existem na conta do Hevy: ele não teria onde guardar. */
+export const outsideHevy = ({ exercises }: LiveWorkout) => exercises.filter((exercise) => exercise.templateId.startsWith(LIBRARY_PREFIX) && doneCount(exercise));
+
 /** Só o que foi marcado como feito vai para o Hevy. */
 export function payloadOf(live: LiveWorkout, isPrivate: boolean) {
+  const outside = outsideHevy(live);
   const exercises = live.exercises.flatMap((exercise) => {
-    const sets = exercise.sets.filter(({ done }) => done).map((set) => readSet(exercise, set));
+    if (outside.includes(exercise)) return [];
+    const rated = exercise.effort && exercise.effort >= 6 ? lastWork(exercise) : -1;
+    const sets = exercise.sets.flatMap((set, index) => (set.done ? [{ ...readSet(exercise, set), ...(index === rated ? { rpe: exercise.effort! } : {}) }] : []));
     return sets.length ? [{ templateId: exercise.templateId, sets }] : [];
   });
   if (!live.finishedAt || !exercises.length) throw new Error('Marque pelo menos uma série feita antes de concluir.');

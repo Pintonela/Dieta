@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Choice, MultiChoice, NumberFields } from '@/components/form';
-import { Alert, Button, Card, formatNumber, MacroRow, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, More, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { balance, goalSource, initialSettings, planAdjustment, readGoal, type Adjustment } from '@/domain/diet';
 import { macroTargets, totalsOf, verifiedMeals } from '@/domain/engine';
@@ -11,6 +11,7 @@ import { energyFactor } from '@/domain/goals';
 import { DAYS, formatDate, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
+const nameOf = (day: DayId) => DAYS.find((entry) => entry.id === day)?.name;
 const macrosOf = ({ kcal, p, c, g }: { kcal: number; p: number; c: number; g: number }) => ({ kcal, protein: p, carbs: c, fat: g });
 const typed = (value: number, digits = 0) => String(Number(value.toFixed(digits))).replace('.', ',');
 const AIMS = [{ value: 'emagrecimento', label: 'Perder peso' }, { value: 'manutenção', label: 'Manter o peso' }, { value: 'ganho de massa muscular', label: 'Ganhar músculos' }];
@@ -21,13 +22,12 @@ const FIELDS = [
 
 export default function AdjustScreen() {
   const { day } = useLocalSearchParams<{ day: DayId }>();
-  const name = DAYS.find((entry) => entry.id === day)?.name;
+  const { loading, snapshot } = useOrbe();
+  if (!loading && snapshot?.source === 'cloud' && snapshot.plan?.meals[day]?.length) return <AdjustForm snapshot={snapshot} day={day} />;
   return (
-    <Screen title="Ajustar dieta" subtitle={name} onBack={close}>
+    <Screen title="Ajustar dieta" subtitle={nameOf(day)} onBack={close}>
       <WithSnapshot>
-        {(snapshot) => snapshot.source === 'cloud' && snapshot.plan?.meals[day]?.length
-          ? <AdjustForm snapshot={snapshot} day={day} />
-          : <Card><Muted>Atualize os dados da nuvem em Mais para ajustar a dieta deste dia.</Muted><Button variant="quiet" label="Voltar" onPress={close} /></Card>}
+        {() => <StateCard text="Atualize os dados da nuvem em Mais para ajustar a dieta deste dia." action="Voltar" onPress={close} />}
       </WithSnapshot>
     </Screen>
   );
@@ -42,14 +42,12 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
     return { kcal: typed(saved.kcal), protein: typed(saved.proteinPerKg, 1), fat: typed(saved.fatPercent, 1) };
   });
   const [priorities, setPriorities] = useState(() => snapshot.plan!.priorities[day] ?? []);
-  const [more, setMore] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [preview, setPreview] = useState<Adjustment | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const change = (id: string, value: string) => {
     setForm((current) => ({ ...current, [id]: value }));
-    setPreview(null);
     setError(null);
   };
   const read = () => readGoal({ kcal: form.kcal, protein: form.protein, fat: form.fat }, source?.weight ?? null, source?.date ?? null);
@@ -71,43 +69,55 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
   const kcalFor = (aim: string) => String(Math.round(source!.get! * energyFactor([aim])!));
   const foods = (snapshot.mealsByDay[day] ?? []).flatMap((meal) => meal.items.map((item, index) => ({ value: `${meal.id}:${index}`, label: `${item.name} (${meal.title.toLowerCase()})` })));
 
+  const calories = <NumberFields fields={[{ id: 'kcal', label: 'Calorias por dia', unit: 'kcal', min: 1, max: 10000 }]} form={form} onChange={change} />;
+
+  if (preview) {
+    return (
+      <Screen key="previa" title="Como fica" subtitle={nameOf(day)} onBack={close}
+        footer={
+          <>
+            <Alert>{error}</Alert>
+            <Muted>Depois de aplicar, você pode voltar à dieta anterior em Planejar.</Muted>
+            <Button label="Aplicar neste dia" onPress={() => attempt(() => { applyDiet(preview.change); close(); })} />
+            <LinkButton label="Mudar a meta" onPress={() => { setPreview(null); setError(null); }} />
+          </>
+        }>
+        <Preview preview={preview} />
+      </Screen>
+    );
+  }
   return (
-    <>
-      <Card title="Sua meta">
+    <Screen key="meta" title="Ajustar dieta" subtitle={nameOf(day)} onBack={close}
+      footer={
+        <>
+          <Alert>{error}</Alert>
+          <Muted>Nada muda até você aplicar.</Muted>
+          <Button label="Ver como fica" onPress={() => attempt(() => setPreview(planAdjustment(snapshot, day, read(), priorities)))} />
+        </>
+      }>
+      <Card title="O que você quer?">
+        {source?.get ? <Choice required label="Toque em uma opção" options={AIMS} value={AIMS.find(({ value }) => kcalFor(value) === form.kcal)?.value ?? ''} onChange={(aim) => change('kcal', kcalFor(aim))} /> : calories}
+        {goal ? <Text style={styles.big}>{formatNumber(goal.kcal)} <Text style={styles.unit}>kcal por dia</Text></Text> : <Alert>{problem}</Alert>}
         {source ? (
           <Muted>
-            Avaliação de {formatDate(source.date)}: {source.weight ? `${formatNumber(source.weight, 1)} kg` : 'sem peso'} · {source.get ? `gasto diário de ${formatNumber(source.get)} kcal` : 'sem gasto diário calculado'}.
+            Avaliação de {formatDate(source.date)}: {source.weight ? `${formatNumber(source.weight, 1)} kg` : 'sem peso'} · {source.get ? `você gasta cerca de ${formatNumber(source.get)} kcal por dia` : 'sem gasto diário calculado'}.
           </Muted>
         ) : <Muted>Você ainda não tem avaliação. Registre uma com peso para calcular a proteína.</Muted>}
-        {source?.weight ? null : <Button label="Nova avaliação" onPress={() => router.push('/avaliar')} />}
-        {source?.get ? <Choice required label="O que você quer?" options={AIMS} value={AIMS.find(({ value }) => kcalFor(value) === form.kcal)?.value ?? ''} onChange={(aim) => change('kcal', kcalFor(aim))} /> : null}
-        <NumberFields fields={[{ id: 'kcal', label: 'Calorias por dia', unit: 'kcal', min: 1, max: 10000 }]} form={form} onChange={change} />
-        {more ? <NumberFields fields={FIELDS} form={form} onChange={change} /> : null}
-        {goal ? (
-          <>
-            <MacroRow macros={macrosOf(macroTargets(goal))} />
-            <Muted>
-              Proteína: {form.protein} g para cada kg do seu peso. Gorduras: {typed(goal.fatPercent, 1)}% das calorias. Os carboidratos completam o resto ({typed(balance(goal).carbsPercent, 1)}%).
-            </Muted>
-          </>
-        ) : <Muted>{problem}</Muted>}
-        <Button variant="quiet" label={more ? 'Menos opções' : 'Mais opções'} onPress={() => setMore(!more)} />
+        {source?.weight ? null : <Button variant="quiet" label="Nova avaliação" onPress={() => router.push('/avaliar')} />}
       </Card>
-      {more ? <Card title="Alimentos que podem variar mais">
-        {choosing
-          ? <MultiChoice label="O ajuste mexe primeiro nestes" options={foods} values={priorities} onChange={(values) => { setPriorities(values); setPreview(null); }} />
-          : <Button variant="quiet" label={priorities.length ? `${priorities.length} ${priorities.length === 1 ? 'escolhido' : 'escolhidos'} · mudar` : 'Escolher (opcional)'} onPress={() => setChoosing(true)} />}
-      </Card> : null}
-      {preview ? <Preview preview={preview} /> : null}
-      <Card>
-        <Alert>{error}</Alert>
-        {preview
-          ? <Button label="Aplicar neste dia" onPress={() => attempt(() => { applyDiet(preview.change); close(); })} />
-          : <Button label="Ver como a dieta fica" onPress={() => attempt(() => setPreview(planAdjustment(snapshot, day, read(), priorities)))} />}
-        <Button variant="quiet" label="Cancelar" onPress={close} />
-        <Muted>{preview ? 'Depois de aplicar, você pode voltar à dieta anterior em Planejar.' : 'Nada muda até você aplicar.'}</Muted>
-      </Card>
-    </>
+      <More label="Mais opções">
+        <Card title="Calorias e nutrientes" help={goal ? `Proteína: ${form.protein} g para cada kg do seu peso. Gorduras: ${typed(goal.fatPercent, 1)}% das calorias. Os carboidratos completam o resto (${typed(balance(goal).carbsPercent, 1)}%).` : undefined}>
+          {source?.get ? calories : null}
+          <NumberFields fields={FIELDS} form={form} onChange={change} />
+          {goal ? <MacroRow macros={macrosOf(macroTargets(goal))} /> : null}
+        </Card>
+        <Card title="Alimentos que podem variar mais">
+          {choosing
+            ? <MultiChoice label="O ajuste mexe primeiro nestes" options={foods} values={priorities} onChange={setPriorities} />
+            : <Button variant="quiet" label={priorities.length ? `${priorities.length} ${priorities.length === 1 ? 'escolhido' : 'escolhidos'} · mudar` : 'Escolher (opcional)'} onPress={() => setChoosing(true)} />}
+        </Card>
+      </More>
+    </Screen>
   );
 }
 
@@ -115,7 +125,7 @@ function Preview({ preview: { after, before, targets, foods, change } }: { previ
   const gap = after.kcal - targets.kcal;
   return (
     <>
-    <Card title="Como fica">
+    <Card>
       <View>
         <Text style={styles.big}>{formatNumber(after.kcal)} <Text style={styles.unit}>kcal</Text></Text>
         <Muted>Hoje a dieta tem {formatNumber(before.kcal)} kcal. A meta é {formatNumber(targets.kcal)}.</Muted>

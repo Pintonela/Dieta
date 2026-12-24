@@ -1,11 +1,14 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Alert, Button, Card, Muted, Row, Screen, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, More, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
 import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { describeReadFailure, groupTargets, parseRoutineDetail } from '@/domain/training';
 import { outcomeOf, type SendOutcome } from '@/domain/training-catalog';
+import { colors, radius, spacing } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/rotinas'));
 /** Volta para as rotinas e pede a leitura de novo. */
@@ -22,7 +25,7 @@ const MESSAGES: Partial<Record<SendOutcome, string>> = {
 
 export default function ReplaceScreen() {
   const { routineId, index, from, to } = useLocalSearchParams<{ routineId: string; index: string; from: string; to: string }>();
-  const { readTraining } = useOrbe();
+  const { readTraining, snapshot } = useOrbe();
   const { catalog, catalogStatus, loadCatalog } = useCatalog();
   const read = useTrainingRead(routineId ? buildReadScript(`routine?id=${encodeURIComponent(routineId)}`) : null, parseRoutineDetail);
   const [state, setState] = useState<'idle' | 'sending' | SendOutcome>('idle');
@@ -48,45 +51,44 @@ export default function ReplaceScreen() {
 
   const content = () => {
     if (state === 'ok') return <Card title="Exercício substituído"><Muted>A rotina já está mudada no Hevy. Os treinos que você já fez continuam iguais.</Muted><Button label="Ver rotinas" onPress={finish} /></Card>;
-    if (!read.data) {
-      return (
-        <Card>
-          <Muted>{failure?.message ?? 'Lendo a rotina no Hevy…'}</Muted>
-          {failure?.action ? <Button label={failure.action} onPress={read.failure === 'login' ? () => router.push('/conectar') : read.retry} /> : null}
-        </Card>
-      );
-    }
-    if (current?.templateId !== from) return <Card><Muted>A rotina mudou no Hevy. Abra as rotinas de novo para escolher.</Muted><Button label="Ver rotinas" onPress={finish} /></Card>;
+    if (!read.data) return <StateCard busy={!failure} text={failure?.message ?? 'Lendo a rotina no Hevy…'} action={failure?.action ?? undefined} onPress={read.failure === 'login' ? () => router.push('/conectar') : read.retry} />;
+    if (current?.templateId !== from) return <StateCard text="A rotina mudou no Hevy. Abra as rotinas de novo para escolher." action="Ver rotinas" onPress={finish} />;
     if (!after) {
       const problem = catalogStatus === 'idle' || catalogStatus === 'loading' ? null : describeReadFailure(catalogStatus);
-      return (
-        <Card>
-          <Muted>{problem?.message ?? 'Buscando o exercício escolhido…'}</Muted>
-          {problem?.action ? <Button label={problem.action} onPress={catalogStatus === 'login' ? () => router.push('/conectar') : () => loadCatalog(true)} /> : null}
-        </Card>
-      );
+      return <StateCard busy={!problem} text={problem?.message ?? 'Buscando o exercício escolhido…'} action={problem?.action ?? undefined} onPress={catalogStatus === 'login' ? () => router.push('/conectar') : () => loadCatalog(true)} />;
     }
     const { routine, losses } = read.data;
-    const settled = state !== 'idle' && state !== 'sending';
+    const targets = groupTargets(current.sets ?? []);
     return (
-      <Card title={routine.title}>
-        <Row label="Antes" detail={current.title} value="" />
-        <Row strong label="Depois" detail={after.title} value="" />
-        {groupTargets(current.sets ?? []).map((group) => <Row key={group.label} label={group.label} value={group.target ?? '—'} />)}
-        <Muted>Séries, cargas, descanso e anotações continuam como estão acima. Ajuste a carga no Hevy se o novo exercício pedir outra. Seus treinos já feitos não mudam.</Muted>
+      <Card title={routine.title} help="Séries, cargas, descanso e anotações continuam como estão. Ajuste a carga no Hevy se o novo exercício pedir outra. Seus treinos já feitos não mudam.">
+        <View style={local.swap}>
+          <View accessible style={local.side}><Text style={styles.muted}>Sai</Text><Text style={styles.body}>{current.title}</Text></View>
+          <SymbolView name={{ ios: 'arrow.down', android: 'arrow_downward', web: 'arrow_downward' }} tintColor={colors.goldSoft} size={32} />
+          <View accessible style={[local.side, local.enters]}><Text style={styles.muted}>Entra</Text><Text style={styles.cardTitle}>{after.title}</Text></View>
+        </View>
         {before && before.type !== after.type ? <Alert>Os dois exercícios anotam coisas diferentes nas séries. Confira a rotina no Hevy depois.</Alert> : null}
         {losses.length ? <Alert>{`O Hevy não permite preservar: ${losses.join('; ')}. Esses dados serão perdidos ou arredondados na rotina inteira.`}</Alert> : null}
         <Muted>Se a rotina tiver uma anotação geral, confira-a no Hevy: ela pode não vir na leitura.</Muted>
-        {settled ? <Alert>{MESSAGES[state] ?? 'Não foi possível substituir.'}</Alert> : null}
-        {state === 'sending' ? <Muted>Gravando no Hevy…</Muted>
-          : settled ? <Button label={state === 'login' ? 'Entrar de novo' : 'Ver rotinas'} onPress={state === 'login' ? () => router.push('/conectar') : finish} />
-            : <Button label={losses.length ? 'Substituir mesmo assim' : 'Substituir no Hevy'} onPress={send} />}
+        {targets.length ? (
+          <More label="Ver as séries, que continuam iguais">
+            {targets.map((group) => <Row key={group.label} label={group.label} value={group.target ?? '—'} />)}
+          </More>
+        ) : null}
       </Card>
     );
   };
 
+  const settled = state !== 'idle' && state !== 'sending' && state !== 'ok';
+  const ready = Boolean(snapshot && read.data && current?.templateId === from && after) && state !== 'ok';
+  const footer = !ready ? undefined : settled ? (
+    <>
+      <Alert>{MESSAGES[state] ?? 'Não foi possível substituir.'}</Alert>
+      <Button label={state === 'login' ? 'Entrar de novo' : 'Ver rotinas'} onPress={state === 'login' ? () => router.push('/conectar') : finish} />
+    </>
+  ) : <Button busy={state === 'sending'} label={state === 'sending' ? 'Gravando no Hevy…' : read.data?.losses.length ? 'Substituir mesmo assim' : 'Substituir no Hevy'} onPress={send} />;
+
   return (
-    <Screen title="Substituir exercício" subtitle="Confira antes de gravar" onBack={close}>
+    <Screen title="Substituir exercício" subtitle="Confira antes de gravar" onBack={close} footer={footer}>
       <WithSnapshot>
         {() => (
           <>
@@ -98,3 +100,9 @@ export default function ReplaceScreen() {
     </Screen>
   );
 }
+
+const local = StyleSheet.create({
+  swap: { alignItems: 'center', gap: spacing.sm },
+  side: { alignSelf: 'stretch', gap: spacing.xs, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  enters: { borderWidth: 2, borderColor: colors.goldSoft },
+});

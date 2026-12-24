@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   bar: { width: 20, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: colors.purple },
   barActive: { backgroundColor: colors.goldSoft },
   missing: { width: 20, height: 2, backgroundColor: colors.track },
-  label: { color: colors.muted, fontSize: 13 },
+  label: { color: colors.muted, fontSize: 15 },
   labelActive: { color: colors.text, fontWeight: '700' },
   today: { width: 5, height: 5, borderRadius: 3 },
   todayOn: { backgroundColor: colors.gold },
