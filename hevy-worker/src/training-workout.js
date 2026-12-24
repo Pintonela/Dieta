@@ -48,7 +48,8 @@ export async function createWorkout(env, body) {
   if (recent?.workouts.some((entry) => isRecord(entry) && second(entry.start_time) === second(workout.start_time))) return { status: 200, body: { saved: true } };
   const result = await hevySend(env, "POST", "/workouts", { workout });
   if (result >= 200 && result < 300) return { status: 200, body: { saved: true } };
-  return result >= 400 && result < 500 && result !== 408
+  // Chave vencida, limite de pedidos e demora não são recusa do treino: dá para tentar de novo.
+  return result >= 400 && result < 500 && ![401, 403, 408, 429].includes(result)
     ? { status: 422, body: { error: "Hevy rejected the workout", code: "rejected" } }
     : { status: 502, body: { error: "Workout result is unknown", code: "unknown" } };
 }
