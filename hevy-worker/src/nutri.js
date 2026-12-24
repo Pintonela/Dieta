@@ -89,7 +89,11 @@ async function searchTopic(topic) {
   // Uma busca por vez: o PubMed aceita três pedidos por segundo.
   const general = await search("", "14");
   const list = [...new Set([...general, ...(await search(` AND (${RESEARCHERS.map((name) => `"${name}"[au]`).join(" OR ")})`, "10"))])];
-  return list.length ? gradeStudies(await (await pubmed("efetch.fcgi", { retmode: "xml", id: list.join(",") })).text()) : { studies: [], discarded: {} };
+  // Todo tema daqui tem estudos: resposta vazia é falha do PubMed e não pode ficar guardada por 30 dias.
+  if (!list.length) throw new Error("PubMed returned no results");
+  const xml = await (await pubmed("efetch.fcgi", { retmode: "xml", id: list.join(",") })).text();
+  if (!xml.includes("<PubmedArticle>")) throw new Error("PubMed returned an unsupported response");
+  return gradeStudies(xml);
 }
 
 async function handleEvidence(request, env, reply) {
