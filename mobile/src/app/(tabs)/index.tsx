@@ -43,6 +43,7 @@ export default function TodayScreen() {
               <>
                 <StateCard text="Não há dieta planejada para hoje." />
                 <TrainingTile today={dateKey} />
+                {snapshot.source === 'cloud' ? <WaterCard snapshot={snapshot} now={now} /> : null}
                 <Shortcuts />
               </>
             );

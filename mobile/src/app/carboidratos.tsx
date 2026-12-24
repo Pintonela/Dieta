@@ -52,7 +52,7 @@ function WeekForm({ snapshot, suggestion }: { snapshot: OrbeSnapshot; suggestion
   if (done) {
     return (
       <Screen key="pronto" title={done} onBack={close} footer={<Button label="Ver minha semana" onPress={() => router.replace('/planejar')} />}>
-        <Card><SyncStatus /><Muted>Confira os alimentos de cada dia em Planejar.</Muted></Card>
+        <Card><SyncStatus /><Muted>Confira os alimentos de cada dia na aba Dieta.</Muted></Card>
       </Screen>
     );
   }
@@ -74,7 +74,7 @@ function WeekForm({ snapshot, suggestion }: { snapshot: OrbeSnapshot; suggestion
         }>
         <Preview preview={preview} />
         {health}
-        <Muted>Depois de aplicar, você pode voltar à dieta anterior por aqui ou em Planejar.</Muted>
+        <Muted>Depois de aplicar, você pode voltar à dieta anterior por aqui ou na aba Dieta.</Muted>
       </Screen>
     );
   }

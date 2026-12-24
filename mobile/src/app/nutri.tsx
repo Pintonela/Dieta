@@ -314,7 +314,7 @@ function Review({ snapshot, draft, free, basis, notice, removed, error, onRemove
           <Alert>{failure}</Alert>
           {snapshot.source !== 'cloud' ? <Muted>Busque os dados da nuvem em Mais para poder aplicar.</Muted> : asking ? (
             <>
-              <Muted>A dieta de {days} será trocada por esta, e as marcações de consumo desses dias serão apagadas. Dá para voltar em Planejar.</Muted>
+              <Muted>A dieta de {days} será trocada por esta, e as marcações de consumo desses dias serão apagadas. Dá para voltar na aba Dieta.</Muted>
               <Button variant="danger" label="Trocar a dieta" onPress={() => { setAsking(false); apply(); }} />
               <Button variant="quiet" label="Cancelar" onPress={() => setAsking(false)} />
             </>
