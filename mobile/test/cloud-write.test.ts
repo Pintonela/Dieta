@@ -141,3 +141,43 @@ test('só remove marcações não enviadas com aceite explícito', () => {
   assert.doesNotThrow(() => assertCanClear(pending, true));
   assert.doesNotThrow(() => assertCanClear([], false));
 });
+
+test('mudança refeita durante o envio não sai da fila com a que já foi', () => {
+  const goal = (targetBf: number): Change => ({ kind: 'projection', values: { targetBf } });
+  const sent = [goal(12), goal(15)];
+  assert.deepEqual(removeSent(queueChanges(sent, [goal(12)]), sent), [goal(12)]);
+});
+
+test('reenviar cópia ou modelo não apaga a dieta de antes, e refeição livre volta com os alimentos', async () => {
+  const meal = (name: string, grams = 100) => [{ id: 'almoco', title: 'Almoço', items: [{ name, key: name, grams, qty: `${grams} g`, kcal: 100, p: 1, c: 1, g: 1 }] }];
+  const key = (name: string) => JSON.stringify([['almoco', [[name, 100]]]]);
+  const nameOf = (meals: any) => meals[0].items[0].name;
+  const start = { ...sample(), mealsByDay: { seg: meal('Arroz'), ter: meal('Peixe') }, savedDietTemplates: [{ id: 't1', name: 'M', meals: meal('Massa') }] };
+  for (const change of [{ kind: 'copy', from: 'seg', day: 'ter', before: key('Peixe') }, { kind: 'templateApply', id: 't1', day: 'ter', before: key('Peixe') }] as Change[]) {
+    const page = cloud(start);
+    await page.write([change]);
+    // A quantidade mudou depois, e a cópia chegou de novo.
+    const state = page.state;
+    state.mealsByDay.ter[0].items[0].grams = 150;
+    page.row.state_json = JSON.stringify(state);
+    assert.equal((await page.write([change])).skipped, 1);
+    assert.equal(nameOf(page.state.macroDietUndoByDay.ter.meals), 'Peixe');
+  }
+  const page = cloud(start);
+  await page.write([{ kind: 'freeMeal', day: 'ter', mealId: 'almoco', before: JSON.stringify([['Peixe', 100]]) } as Change]);
+  assert.notEqual(nameOf(page.state.mealsByDay.ter), 'Peixe');
+  await page.write([{ kind: 'copy', from: 'seg', day: 'ter' }]);
+  assert.equal(nameOf(page.state.mealsByDay.ter), 'Arroz');
+  await page.write([{ kind: 'revert', day: 'ter', before: key('Arroz') }]);
+  assert.equal(nameOf(page.state.mealsByDay.ter), 'Peixe');
+});
+
+test('água vai com a data, não soma duas vezes e não passa por cima de um dia mais novo', async () => {
+  const page = cloud(sample());
+  const drink = (date: string, ml: number): Change => ({ kind: 'water', day: 'qui', date, ml });
+  await page.write([drink('2026-12-24', 500)]);
+  await page.write([drink('2026-12-24', 500)]);
+  assert.deepEqual([page.state.water.qui, page.state.waterDates.qui], [500, '2026-12-24']);
+  await page.write([drink('2026-12-17', 3000)]);
+  assert.equal(page.state.water.qui, 500);
+});
