@@ -3,6 +3,7 @@
  * Documentação: https://developers.hevy.com/docs (consultada em 23/12/2026). `pageSize` é no máximo 10.
  */
 import { createExercise, listCatalog, replaceExercise, showRoutine, syncCatalog } from "./training-catalog.js";
+import { createWorkout } from "./training-workout.js";
 
 const HEVY_API = "https://api.hevyapp.com/v1";
 export const SOURCE = "hevy";
@@ -29,6 +30,7 @@ const ROUTES = {
   routines: { method: "GET", hevy: true },
   routine: { method: "GET", hevy: true },
   "routine/replace": { method: "POST", hevy: true, json: true },
+  "workout/create": { method: "POST", hevy: true, json: true },
   catalog: { method: "GET", db: true },
   "catalog/sync": { method: "POST", db: true, hevy: true },
   "catalog/create": { method: "POST", db: true, hevy: true, json: true },
@@ -380,6 +382,7 @@ export async function handleTraining(request, env, origin, ctx, helpers) {
   try {
     if (route === "routine") return send(await showRoutine(env, url.searchParams.get("id"), helpers));
     if (route === "routine/replace") return send(await replaceExercise(env, parsed.value));
+    if (route === "workout/create") return send(await createWorkout(env, parsed.value));
     if (route === "catalog") return reply(await listCatalog(env.DB, ownerId));
     if (route === "catalog/sync") return reply({ sync: await syncCatalog(env, ownerId, url.searchParams.get("force") === "1") });
     if (route === "catalog/create") return send(await createExercise(env, ownerId, parsed.value));
