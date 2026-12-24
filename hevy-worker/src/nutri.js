@@ -18,8 +18,15 @@ const RESEARCHERS = ["Phillips SM", "Schoenfeld BJ", "Helms ER", "Aragon AA", "K
 const CACHE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_STUDIES = 6;
 
-const decode = (text) => text.replace(/<[^>]+>/g, "").replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-  .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code))).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const ENTITIES = { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
+// No XML, todo "<" abre uma marca: o que vem até o ">" sai. O resultado é texto puro, nunca HTML.
+const withoutTags = (text) => text.split("<").map((part, index) => (index ? part.slice(part.indexOf(">") + 1) : part)).join("");
+/** Cada entidade é lida uma vez só; código inválido some em vez de derrubar a leitura. */
+const decode = (text) => withoutTags(text).replace(/&(?:#x([0-9a-f]+)|#(\d+)|(lt|gt|quot|apos|amp));/gi, (_, hex, decimal, name) => {
+  if (name) return ENTITIES[name.toLowerCase()];
+  const code = hex ? parseInt(hex, 16) : Number(decimal);
+  return code <= 0x10ffff ? String.fromCodePoint(code) : "";
+}).replace(/\s+/g, " ").trim();
 
 const STRONG = /^(Meta-Analysis|Network Meta-Analysis|Systematic Review|Practice Guideline|Guideline)$/;
 const BAD_TYPE = /^(Retracted Publication|Preprint|Comment|Editorial|Letter|Case Reports|Published Erratum|Clinical Trial Protocol)$/;
