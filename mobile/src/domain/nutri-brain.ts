@@ -56,7 +56,7 @@ export function topicsForQuestion(question: string, goals: string[]): Topic[] {
     ...(/along|flexib|mobilid|amplitude/.test(text) ? ['mobilidade' as const] : []),
     ...(/cardio|corrida|correr|caminh|bicicleta|endurance|folego|vo2/.test(text) ? ['endurance' as const] : []),
     ...(/salto|pliomet|potencia|explos/.test(text) ? ['potencia' as const] : []),
-    ...(/forca|falha|descans|reserva|rpe|rir/.test(text) ? ['forca' as const] : []),
+    ...(/forca|falha|descans|reserva|\brpe\b|\brir\b/.test(text) ? ['forca' as const] : []),
     ...(/trein|serie|muscula|exercic|frequencia/.test(text) ? ['treino' as const] : []),
     ...(/protein|whey|hipertrof|massa|musculo/.test(text) ? ['proteina' as const] : []),
     ...(/emagrec|deficit|gordura|perder peso|secar|cutting/.test(text) ? ['emagrecimento' as const] : []),
