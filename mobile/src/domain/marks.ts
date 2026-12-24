@@ -59,8 +59,9 @@ export function queueChanges(pending: Change[], added: Change[]): Change[] {
 
 /** Retira da fila o que foi enviado, preservando mudanças feitas durante o envio. */
 export function removeSent(pending: Change[], sent: Change[]): Change[] {
-  const done = new Set(sent.map((change) => JSON.stringify(change)));
-  return pending.filter((change) => !done.has(JSON.stringify(change)));
+  // Pelo objeto, e não pelo conteúdo: desfazer e refazer durante o envio cria uma mudança igual que ainda precisa subir.
+  const done = new Set(sent);
+  return pending.filter((change) => !done.has(change));
 }
 
 /** Apagar os dados só descarta mudanças não enviadas se quem usa o app aceitou perdê-las. */

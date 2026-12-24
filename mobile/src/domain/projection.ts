@@ -1,6 +1,6 @@
 /** Estimativa de chegada à meta de gordura. Mesmas contas do site, sem os valores fictícios dele. */
 import { hasUnknownFood } from './free-meal.ts';
-import { DAYS, localDateKey, plannedForDay, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
+import { formatDate, DAYS, localDateKey, plannedForDay, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
 import type { Point } from './progress.ts';
 
 export type ProjectionEdit = { kind: 'projection'; values: { getDaily?: number; targetBf?: number } };
@@ -67,8 +67,9 @@ export function lowDietWarning(snapshot: OrbeSnapshot): string | null {
 
 export function project(snapshot: OrbeSnapshot, now = new Date()): Projection | null {
   const complete = snapshot.measurements.filter((entry): entry is Projection['basis'] => entry.weight !== null && entry.bodyFat !== null);
+  // Só a avaliação mais recente vale: sem peso ou gordura nela, não se completa com uma antiga.
   const [basis] = complete;
-  if (!basis) return null;
+  if (!basis || basis !== snapshot.measurements[0]) return null;
   const targetBf = Math.min(12, Math.max(10, snapshot.plan?.projection.targetBf ?? DEFAULT_TARGET));
   const { value: spend, source: spendSource } = spendOf(snapshot);
   const planned = plannedMean(snapshot);
@@ -95,6 +96,13 @@ export function readSpend(typed: string) {
   if (!(value >= 1200 && value <= 6000)) throw new Error('Informe o gasto diário entre 1200 e 6000 kcal, só com números.');
   if (value === SITE_DEFAULT_GET) throw new Error('2700 é o valor que o site usa quando ninguém informou nada. Se for mesmo o seu, digite 2701.');
   return value;
+}
+
+/** O que falta na avaliação mais recente para calcular a meta. */
+export function missingBasis({ measurements: [latest] }: OrbeSnapshot) {
+  if (!latest) return 'A previsão precisa de uma avaliação com peso e gordura.';
+  const missing = [latest.weight === null ? 'peso' : '', latest.bodyFat === null ? 'gordura' : ''].filter(Boolean).join(' nem ');
+  return `Sua avaliação mais recente, de ${formatDate(latest.date)}, não tem ${missing}. A meta não usa dados de avaliações antigas.`;
 }
 
 /** Por que não há previsão; null quando há. */

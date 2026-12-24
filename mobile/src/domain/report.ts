@@ -7,7 +7,7 @@ import { goalsOf, GOALS } from './goals.ts';
 import { DAYS, formatDate, localDateKey, sumMacros, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
 import { exerciseKey } from './training.ts';
 import { summarizeWeek } from './week-summary.ts';
-import { describeSet, setsOf, topSet, type SetDetail, type Training } from './workouts.ts';
+import { describeSet, readUntil, setsOf, topSet, type SetDetail, type Training } from './workouts.ts';
 
 export const REPORT_WEEKS = [4, 8, 12] as const;
 export type ReportWeeks = (typeof REPORT_WEEKS)[number];
@@ -169,7 +169,7 @@ function dietSection(snapshot: OrbeSnapshot, training: Training | null, now: Dat
       : note('Dieta planejada: não informada.'),
     `<h3>Registro de consumo: últimos 7 dias (${date(start)} a ${date(end)})</h3>`,
     pairs([
-      ['Dias registrados por inteiro', `${diet.full} de 7`],
+      ['Dias registrados por inteiro', `${diet.full + diet.open} de 7${diet.open ? ` (${diet.open} com refeição livre, fora da média)` : ''}`],
       ['Calorias por dia registradas', registered ? `${plain(registered.eaten.kcal, 0)} kcal (plano desses dias: ${plain(registered.planned.kcal, 0)} kcal)` : MISSING],
       ['Proteína por dia registrada', registered ? `${plain(registered.eaten.protein, 0)} g (plano desses dias: ${plain(registered.planned.protein, 0)} g)` : MISSING],
     ]),
@@ -183,7 +183,7 @@ function trainingSection(training: Training | null, start: string, end: string) 
   const dayOf = (time: string) => localDateKey(new Date(time));
   const inPeriod = training.workouts.filter((workout) => { const key = dayOf(workout.startTime); return key >= start && key <= end; });
   const covered = training.workouts.some((workout) => dayOf(workout.startTime) < start) || (!training.more && (training.sync?.done ?? true));
-  const read = dayOf(training.fetchedAt);
+  const read = readUntil(training);
   const warnings = [
     covered ? '' : note('<strong>Atenção: o histórico de treinos recebido não cobre todo o período.</strong> Os números abaixo podem estar incompletos.'),
     read < end ? note(`Treinos lidos em ${date(read)}. Os feitos depois dessa data não aparecem.`) : '',

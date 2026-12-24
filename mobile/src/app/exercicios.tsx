@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Choice, TextField } from '@/components/form';
 import { BackBar, Button, Card, Muted, Screen, styles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
-import { useOrbe, useTrainingRead } from '@/data/orbe-provider';
+import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { formatDate } from '@/domain/orbe-state';
 import { describeReadFailure, exercisesOf, parseExercises, sessionDay } from '@/domain/training';
 import { EQUIPMENT, filterExercises, labelOf, mergeExercises, MUSCLES, optionsOf, type ExerciseItem } from '@/domain/training-catalog';
@@ -19,11 +19,11 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/trein
 export default function ExercisesScreen() {
   const { routineId, index, from, fromTitle } = useLocalSearchParams<{ routineId?: string; index?: string; from?: string; fromTitle?: string }>();
   const picking = Boolean(routineId);
-  const { loading, snapshot, training, catalog, catalogStatus, loadCatalog } = useOrbe();
+  const { loading, snapshot, training } = useOrbe();
+  const { catalog, catalogStatus, loadCatalog } = useCatalog();
   const [filter, setFilter] = useState({ query: '', onlyDone: false, muscle: '', equipment: '' });
   const [filtering, setFiltering] = useState(false);
   const history = useTrainingRead(training?.sync ? HISTORY_SCRIPT : null, parseExercises);
-  useFocusEffect(useCallback(() => loadCatalog(), [loadCatalog]));
 
   const title = picking ? 'Escolher substituto' : 'Exercícios';
   const subtitle = picking ? `No lugar de ${fromTitle ?? 'um exercício da rotina'}` : 'Todos os do Hevy e os que você criou';

@@ -1,4 +1,5 @@
-import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { CloudBridge } from '@/components/cloud-bridge';
 import type { BridgeFailure } from '@/data/cloud';
@@ -219,7 +220,8 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   const applyDraft = (changes: DietDraft[]) => enqueue(synced().current, changes);
 
   function copyDay(from: DayId, days: DayId[]) {
-    enqueue(synced().current, days.filter((day) => day !== from).map((day) => ({ kind: 'copy', from, day })));
+    const { current, plan } = synced();
+    enqueue(current, days.filter((day) => day !== from).map((day) => ({ kind: 'copy', from, day, before: dietKey(plan.meals[day] ?? []) })));
   }
 
   function revertDay(...days: DayId[]) {
@@ -246,7 +248,10 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     enqueue(current, [{ kind: 'template', id: `diet-${now.getTime()}`, name, createdAt: now.toISOString(), day }]);
   }
 
-  const applyTemplate = (id: string, days: DayId[]) => enqueue(synced().current, days.map((day) => ({ kind: 'templateApply', id, day })));
+  function applyTemplate(id: string, days: DayId[]) {
+    const { current, plan } = synced();
+    enqueue(current, days.map((day) => ({ kind: 'templateApply', id, day, before: dietKey(plan.meals[day] ?? []) })));
+  }
   const deleteTemplate = (id: string) => enqueue(synced().current, [{ kind: 'templateDelete', id }]);
 
   function editable() {
@@ -397,6 +402,23 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Exercícios do Hevy ao abrir a tela ou voltar a ela. Uma falha espera a pessoa: repetir sozinho não teria fim. */
+export function useCatalog() {
+  const { snapshot, catalog, catalogStatus, loadCatalog } = useOrbe();
+  const load = useRef(loadCatalog);
+  useEffect(() => {
+    load.current = loadCatalog;
+  });
+  const cloud = snapshot?.source === 'cloud';
+  // A primeira cópia chega em partes: segue sozinha só enquanto a lista cresce.
+  const size = catalog?.exercises.length ?? 0;
+  useFocusEffect(useCallback(() => {
+    if (cloud) load.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloud, size]));
+  return { catalog, catalogStatus, loadCatalog };
+}
+
 /** Leitura feita ao abrir a tela. `script` null não busca nada; `parse` precisa ser uma função fixa. */
 export function useTrainingRead<T>(script: string | null, parse: (body: string) => T) {
   const { readTraining } = useOrbe();
@@ -424,6 +446,14 @@ export function useTrainingRead<T>(script: string | null, parse: (body: string) 
     };
   }, [key, script, parse]);
   const current = result?.key === key ? result : null;
+  const expired = useRef(false);
+  useEffect(() => {
+    expired.current = current?.failure === 'login';
+  });
+  // De volta da tela de entrar: lê de novo.
+  useFocusEffect(useCallback(() => {
+    if (expired.current) setAttempt((value) => value + 1);
+  }, []));
   return { data: current?.data ?? null, failure: current?.failure ?? null, loading: Boolean(script) && !current, retry: () => setAttempt((value) => value + 1) };
 }
 

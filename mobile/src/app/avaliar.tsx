@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Choice, MultiChoice, NumberFields, RankedChoice, TextField } from '@/components/form';
@@ -49,9 +49,13 @@ function AssessmentForm() {
     invalid = cause instanceof Error ? cause.message : null;
   }
 
+  // Dois toques seguidos não podem gravar duas avaliações.
+  const saved = useRef(false);
   const save = () => {
+    if (saved.current) return;
     try {
       addAssessment(form);
+      saved.current = true;
       close();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.');

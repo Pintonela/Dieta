@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { TrendChart } from '@/components/trend-chart';
 import { Button, Card, formatNumber, Muted, Row, Screen, styles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
-import { useOrbe, useTrainingRead } from '@/data/orbe-provider';
+import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { formatDate } from '@/domain/orbe-state';
 import { describeReadFailure, historyOf, parseHistory, progressOf, sessionDay, type ExerciseHistory } from '@/domain/training';
 import { EQUIPMENT, EXERCISE_TYPES, labelOf, MUSCLES, type CatalogExercise } from '@/domain/training-catalog';
@@ -18,9 +18,9 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/exerc
 
 export default function ExerciseScreen() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
-  const { training, catalog, loadCatalog } = useOrbe();
+  const { training } = useOrbe();
+  const { catalog } = useCatalog();
   const read = useTrainingRead(training?.sync && id ? buildReadScript(`exercise?id=${encodeURIComponent(id)}`) : null, parseHistory);
-  useFocusEffect(useCallback(() => loadCatalog(), [loadCatalog]));
   const history = read.data ?? (training && !training.sync ? historyOf(training.workouts, id) : null);
   const failure = read.failure ? describeReadFailure(read.failure) : null;
   const about = catalog?.exercises.find((entry) => entry.id === id);
