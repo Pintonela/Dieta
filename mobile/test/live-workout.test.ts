@@ -89,3 +89,16 @@ test('o esforço vale para a última série de trabalho e só vai ao Hevy de 6 a
   assert.equal(undone.exercises[0].effort, undefined);
   assert.ok(!live.asksEffort(undone.exercises[0]));
 });
+
+test('o aquecimento não herda a carga cheia, e a distância antiga não vira a de hoje', () => {
+  const target = { weightKg: null, reps: null, distanceMeters: null, durationSeconds: null, repsFrom: 8, repsTo: 12 };
+  const done = (type: 'normal' | 'warmup', weightKg: number | null, rest = {}) => ({ type, weightKg, reps: 8, distanceMeters: null, durationSeconds: null, rpe: null, ...rest });
+  const before = (details: ReturnType<typeof done>[]) => ({ workouts: [{ id: 'w', title: 'A', startTime: '2026-12-20T10:00:00Z', exercises: [{ templateId: 'X', title: 'X', sets: details.length, details }] }] }) as unknown as Parameters<typeof live.startRoutine>[2];
+  const routine = { id: 'r', title: 'R', exercises: [{ templateId: 'X', title: 'X', restSeconds: 60, sets: [{ ...target, type: 'warmup' as const }, { ...target, type: 'normal' as const }, { ...target, type: 'normal' as const }] }] };
+  const weights = (details: ReturnType<typeof done>[]) => live.startRoutine(routine, [{ id: 'X', type: 'weight_reps' }], before(details)).exercises[0].sets.map(({ weight }) => weight);
+  assert.deepEqual(weights([done('normal', 80), done('normal', 82.5)]), ['', '80', '82,5']);
+  assert.deepEqual(weights([done('warmup', 40), done('normal', 80)]), ['40', '80', '']);
+  const run = { ...routine, exercises: [{ ...routine.exercises[0], sets: [{ ...target, repsFrom: null, repsTo: null, durationSeconds: 180, type: 'normal' as const }] }] };
+  const [set] = live.startRoutine(run, [{ id: 'X', type: 'distance_duration' }], before([done('normal', null, { reps: null, distanceMeters: 5000, durationSeconds: 1800 })])).exercises[0].sets;
+  assert.deepEqual([set.distance, set.duration], ['', '180']);
+});

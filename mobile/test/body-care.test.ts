@@ -6,7 +6,7 @@ import { AREAS, blockText, CARE_WARNING, careExercises, cares, parseCare, readCa
 import { readLibrary } from '../src/domain/exercise-library.ts';
 import { asksFeeling, currentExercise, feltWorse, toggleSet } from '../src/domain/live-workout.ts';
 import { buildWeekPrompt, planProgram, prefill, readWeek, type WeekAnswers } from '../src/domain/training-program.ts';
-import { allowedKinds, FOCUSES, minutesOf, PLACES, planByRules, startPlan, withCare, type Answers } from '../src/domain/workout-plan.ts';
+import { allowedKinds, FOCUSES, minutesOf, PLACES, planByRules, readPlan, startPlan, withCare, type Answers } from '../src/domain/workout-plan.ts';
 
 const library = readLibrary(JSON.parse(readFileSync(new URL('../src/data/exercise-library.json', import.meta.url), 'utf8')));
 const tools = { library, links: new Map() };
@@ -103,4 +103,13 @@ test('dor num exercício comum também para o treino e guarda só as séries fei
 test('lê o que foi guardado e ignora o que não conhece', () => {
   assert.deepEqual(parseCare('{"areas":["joelho","x"],"worse":{"joelho":"2026-12-24","y":"z"}}'), { areas: ['joelho'], worse: { joelho: '2026-12-24' } });
   assert.deepEqual(parseCare('{'), { areas: [], worse: {} });
+});
+
+test('com algo incomodando, nem as regras nem a IA pedem poucas repetições pesadas', () => {
+  const heavy: Answers = { ...base, purpose: 'forca', care: care('outro') };
+  const lifts = (answers: Answers) => planByRules(answers, tools).exercises.filter(({ kind }) => kind === 'musculacao').flatMap(({ sets }) => sets.filter(({ warmup, reps }) => !warmup && reps).map(({ reps }) => reps![0]));
+  assert.ok(Math.min(...lifts(heavy)) >= 8);
+  assert.equal(Math.min(...lifts({ ...heavy, care: undefined })), 3);
+  const answer = JSON.stringify({ exercicios: [{ id: 'E1', series: 3, min: 3, max: 5, descanso: 120 }], motivo: '' });
+  assert.match(JSON.stringify(readPlan(answer, heavy, tools, [])), /carga alta demais/);
 });
