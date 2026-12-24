@@ -7,6 +7,7 @@ import { Page } from '@/components/nutri-brain';
 import { Button, Card, Muted, useStyles } from '@/components/ui';
 import { Progress } from '@/components/workout-plan-view';
 import { useOrbe } from '@/data/orbe-provider';
+import { signIn } from '@/data/session';
 import { keepWelcome } from '@/data/snapshot-storage';
 import { spacing, themed } from '@/theme';
 
@@ -46,6 +47,7 @@ export default function WelcomeScreen() {
       ) : <View style={local.hero}><Norbi mood={mood} stage={stage} size={items ? 150 : 230} /></View>}
       {text.map((line) => <Text key={line} style={local.text}>{line}</Text>)}
       {items ? <Card>{items.map(({ label, text: why }) => <View key={label}><Text style={styles.cardTitle}>{label}</Text><Text style={styles.body}>{why}</Text></View>)}</Card> : null}
+      {at === 0 && signIn && snapshot?.source === 'cloud' ? <Muted>A sua conta já está pronta: é o e-mail com que você entrou. As outras pessoas do teste não veem os seus dados.</Muted> : null}
       {at === 1 ? <Muted>Eu ajudo, mas não substituo médico, nutricionista ou treinador. Esta é uma versão de teste, para maiores de 18 anos.</Muted> : null}
     </Page>
   );
