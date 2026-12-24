@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Choice, TextField } from '@/components/form';
+import { SpendCard } from '@/components/spend-card';
 import { TrendChart } from '@/components/trend-chart';
-import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, localDateKey, type OrbeSnapshot } from '@/domain/orbe-state';
 import { lowDietWarning, missingBasis, missingReason, project, readSpend, TARGETS, unsafeTarget, type Projection, type SpendSource } from '@/domain/projection';
@@ -24,10 +25,11 @@ export default function GoalScreen() {
           const warning = lowDietWarning(snapshot);
           return (
             <>
-              {goal ? <Goal goal={goal} snapshot={snapshot} />
+              {goal ? <Goal key={goal.spend} goal={goal} snapshot={snapshot} />
                 : unsafeTarget(snapshot) ? <StateCard text={missingBasis(snapshot)} />
                 : <StateCard text={missingBasis(snapshot)} action="Nova avaliação" onPress={() => router.push('/avaliar')} />}
               {!goal && warning ? <Card><Alert>{warning}</Alert></Card> : null}
+              <SpendCard snapshot={snapshot} current={goal?.spend ?? null} />
             </>
           );
         }}
@@ -37,6 +39,7 @@ export default function GoalScreen() {
 }
 
 function Goal({ goal, snapshot }: { goal: Projection; snapshot: OrbeSnapshot }) {
+  const styles = useStyles();
   const { setProjection } = useOrbe();
   const [spend, setSpend] = useState(goal.spend === null ? '' : String(Math.round(goal.spend)));
   const [error, setError] = useState<string | null>(null);

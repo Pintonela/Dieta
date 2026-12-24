@@ -1,20 +1,23 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 
 import { Orbit } from '@/components/orbit';
-import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
+import { extrasOn, isPartial } from '@/domain/diary';
 import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
 import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isConsumed, localDateKey, plannedForDay, sumMacros, type Meal, type OrbeSnapshot } from '@/domain/orbe-state';
 import { canEditQuantity } from '@/domain/quantity';
 import { nutritionScore } from '@/domain/score';
 import { canSwap } from '@/domain/swaps';
 import { waterOf, WATER_TARGET } from '@/domain/water';
-import { colors, spacing } from '@/theme';
+import { useColors, themed, spacing } from '@/theme';
 
 export default function TodayScreen() {
+  const styles = useStyles();
+  const local = useLocal();
   const { setConsumed } = useOrbe();
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
@@ -43,6 +46,7 @@ export default function TodayScreen() {
               <>
                 <StateCard text="Não há dieta planejada para hoje." />
                 <TrainingTile today={dateKey} />
+                {snapshot.source === 'cloud' ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
                 {snapshot.source === 'cloud' ? <WaterCard snapshot={snapshot} now={now} /> : null}
                 <Shortcuts />
               </>
@@ -52,6 +56,7 @@ export default function TodayScreen() {
           const consumed = consumedForDate(snapshot, now);
           const known = planned.kcal > 0;
           const left = Math.max(0, planned.kcal - consumed.kcal);
+          const over = consumed.kcal - planned.kcal;
           const complete = meals.every((meal) => meal.items.every((_, index) => isConsumed(snapshot, day, meal.id, index, dateKey)));
           const editable = snapshot.source === 'cloud';
           // Refeição já respondida, mesmo que como "não comi". Uma pulada antes da última respondida não volta a ser a próxima.
@@ -69,7 +74,7 @@ export default function TodayScreen() {
                     <Text style={local.kcal} maxFontSizeMultiplier={1.3}>{known ? formatNumber(consumed.kcal) : '—'}</Text>
                     <Text style={styles.muted} maxFontSizeMultiplier={1.3}>{known ? `de ${formatNumber(planned.kcal)} kcal` : 'kcal'}</Text>
                   </Orbit>
-                  <Text style={local.left}>{complete ? 'Tudo do plano de hoje foi marcado' : !known ? 'Calorias de hoje desconhecidas' : left < 0.5 ? 'Calorias do plano completas' : `Faltam ${formatNumber(left)} kcal do plano`}</Text>
+                  <Text style={local.left}>{known && over >= 1 ? `${formatNumber(over)} kcal além do plano` : complete ? 'Tudo do plano de hoje foi marcado' : !known ? 'Calorias de hoje desconhecidas' : left < 0.5 ? 'Calorias do plano completas' : `Faltam ${formatNumber(left)} kcal do plano`}</Text>
                 </View>
                 <MacroStrip items={meals.flatMap(({ items }) => items)} eaten={eatenOn(snapshot, now)} />
                 {hasUnknownMacros(meals) && !hasUnknownFood(meals) ? <Muted>Os macros da refeição livre não entram nesta conta.</Muted> : null}
@@ -79,6 +84,7 @@ export default function TodayScreen() {
               {nextIndex >= 0 ? card(meals[nextIndex], true) : null}
               <TrainingTile today={dateKey} />
               {meals.map((meal, index) => (index === nextIndex ? null : card(meal, false)))}
+              {editable ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
               {editable ? <WaterCard snapshot={snapshot} now={now} /> : null}
               {editable ? <More label="Ver a nota do dia"><DayScore snapshot={snapshot} now={now} /></More> : null}
               <Shortcuts />
@@ -94,6 +100,8 @@ export default function TodayScreen() {
 function MealCard({ snapshot, now, meal, next, mark }: {
   snapshot: OrbeSnapshot; now: Date; meal: Meal; next: boolean; mark: (mealId: string, indexes: number[], done: boolean) => void;
 }) {
+  const styles = useStyles();
+  const local = useLocal();
   const day = dayIdOf(now);
   const editable = snapshot.source === 'cloud';
   const isDone = (index: number) => isConsumed(snapshot, day, meal.id, index, localDateKey(now));
@@ -142,8 +150,27 @@ function MealCard({ snapshot, now, meal, next, mark }: {
   );
 }
 
+/** O que não estava no plano também conta no dia, sem julgamento. */
+function ExtrasCard({ snapshot, date }: { snapshot: OrbeSnapshot; date: string }) {
+  const extras = extrasOn(snapshot, date);
+  const add = () => router.push('/comi');
+  const icon = { ios: 'plus', android: 'add', web: 'add' } as const;
+  if (!extras.length) return <MenuTile icon={icon} label="Comi algo fora do plano" detail="Some ao dia sem mudar a dieta" onPress={add} />;
+  return (
+    <Card title="Fora do plano">
+      {extras.map((food) => <Row key={food.id} label={food.name} detail={food.qty || undefined} value={food.kcal === null ? '— kcal' : `${formatNumber(food.kcal)} kcal`} />)}
+      {extras.some(({ kcal }) => kcal === null) ? <Muted>O que está com “—” não entra na soma: as calorias não são conhecidas.</Muted>
+        : extras.some(isPartial) ? <Muted>Nem tudo tem os macros informados: proteína, carboidratos e gorduras podem ser maiores.</Muted> : null}
+      <Button variant="quiet" icon={icon} label="Somar ou tirar" onPress={add} />
+    </Card>
+  );
+}
+
 /** Fica depois das refeições, que são o principal. */
 function WaterCard({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const local = useLocal();
   const { drink } = useOrbe();
   const ml = waterOf(snapshot, now);
   return (
@@ -180,6 +207,7 @@ function Shortcuts() {
 
 /** Só pontua com o dia inteiro registrado: o que falta marcar não conta como "não comi". */
 function DayScore({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
+  const styles = useStyles();
   const { finishDay } = useOrbe();
   const [error, setError] = useState<string | null>(null);
   const day = dayIdOf(now);
@@ -218,11 +246,11 @@ function DayScore({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   next: { color: colors.goldSoft, fontSize: 15, fontWeight: '700' },
   hero: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   kcal: { color: colors.text, fontSize: 48, lineHeight: 54, fontWeight: '800', fontVariant: ['tabular-nums'] },
   pair: { flexDirection: 'row', gap: spacing.sm },
   half: { flex: 1 },
   left: { color: colors.goldSoft, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-});
+}));

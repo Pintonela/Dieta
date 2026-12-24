@@ -56,7 +56,7 @@ async function write(start: any, changes: Change[], rival?: (state: any) => void
       if (rival) { rival(state); version++; rival = undefined; }
       const sent = JSON.parse(options.body);
       if (sent.version !== version) return new Response(JSON.stringify({ state, version }), { status: 409 });
-      puts++; version++; state = sent.state;
+      puts++; version++; state = sent.state; delete state.diary; // O diário é só do app e tem os testes dele.
     }
     return new Response(JSON.stringify({ state, version }));
   };

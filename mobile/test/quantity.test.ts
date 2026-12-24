@@ -48,7 +48,7 @@ test('mais e menos andam em números redondos e não zeram alimento sem referên
 async function write(state: any, changes: Change[]) {
   let puts = 0;
   const fetchState = async (_: string, options: any) => {
-    if (options.method === 'PUT') { puts++; state = JSON.parse(options.body).state; }
+    if (options.method === 'PUT') { puts++; state = JSON.parse(options.body).state; delete state.diary; /* o diário é só do app e tem os testes dele */ }
     return new Response(JSON.stringify({ state, version: 1 }));
   };
   const result = await new Promise<any>((resolve) => {

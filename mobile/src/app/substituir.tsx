@@ -1,14 +1,14 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { Alert, Button, Card, More, Muted, Row, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
 import { useCatalog, useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { describeReadFailure, groupTargets, parseRoutineDetail } from '@/domain/training';
 import { outcomeOf, type SendOutcome } from '@/domain/training-catalog';
-import { colors, radius, spacing } from '@/theme';
+import { useColors, themed, radius, spacing } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/rotinas'));
 /** Volta para as rotinas e pede a leitura de novo. */
@@ -24,6 +24,9 @@ const MESSAGES: Partial<Record<SendOutcome, string>> = {
 };
 
 export default function ReplaceScreen() {
+  const colors = useColors();
+  const styles = useStyles();
+  const local = useLocal();
   const { routineId, index, from, to } = useLocalSearchParams<{ routineId: string; index: string; from: string; to: string }>();
   const { readTraining, snapshot } = useOrbe();
   const { catalog, catalogStatus, loadCatalog } = useCatalog();
@@ -101,8 +104,8 @@ export default function ReplaceScreen() {
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   swap: { alignItems: 'center', gap: spacing.sm },
   side: { alignSelf: 'stretch', gap: spacing.xs, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   enters: { borderWidth: 2, borderColor: colors.goldSoft },
-});
+}));

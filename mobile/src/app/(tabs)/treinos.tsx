@@ -1,17 +1,17 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, Heading, formatNumber, MenuTile, Muted, Row, Screen, StateCard, styles, WithSnapshot, UNDER_BAR } from '@/components/ui';
+import { Button, Card, Heading, formatNumber, MenuTile, Muted, Row, Screen, StateCard, useStyles, WithSnapshot, UNDER_BAR } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { startEmpty } from '@/domain/live-workout';
 import { DAYS, dayIdOf, formatDate, localDateKey } from '@/domain/orbe-state';
 import { exerciseKey } from '@/domain/training';
-import { describeSet, type Exercise, joinWorkouts, lastSevenDays, parseTraining, previousTop, SET_NAMES, setsOf, topSet, type Training, type Workout } from '@/domain/workouts';
-import { colors, spacing } from '@/theme';
+import { describeSet, type Exercise, joinWorkouts, lastSevenDays, parseTraining, previousTop, setNames, setsOf, topSet, type Training, type Workout } from '@/domain/workouts';
+import { useColors, themed, spacing } from '@/theme';
 
 const minutes = (seconds: number | null) => (seconds === null ? '—' : `${formatNumber(Math.floor(seconds / 60))} min`);
 const clock = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -21,6 +21,8 @@ const moment = (time: string) => `${formatDate(localDateKey(new Date(time)))}, �
 type Older = { key: string; workouts: Workout[]; next: string | null; failed: boolean };
 
 export default function TrainingScreen() {
+  const styles = useStyles();
+  const local = useLocal();
   const { loading, snapshot, training, trainingStatus, refreshTraining, readTraining } = useOrbe();
   const { live, begin } = useLive();
   const insets = useSafeAreaInsets();
@@ -136,6 +138,8 @@ const monthOf = (workout: Workout) => {
 
 /** De onde vêm os treinos, até onde a importação chegou e o que fazer se parou. */
 function Status({ cloud }: { cloud: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { training, trainingStatus, refreshTraining } = useOrbe();
   const sync = training?.sync;
   const partial = sync && !sync.done;
@@ -144,7 +148,7 @@ function Status({ cloud }: { cloud: boolean }) {
       {partial ? (
         <>
           <Text style={styles.body}>{formatNumber(sync.stored)}{sync.expected ? ` de ${formatNumber(sync.expected)}` : ''} treinos guardados</Text>
-          {sync.expected ? <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.goldSoft, width: `${Math.min(100, (sync.stored / sync.expected) * 100)}%` }]} /></View> : null}
+          {sync.expected ? <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.progress, width: `${Math.min(100, (sync.stored / sync.expected) * 100)}%` }]} /></View> : null}
           <Muted>{trainingStatus === 'loading' ? 'Você pode continuar usando o app.' : 'A importação parou no meio e continua daqui quando você atualizar.'}</Muted>
         </>
       ) : trainingStatus === 'loading' ? <Muted>Buscando os treinos…</Muted> : null}
@@ -165,6 +169,8 @@ function Status({ cloud }: { cloud: boolean }) {
 }
 
 function Week({ training }: { training: Training }) {
+  const styles = useStyles();
+  const local = useLocal();
   const week = lastSevenDays(training);
   const days = `${week.trainedDays} ${week.trainedDays === 1 ? 'dia' : 'dias'}`;
   return (
@@ -198,6 +204,7 @@ function Week({ training }: { training: Training }) {
 }
 
 function WorkoutCard({ previousIn, workout }: { previousIn: Workout[]; workout: Workout }) {
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   const start = new Date(workout.startTime);
   const sets = setsOf(workout);
@@ -231,16 +238,18 @@ function WorkoutCard({ previousIn, workout }: { previousIn: Workout[]; workout: 
 }
 
 function ExerciseSets({ exercise, previous }: { exercise: Exercise; previous: ReturnType<typeof previousTop> }) {
+  const styles = useStyles();
   const count = exercise.sets === null ? '—' : `${exercise.sets} ${exercise.sets === 1 ? 'série' : 'séries'}`;
   const best = topSet(exercise);
+  const names = setNames(exercise.details ?? []);
   return (
     <View style={styles.section}>
       <Row strong label={exercise.title} value={count} hint="Abre a evolução do exercício" onPress={() => router.push({ pathname: '/exercicio', params: { id: exerciseKey(exercise), title: exercise.title } })} />
       {exercise.details?.map((set, index) => (
         <Row
           key={index}
-          label={`Série ${index + 1}`}
-          detail={[set.type && set.type !== 'normal' ? SET_NAMES[set.type] : null, set.rpe === null ? null : `esforço ${String(set.rpe).replace('.', ',')} de 10`].filter(Boolean).join(' · ') || undefined}
+          label={names[index]}
+          detail={set.rpe === null ? undefined : `esforço ${String(set.rpe).replace('.', ',')} de 10`}
           value={describeSet(set) ?? '—'}
         />
       ))}
@@ -249,10 +258,10 @@ function ExerciseSets({ exercise, previous }: { exercise: Exercise; previous: Re
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   stack: { gap: spacing.md },
   week: { flexDirection: 'row' },
   day: { flex: 1, alignItems: 'center', gap: spacing.xs },
   planet: { width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: colors.track },
-  planetOn: { backgroundColor: colors.goldSoft, borderColor: colors.goldSoft },
-});
+  planetOn: { backgroundColor: colors.progress, borderColor: colors.progress },
+}));

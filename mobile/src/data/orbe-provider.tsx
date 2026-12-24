@@ -6,6 +6,7 @@ import type { BridgeFailure } from '@/data/cloud';
 import { READ_CATALOG_SCRIPT, READ_WORKOUTS_SCRIPT, REFRESH_CATALOG_SCRIPT } from '@/data/cloud-workouts';
 import { buildWriteScript, describeFailure, type WriteResult } from '@/data/cloud-write';
 import { deleteSnapshot, pickBackupText, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
+import type { DiaryFood } from '@/domain/diary';
 import { MAX_TEMPLATES, dietKey, type DietAdjust } from '@/domain/diet';
 import { createFreeMeal, createFreeMealUndo } from '@/domain/free-meal';
 import { assertCanClear, createMarks, queueChanges, removeSent, withChanges, type Change } from '@/domain/marks';
@@ -56,6 +57,11 @@ type OrbeData = {
   setProjection: (values: ProjectionEdit['values']) => void;
   /** Soma água ao dia de hoje; negativo tira. */
   drink: (ml: number) => void;
+  /** Soma ao dia algo que não estava no plano. */
+  addExtra: (date: string, food: DiaryFood) => void;
+  deleteExtra: (date: string, id: string) => void;
+  /** Peso do dia, sem ser uma avaliação; `null` apaga. */
+  weigh: (date: string, kg: number | null) => void;
   /** Marca como não consumido o que ainda não foi registrado hoje. */
   finishDay: (day: DayId, open: { mealId: string; indexes: number[] }[]) => void;
   /** As mudanças de dieta partem do que está na nuvem: lançam um erro se ainda há algo para enviar. */
@@ -235,6 +241,18 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     const current = latest.current;
     if (!current || current.snapshot.source !== 'cloud') return;
     enqueue(current, [addWater(withChanges(current.snapshot, current.pending), ml)]);
+  }
+
+  function addExtra(date: string, food: DiaryFood) {
+    enqueue(editable(), [{ kind: 'extra', date, food }]);
+  }
+
+  function deleteExtra(date: string, id: string) {
+    enqueue(editable(), [{ kind: 'extraDelete', date, id }]);
+  }
+
+  function weigh(date: string, kg: number | null) {
+    enqueue(editable(), [{ kind: 'weigh', date, kg }]);
   }
 
   function finishDay(day: DayId, open: { mealId: string; indexes: number[] }[]) {
@@ -421,6 +439,9 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     deleteAssessment,
     setProjection,
     drink,
+    addExtra,
+    deleteExtra,
+    weigh,
     finishDay,
     applyDiet,
     applyDraft,

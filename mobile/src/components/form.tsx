@@ -1,14 +1,16 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { styles as ui } from '@/components/ui';
+import { useStyles as useUi } from '@/components/ui';
 import type { Field } from '@/domain/assessment';
-import { colors, radius, spacing } from '@/theme';
+import { themed, radius, spacing } from '@/theme';
 
 /** Opções em botões. Tocar na escolhida desmarca, a não ser que `required`. */
 /** Com `paired`, as opções formam duas colunas iguais. */
 export function Choice({ label, options, value, onChange, required, paired }: {
   label: string; options: { value: string; label: string }[]; value: string; onChange: (value: string) => void; required?: boolean; paired?: boolean;
 }) {
+  const ui = useUi();
+  const local = useLocal();
   return (
     <View style={local.group}>
       <Text style={ui.muted}>{label}</Text>
@@ -35,6 +37,8 @@ export function Choice({ label, options, value, onChange, required, paired }: {
 export function MultiChoice({ label, options, values, onChange }: {
   label: string; options: { value: string; label: string }[]; values: string[]; onChange: (values: string[]) => void;
 }) {
+  const ui = useUi();
+  const local = useLocal();
   return (
     <View style={local.group}>
       <Text style={ui.muted}>{label}</Text>
@@ -61,6 +65,8 @@ export function MultiChoice({ label, options, values, onChange }: {
 export function RankedChoice({ label, options, values, onChange, max }: {
   label: string; options: { value: string; label: string }[]; values: string[]; onChange: (values: string[]) => void; max: number;
 }) {
+  const ui = useUi();
+  const local = useLocal();
   return (
     <View style={local.group}>
       <Text style={ui.muted}>{label}</Text>
@@ -87,6 +93,8 @@ export function RankedChoice({ label, options, values, onChange, max }: {
 }
 
 export function NumberFields({ fields, form, onChange }: { fields: Field[]; form: Record<string, string>; onChange: (id: string, value: string) => void }) {
+  const ui = useUi();
+  const local = useLocal();
   return (
     <View style={local.fields}>
       {fields.map((field) => (
@@ -106,15 +114,17 @@ export function NumberFields({ fields, form, onChange }: { fields: Field[]; form
   );
 }
 
-export function TextField({ label, value, onChange, multiline, numeric, maxLength }: {
-  label: string; value: string; onChange: (value: string) => void; multiline?: boolean; numeric?: boolean; maxLength?: number;
+export function TextField({ label, value, onChange, multiline, numeric, decimal, maxLength }: {
+  label: string; value: string; onChange: (value: string) => void; multiline?: boolean; numeric?: boolean; decimal?: boolean; maxLength?: number;
 }) {
+  const ui = useUi();
+  const local = useLocal();
   return (
     <View style={local.group}>
       <Text style={ui.muted}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        inputMode={numeric ? 'numeric' : 'text'}
+        inputMode={decimal ? 'decimal' : numeric ? 'numeric' : 'text'}
         maxLength={maxLength ?? (multiline ? 500 : 10)}
         multiline={multiline}
         onChangeText={onChange}
@@ -125,16 +135,16 @@ export function TextField({ label, value, onChange, multiline, numeric, maxLengt
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   group: { gap: spacing.sm },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   option: { minHeight: 56, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   optionPaired: { flexBasis: '45%', flexGrow: 1, alignItems: 'center' },
-  optionOn: { backgroundColor: colors.goldSoft, borderColor: colors.goldSoft },
+  optionOn: { backgroundColor: colors.action, borderColor: colors.goldSoft },
   optionOff: { opacity: 0.45 },
-  optionLabelOn: { color: colors.background, fontWeight: '700' },
+  optionLabelOn: { color: colors.onAction, fontWeight: '700' },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   field: { flexGrow: 1, flexBasis: 130, justifyContent: 'flex-end', gap: spacing.sm },
   input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, fontSize: 18, paddingHorizontal: spacing.md },
   multiline: { minHeight: 88, paddingVertical: spacing.sm, textAlignVertical: 'top', fontSize: 16 },
-});
+}));

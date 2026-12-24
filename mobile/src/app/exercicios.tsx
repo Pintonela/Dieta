@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Choice, TextField } from '@/components/form';
-import { BackBar, Button, Card, LinkButton, Muted, Screen, styles, WithSnapshot } from '@/components/ui';
+import { BackBar, Button, Card, LinkButton, Muted, Screen, useStyles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { getLibrary } from '@/data/use-library';
@@ -15,7 +15,7 @@ import { formatDate } from '@/domain/orbe-state';
 import { describeReadFailure, exercisesOf, parseExercises, sessionDay, type ExerciseSummary } from '@/domain/training';
 import { EQUIPMENT, filterExercises, labelOf, mergeExercises, MUSCLES, optionsOf, type Catalog, type ExerciseItem } from '@/domain/training-catalog';
 import type { Training } from '@/domain/workouts';
-import { colors, radius, spacing } from '@/theme';
+import { themed, radius, spacing } from '@/theme';
 
 const HISTORY_SCRIPT = buildReadScript('exercises');
 const close = () => (router.canGoBack() ? router.back() : router.replace('/treinos'));
@@ -38,6 +38,8 @@ function useItems(picking: boolean, offline: boolean, from: string | undefined, 
 
 /** Com `routineId`, a mesma lista serve para escolher o substituto na rotina; com `live`, para o treino em andamento. */
 export default function ExercisesScreen() {
+  const styles = useStyles();
+  const local = useLocal();
   const { routineId, index, from, fromTitle, live } = useLocalSearchParams<{ live?: string; routineId?: string; index?: string; from?: string; fromTitle?: string }>();
   const picking = Boolean(routineId || live);
   const { update } = useLive();
@@ -124,6 +126,8 @@ export default function ExercisesScreen() {
 }
 
 function ExerciseRow({ item, onPress }: { item: ExerciseItem; onPress: () => void }) {
+  const styles = useStyles();
+  const local = useLocal();
   const about = [labelOf(MUSCLES, item.muscle), labelOf(EQUIPMENT, item.equipment), item.custom ? 'criado por você' : isOpen(item) ? 'lista aberta' : null].filter(Boolean).join(' · ');
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, local.item, pressed && styles.pressed]}>
@@ -139,9 +143,9 @@ function ExerciseRow({ item, onPress }: { item: ExerciseItem; onPress: () => voi
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   stack: { gap: spacing.md, paddingBottom: spacing.sm },
   item: { minHeight: 64, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.card },
   image: { width: 48, height: 48, borderRadius: radius.sm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardElevated },
   done: { color: colors.goldSoft },
-});
+}));

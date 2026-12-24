@@ -155,13 +155,19 @@ function describeTarget({ repsFrom, repsTo, ...set }: RoutineSet) {
 /** Séries seguidas e iguais viram uma linha: "Séries 1 a 3". */
 export function groupTargets(sets: RoutineSet[]) {
   const groups: { from: number; to: number; type: SetDetail['type']; target: string | null }[] = [];
+  const warmups = sets.filter(({ type }) => type === 'warmup').length;
   sets.forEach((set, index) => {
     const target = describeTarget(set);
     const last = groups[groups.length - 1];
-    if (last && last.type === set.type && last.target === target) last.to = index + 1;
-    else groups.push({ from: index + 1, to: index + 1, type: set.type, target });
+    // Aquecimento conta à parte: só as séries válidas levam número.
+    const place = sets.slice(0, index + 1).filter(({ type }) => (type === 'warmup') === (set.type === 'warmup')).length;
+    if (last && last.type === set.type && last.target === target) last.to = place;
+    else groups.push({ from: place, to: place, type: set.type, target });
   });
-  return groups.map(({ from, to, type, target }) => ({ label: from === to ? `Série ${from}` : `Séries ${from} a ${to}`, type, target }));
+  return groups.map(({ from, to, type, target }) => {
+    const places = from === to ? String(from) : `${from} a ${to}`;
+    return { label: type === 'warmup' ? (warmups === 1 ? 'Aquecimento' : `Aquecimento ${places}`) : `${from === to ? 'Série' : 'Séries'} ${places}`, type, target };
+  });
 }
 
 /** O que dizer quando a leitura não veio, e se o botão deve entrar de novo ou tentar de novo. */

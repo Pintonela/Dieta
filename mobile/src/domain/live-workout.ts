@@ -2,21 +2,33 @@
 import type { CatalogExercise } from './training-catalog.ts';
 import type { Routine, RoutineSet } from './training.ts';
 import type { Area } from './body-care.ts';
+import type { Best } from './load-advice.ts';
 import { LIBRARY_PREFIX } from './exercise-library.ts';
-import { isDict, type SetDetail, type Training } from './workouts.ts';
+import { isDict, type SetDetail, type Training, WARM_SHARE } from './workouts.ts';
 
 export type LiveField = 'weight' | 'reps' | 'distance' | 'duration';
 /** Os números ficam como foram digitados; vazio é "não informado". */
-export type LiveSet = { type: NonNullable<SetDetail['type']>; done: boolean; hint: string } & Record<LiveField, string>;
+export type LiveSet = { type: NonNullable<SetDetail['type']>; done: boolean; hint: string;
+  /** Aquecimento ou preparatória: parte da carga da Série 1, em %. O app calcula os quilos até a pessoa escrever os dela (`manual`). */
+  share?: number; manual?: boolean;
+  /** Meta de repetições da rotina: de, até. */
+  goal?: [number | null, number | null];
+} & Record<LiveField, string>;
 export type LiveExercise = {
   templateId: string; title: string; fields: LiveField[]; restSeconds: number;
   /** Séries da última vez, para mostrar ao lado. */
   last: SetDetail[]; sets: LiveSet[];
+  /** Quando foi a última vez. */
+  lastOn?: string;
+  /** Melhor marca antes deste treino. `undefined`: ainda não lida; `null`: não há. */
+  best?: Best | null;
   /** Esforço da última série, de 0 a 10. `undefined`: ainda não perguntado; `null`: a pessoa pulou. */
   effort?: number | null;
   /** Área do corpo que este exercício cuida, e como a pessoa se sentiu depois dele. */
   care?: Area;
   felt?: 'bem' | 'pior';
+  /** Alongamento ou mobilidade: só neles aparece "Está doendo ou piorou". */
+  stretch?: boolean;
 };
 export type LiveWorkout = {
   version: 1; title: string; startedAt: string;
@@ -55,12 +67,12 @@ function fieldsOf(type: string | null | undefined, known: (Numbers & Partial<Pic
 }
 
 /** Séries da vez mais recente em que o exercício foi feito. */
-function lastSets(training: Pick<Training, 'workouts'> | null, templateId: string, title: string): SetDetail[] {
+function lastTime(training: Pick<Training, 'workouts'> | null, templateId: string, title: string): { last: SetDetail[]; lastOn?: string } {
   for (const workout of training?.workouts ?? []) {
     const found = workout.exercises.find((exercise) => (exercise.templateId ? exercise.templateId === templateId : exercise.title === title));
-    if (found?.details?.length) return found.details;
+    if (found?.details?.length) return { last: found.details, lastOn: workout.startTime };
   }
-  return [];
+  return { last: [] };
 }
 
 const typed = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(Math.round(value * 100) / 100).replace('.', ','));
@@ -78,11 +90,60 @@ function prepareSet(target: RoutineSet | null, before: SetDetail | undefined): L
   const range = target && (target.repsFrom !== null || target.repsTo !== null)
     ? [target.repsFrom, target.repsTo].filter((value, index, list) => value !== null && list.indexOf(value) === index).join(' a ') : '';
   return {
-    type: target?.type ?? before?.type ?? 'normal', done: false, hint: range ? `Meta: ${range} repetições` : '',
+    type: target?.type ?? before?.type ?? 'normal', done: false, ...(target && (target.repsFrom ?? target.repsTo ?? target.reps) ? { goal: [target.repsFrom ?? target.repsTo ?? target.reps, target.repsTo ?? target.repsFrom ?? target.reps] as [number, number] } : {}), hint: range ? `Meta: ${range} repetições` : '',
     weight: typed(target?.weightKg ?? before?.weightKg), reps: typed(target?.reps ?? before?.reps),
     // Com tempo combinado, a distância é o resultado de hoje: não se copia a antiga.
     distance: typed(target?.distanceMeters ?? (target?.durationSeconds ? null : before?.distanceMeters)), duration: typed(target?.durationSeconds ?? before?.durationSeconds),
   };
+}
+
+/** Aquecimento e preparatórias, na ordem. 92,5 é o meio de "90 a 95%". */
+export const LADDER: { share: number; reps: number }[] = [{ share: WARM_SHARE, reps: 6 }, { share: 60, reps: 3 }, { share: 80, reps: 1 }, { share: 92.5, reps: 1 }];
+/** Pausa curta depois delas: não cansam. */
+export const LADDER_REST = 45;
+
+const isWork = ({ type }: LiveSet) => type !== 'warmup';
+/** Arredonda para o que existe na academia, sempre abaixo da carga de trabalho. */
+function partOf(load: number, share: number) {
+  const exact = (load * share) / 100;
+  const step = exact >= 10 ? 2.5 : 1;
+  const near = Math.round(exact / step) * step;
+  return Math.max(0, near < load ? near : Math.floor(exact));
+}
+/** Calcula os quilos pela Série 1. Sem carga nela, fica em branco: o app não inventa. */
+function fillLadder(exercise: LiveExercise): LiveExercise {
+  if (!exercise.sets.some(({ share }) => share)) return exercise;
+  let load: number | null = null;
+  try {
+    load = numberOf(exercise.sets.find(isWork)?.weight ?? '', 'weight');
+  } catch {
+    // Número pela metade: espera a pessoa terminar.
+  }
+  return { ...exercise, sets: exercise.sets.map((set) => (set.share && !set.done && !set.manual ? { ...set, weight: load ? typed(partOf(load, set.share)) : '' } : set)) };
+}
+const ladderSet = ({ share, reps }: (typeof LADDER)[number]): LiveSet => ({ ...emptySet(), type: 'warmup', share, reps: String(reps) });
+
+export const takesLadder = ({ fields, sets, care }: LiveExercise) => !care && fields.includes('weight') && fields.includes('reps') && sets.some(isWork) && sets.every(({ type, done }) => type !== 'warmup' && !done);
+/** Para rotinas e exercícios avulsos. `full`: com o aquecimento; sem ele, só as preparatórias. */
+export const addLadder = (live: LiveWorkout, index: number, full: boolean) => changeExercise(live, index, (exercise) =>
+  (takesLadder(exercise) ? fillLadder({ ...exercise, sets: [...LADDER.slice(full ? 0 : 1).map(ladderSet), ...exercise.sets] }) : exercise));
+/** O treino montado pelo app já diz quais séries vêm antes. */
+export const withShares = (exercise: LiveExercise, shares: (number | undefined)[]) => fillLadder({ ...exercise, sets: exercise.sets.map((set, index) => {
+  const step = LADDER.find(({ share }) => share === shares[index]);
+  return step ? ladderSet(step) : set;
+}) });
+
+/** Uma explicação curta para cada tipo de série. */
+export function hintOf({ sets }: LiveExercise, set: LiveSet) {
+  if (!set.share) return set.hint;
+  const what = set.share === WARM_SHARE ? 'Bem leve e tranquilo, só para esquentar.' : `${set.share > 90 ? '90 a 95' : set.share}% da carga da Série 1. Acostuma o corpo com o peso, sem cansar.`;
+  return sets.find(isWork)?.weight.trim() ? what : `${what} Escreva a carga da Série 1 e o app calcula esta.`;
+}
+/** A mesma série da última vez: aquecimento com aquecimento, válida com válida. */
+export function lastOf({ sets, last }: LiveExercise, index: number): SetDetail | undefined {
+  if (sets[index].share) return undefined;
+  const place = sets.slice(0, index).filter((set) => isWork(set) === isWork(sets[index])).length;
+  return last.filter(({ type }) => (type !== 'warmup') === isWork(sets[index]))[place];
 }
 
 type Catalog = Pick<CatalogExercise, 'id' | 'type'>[];
@@ -90,9 +151,9 @@ type Catalog = Pick<CatalogExercise, 'id' | 'type'>[];
 export function startRoutine(routine: Routine, catalog: Catalog, training: Pick<Training, 'workouts'> | null, now = new Date()): LiveWorkout {
   const exercises = routine.exercises.flatMap(({ templateId, title, restSeconds, sets }): LiveExercise[] => {
     if (!templateId) return [];
-    const last = lastSets(training, templateId, title);
+    const { last, lastOn } = lastTime(training, templateId, title);
     return [{
-      templateId, title, last, restSeconds: restSeconds ?? DEFAULT_REST,
+      templateId, title, last, ...(lastOn ? { lastOn } : {}), restSeconds: restSeconds ?? DEFAULT_REST,
       fields: fieldsOf(catalog.find(({ id }) => id === templateId)?.type, sets?.length ? sets : last),
       sets: sets?.length ? sets.map((set, index) => prepareSet(set, sameKind(sets, index, last))) : [prepareSet(null, last[0])],
     }];
@@ -119,7 +180,8 @@ function numberOf(value: string, field: LiveField) {
   return Number(text);
 }
 
-export const setField = (live: LiveWorkout, index: number, set: number, field: LiveField, value: string) => changeSet(live, index, set, (entry) => ({ ...entry, [field]: value, done: false }));
+export const setField = (live: LiveWorkout, index: number, set: number, field: LiveField, value: string) => changeExercise(
+  changeSet(live, index, set, (entry) => ({ ...entry, [field]: value, done: false, ...(entry.share && field === 'weight' ? { manual: true } : {}) })), index, fillLadder);
 
 const STEPS: Record<LiveField, number> = { weight: 2.5, reps: 1, distance: 50, duration: 5 };
 export function stepField(live: LiveWorkout, index: number, set: number, field: LiveField, direction: 1 | -1) {
@@ -176,7 +238,8 @@ export function toggleSet(live: LiveWorkout, index: number, set: number, now = D
   readSet(exercise, exercise.sets[set]);
   const next = changeSet(clean, index, set, (entry) => ({ ...entry, done: true }));
   const over = next.exercises.every(({ sets }) => sets.every(({ done }) => done));
-  return { ...next, restUntil: exercise.restSeconds && !over ? now + exercise.restSeconds * 1000 : null };
+  const rest = exercise.sets[set].share ? Math.min(exercise.restSeconds, LADDER_REST) : exercise.restSeconds;
+  return { ...next, restUntil: rest && !over ? now + rest * 1000 : null };
 }
 
 /** Valores de uma série pronta. Peso pode faltar (peso do corpo); repetições, tempo ou distância, não. */
@@ -190,20 +253,30 @@ function readSet({ fields }: LiveExercise, set: LiveSet) {
   return read;
 }
 
+export const setBest = (live: LiveWorkout, templateId: string, best: Best | null): LiveWorkout => ({ ...live, exercises: live.exercises.map((exercise) => (exercise.templateId === templateId && exercise.best === undefined ? { ...exercise, best } : exercise)) });
+
+/** Números de uma série já marcada. */
+export const numbersOf = (exercise: LiveExercise, set: LiveSet): SetDetail => ({ ...readSet(exercise, set), rpe: null });
+
+/** Põe a carga nas séries de trabalho que faltam; aquecimento e preparatórias acompanham. */
+export const applyLoad = (live: LiveWorkout, index: number, weight: number) => changeExercise(live, index, (exercise) => fillLadder({
+  ...exercise, sets: exercise.sets.map((set) => (!set.done && (set.type === 'normal' || set.type === 'failure') ? { ...set, weight: typed(weight) } : set)),
+}));
+
 /** A série nova repete a anterior. */
 export const addSet = (live: LiveWorkout, index: number) => changeExercise(live, index, (exercise) => {
   const previous = exercise.sets.at(-1);
-  return { ...exercise, sets: [...exercise.sets, previous ? { ...previous, type: previous.type === 'warmup' ? 'normal' : previous.type, done: false } : emptySet()] };
+  return { ...exercise, sets: [...exercise.sets, previous?.share ? emptySet() : previous ? { ...previous, type: previous.type === 'warmup' ? 'normal' : previous.type, done: false } : emptySet()] };
 });
 export const removeSet = (live: LiveWorkout, index: number, set: number) => changeExercise(live, index, (exercise) => ({ ...exercise, sets: exercise.sets.filter((_, position) => position !== set) }));
-export const setKind = (live: LiveWorkout, index: number, set: number, type: LiveSet['type']) => changeSet(live, index, set, (entry) => ({ ...entry, type }));
+export const setKind = (live: LiveWorkout, index: number, set: number, type: LiveSet['type']) => changeSet(live, index, set, (entry) => ({ ...entry, type, ...(entry.type === type ? {} : { share: undefined, manual: undefined }) }));
 export const setRest = (live: LiveWorkout, index: number, seconds: number) => changeExercise(live, index, (exercise) => ({ ...exercise, restSeconds: Math.min(MAX_REST, Math.max(0, seconds)) }));
 export const removeExercise = (live: LiveWorkout, index: number): LiveWorkout => ({ ...live, exercises: live.exercises.filter((_, position) => position !== index) });
 
 type Picked = Pick<CatalogExercise, 'id' | 'title' | 'type'>;
 function pickedExercise({ id, title, type }: Picked, training: Pick<Training, 'workouts'> | null, count: number, restSeconds: number): LiveExercise {
-  const last = lastSets(training, id, title);
-  return { templateId: id, title, last, restSeconds, fields: fieldsOf(type, last), sets: Array.from({ length: Math.max(1, count) }, (_, index) => prepareSet(null, last[index])) };
+  const { last, lastOn } = lastTime(training, id, title);
+  return { templateId: id, title, last, ...(lastOn ? { lastOn } : {}), restSeconds, fields: fieldsOf(type, last), sets: Array.from({ length: Math.max(1, count) }, (_, index) => prepareSet(null, last[index])) };
 }
 
 export const addExercise = (live: LiveWorkout, picked: Picked, training: Pick<Training, 'workouts'> | null): LiveWorkout =>
@@ -214,7 +287,11 @@ export function swapExercise(live: LiveWorkout, index: number, picked: Picked, t
   const old = live.exercises[index];
   if (!old) throw new Error('Este exercício não está mais no treino.');
   const done = old.sets.filter((set) => set.done);
-  const next = pickedExercise(picked, training, old.sets.length - done.length, old.restSeconds);
+  const left = old.sets.filter((set) => !set.done);
+  const plain = pickedExercise(picked, training, left.filter(({ share }) => !share).length, old.restSeconds);
+  // As séries de antes seguem com a carga do exercício novo.
+  const ladder = LADDER.filter(({ share }) => left.some((set) => set.share === share));
+  const next = ladder.length && takesLadder(plain) ? fillLadder({ ...plain, sets: [...ladder.map(ladderSet), ...plain.sets] }) : plain;
   return { ...live, exercises: live.exercises.flatMap((exercise, position) => (position !== index ? [exercise] : done.length ? [{ ...old, sets: done }, next] : [next])) };
 }
 

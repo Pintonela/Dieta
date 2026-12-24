@@ -2,12 +2,14 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 /** Anel de progresso do ORBE: a órbita é o total planejado e o planeta marca onde o dia está. */
-export function Orbit({ progress, size, stroke, color = colors.goldSoft, children }: {
+export function Orbit({ progress, size, stroke, color: chosen, children }: {
   progress: number; size: number; stroke: number; color?: string; children?: ReactNode;
 }) {
+  const colors = useColors();
+  const color = chosen ?? colors.progress;
   const value = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 1) : 0;
   const planet = stroke * 0.9;
   const center = size / 2;

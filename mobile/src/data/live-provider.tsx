@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useOrbe } from '@/data/orbe-provider';
-import { alertRestOver } from '@/data/rest-alert';
+import { startRestAlarm, stopRestAlarm } from '@/data/rest-alert';
 import { readLive, writeLive } from '@/data/snapshot-storage';
 import { parseLive, type LiveWorkout } from '@/domain/live-workout';
 
@@ -17,6 +17,7 @@ type Live = {
   dismissRest: () => void;
 };
 
+const ALARM_LIMIT = 5 * 60_000;
 const Context = createContext<Live | null>(null);
 export function useLive() {
   const value = useContext(Context);
@@ -65,13 +66,23 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => {
       // Um descanso que acabou há muito tempo, com o app fechado, só some.
       if (Date.now() - restUntil < 60_000) {
-        alertRestOver();
         setRestOver(true);
       }
       if (latest.current?.restUntil === restUntil) store({ ...latest.current, restUntil: null });
     }, Math.max(0, restUntil - Date.now()));
     return () => clearTimeout(timer);
   }, [restUntil]);
+
+  // Toca até a pessoa parar ou voltar ao treino. Esquecido, cala sozinho para não gastar a bateria.
+  useEffect(() => {
+    if (!restOver) return;
+    startRestAlarm();
+    const tired = setTimeout(stopRestAlarm, ALARM_LIMIT);
+    return () => {
+      clearTimeout(tired);
+      stopRestAlarm();
+    };
+  }, [restOver]);
 
   const update = (change: (current: LiveWorkout) => LiveWorkout) => {
     if (!latest.current) return;

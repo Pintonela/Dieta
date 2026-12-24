@@ -6,11 +6,11 @@ import { areaOf, avoidedBy, careExercises, careNotes, cares, careSources, noImpa
 import { builtInMethods, methodsFor } from './coach-methods.ts';
 import type { LibraryExercise } from './exercise-library.ts';
 import type { Topic } from './goals.ts';
-import { startRoutine, type LiveWorkout } from './live-workout.ts';
+import { LADDER, LADDER_REST, startRoutine, withShares, type LiveWorkout } from './live-workout.ts';
 import { BASE } from './nutri-base.ts';
 import { baseSource, checkCitations, pubmedUrl, sourcesFor, studySource, type Gathered, type Note, type Source } from './nutri-brain.ts';
 import { MUSCLES } from './training-catalog.ts';
-import { isDict, type Training } from './workouts.ts';
+import { isDict, type Training, WARM_SHARE } from './workouts.ts';
 
 export type Kind = 'mobilidade' | 'potencia' | 'musculacao' | 'endurance' | 'alongamento';
 /** Na ordem em que entram no treino: preparar, saltar descansado, força, cardio e soltar. */
@@ -115,7 +115,8 @@ export type Answers = { purpose: Purpose; kinds: Kind[]; focus: Focus; place: Pl
   care?: Care;
 };
 export const RESTS = [{ value: '', label: 'O recomendado' }, ...[60, 90, 120, 180].map((value) => ({ value: String(value), label: value === 60 ? '1 min' : value === 90 ? '1 min e meio' : `${value / 60} min` }))];
-export type PlanSet = { warmup: boolean; reps: [number, number] | null; seconds: number | null };
+/** `share`: aquecimento ou preparatória, em % da carga de trabalho. */
+export type PlanSet = { warmup: boolean; reps: [number, number] | null; seconds: number | null; share?: number };
 export type PlanExercise = {
   kind: Kind; muscle: string | null; libraryId: string;
   /** Como o exercício é gravado: o do Hevy quando a pessoa tem o mesmo lá, senão o da lista aberta. */
@@ -137,8 +138,9 @@ const MIN_CARE_REPS = 8;
 const TRANSITION = 45;
 const LIMIT: Record<Kind, number> = { mobilidade: 8, potencia: 4, musculacao: 8, endurance: 1, alongamento: 8 };
 export const secondsOf = ({ sets, rest }: Pick<PlanExercise, 'sets' | 'rest'>) =>
-  TRANSITION + sets.reduce((sum, set) => sum + (set.seconds ?? (set.reps?.[1] ?? 10) * REP_SECONDS), 0) + Math.max(0, sets.length - 1) * rest;
-export const minutesOf = (exercises: PlanExercise[]) => Math.round(exercises.reduce((sum, exercise) => sum + secondsOf(exercise), 0) / 60);
+  TRANSITION + sets.reduce((sum, set) => sum + (set.seconds ?? (set.reps?.[1] ?? 10) * REP_SECONDS), 0) + sets.slice(0, -1).reduce((sum, { share }) => sum + (share ? Math.min(rest, LADDER_REST) : rest), 0);
+export const total = (exercises: PlanExercise[]) => exercises.reduce((sum, exercise) => sum + secondsOf(exercise), 0);
+export const minutesOf = (exercises: PlanExercise[]) => Math.round(total(exercises) / 60);
 
 export const purposeOf = (value: Purpose) => PURPOSES.find((entry) => entry.value === value) ?? PURPOSES[0];
 const musclesOf = ({ focus }: Answers) => ORDER[focus];
@@ -217,11 +219,28 @@ export function withCare<T extends { care?: Care; place: Place; activity: string
 }
 export const allowedKinds = (kinds: Kind[], care: Care | undefined) => (noImpact(care) ? kinds.filter((kind) => kind !== 'potencia') : kinds);
 
-/** O primeiro exercício com carga ganha duas séries leves de preparação. */
-export const withWarmup = (exercises: PlanExercise[]) => {
-  const first = exercises.findIndex(({ kind, type }) => kind === 'musculacao' && type === 'weight_reps');
-  return exercises.map((exercise, index) => (index === first && !exercise.sets.some(({ warmup }) => warmup) ? { ...exercise, sets: [{ warmup: true, reps: [10, 12] as [number, number], seconds: null }, { warmup: true, reps: [4, 6] as [number, number], seconds: null }, ...exercise.sets] } : exercise));
+/** Músculos que esquentam juntos. Os pequenos já trabalharam com os grandes e não precisam de séries antes. */
+const REGION: Record<string, string> = { shoulders_back: 'shoulders', upper_back: 'lats', glutes: 'hamstrings' };
+/**
+ * O primeiro exercício de cada músculo principal leva aquecimento e preparatórias; os seguintes do mesmo músculo, só as preparatórias.
+ * Em treino curto entra uma preparatória só, para sobrar tempo para as séries que contam.
+ */
+export const withWarmup = (exercises: PlanExercise[], minutes: number) => {
+  const warm = new Set<string>();
+  let big = false;
+  return exercises.map((exercise) => {
+    if (exercise.kind !== 'musculacao') return exercise;
+    const sets = exercise.sets.filter(({ warmup }) => !warmup);
+    const small = SMALL.has(exercise.muscle ?? '');
+    if (exercise.type !== 'weight_reps' || (small && big)) return { ...exercise, sets };
+    const region = REGION[exercise.muscle ?? ''] ?? exercise.muscle ?? '';
+    const steps = LADDER.filter(({ share }) => (share === WARM_SHARE ? !warm.has(region) : minutes >= SHORT || share === 80));
+    warm.add(region);
+    big ||= !small;
+    return { ...exercise, sets: [...steps.map(({ share, reps }): PlanSet => ({ warmup: true, reps: [reps, reps], seconds: null, share })), ...sets] };
+  });
 };
+const SHORT = 60;
 
 export function checkAnswers({ kinds, place, activity, minutes }: Answers) {
   if (!kinds.length) throw new Error('Escolha pelo menos uma parte para o treino.');
@@ -241,7 +260,7 @@ export function notesOf({ level, kinds, purpose, focus, care }: Answers, age: nu
 
 const titleOf = ({ kinds, focus, purpose }: Answers) => (kinds.includes('musculacao') ? `${purposeOf(purpose).label}: ${focusName(focus).toLowerCase()}` : `Treino de ${kinds.map((kind) => KINDS.find(({ value }) => value === kind)!.label.toLowerCase().replace(/ \(.*/, '')).join(' e ')}`).slice(0, 100);
 const wrap = (answers: Answers, exercises: PlanExercise[], sources: Source[], rationale: string, age: number | null, now: Date): WorkoutPlan =>
-  ({ id: `treino-${now.getTime().toString(36)}`, title: titleOf(answers), answers, exercises: withWarmup(exercises), notes: notesOf(answers, age), rationale, sources, createdAt: now.toISOString() });
+  ({ id: `treino-${now.getTime().toString(36)}`, title: titleOf(answers), answers, exercises: withWarmup(exercises, answers.minutes), notes: notesOf(answers, age), rationale, sources, createdAt: now.toISOString() });
 
 function cardioPart(answers: Answers, tools: Tools): PlanExercise[] {
   if (!answers.kinds.includes('endurance')) return [];
@@ -263,11 +282,13 @@ export function planByRules(answers: Answers, tools: Tools, sources: Source[] = 
       const entry = options(tools, answers, kind, muscle).find(({ id }) => !used.has(id));
       if (!entry) continue;
       const next = put(kind, muscle, entry, tools.links, shape(kind, muscle, entry, answers));
+      // As séries de antes também gastam tempo.
+      const cost = total(withWarmup([...part, next], answers.minutes)) - total(withWarmup(part, answers.minutes));
       // Um pouco de folga: melhor caber quase tudo do que cortar um músculo por segundos.
-      if (part.length && secondsOf(next) > left * 1.15) break;
+      if (part.length && cost > left * 1.15) break;
       used.add(entry.id);
       part.push(next);
-      left -= secondsOf(next);
+      left -= cost;
       if (part.length >= LIMIT[kind] || left <= 0) break;
     }
     return part;
@@ -320,6 +341,7 @@ export function buildPlanPrompt(answers: Answers, tools: Tools, sources: Source[
     'Você monta UM treino para um aplicativo. Responda só com JSON, sem texto antes ou depois.',
     `OBJETIVO: ${label}. NÍVEL: ${answers.level}. TEMPO TOTAL: ${answers.minutes} minutos. PARTES: ${answers.kinds.map((kind) => KINDS.find(({ value }) => value === kind)!.label).join(', ')}.`,
     cardioMinutes ? `O app já reservou ${cardioMinutes} minutos para cardio e cuidados. Não inclua essas partes: use só o tempo que sobra.` : '',
+    answers.kinds.includes('musculacao') ? `O app acrescenta sozinho o aquecimento e as séries preparatórias. Não inclua essas séries, mas conte ${answers.minutes >= SHORT ? 3 : 1} minutos a mais em cada exercício com carga dos músculos grandes.` : '',
     cares(answers.care) ? `A pessoa disse que incomoda: ${answers.care.areas.map((area) => areaOf(area).label).join(', ')}. O app já tirou da lista o que costuma irritar. Use pelo menos ${MIN_CARE_REPS} repetições por série na musculação. Não prometa melhora nem tratamento.` : '',
     `Referência do app para musculação: ${strength.sets} séries, ${strength.reps.join(' a ')} repetições nos exercícios grandes, ${strength.light.join(' a ')} nos pequenos e ${strength.rest} s de descanso.`,
     `EXERCÍCIOS PERMITIDOS (use só estes códigos; os primeiros de cada músculo são os preferidos):\n${candidates(answers, tools).map(({ code, kind, muscle, entry }) => `${code} | ${kind}${muscle ? ` | ${muscleName(muscle)}` : ''} | ${entry.title}${entry.type === 'duration' ? ' | por tempo' : ''}`).join('\n')}`,
@@ -367,7 +389,7 @@ export function readPlan(text: string, answers: Answers, tools: Tools, sources: 
   const trained = picked.flatMap(({ muscle }) => muscle ?? []);
   if (trained.some((muscle) => trained.filter((other) => other === muscle).length > sameMuscleLimit(answers.focus))) return { error: 'A IA repetiu demais o mesmo músculo.' };
   if (mainMuscles(answers, tools).some((muscle) => !trained.includes(muscle))) return { error: 'A IA esqueceu um músculo importante.' };
-  const minutes = minutesOf(all);
+  const minutes = minutesOf(withWarmup(all, answers.minutes));
   if (minutes > answers.minutes * 1.2 || minutes < answers.minutes * 0.5) return { error: `O treino da IA não coube no seu tempo: deu ${minutes} minutos.` };
   const { text: rationale } = checkCitations(isDict(raw) && typeof raw.motivo === 'string' ? raw.motivo.slice(0, 700) : '', sources);
   return { plan: wrap(answers, all, sources, rationale, age, now) };
@@ -383,10 +405,10 @@ export function swapInPlan(plan: WorkoutPlan, index: number, tools: Tools): Work
   const form = shape(old.kind, old.muscle, next, plan.answers);
   // O volume já combinado não muda com a troca.
   if (old.kind === 'musculacao') form.sets = Array.from({ length: old.sets.filter(({ warmup }) => !warmup).length }, () => ({ ...form.sets[0] }));
-  const exercises = plan.exercises.map((exercise, position) => (position === index ? put(old.kind, old.muscle, next, tools.links, form) : { ...exercise, sets: exercise.kind === 'musculacao' ? exercise.sets.filter(({ warmup }) => !warmup) : exercise.sets }));
-  return { ...plan, exercises: withWarmup(exercises), rationale: '' };
+  const exercises = plan.exercises.map((exercise, position) => (position === index ? put(old.kind, old.muscle, next, tools.links, form) : exercise));
+  return { ...plan, exercises: withWarmup(exercises, plan.answers.minutes), rationale: '' };
 }
-export const removeFromPlan = (plan: WorkoutPlan, index: number): WorkoutPlan => ({ ...plan, rationale: '', exercises: withWarmup(plan.exercises.filter((_, position) => position !== index).map((exercise) => (exercise.kind === 'musculacao' ? { ...exercise, sets: exercise.sets.filter(({ warmup }) => !warmup) } : exercise))) });
+export const removeFromPlan = (plan: WorkoutPlan, index: number): WorkoutPlan => ({ ...plan, rationale: '', exercises: withWarmup(plan.exercises.filter((_, position) => position !== index), plan.answers.minutes) });
 
 const span = ([from, to]: [number, number]) => (from === to ? String(from) : `${from} a ${to}`);
 const timeText = (seconds: number) => (seconds >= 120 ? `${Math.round(seconds / 60)} minutos` : `${seconds} segundos`);
@@ -403,7 +425,7 @@ export function startPlan(plan: WorkoutPlan, training: Pick<Training, 'workouts'
     id: plan.id, title: plan.title,
     exercises: plan.exercises.map(({ id, title, rest, sets }) => ({ templateId: id, title, restSeconds: rest, sets: sets.map(({ warmup, reps, seconds }) => ({ ...empty, type: warmup ? 'warmup' as const : 'normal' as const, repsFrom: reps?.[0] ?? null, repsTo: reps?.[1] ?? null, durationSeconds: seconds })) })),
   }, plan.exercises.map(({ id, type }) => ({ id, type })), training, now);
-  return { ...live, exercises: live.exercises.map((exercise, index) => ({ ...exercise, ...(plan.exercises[index].care ? { care: plan.exercises[index].care } : {}), sets: exercise.sets.map((set) => ({ ...set, hint: set.type === 'warmup' ? `${set.hint}${set.hint ? '. ' : ''}Bem leve, só para preparar.` : [set.hint, plan.exercises[index].effort].filter(Boolean).join('. ') })) })) };
+  return { ...live, exercises: live.exercises.map((exercise, index) => withShares({ ...exercise, ...(plan.exercises[index].care ? { care: plan.exercises[index].care } : {}), ...(['alongamento', 'mobilidade'].includes(plan.exercises[index].kind) ? { stretch: true } : {}), sets: exercise.sets.map((set) => ({ ...set, hint: set.type === 'warmup' ? `${set.hint}${set.hint ? '. ' : ''}Bem leve, só para preparar.` : [set.hint, plan.exercises[index].effort].filter(Boolean).join('. ') })) }, plan.exercises[index].sets.map(({ share }) => share))) };
 }
 
 const MAX_SAVED = 60;

@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { WeightCard } from '@/components/weight-card';
 import { TrendChart } from '@/components/trend-chart';
-import { Alert, Button, Card, ConfirmButton, formatNumber, MenuTile, More, Muted, Row, Screen, StateCard, styles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, formatNumber, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, type Measurement, type OrbeSnapshot } from '@/domain/orbe-state';
 import { lowDietWarning, missingBasis, missingReason, project } from '@/domain/projection';
 import { changeOf, seriesOf, type Metric } from '@/domain/progress';
-import { colors, radius, spacing } from '@/theme';
+import { themed, radius, spacing } from '@/theme';
 
 const METRICS: { id: Metric; label: string; unit: string }[] = [
   { id: 'weight', label: 'Peso', unit: 'kg' },
@@ -22,6 +23,8 @@ const RECENT = 3;
 const show = (value: number | null, unit: string) => (value === null ? '—' : `${formatNumber(value, 1)} ${unit}`);
 
 export default function ProgressScreen() {
+  const styles = useStyles();
+  const local = useLocal();
   const [selected, setSelected] = useState<Metric>('weight');
   const metric = METRICS.find((entry) => entry.id === selected) ?? METRICS[0];
   return (
@@ -34,8 +37,11 @@ export default function ProgressScreen() {
           const row = (entry: Measurement, index: number) => <HistoryRow key={`${entry.id}-${index}`} entry={entry} editable={editable} />;
           if (!measurements.length) {
             return (
-              <StateCard text="Nenhuma avaliação registrada ainda."
-                action={editable ? 'Nova avaliação' : undefined} onPress={add} />
+              <>
+                <StateCard text="Nenhuma avaliação registrada ainda."
+                  action={editable ? 'Nova avaliação' : undefined} onPress={add} />
+                <WeightCard snapshot={snapshot} />
+              </>
             );
           }
           const [latest] = measurements;
@@ -71,6 +77,7 @@ export default function ProgressScreen() {
                   ? <TrendChart key={selected} points={points} unit={metric.unit} label={metric.label} />
                   : <Muted>{points.length ? 'O gráfico aparece a partir da segunda avaliação com esta medida.' : 'Nenhuma avaliação tem esta medida.'}</Muted>}
               </Card>
+              <WeightCard snapshot={snapshot} />
               <GoalTile snapshot={snapshot} />
               <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Resumo da semana" detail="Dieta, treino e corpo em uma tela" onPress={() => router.push('/resumo')} />
               <MenuTile icon={{ ios: 'doc.text', android: 'description', web: 'description' }} label="Relatório em PDF" detail="Para levar ao nutricionista ou médico" onPress={() => router.push('/relatorio')} />
@@ -103,6 +110,7 @@ function GoalTile({ snapshot }: { snapshot: OrbeSnapshot }) {
 }
 
 function HistoryRow({ entry, editable }: { entry: Measurement; editable: boolean }) {
+  const styles = useStyles();
   const { deleteAssessment } = useOrbe();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,9 +147,9 @@ function HistoryRow({ entry, editable }: { entry: Measurement; editable: boolean
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   tabs: { flexDirection: 'row', gap: spacing.sm },
   tab: { flex: 1, minHeight: 88, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: 'transparent', backgroundColor: colors.surface, padding: spacing.sm },
   tabOn: { borderColor: colors.goldSoft },
   number: { color: colors.text, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
-});
+}));

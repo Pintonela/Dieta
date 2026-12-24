@@ -4,7 +4,7 @@ import { WebView } from 'react-native-webview';
 
 import { Button, Muted } from '@/components/ui';
 import { CLOUD_STATE_URL, isCloudOrigin, isCloudStateUrl } from '@/data/cloud';
-import { colors, spacing } from '@/theme';
+import { useColors, themed, spacing } from '@/theme';
 
 const READING_TIMEOUT_MS = 30_000;
 const SEND_PAGE_TEXT = 'window.ReactNativeWebView.postMessage(document.body ? document.body.textContent : ""); true;';
@@ -14,6 +14,8 @@ const SEND_PAGE_TEXT = 'window.ReactNativeWebView.postMessage(document.body ? do
  * A sessão fica nos cookies do WebView: o app não lê senha nem token.
  */
 export function CloudLogin({ onResponse }: { onResponse: (body: string) => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const webView = useRef<WebView<object>>(null);
   const delivered = useRef(false);
   const [reading, setReading] = useState(true);
@@ -62,8 +64,8 @@ export function CloudLogin({ onResponse }: { onResponse: (body: string) => void 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   fill: { flex: 1 },
   message: { padding: spacing.md, gap: spacing.md },
   cover: { alignItems: 'center', justifyContent: 'center', gap: spacing.md, backgroundColor: colors.background },
-});
+}));

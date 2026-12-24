@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { formatNumber } from '@/components/ui';
 import { DAYS, type DayId } from '@/domain/orbe-state';
-import { colors, spacing } from '@/theme';
+import { themed, spacing } from '@/theme';
 
 const HEIGHT = 120;
 
@@ -10,6 +10,7 @@ const HEIGHT = 120;
 export function WeekBars({ values, selected, today, onSelect }: {
   values: Partial<Record<DayId, number>>; selected: DayId; today: DayId; onSelect: (day: DayId) => void;
 }) {
+  const styles = useStyles();
   const top = Math.max(1, ...Object.values(values));
   return (
     <View style={styles.row}>
@@ -38,16 +39,16 @@ export function WeekBars({ values, selected, today, onSelect }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: { flexDirection: 'row' },
   day: { flex: 1, alignItems: 'center', gap: spacing.xs },
   column: { height: HEIGHT, justifyContent: 'flex-end' },
   bar: { width: 20, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: colors.purple },
-  barActive: { backgroundColor: colors.goldSoft },
+  barActive: { backgroundColor: colors.progress },
   missing: { width: 20, height: 2, backgroundColor: colors.track },
   label: { color: colors.muted, fontSize: 15 },
   labelActive: { color: colors.text, fontWeight: '700' },
   today: { width: 5, height: 5, borderRadius: 3 },
-  todayOn: { backgroundColor: colors.gold },
+  todayOn: { backgroundColor: colors.progress },
   pressed: { opacity: 0.7 },
-});
+}));

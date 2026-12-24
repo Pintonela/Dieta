@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BAR_HEIGHT } from '@/components/tab-bar';
 import { Norbi, type Mood } from '@/components/norbi';
 import { useOrbe } from '@/data/orbe-provider';
 import { sumFiber, sumMacros, type FoodItem, type Macros, type OrbeSnapshot } from '@/domain/orbe-state';
-import { BRAND, colors, radius, spacing } from '@/theme';
+import { BRAND, useColors, themed, radius, spacing } from '@/theme';
 
 export type Icon = SymbolViewProps['name'];
 
@@ -20,6 +20,8 @@ export const formatNumber = (value: number, digits = 0) => {
 
 /** Barra das telas internas. Fica fora da rolagem para o caminho de volta estar sempre à mão. */
 export function BackBar({ onBack }: { onBack: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.backBar, { paddingTop: insets.top }]}>
@@ -33,6 +35,7 @@ export function BackBar({ onBack }: { onBack: () => void }) {
 
 /** Título da tela, com o Norbi ao lado quando há `mood`. */
 export function Heading({ title, subtitle, brand, mood }: { title: string; subtitle?: string; brand?: boolean; mood?: Mood }) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <View style={styles.rowLabel}>
@@ -50,6 +53,7 @@ export const UNDER_BAR = BAR_HEIGHT + 104;
 
 /** Com `onBack`, a tela ganha a barra fixa de volta. `footer` fica fixo embaixo, para a ação principal estar sempre à mão. */
 export function Screen({ title, subtitle, mood, onBack, footer, children }: { title: string; subtitle?: string; mood?: Mood; onBack?: () => void; footer?: ReactNode; children: ReactNode }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const content = (
     <ScrollView keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={[styles.content, onBack ? { paddingTop: spacing.sm } : { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + UNDER_BAR }]}>
@@ -68,12 +72,14 @@ export function Screen({ title, subtitle, mood, onBack, footer, children }: { ti
 }
 
 function Footer({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   return <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>{children}</View>;
 }
 
 /** Com `help`, a explicação longa fica atrás do "?" e só aparece quando a pessoa pede. */
 export function Card({ title, help, children }: { title?: string; help?: string; children: ReactNode }) {
+  const styles = useStyles();
   const [explaining, setExplaining] = useState(false);
   return (
     <View style={styles.card}>
@@ -95,6 +101,8 @@ export function Card({ title, help, children }: { title?: string; help?: string;
 
 /** Conteúdo secundário recolhido: a pessoa abre se quiser. */
 export function More({ label, children }: { label: string; children: ReactNode }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.more}>
@@ -109,6 +117,8 @@ export function More({ label, children }: { label: string; children: ReactNode }
 
 /** Bloco grande de menu, com ícone: leva a outra tela. `highlight` marca o mais importante. */
 export function MenuTile({ icon, label, detail, onPress, highlight }: { icon: Icon; label: string; detail?: string; onPress: () => void; highlight?: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.tile, highlight && styles.tileOn, pressed && styles.pressed]}>
       <View style={styles.tileIcon}><SymbolView name={icon} tintColor={colors.goldSoft} size={30} /></View>
@@ -123,6 +133,8 @@ export function MenuTile({ icon, label, detail, onPress, highlight }: { icon: Ic
 
 /** Carregando, vazio ou erro: o Norbi, uma frase e no máximo um botão. */
 export function StateCard({ text, busy, action, onPress }: { text: string; busy?: boolean; action?: string; onPress?: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={[styles.card, styles.state]}>
       <Norbi mood={busy ? 'oi' : action ? 'duvida' : 'dorme'} size={96} />
@@ -134,6 +146,7 @@ export function StateCard({ text, busy, action, onPress }: { text: string; busy?
 }
 
 export function Muted({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return <Text style={styles.muted}>{children}</Text>;
 }
 
@@ -141,6 +154,8 @@ export function Muted({ children }: { children: ReactNode }) {
 export function Row({ label, detail, value, strong, onPress, hint }: {
   label: string; detail?: string; value: string; strong?: boolean; onPress?: () => void; hint?: string;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   if (onPress) {
     return (
       <Pressable accessibilityRole="button" accessibilityHint={hint} onPress={onPress} style={({ pressed }) => [styles.checkRow, styles.pressRow, pressed && styles.pressed]}>
@@ -164,6 +179,8 @@ export function Row({ label, detail, value, strong, onPress, hint }: {
 export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
   label: string; detail?: string; value: string; checked: boolean; onPress: () => void; onEdit?: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.row}>
     <Pressable
@@ -202,6 +219,8 @@ export function SyncStatus() {
 }
 
 export function MacroRow({ macros }: { macros: Macros }) {
+  const colors = useColors();
+  const styles = useStyles();
   const entries = [
     { label: 'Proteína', value: macros.protein, color: colors.protein },
     { label: 'Carboidratos', value: macros.carbs, color: colors.carbs },
@@ -222,6 +241,8 @@ export function MacroRow({ macros }: { macros: Macros }) {
 
 /** Proteína, carboidratos, gorduras e fibras lado a lado. Com `eaten`, mostra também quanto já foi. */
 export function MacroStrip({ items, eaten }: { items: FoodItem[]; eaten?: FoodItem[] }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [planned, consumed] = [sumMacros(items), sumMacros(eaten ?? [])];
   const [fiber, fiberEaten] = [sumFiber(items), sumFiber(eaten ?? [])];
   const entries = [
@@ -252,8 +273,10 @@ export function MacroStrip({ items, eaten }: { items: FoodItem[]; eaten?: FoodIt
 export function Button({ label, onPress, variant = 'primary', icon, disabled, busy }: {
   label: string; onPress: () => void; variant?: 'primary' | 'quiet' | 'danger'; icon?: Icon; disabled?: boolean; busy?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const off = Boolean(disabled || busy);
-  const ink = variant === 'primary' ? colors.background : variant === 'danger' ? colors.danger : colors.text;
+  const ink = variant === 'primary' ? colors.onAction : variant === 'danger' ? colors.danger : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -269,6 +292,7 @@ export function Button({ label, onPress, variant = 'primary', icon, disabled, bu
 
 /** Ação secundária, sem fundo, para não competir com a principal. */
 export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
       <Text style={styles.linkLabel}>{label}</Text>
@@ -278,6 +302,7 @@ export function LinkButton({ label, onPress }: { label: string; onPress: () => v
 
 /** Ação que substitui ou apaga dados: o primeiro toque explica, o segundo confirma. */
 export function ConfirmButton({ label, explanation, confirm, onConfirm }: { label: string; explanation: string; confirm: string; onConfirm: () => void }) {
+  const styles = useStyles();
   const [asking, setAsking] = useState(false);
   if (!asking) return <Button variant="quiet" label={label} onPress={() => setAsking(true)} />;
   return (
@@ -289,15 +314,20 @@ export function ConfirmButton({ label, explanation, confirm, onConfirm }: { labe
   );
 }
 
-export const Alert = ({ children }: { children: string | null }) => (children ? <Text accessibilityRole="alert" style={styles.error}>{children}</Text> : null);
+export const Alert = ({ children }: { children: string | null }) => {
+  const styles = useStyles();
+  return (children ? <Text accessibilityRole="alert" style={styles.error}>{children}</Text> : null);
+};
 
 export function ErrorMessage() {
+  const styles = useStyles();
   const { error } = useOrbe();
   return error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null;
 }
 
 /** Mostra o conteúdo quando há dados; caso contrário, orienta a importação. */
 export function WithSnapshot({ children }: { children: (snapshot: OrbeSnapshot) => ReactNode }) {
+  const colors = useColors();
   const { loading, snapshot, importBackup } = useOrbe();
   if (loading) return <ActivityIndicator color={colors.gold} />;
   if (snapshot) return children(snapshot);
@@ -313,7 +343,7 @@ export function WithSnapshot({ children }: { children: (snapshot: OrbeSnapshot) 
   );
 }
 
-export const styles = StyleSheet.create({
+export const useStyles = themed((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
   /** Espaço para o Norbi flutuante não cobrir o último botão das abas. */
@@ -342,8 +372,8 @@ export const styles = StyleSheet.create({
   edit: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.purpleBright, backgroundColor: colors.surface, color: colors.text, fontSize: 24, fontWeight: '700', paddingHorizontal: spacing.md },
   check: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
-  checkOn: { backgroundColor: colors.goldSoft, borderColor: colors.goldSoft },
-  checkMark: { color: colors.background, fontSize: 19, fontWeight: '800', lineHeight: 22 },
+  checkOn: { backgroundColor: colors.action, borderColor: colors.goldSoft },
+  checkMark: { color: colors.onAction, fontSize: 19, fontWeight: '800', lineHeight: 22 },
   macroMark: { width: 24, height: 4, borderRadius: 2 },
   big: { color: colors.text, fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
   unit: { color: colors.muted, fontSize: 16, fontWeight: '400' },
@@ -356,7 +386,7 @@ export const styles = StyleSheet.create({
   stripItem: { flex: 1, minWidth: 0, gap: 2 },
   stripTrack: { height: 6, marginTop: 4, borderRadius: 3, backgroundColor: colors.track, overflow: 'hidden' },
   stripFill: { height: 6, borderRadius: 3 },
-  button: { minHeight: 60, borderRadius: radius.md, backgroundColor: colors.goldSoft, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  button: { minHeight: 60, borderRadius: radius.md, backgroundColor: colors.action, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   buttonQuiet: { minHeight: 56, backgroundColor: colors.cardElevated, borderWidth: 1.5, borderColor: colors.purpleBright },
   buttonDanger: { borderColor: colors.danger, backgroundColor: 'transparent' },
   off: { opacity: 0.4 },
@@ -372,7 +402,7 @@ export const styles = StyleSheet.create({
   wide: { alignSelf: 'stretch' },
   link: { minHeight: 48, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
   linkLabel: { color: colors.purpleBright, fontSize: 16, fontWeight: '700' },
-  buttonLabel: { flexShrink: 1, textAlign: 'center', color: colors.background, fontSize: 18, fontWeight: '700' },
+  buttonLabel: { flexShrink: 1, textAlign: 'center', color: colors.onAction, fontSize: 18, fontWeight: '700' },
   pressed: { opacity: 0.7 },
   error: { color: colors.danger, fontSize: 16, lineHeight: 23 },
-});
+}));

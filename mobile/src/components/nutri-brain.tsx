@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'r
 import { BackHandler, Linking, Platform, Text, View } from 'react-native';
 
 import { Choice, TextField } from '@/components/form';
-import { Alert, Button, Card, ConfirmButton, LinkButton, MenuTile, More, Muted, Screen, StateCard, styles } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, LinkButton, MenuTile, More, Muted, Screen, StateCard, useStyles } from '@/components/ui';
 import { AI_TIMEOUT_MS, buildAiScript, buildGatherScript, buildNoteScript, describeNutriFailure } from '@/data/cloud-brain';
 import { useOrbe } from '@/data/orbe-provider';
 import { plainNotes } from '@/domain/coach-methods';
@@ -45,6 +45,7 @@ export function useBrain() {
 const KINDS: Record<Source['kind'], string> = { caderno: 'Do seu caderno', base: 'Base inicial', estudo: 'Estudo do PubMed', pdf: 'Do seu PDF', treinador: 'Prática de treinador' };
 
 export function SourceList({ sources, label = 'Fonte' }: { sources: Source[]; label?: string }) {
+  const styles = useStyles();
   return (
     <>
       {sources.map(({ kind, name, content, url, level }, index) => (
@@ -60,6 +61,7 @@ export function SourceList({ sources, label = 'Fonte' }: { sources: Source[]; la
 }
 
 export function AskBrain({ assessment, onBack }: { assessment: Measurement | null; onBack: () => void }) {
+  const styles = useStyles();
   const brain = useBrain();
   const [question, setQuestion] = useState('');
   const [step, setStep] = useState<string | null>(null);
@@ -115,6 +117,7 @@ export function AskBrain({ assessment, onBack }: { assessment: Measurement | nul
 const topicOptions = Object.entries(TOPIC_NAMES).map(([value, label]) => ({ value, label }));
 
 export function StudiesBrain({ assessment, onBack }: { assessment: Measurement | null; onBack: () => void }) {
+  const styles = useStyles();
   const brain = useBrain();
   const [topic, setTopic] = useState<string>(() => topicsForQuestion('', goalsOf(assessment?.focus))[0] ?? 'proteina');
   const [found, setFound] = useState<Partial<Record<string, Gathered['evidence'][number]>>>({});
@@ -184,6 +187,7 @@ export type Lesson = { id: string; editing: boolean; form: typeof EMPTY; before:
 export const newLesson = (): Lesson => ({ id: `nota-${Date.now()}`, editing: false, form: EMPTY, before: EMPTY });
 
 export function TeachBrain({ lesson, onChange, onBack }: { lesson: Lesson; onChange: (lesson: Lesson) => void; onBack: () => void }) {
+  const styles = useStyles();
   const brain = useBrain();
   const { id, editing, form, before } = lesson;
   const unsaved = form.title !== before.title || form.source !== before.source || form.content !== before.content;

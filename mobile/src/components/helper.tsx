@@ -1,16 +1,16 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, AppState, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Modal, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Norbi, type Growth, type Mood } from '@/components/norbi';
 import { BAR_HEIGHT } from '@/components/tab-bar';
-import { Button, MenuTile, Muted, Row, styles } from '@/components/ui';
+import { Button, MenuTile, Muted, Row, useStyles } from '@/components/ui';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { consistencyOf } from '@/domain/consistency';
 import { humorOf, type Humor } from '@/domain/humor';
-import { colors, radius, spacing } from '@/theme';
+import { themed, radius, spacing } from '@/theme';
 
 const SIZE = 72;
 const MOODS: Record<Humor, Mood> = { feliz: 'festa', bem: 'oi', bravo: 'bravo', gelado: 'gelado' };
@@ -51,6 +51,8 @@ function createDrag() {
 
 /** O Norbi flutuante das abas: ajudante do app e porta de entrada da IA. */
 export function Helper() {
+  const styles = useStyles();
+  const local = useLocal();
   const path = usePathname();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -113,7 +115,7 @@ export function Helper() {
   );
 }
 
-const local = StyleSheet.create({
+const useLocal = themed((colors) => ({
   float: { userSelect: 'none', position: 'absolute', right: spacing.md, width: SIZE, height: SIZE },
   face: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.goldSoft, backgroundColor: colors.cardElevated, boxShadow: '0 6px 16px rgba(0, 0, 0, 0.45)' },
   pressed: { transform: [{ scale: 0.94 }] },
@@ -121,4 +123,4 @@ const local = StyleSheet.create({
   sheet: { flexGrow: 0, width: '100%', maxWidth: 720, alignSelf: 'center', borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.surface },
   sheetContent: { gap: spacing.md, padding: spacing.md },
   bubble: { gap: spacing.xs },
-});
+}));

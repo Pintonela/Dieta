@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { MultiChoice } from '@/components/form';
-import { Alert, Button, Card, ConfirmButton, More, Muted, Screen, StateCard, styles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, More, Muted, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { readShopping, writeShopping } from '@/data/snapshot-storage';
 import { DAYS, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
 import { freeMealsNotice, markOf, shoppingList, shoppingText, type ShoppingItem } from '@/domain/shopping';
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
 
@@ -29,6 +29,8 @@ export default function ShoppingScreen() {
 }
 
 function Shopping({ snapshot }: { snapshot: OrbeSnapshot }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [days, setDays] = useState<string[]>(() => DAYS.map(({ id }) => id));
   const [bought, setBought] = useState<Set<string> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +97,7 @@ function Shopping({ snapshot }: { snapshot: OrbeSnapshot }) {
       footer={items.length ? (
         <>
           <Text style={styles.body}>{done === items.length ? 'Tudo comprado' : `${done} de ${items.length} já comprados`}</Text>
-          <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.goldSoft, width: `${(done / items.length) * 100}%` }]} /></View>
+          <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.progress, width: `${(done / items.length) * 100}%` }]} /></View>
           <Alert>{error}</Alert>
           {items.length > done ? <Button icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }} label="Compartilhar o que falta" onPress={share} /> : null}
         </>
@@ -121,6 +123,7 @@ function Shopping({ snapshot }: { snapshot: OrbeSnapshot }) {
 }
 
 function Item({ item, checked, onPress }: { item: ShoppingItem; checked: boolean; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="checkbox"

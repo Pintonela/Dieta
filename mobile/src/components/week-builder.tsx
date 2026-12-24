@@ -6,7 +6,7 @@ import { CareStep, CareWarning, useCareStep } from '@/components/body-care';
 import { Choice, MultiChoice } from '@/components/form';
 import { cares } from '@/domain/body-care';
 import { Page, SourceList, useBrain } from '@/components/nutri-brain';
-import { Alert, Button, Card, ConfirmButton, MenuTile, More, Muted, Row, StateCard, styles } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, MenuTile, More, Muted, Row, StateCard, useStyles } from '@/components/ui';
 import { Option, PlanView, Progress, useTools } from '@/components/workout-plan-view';
 import { useCatalog, useOrbe } from '@/data/orbe-provider';
 import { goalsOf } from '@/domain/goals';
@@ -198,6 +198,7 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
 export function ProgramView({ plans, saved, notice, onChange, onKeep, onBack, onDelete }: {
   plans: WorkoutPlan[]; saved?: boolean; notice: string | null; onChange?: (plans: WorkoutPlan[]) => void; onKeep?: (plans: WorkoutPlan[]) => Promise<void>; onBack: () => void; onDelete?: () => void;
 }) {
+  const styles = useStyles();
   const [open, setOpen] = useState<number | null>(null);
   const [kept, setKept] = useState(Boolean(saved));
   const [error, setError] = useState<string | null>(null);

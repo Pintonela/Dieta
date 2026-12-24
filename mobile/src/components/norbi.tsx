@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 /** `oi` recebe, `forte` treina, `festa` comemora, `duvida` pergunta ou avisa, `dorme` espera, `bravo` e `gelado` sentem falta da pessoa. */
 export type Mood = 'oi' | 'forte' | 'festa' | 'duvida' | 'dorme' | 'bravo' | 'gelado';
@@ -20,6 +20,7 @@ const HEART = '#ff7d8e';
 
 /** Norbi, o mascote: um kettlebell (treino) com coração (saúde) e um broto que cresce (longo prazo). O leitor de tela passa direto. */
 export function Norbi({ mood = 'oi', size = 72, growth = 2 }: { mood?: Mood; size?: number; growth?: Growth }) {
+  const colors = useColors();
   const closed = mood === 'festa' || mood === 'dorme';
   const { body, shade } = SKIN[mood] ?? { body: BODY, shade: SHADE };
   return (
@@ -30,7 +31,7 @@ export function Norbi({ mood = 'oi', size = 72, growth = 2 }: { mood?: Mood; siz
         <Ellipse cx={74} cy={113} rx={11} ry={5} fill={shade} />
         <Arms mood={mood} color={shade} />
         {/* Alça do kettlebell. */}
-        <Path d="M33 66 L38 37 Q39.5 29 48 29 L72 29 Q80.5 29 82 37 L87 66" fill="none" stroke={colors.goldSoft} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d="M33 66 L38 37 Q39.5 29 48 29 L72 29 Q80.5 29 82 37 L87 66" fill="none" stroke={colors.mascot} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
         <Path d="M60 52 C83 52 97 64 97 82 C97 102 83 113 60 113 C37 113 23 102 23 82 C23 64 37 52 60 52 Z" fill={body} />
         <Path d="M92 66 C95 71 97 76 97 82 C97 102 83 113 60 113 C48 113 38 109 32 103 C62 109 89 98 92 66 Z" fill={shade} opacity={0.5} />
         <Ellipse cx={36} cy={67} rx={6} ry={3.5} fill="#ffffff" opacity={0.35} transform="rotate(-45 36 67)" />
@@ -65,14 +66,15 @@ export function Norbi({ mood = 'oi', size = 72, growth = 2 }: { mood?: Mood; siz
         {mood === 'duvida' ? <Path d="M39 60 L52 60 M68 58 Q75 53 81 57" fill="none" stroke={INK} strokeWidth={3.5} strokeLinecap="round" /> : null}
         <Mouth mood={mood} />
         <Path d="M60 106 C49 99 50 91 55.5 91 C58 91 59.5 92.8 60 94.2 C60.5 92.8 62 91 64.5 91 C70 91 71 99 60 106 Z" fill={mood === 'bravo' ? '#ffd3d8' : HEART} />
-        {mood === 'festa' ? <Path d="M12 40 v10 M7 45 h10 M108 34 v12 M102 40 h12" stroke={colors.goldSoft} strokeWidth={3} strokeLinecap="round" /> : null}
-        {mood === 'dorme' ? <Path d="M92 40 h9 l-9 10 h9 M106 24 h7 l-7 8 h7" fill="none" stroke={colors.goldSoft} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /> : null}
+        {mood === 'festa' ? <Path d="M12 40 v10 M7 45 h10 M108 34 v12 M102 40 h12" stroke={colors.mascot} strokeWidth={3} strokeLinecap="round" /> : null}
+        {mood === 'dorme' ? <Path d="M92 40 h9 l-9 10 h9 M106 24 h7 l-7 8 h7" fill="none" stroke={colors.mascot} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /> : null}
       </Svg>
     </View>
   );
 }
 
 function Sprout({ growth, sleepy }: { growth: Growth; sleepy: boolean }) {
+  const colors = useColors();
   return (
     // O broto nasce em cima da alça.
     <G transform={sleepy ? 'rotate(16 60 26)' : undefined}>
@@ -82,7 +84,7 @@ function Sprout({ growth, sleepy }: { growth: Growth; sleepy: boolean }) {
       {growth === 2 ? <Path d="M60 14 C54 10 54 5 60 1 C66 5 66 10 60 14 Z" fill={LEAF} /> : null}
       {growth === 3 ? (
         <>
-          {[0, 72, 144, 216, 288].map((turn) => <Ellipse key={turn} cx={60} cy={4.6} rx={3.8} ry={4.4} fill={colors.goldSoft} transform={`rotate(${turn} 60 10)`} />)}
+          {[0, 72, 144, 216, 288].map((turn) => <Ellipse key={turn} cx={60} cy={4.6} rx={3.8} ry={4.4} fill={colors.mascot} transform={`rotate(${turn} 60 10)`} />)}
           <Circle cx={60} cy={10} r={3.4} fill={HEART} />
         </>
       ) : null}
@@ -98,6 +100,7 @@ function Mouth({ mood }: { mood: Mood }) {
 }
 
 function Arms({ mood, color }: { mood: Mood; color: string }) {
+  const colors = useColors();
   const arm = { fill: 'none', stroke: color, strokeWidth: 9, strokeLinecap: 'round' } as const;
   if (mood === 'bravo') return <Path d="M27 78 L10 88 L26 98 M93 78 L110 88 L94 98" {...arm} strokeLinejoin="round" />;
   if (mood === 'gelado') return <Path d="M27 82 Q16 94 32 98 M93 82 Q104 94 88 98" {...arm} />;
@@ -111,8 +114,8 @@ function Arms({ mood, color }: { mood: Mood; color: string }) {
       {[13, 107].map((x) => (
         <G key={x}>
           <Rect x={x - 9} y={53} width={18} height={4} rx={2} fill={colors.text} />
-          <Rect x={x - 12} y={46} width={7} height={18} rx={2.5} fill={colors.goldSoft} />
-          <Rect x={x + 5} y={46} width={7} height={18} rx={2.5} fill={colors.goldSoft} />
+          <Rect x={x - 12} y={46} width={7} height={18} rx={2.5} fill={colors.mascot} />
+          <Rect x={x + 5} y={46} width={7} height={18} rx={2.5} fill={colors.mascot} />
         </G>
       ))}
     </>

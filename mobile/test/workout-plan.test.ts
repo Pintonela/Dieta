@@ -68,13 +68,33 @@ test('a proposta da IA só passa inteira e dentro dos limites', () => {
   for (const bad of [read(strength), read([...mobility, ...strength, { ...strength[0], id: 'E999' }]), read([...mobility, ...strength, strength[0]]), read([...mobility, ...strength.map((item) => ({ ...item, series: 40 }))]), read([...mobility, strength[0]]), readPlan('não sei', base, tools, sources)]) assert.ok('error' in bad);
 });
 
-test('trocar e remover mantêm o aquecimento só no primeiro exercício com carga', () => {
+test('o primeiro exercício de cada músculo grande esquenta; o seguinte começa nas preparatórias', () => {
+  const before = (minutes: number) => planByRules({ ...base, kinds: ['musculacao'], focus: 'empurrar', minutes }, tools).exercises.map(({ muscle, sets }) => `${muscle} ${sets.filter(({ warmup }) => warmup).map(({ share }) => share).join('/')}`);
+  const long = before(90);
+  assert.deepEqual(long.slice(0, 4), ['chest 40/60/80/92.5', 'shoulders 40/60/80/92.5', 'triceps ', 'chest 60/80/92.5']);
+  assert.deepEqual(before(30).slice(0, 2), ['chest 40/80', 'shoulders 40/80']);
+  const arms = planByRules({ ...base, kinds: ['musculacao'], focus: 'bracos', minutes: 60 }, tools).exercises;
+  assert.equal(arms[0].sets[0].share, 40);
+  const home = planByRules({ ...base, kinds: ['musculacao'], place: 'nada' }, tools).exercises;
+  assert.ok(home.every(({ sets }) => sets.every(({ warmup }) => !warmup)));
+});
+
+test('as séries de antes usam a última carga e não inventam nada sem histórico', () => {
+  const plan = planByRules({ ...base, kinds: ['musculacao'], focus: 'peito' }, tools);
+  const done = (type: 'warmup' | 'normal', weightKg: number) => ({ type, weightKg, reps: 8, distanceMeters: null, durationSeconds: null, rpe: null });
+  const past = { workouts: [{ id: 'a', startTime: '2026-12-20T10:00:00Z', title: 'A', durationSeconds: null, exercises: [{ title: 'Bench Press (Barbell)', templateId: 'SUPINO', sets: 2, details: [done('warmup', 20), done('normal', 80)] }] }] };
+  const numbers = (live: ReturnType<typeof startPlan>) => live.exercises.find(({ templateId }) => templateId === 'SUPINO')!.sets.map(({ weight, reps }) => [weight, reps]);
+  assert.deepEqual(numbers(startPlan(plan, past)).slice(0, 5), [['32,5', '6'], ['47,5', '3'], ['65', '1'], ['75', '1'], ['80', '8']]);
+  assert.deepEqual(numbers(startPlan(plan, null)).slice(0, 4), [['', '6'], ['', '3'], ['', '1'], ['', '1']]);
+});
+
+test('trocar e remover refazem as séries de antes', () => {
   const plan = planByRules(base, tools);
-  const warm = (value: typeof plan) => value.exercises.filter(({ kind, sets }) => kind === 'musculacao' && sets.some(({ warmup }) => warmup)).length;
+  const warm = (value: typeof plan) => value.exercises.find(({ kind }) => kind === 'musculacao')!.sets.filter(({ warmup }) => warmup).length;
   const first = plan.exercises.findIndex(({ kind }) => kind === 'musculacao');
   const swapped = swapInPlan(plan, first, tools)!;
   assert.notEqual(swapped.exercises[first].libraryId, plan.exercises[first].libraryId);
-  assert.deepEqual([warm(plan), warm(swapped), warm(removeFromPlan(plan, first))], [1, 1, 1]);
+  assert.deepEqual([warm(plan), warm(swapped), warm(removeFromPlan(plan, first))], [4, 4, 4]);
   assert.match(describeSets(plan.exercises[first]), /^3 × 6 a 12 repetições$/);
 });
 
@@ -83,6 +103,7 @@ test('o treino começa com metas, e só o que existe no Hevy vai para lá', () =
   const bench = live.exercises.findIndex(({ templateId }) => templateId === 'SUPINO');
   const last = live.exercises[bench].sets.length - 1;
   assert.match(live.exercises[bench].sets[last].hint, /6 a 12.*ainda sairiam/);
+  assert.deepEqual([live.exercises[0].stretch, live.exercises[bench].stretch], [true, undefined]);
   live = toggleSet(live, 0, 0);
   const alone = finish(live, Date.parse('2026-12-24T11:00:00Z'));
   assert.equal(outsideHevy(alone).length, 1);
