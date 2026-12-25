@@ -89,7 +89,7 @@ const fakeWorkout = (prompt) => {
 const fakePlate = JSON.stringify({ alimentos: [{ nome: 'Arroz branco cozido', gramas: 150, kcal100: 130 }, { nome: 'Peito de frango grelhado', gramas: 120, kcal100: 165 }, { nome: 'Farofa inventada', gramas: 30, kcal100: 400 }] });
 const fakeDiet = JSON.stringify({ alimentos: [['Café da manhã', 'Pão francês', 50, true, 300], ['Café da manhã', 'Café com leite', 200, false, 45], ['Almoço', 'Arroz cozido', 200, true, 130], ['Almoço', 'Feijão cozido', 100, true, 76], ['Almoço', 'Lasanha inventada', 250, false, 160], ['Jantar', 'Macarrão cozido', 250, true, 150]].map(([refeicao, nome, gramas, escrito, kcal100]) => ({ refeicao, nome, gramas, escrito, kcal100 })) });
 env.AI = { run: async (_, { messages }) => ({ choices: [{ message: { content: Array.isArray(messages[1].content) ? (messages[1].content[0].text.includes('dieta') ? fakeDiet : fakePlate) : messages[1].content.startsWith('Você organiza o método') ? JSON.stringify({ ideias: [{ assunto: 'treino', titulo: 'Ideia inventada para teste', ideia: 'Faça duas séries bem feitas por exercício e anote a carga em todo treino.', estudo: 1, relacao: 'parte' }, { assunto: 'forca', titulo: 'Segunda ideia de teste', ideia: 'Descanse três minutos nos exercícios grandes antes da próxima série.', estudo: null, relacao: 'sem' }, { assunto: 'treino', titulo: 'Deve sair', ideia: 'Use testosterona para render mais no treino.', estudo: null, relacao: 'sem' }] }) : messages[1].content.startsWith('Você classifica') ? JSON.stringify({ areas: /escadas/.test(messages[1].content) ? ['joelho'] : [], sinais: [] }) : messages[1].content.startsWith('Você escolhe os exercícios de UMA semana') ? fakeWeek(messages[1].content) : messages[1].content.startsWith('Você monta UM treino') ? fakeWorkout(messages[1].content) : messages[1].content.startsWith('TAREFA') ? 'sem dieta' : 'Resposta inventada para teste: comece por cerca de 1,6 g por kg [Fonte 1]. Esta citação não existe [Fonte 99].' } }] }) };
-/** Conta em uso. Abrir http://localhost:8787/trocar-conta alterna entre a do dono e uma nova, vazia. */
+/** Conta em uso. Abrir http://localhost:8787/trocar-conta alterna entre a do dono e uma nova, vazia; `?sem-acesso` usa um e-mail fora da lista. */
 let email = 'teste@example.com';
 const ctx = { access: { getIdentity: async () => ({ email }) } };
 
@@ -183,6 +183,10 @@ if (trainingDb) await worker.fetch(new Request('https://orbe.example.workers.dev
 createServer(async (request, response) => {
   const cors = { 'Access-Control-Allow-Origin': `http://localhost:${WEB_PORT}`, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, PUT, POST' };
   if (request.method === 'OPTIONS') return response.writeHead(204, cors).end();
+  if (request.url === '/trocar-conta?sem-acesso') {
+    email = 'fora@example.com';
+    return response.writeHead(200, cors).end(email);
+  }
   if (request.url === '/trocar-conta') {
     email = email.startsWith('teste') ? 'nova@example.com' : 'teste@example.com';
     return response.writeHead(200, cors).end(email);

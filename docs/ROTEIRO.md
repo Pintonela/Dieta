@@ -182,5 +182,5 @@ Decisão do usuário em 24/12/2026: o app terá banco de treinos próprio, sem d
 - [ ] Testes com duas contas em cada rota: uma nunca lê, altera nem apaga dado da outra
 - [ ] Senha nunca guardada por nós em texto: preferir um serviço de login pronto a criar um
 - [ ] Ao trocar de conta no mesmo celular, a cópia local da anterior é apagada
-- [x] Consentimento, exportar e apagar conta (dados de saúde): pronto em 25/12/2026, falta publicar e aplicar a migração 0008
+- [x] Consentimento, exportar e apagar conta (dados de saúde): pronto em 25/12/2026 e publicado (PR 89)
 - [ ] ORBE Treinos: sugerir, explicar e ajustar treinos, com regras antes da IA
