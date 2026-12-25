@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BAR_HEIGHT } from '@/components/tab-bar';
-import { Norbi, type Mood } from '@/components/norbi';
+import { Norbi, type Mood, type Scene } from '@/components/norbi';
+import { NorbiScene } from '@/components/norbi-scene';
 import { useOrbe } from '@/data/orbe-provider';
 import { signIn, signOut } from '@/data/session';
 import { SESSION_HELP } from '@/domain/session-help';
@@ -35,8 +36,8 @@ export function BackBar({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** Título da tela, com o Norbi ao lado quando há `mood`. */
-export function Heading({ title, subtitle, brand, mood }: { title: string; subtitle?: string; brand?: boolean; mood?: Mood }) {
+/** Título da tela, com o Norbi ao lado quando há `mood` ou `scene`. */
+export function Heading({ title, subtitle, brand, mood, scene }: { title: string; subtitle?: string; brand?: boolean; mood?: Mood; scene?: Scene }) {
   const styles = useStyles();
   return (
     <View style={styles.row}>
@@ -45,7 +46,7 @@ export function Heading({ title, subtitle, brand, mood }: { title: string; subti
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.muted}>{subtitle}</Text> : null}
       </View>
-      {mood ? <Norbi mood={mood} size={84} /> : null}
+      {scene ? <NorbiScene scene={scene} /> : mood ? <Norbi mood={mood} size={84} /> : null}
     </View>
   );
 }
@@ -54,12 +55,12 @@ export function Heading({ title, subtitle, brand, mood }: { title: string; subti
 export const UNDER_BAR = BAR_HEIGHT + 104;
 
 /** Com `onBack`, a tela ganha a barra fixa de volta. `footer` fica fixo embaixo, para a ação principal estar sempre à mão. */
-export function Screen({ title, subtitle, mood, onBack, footer, children }: { title: string; subtitle?: string; mood?: Mood; onBack?: () => void; footer?: ReactNode; children: ReactNode }) {
+export function Screen({ title, subtitle, mood, scene, onBack, footer, children }: { title: string; subtitle?: string; mood?: Mood; scene?: Scene; onBack?: () => void; footer?: ReactNode; children: ReactNode }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const content = (
     <ScrollView keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={[styles.content, onBack ? { paddingTop: spacing.sm } : { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + UNDER_BAR }]}>
-      <Heading title={title} subtitle={subtitle} brand={!onBack} mood={mood} />
+      <Heading title={title} subtitle={subtitle} brand={!onBack} mood={mood} scene={scene} />
       {children}
     </ScrollView>
   );
@@ -133,6 +134,23 @@ export function MenuTile({ icon, label, detail, onPress, highlight }: { icon: Ic
   );
 }
 
+/** Dois por linha, para a tela caber sem rolar muito. Com letra grande, cada um ocupa a linha toda. */
+export function TileGrid({ tiles }: { tiles: { icon: Icon; label: string; onPress: () => void }[] }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const big = useWindowDimensions().fontScale > 1.3;
+  return (
+    <View style={styles.grid}>
+      {tiles.map(({ icon, label, onPress }) => (
+        <Pressable key={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.gridTile, big && styles.gridWide, pressed && styles.pressed]}>
+          <SymbolView name={icon} tintColor={colors.goldSoft} size={30} />
+          <Text style={styles.gridLabel}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /** Carregando, vazio ou erro: o Norbi, uma frase e no máximo um botão. */
 export function StateCard({ text, busy, action, onPress }: { text: string; busy?: boolean; action?: string; onPress?: () => void }) {
   const colors = useColors();
@@ -194,9 +212,8 @@ export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
       <View style={[styles.check, checked && styles.checkOn]}>{checked ? <Text style={styles.checkMark}>✓</Text> : null}</View>
       <View style={styles.rowLabel}>
         <Text style={styles.body}>{label}</Text>
-        {detail ? <Text style={styles.small}>{detail}</Text> : null}
+        <Text style={styles.small}>{detail ? `${detail} · ` : ''}{value}</Text>
       </View>
-      <Text style={styles.value}>{value}</Text>
     </Pressable>
     {onEdit ? (
       <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${label}`} onPress={onEdit} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
@@ -395,7 +412,7 @@ export const useStyles = themed((colors) => ({
   macro: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.sm, alignItems: 'center', gap: 2 },
   barTrack: { height: 8, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 4 },
-  strip: { flexDirection: 'row', gap: spacing.sm },
+  strip: { flexDirection: 'row', gap: spacing.xs },
   stripItem: { flex: 1, minWidth: 0, gap: 2 },
   stripTrack: { height: 6, marginTop: 4, borderRadius: 3, backgroundColor: colors.track, overflow: 'hidden' },
   stripFill: { height: 6, borderRadius: 3 },
@@ -408,6 +425,10 @@ export const useStyles = themed((colors) => ({
   more: { gap: spacing.md },
   tile: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   tileOn: { borderWidth: 2, borderColor: colors.goldSoft, backgroundColor: colors.cardElevated },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  gridTile: { flexGrow: 1, flexBasis: '45%', minHeight: 96, justifyContent: 'space-between', gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  gridWide: { flexBasis: '100%' },
+  gridLabel: { color: colors.text, fontSize: 17, fontWeight: '700' },
   tileIcon: { width: 36, alignItems: 'center' },
   tileLabel: { color: colors.text, fontSize: 19, fontWeight: '700' },
   state: { alignItems: 'center', paddingVertical: spacing.lg },

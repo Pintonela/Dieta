@@ -7,6 +7,18 @@ import type { Topic } from './goals.ts';
 export type Principle = { id: string; topic: Topic; title: string; content: string; pmid: string; source: string };
 
 export const BASE: Principle[] = [
+  { id: 'comida-frutas-vegetais', topic: 'alimentacao', pmid: '33641343', source: 'Wang e colaboradores, 2021 (2 coortes e metanálise de 26 estudos)', title: 'Cinco porções de frutas e vegetais',
+    content: 'Cerca de 5 porções por dia, como 2 de frutas e 3 de vegetais, foram ligadas à menor mortalidade. Acima disso não apareceu ganho extra. Suco e batata não contaram. É associação, e não prova de causa.' },
+  { id: 'comida-oleaginosas', topic: 'alimentacao', pmid: '27916000', source: 'Aune e colaboradores, 2016 (metanálise, 20 estudos)', title: 'Um punhado de oleaginosas',
+    content: 'Cada 28 g por dia de nozes, castanhas ou amendoim foram ligados a menos doença do coração e menor mortalidade. São estudos de observação.' },
+  { id: 'comida-azeite', topic: 'alimentacao', pmid: '35027106', source: 'Guasch-Ferré e colaboradores, 2022 (92 mil adultos, 28 anos)', title: 'Azeite de oliva',
+    content: 'Quem usava mais de 7 g por dia de azeite teve menor mortalidade do que quem quase não usava. O ganho apareceu ao trocar manteiga, margarina e maionese por azeite. É associação, e não prova de causa.' },
+  { id: 'comida-fibras', topic: 'alimentacao', pmid: '30638909', source: 'Reynolds e colaboradores, 2019 (185 estudos e 58 ensaios)', title: 'Fibras',
+    content: 'Quem come mais fibras teve menos doenças do coração, diabetes tipo 2 e câncer de intestino. Nos ensaios, o peso e a pressão ficaram um pouco menores.' },
+  { id: 'comida-carne-vermelha', topic: 'alimentacao', pmid: '21674008', source: 'Chan e colaboradores, 2011 (metanálise de estudos de acompanhamento)', title: 'Carne vermelha com limite',
+    content: 'Quanto mais carne vermelha e processada por dia, maior o risco de câncer de intestino. Os autores apoiam limitar o consumo. O Fundo Mundial de Pesquisa em Câncer usa como teto 350 a 500 g por semana, já preparada. É um limite, e não um mínimo obrigatório.' },
+  { id: 'comida-adesao', topic: 'alimentacao', pmid: '28630601', source: 'Posição da Sociedade Internacional de Nutrição Esportiva (ISSN), 2017', title: 'A melhor dieta é a que você segue',
+    content: 'Dietas com pouca gordura, com pouco carboidrato e as intermediárias podem funcionar de forma parecida. O sucesso a longo prazo depende de conseguir seguir.' },
   { id: 'proteina-total', topic: 'proteina', pmid: '28698222', source: 'Morton e colaboradores, 2018 (metanálise, 49 estudos)', title: 'Proteína por dia para ganhar músculo',
     content: 'Com musculação, a proteína ajuda a ganhar massa magra até cerca de 1,6 g por kg de peso por dia. Acima disso, em média, não houve ganho extra.' },
   { id: 'proteina-adultos', topic: 'proteina', pmid: '35187864', source: 'Revisão com metanálise de 2022 (74 ensaios)', title: 'Tamanho do efeito da proteína',

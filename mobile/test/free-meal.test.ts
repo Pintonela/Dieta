@@ -7,7 +7,7 @@ import { buildWriteScript } from '../src/data/cloud-write.ts';
 import { planCarbWeek } from '../src/domain/carb-week.ts';
 import { planAdjustment, readGoal } from '../src/domain/diet.ts';
 import { totalsOf, verifiedMeals } from '../src/domain/engine.ts';
-import { createFreeMeal, createFreeMealUndo, foodsToRestore, FREE_ITEM, hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood, readFreeKcal } from '../src/domain/free-meal.ts';
+import { freeRanges, freeRangeText, createFreeMeal, createFreeMealUndo, foodsToRestore, FREE_ITEM, hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood, readFreeKcal } from '../src/domain/free-meal.ts';
 import { createMarks, queueChanges, withChanges, type Change } from '../src/domain/marks.ts';
 import { DAYS, parseCloudState, plannedForDay, type DayId } from '../src/domain/orbe-state.ts';
 import { project } from '../src/domain/projection.ts';
@@ -230,4 +230,10 @@ test('nota e resumo da semana tratam o dia como o site', async () => {
   assert.ok(Math.abs(week.diet.average!.eaten.kcal - totalsOf(menu()).kcal) < 1e-6);
   register('qua', '2026-12-23', false);
   assert.equal(nutritionScore(read(state), now).status, 'scored');
+});
+
+test('a indicação de calorias depende do sexo da avaliação; sem ele, mostra as duas', () => {
+  assert.equal(freeRangeText(freeRanges('female')), 'Indicação: 500 a 1.000 kcal para mulheres.');
+  assert.equal(freeRangeText(freeRanges('male')), 'Indicação: 1.000 a 1.500 kcal para homens.');
+  assert.equal(freeRangeText(freeRanges(null)), 'Indicação: 500 a 1.000 kcal para mulheres, e 1.000 a 1.500 kcal para homens.');
 });

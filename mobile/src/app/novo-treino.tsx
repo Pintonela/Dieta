@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 
 import { CareStep, useCareStep } from '@/components/body-care';
+import { CardioFields } from '@/components/cardio-fields';
 import { Choice } from '@/components/form';
 import { Page, useBrain } from '@/components/nutri-brain';
 import { Alert, Button, Card, MenuTile, Muted, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
@@ -11,6 +12,7 @@ import { Option, PlanView, Progress, useTools } from '@/components/workout-plan-
 import { useOrbe } from '@/data/orbe-provider';
 import { useCatalog } from '@/data/use-catalog';
 import { useSaved } from '@/data/use-saved';
+import { DEFAULT_CARDIO, type Cardio } from '@/domain/cardio';
 import { goalsOf } from '@/domain/goals';
 import { latestAssessment } from '@/domain/nutri-draft';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
@@ -46,7 +48,7 @@ export default function NewWorkoutScreen() {
   if (way === 'hoje') return <Builder snapshot={snapshot} asked={parseRequest(pedido)} onLeave={pedido ? close : () => setWay(null)} onKeep={(plan) => changePlans((list) => keepPlan(list, plan))} />;
   if (way) return <WeekBuilder snapshot={snapshot} knows={way === 'sabe'} onLeave={() => setWay(null)} onKeep={(days) => changePlans((list) => keepWeek(list, days))} />;
   return (
-    <Screen title="Você já montou treino antes?" subtitle="Escolha como quer criar o seu" onBack={close}>
+    <Screen scene="agacho" title="Você já montou treino antes?" subtitle="Escolha como quer criar o seu" onBack={close}>
       <MenuTile highlight icon={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} label="Não, monte para mim" detail="Diga seu objetivo e seu tempo. O Norbi faz a semana" onPress={() => setWay('ajuda')} />
       <MenuTile icon={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }} label="Sim, quero escolher" detail="Você define a divisão e cada dia. O Norbi põe os exercícios" onPress={() => setWay('sabe')} />
       <MenuTile icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label="Só um treino para hoje" detail="Musculação, cardio, mobilidade, alongamento" onPress={() => setWay('hoje')} />
@@ -76,6 +78,7 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
   const [focus, setFocus] = useState<Focus | ''>(asked.focus ?? '');
   const [place, setPlace] = useState<Place | ''>(asked.place ?? '');
   const [activity, setActivity] = useState('');
+  const [cardio, setCardio] = useState<Cardio>(DEFAULT_CARDIO);
   const [level, setLevel] = useState(assessment?.focus?.trainingLevel ?? '');
   const [minutes, setMinutes] = useState(asked.minutes ? String(asked.minutes) : '');
   const [rest, setRest] = useState('');
@@ -89,6 +92,8 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
   const cloud = snapshot.source === 'cloud';
   const age = assessment?.body?.age ?? null;
   const needsFocus = kinds.some((kind) => kind !== 'endurance');
+  const run = kinds.includes('endurance');
+  const onlyCardio = run && kinds.length === 1;
   const activities = ACTIVITIES.filter(({ places }) => !place || places.includes(place));
   /** Lança a explicação do que falta. Cada passo confere só o que ele pergunta. */
   const answersUntil = (last: number): Answers => {
@@ -97,11 +102,11 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
     if (last >= 1 && needsFocus && !focus) throw new Error('Escolha qual parte do corpo treinar.');
     if (last >= 2 && !level) throw new Error('Diga como está o seu treino hoje.');
     if (last >= 2 && !place) throw new Error('Escolha onde você vai treinar.');
-    if (last >= 2 && !minutes) throw new Error('Escolha quanto tempo você tem.');
+    if (last >= 2 && !minutes && !onlyCardio) throw new Error('Escolha quanto tempo você tem.');
     const ordered = KINDS.map(({ value }) => value).filter((kind) => kinds.includes(kind));
     if (last >= 3) care.check();
     if (last >= 3 && !allowedKinds(ordered, care.care).length) throw new Error('Saltos não combinam com o que você marcou. Volte e escolha outra parte.');
-    const raw: Answers = { purpose, kinds: last >= 3 ? allowedKinds(ordered, care.care) : ordered, focus: focus || 'corpo', place: place || 'nada', level, minutes: Number(minutes), activity: kinds.includes('endurance') ? activity : '', rest: rest ? Number(rest) : null };
+    const raw: Answers = { purpose, kinds: last >= 3 ? allowedKinds(ordered, care.care) : ordered, focus: focus || 'corpo', place: place || 'nada', level, minutes: onlyCardio ? cardio.minutes : Number(minutes), activity: run ? activity : '', ...(run ? { cardio } : {}), female: assessment?.body?.sex === 'female', rest: rest ? Number(rest) : null };
     if (last >= 2) checkAnswers(raw);
     return last >= 3 ? withCare({ ...raw, care: care.care }) : raw;
   };
@@ -180,15 +185,16 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
         <Card>
           <Choice required label="Como está o seu treino hoje?" options={LEVELS} value={level} onChange={setLevel} />
           <Choice required label="Onde você vai treinar?" options={PLACES} value={place} onChange={(value) => { setPlace(value as Place); setActivity(''); }} />
-          <Choice required label="Quanto tempo você tem?" options={TIMES} value={minutes} onChange={setMinutes} />
+          {onlyCardio ? null : <Choice required label={run ? 'Quanto tempo você tem, sem contar o cardio?' : 'Quanto tempo você tem?'} options={TIMES} value={minutes} onChange={setMinutes} />}
           {kinds.includes('musculacao') ? <Choice required label="Descanso entre as séries" options={RESTS} value={rest} onChange={setRest} /> : null}
           {kinds.includes('endurance') && place ? <Choice required label="Qual cardio?" options={activities} value={activity} onChange={setActivity} /> : null}
+          {run ? <CardioFields value={cardio} age={age} onChange={setCardio} /> : null}
         </Card>
       ) : at === 3 ? <CareStep step={care} cloud={cloud} /> : step ? <StateCard busy text={step} /> : (
         <Card title={labelIn(PURPOSES, purpose)} help="Com a IA, o Norbi lê estudos do PubMed, o seu caderno e os seus PDFs e escolhe os exercícios. O app confere tudo antes de mostrar. Só com regras, a conta é feita na hora, no aparelho.">
           <Text style={styles.body}>{kinds.length ? KINDS.filter(({ value }) => kinds.includes(value)).map(({ label }) => label).join(', ') : ''}</Text>
           <Text style={styles.body}>{[needsFocus ? labelIn(FOCUSES, focus) : null, labelIn(ACTIVITIES, activity)].filter(Boolean).join(' · ')}</Text>
-          <Text style={styles.body}>{labelIn(PLACES, place)} · {minutes} minutos</Text>
+          <Text style={styles.body}>{[labelIn(PLACES, place), onlyCardio ? null : `${minutes} minutos`, run ? `cardio na zona ${cardio.zone}, ${cardio.minutes} minutos` : null].filter(Boolean).join(' · ')}</Text>
           <Muted>{cloud ? 'Com a IA, estas respostas vão para a IA da Cloudflare, onde seus dados já ficam. ' : ''}Com dor ou doença, fale antes com um profissional de saúde.</Muted>
         </Card>
       )}

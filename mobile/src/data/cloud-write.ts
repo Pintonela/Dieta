@@ -99,6 +99,37 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
     }
     return 'changed';
   };
+  /** Tira um alimento. As marcações e prioridades dos seguintes descem uma posição. */
+  const removeFood = (state, change) => {
+    const { day, mealId, index } = change;
+    const meal = mealIn(state.mealsByDay[day], mealId);
+    const names = (list) => JSON.stringify(listOf(list).map((item) => (isDict(item) ? item.name : item)));
+    if (!meal || !Array.isArray(meal.items)) return 'skipped';
+    // Reenvio: já saiu.
+    if (names(meal.items) === names(change.before.filter((_, at) => at !== index))) return 'same';
+    if (names(meal.items) !== names(change.before) || meal.items.length < 2) return 'skipped';
+    for (const field of [...Object.values(PER_DAY), 'macroDietUndoByDay']) if (!isDict(state[field])) state[field] = {};
+    state.macroDietUndoByDay[day] = backupOf(state, day).previous;
+    meal.items.splice(index, 1);
+    const start = day + ':' + mealId + ':';
+    for (const dict of [state.checks, state.checkDates]) {
+      const old = ofDay(dict, day + ':' + mealId);
+      clearDay(dict, day + ':' + mealId);
+      for (const [key, value] of Object.entries(old)) {
+        const at = Number(key.slice(start.length));
+        if (at !== index) dict[start + (at > index ? at - 1 : at)] = value;
+      }
+    }
+    if (state.priorityFoodsByDay[day]) state.priorityFoodsByDay[day] = listOf(state.priorityFoodsByDay[day]).flatMap((key) => {
+      const text = String(key);
+      if (!text.startsWith(mealId + ':')) return [key];
+      const at = Number(text.slice(mealId.length + 1));
+      return at === index ? [] : [mealId + ':' + (at > index ? at - 1 : at)];
+    });
+    // A base do ajuste de macros traria o alimento de volta.
+    delete state.macroDietBaseByDay[day];
+    return 'changed';
+  };
   /** Dieta, metas, cópia e modelos, com os mesmos campos que o site grava. Devolve 'skipped', 'same' ou 'changed'. */
   const changeDiet = (state, change) => {
     const { day } = change;
@@ -158,6 +189,7 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
       state.macroDietUndoByDay[day] = { ...full, planningDay: state.planningDay || null, selectedDay: state.selectedDay || null };
       state.mealsByDay[day] = copy(change.meals);
       state.macroSettingsByDay[day] = copy(change.settings);
+      if (change.habits) state.eatingHabits = copy(change.habits);
       for (const field of ['macroTargetsByDay', 'priorityFoodsByDay', 'macroDietBaseByDay']) delete state[field][day];
       clearDay(state.checks, day);
       clearDay(state.checkDates, day);
@@ -284,8 +316,8 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
           if (!same(projection, state.projection)) { state.projection = projection; changed = true; }
           continue;
         }
-        if (mark.kind === 'freeMeal' || mark.kind === 'freeMealUndo') {
-          const outcome = changeFree(state, mark);
+        if (mark.kind === 'freeMeal' || mark.kind === 'freeMealUndo' || mark.kind === 'foodRemove') {
+          const outcome = mark.kind === 'foodRemove' ? removeFood(state, mark) : changeFree(state, mark);
           if (outcome === 'skipped') skipped++;
           if (outcome === 'changed') changed = true;
           continue;
@@ -377,14 +409,14 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
       }
       const measurements = (Array.isArray(state.measurements) ? state.measurements : []).filter(isDict)
         .map(({ id, date, weight, bf, waist, methodLabel, leanMass, fatMass, energy, dietaryFocus, sex, age, metrics }) => ({ id, date, weight, bf, waist, methodLabel, leanMass, fatMass, energy, dietaryFocus, sex, age, metrics: { height: isDict(metrics) ? metrics.height : null } }));
-      const { mealsByDay, checks, checkDates, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, savedDietTemplates, projection, water, waterDates, diary } = state;
+      const { mealsByDay, checks, checkDates, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, savedDietTemplates, projection, water, waterDates, diary, eatingHabits } = state;
       // Da versão anterior basta saber que existe, e o que volta nas refeições livres: quem a restaura é a nuvem.
       const savedMeals = (day, undo) => {
         const free = (Array.isArray(mealsByDay[day]) ? mealsByDay[day] : []).filter((meal) => isFree(meal) && originalOf(undo, meal.id));
         return free.length ? free.map(({ id }) => ({ id, items: originalOf(undo, id).items.map((item) => ({ name: isDict(item) ? item.name : undefined })) })) : Boolean(undo && undo.meals);
       };
       const macroDietUndoByDay = Object.fromEntries(Object.entries(isDict(state.macroDietUndoByDay) ? state.macroDietUndoByDay : {}).map(([day, undo]) => [day, { meals: savedMeals(day, undo) }]));
-      return send({ type: 'saved', skipped, body: JSON.stringify({ state: { mealsByDay, checks, checkDates, measurements, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, macroDietUndoByDay, savedDietTemplates, projection, water, waterDates, diary }, account: current.account, hevy: current.hevy }) });
+      return send({ type: 'saved', skipped, body: JSON.stringify({ state: { mealsByDay, checks, checkDates, measurements, macroSettingsByDay, priorityFoodsByDay, macroDietBaseByDay, macroDietUndoByDay, savedDietTemplates, projection, water, waterDates, diary, eatingHabits }, account: current.account, hevy: current.hevy }) });
     }
     send({ type: 'failed', status: 409, error: 'busy' });
   } catch (_) {

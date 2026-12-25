@@ -8,15 +8,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FeelingCard, StopCard } from '@/components/body-care';
 import { Choice } from '@/components/form';
 import { AdviceBox, RecordBox } from '@/components/load-advice';
+import { NorbiScene } from '@/components/norbi-scene';
 import { Stepper } from '@/components/stepper';
 import { Alert, Button, Card, ConfirmButton, LinkButton, More, Muted, Row, Screen, StateCard, useStyles } from '@/components/ui';
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { useCare } from '@/data/use-care';
+import { useMuscles } from '@/data/use-muscles';
+import { ZONES, zoneOf } from '@/domain/cardio';
 import {
   addLadder, addSet, applyLoad, asksEffort, asksFeeling, changeDuration, changeRest, clock, currentExercise, doneCount, EFFORTS, effortText, elapsedSeconds, feltFine, feltWorse, FIELD_LABELS, finish, hintOf, lastOf, payloadOf, readAlert, removeExercise, removeSet, reopen, restLeft,
-  setBest, setEffort, setField, setKind, setRest, stepField, takesLadder, toggleSet, type LiveExercise, type LiveSet, type LiveWorkout,
+  setBest, setEffort, setField, setKind, setRest, setZone, stepField, takesLadder, toggleSet, type LiveExercise, type LiveSet, type LiveWorkout,
 } from '@/domain/live-workout';
 import { bestOf, recordOf } from '@/domain/load-advice';
 import { localDateKey } from '@/domain/orbe-state';
@@ -206,6 +209,7 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
   const styles = useStyles();
   const local = useLocal();
   useBest(exercise);
+  const cardio = useMuscles()(exercise) === 'cardio';
   const [picked, setPicked] = useState<number | null>(null);
   const next = exercise.sets.findIndex(({ done }) => !done);
   const active = picked !== null && exercise.sets[picked] && !exercise.sets[picked].done ? picked : next;
@@ -226,6 +230,13 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
       <Text accessibilityRole="header" style={styles.mealTitle}>{exercise.title}</Text>
       <AdviceBox exercise={exercise} onUse={(weight) => change((live) => applyLoad(live, index, weight))} />
       <RecordBox exercise={exercise} />
+      {cardio ? (
+        <>
+          <View style={{ alignItems: 'center' }}><NorbiScene scene="bike" size={150} /></View>
+          <Choice label="Em qual zona você está fazendo?" options={ZONES.map(({ zone, name }) => ({ value: String(zone), label: `${zone} · ${name.split(',')[0]}` }))} value={String(exercise.zone ?? '')} onChange={(zone) => change((live) => setZone(live, index, Number(zone) || exercise.zone!))} />
+          <Muted>{exercise.zone ? zoneOf(exercise.zone).feel : 'Assim ele entra no volume de cardio da semana.'}</Muted>
+        </>
+      ) : null}
       {exercise.sets.map((set, position) => {
         const name = names[position];
         if (position !== active) {
@@ -301,7 +312,7 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
             onConfirm={() => { setPicked(null); change((live) => (only ? removeExercise(live, index) : removeSet(live, index, active))); }}
           />
         ) : null}
-        <ConfirmButton label="Tirar do treino" confirm="Tirar exercício" explanation={`${exercise.title} sai deste treino${count ? ` e você perde ${count} ${count === 1 ? 'série feita' : 'séries feitas'}` : ', com todas as séries dele'}. A rotina no Hevy não muda.`} onConfirm={() => change((live) => removeExercise(live, index))} />
+        <ConfirmButton label="Tirar do treino" confirm="Tirar exercício" explanation={`${exercise.title} sai deste treino${count ? ` e você perde ${count} ${count === 1 ? 'série feita' : 'séries feitas'}` : ', com todas as séries dele'}. A sua rotina guardada não muda.`} onConfirm={() => change((live) => removeExercise(live, index))} />
       </More>
     </View>
   );

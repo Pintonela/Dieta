@@ -1,5 +1,6 @@
 /** Leitura do backup JSON exportado pelo ORBE web. Sem dependências de interface. */
 import type { MacroSettings, MacroTotals, RawMeal } from './engine.ts';
+import { parseHabits, type Habits } from './habits.ts';
 import { extraItem, extrasOn, parseDiary, type Diary } from './diary.ts';
 import { readFreeOriginals } from './free-meal.ts';
 
@@ -69,6 +70,8 @@ export type OrbeSnapshot = {
   water?: Water;
   /** Por data: o que foi comido, o que veio de fora do plano e o peso. */
   diary?: Diary;
+  /** Última anamnese da alimentação, guardada ao aplicar uma dieta. */
+  habits?: Habits;
   plan?: DietPlan;
   measurements: Measurement[];
 };
@@ -253,7 +256,7 @@ function parseState(raw: unknown, now: Date): OrbeSnapshot {
     .map(parseMeasurement)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 
-  return { schema: 1, importedAt: now.toISOString(), mealsByDay, consumedOn, loggedOn, water: parseWater(raw), diary: parseDiary(raw.diary), plan: parsePlan(raw), measurements };
+  return { schema: 1, importedAt: now.toISOString(), mealsByDay, consumedOn, loggedOn, water: parseWater(raw), diary: parseDiary(raw.diary), habits: parseHabits(raw.eatingHabits), plan: parsePlan(raw), measurements };
 }
 
 function parseWater(raw: Dict): Water {

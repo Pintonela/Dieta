@@ -28,7 +28,7 @@ export default function ProgressScreen() {
   const [selected, setSelected] = useState<Metric>('weight');
   const metric = METRICS.find((entry) => entry.id === selected) ?? METRICS[0];
   return (
-    <Screen title="Evolução" subtitle="Como seu corpo está mudando">
+    <Screen scene="grafico" title="Evolução" subtitle="Como seu corpo está mudando">
       <WithSnapshot>
         {(snapshot) => {
           const { measurements, source } = snapshot;

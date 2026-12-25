@@ -49,7 +49,7 @@ test('com área sensível não há salto, corrida nem série até a falha', () =
 test('a semana também leva os cuidados, e a escolha da IA não mexe neles', () => {
   const week: WeekAnswers = { purpose: 'hipertrofia', days: prefill('cima_baixo', 4), extras: [], volume: 'certo', place: 'academia', level: 'intermediário', minutes: 60, activity: '', care: care('ombro', 'lombar') };
   const plans = planProgram(week, tools);
-  const codes = [...buildWeekPrompt(plans, tools, []).matchAll(/^(E\d+) \| ([^|]+) \| (.+)$/gm)];
+  const codes = [...buildWeekPrompt(plans, tools, []).matchAll(/^(E\d+) \| ([^|]+) \| ([^|]+) \| movimento/gm)];
   const treinos = plans.map(({ exercises }) => exercises.filter(({ kind }) => kind === 'musculacao').map(({ title }) => codes.find((entry) => entry[3] === title)![1]));
   const read = readWeek(JSON.stringify({ treinos }), plans, tools, []);
   assert.ok('plans' in read, JSON.stringify(read));

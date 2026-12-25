@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+import Svg, { Circle, Line, Polygon, Polyline } from 'react-native-svg';
 
 import { formatNumber, useStyles as useUi } from '@/components/ui';
 import { formatDate } from '@/domain/orbe-state';
@@ -47,6 +47,7 @@ export function TrendChart({ points, unit, label, raw }: { points: Point[]; unit
             {[EDGE, HEIGHT - EDGE].map((at) => <Line key={at} x1={0} x2={width} y1={at} y2={at} stroke={colors.track} strokeWidth={1} />)}
             <Line x1={x(current)} x2={x(current)} y1={0} y2={HEIGHT} stroke={colors.purple} strokeWidth={1} />
             {raw?.map((point, index) => <Circle key={index} cx={x(index)} cy={y(point.value)} r={3} fill={colors.muted} />)}
+            <Polygon points={[...points.map((point, index) => `${x(index)},${y(point.value)}`), `${x(points.length - 1)},${HEIGHT - EDGE}`, `${x(0)},${HEIGHT - EDGE}`].join(' ')} fill={colors.progress} fillOpacity={0.12} />
             <Polyline points={points.map((point, index) => `${x(index)},${y(point.value)}`).join(' ')} fill="none" stroke={colors.progress} strokeWidth={2} strokeLinejoin="round" />
             {!raw && points.length <= 20 ? points.map((point, index) => <Circle key={index} cx={x(index)} cy={y(point.value)} r={3} fill={colors.progress} />) : null}
             <Circle cx={x(current)} cy={y(points[current].value)} r={7} fill={colors.progress} stroke={colors.card} strokeWidth={3} />
@@ -55,9 +56,9 @@ export function TrendChart({ points, unit, label, raw }: { points: Point[]; unit
       </View>
       <View style={local.ends}>
         <Text style={ui.small}>{formatDate(points[0].date)}</Text>
-        <Text style={ui.small}>{high > low ? `menor ${formatNumber(low, 1)} · maior ${formatNumber(high, 1)}` : 'sem variação'}</Text>
         <Text style={ui.small}>{formatDate(points[points.length - 1].date)}</Text>
       </View>
+      <Text style={ui.small}>{high > low ? `menor ${formatNumber(low, 1)} · maior ${formatNumber(high, 1)}` : 'sem variação'}</Text>
     </View>
   );
 }

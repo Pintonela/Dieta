@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { CareStep, CareWarning, useCareStep } from '@/components/body-care';
+import { CardioFields } from '@/components/cardio-fields';
 import { Choice, MultiChoice } from '@/components/form';
 import { cares } from '@/domain/body-care';
 import { Page, SourceList, useBrain } from '@/components/nutri-brain';
@@ -10,19 +11,22 @@ import { Alert, Button, Card, ConfirmButton, MenuTile, More, Muted, Row, StateCa
 import { Option, PlanView, Progress, useTools } from '@/components/workout-plan-view';
 import { useOrbe } from '@/data/orbe-provider';
 import { useCatalog } from '@/data/use-catalog';
+import { DEFAULT_CARDIO, type Cardio } from '@/domain/cardio';
 import { goalsOf } from '@/domain/goals';
 import { latestAssessment } from '@/domain/nutri-draft';
-import type { OrbeSnapshot } from '@/domain/orbe-state';
+import { DAYS, type OrbeSnapshot } from '@/domain/orbe-state';
 import {
-  buildWeekPrompt, checkWeek, DAY_COUNTS, planProgram, prefill, readWeek, ROTATIONS, suggestRotation, VOLUMES, WEEK_PURPOSES, weekAsAnswers, weeklySets, weeklyTarget, weekNotes,
-  type Rotation, type Volume, type WeekAnswers,
+  backToBack, buildWeekPrompt, checkWeek, DAY_COUNTS, HIGHLIGHTS, highlightMuscles, MAX_HIGHLIGHTS, planProgram, prefill, readWeek, ROTATIONS, spreadWeek, suggestDays, VOLUMES, WEEK_PURPOSES, weekAsAnswers, weeklySets, weeklyTarget, weekNotes, withSlots,
+  type Rotation, type Slot, type Volume, type WeekAnswers,
 } from '@/domain/training-program';
-import { ACTIVITIES, allowedKinds, FOCUSES, focusName, KINDS, LEVELS, minutesOf, PLACES, planSources, purposeFromDiet, PURPOSES, questionOf, RESTS, topicsOfPlan, withCare, type Focus, type Kind, type Place, type Purpose, type WorkoutPlan } from '@/domain/workout-plan';
+import { ACTIVITIES, allowedKinds, FOCUSES, focusName, KINDS, LEVELS, minutesOf, PLACES, planSources, purposeFromDiet, PURPOSES, questionOf, RESTS, topicsOfPlan, withCare, type Kind, type Place, type Purpose, type WorkoutPlan } from '@/domain/workout-plan';
 
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível concluir.');
 const GOALS = PURPOSES.filter(({ value }) => WEEK_PURPOSES.includes(value));
 const MINUTES = ['30', '45', '60', '75', '90'].map((value) => ({ value, label: `${value} min` }));
 const COUNTS = DAY_COUNTS.map((count) => ({ value: String(count), label: `${count} ${count === 1 ? 'dia' : 'dias'}` }));
+const SPREADS = [{ value: 'sim', label: 'Sim, separe os dias' }, { value: 'nao', label: 'Não, pode ser seguido' }];
+const slotName = (slot: Slot) => (slot === null ? 'Descanso' : slot === 'cardio' ? 'Cardio' : focusName(slot));
 const EXTRAS = KINDS.filter(({ value }) => value !== 'musculacao').map(({ value, label }) => ({ value: value as string, label }));
 
 /** Dois caminhos: quem sabe escolhe a divisão e cada dia; para quem não sabe, o app decide isso. */
@@ -32,13 +36,22 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   const { catalog } = useCatalog();
   const tools = useTools(catalog, training);
   const brain = useBrain();
-  const steps = knows ? ['O que você quer?', 'Qual divisão?', 'O que treinar em cada dia?', 'Tempo e séries', 'Algo incomoda no seu corpo?', 'Tudo certo?'] : ['O que você quer?', 'Sua rotina', 'Algo incomoda no seu corpo?', 'Tudo certo?'];
+  const female = assessment?.body?.sex === 'female';
+  const ids: string[] = knows ? ['objetivo', 'corpo', 'divisao', 'rotina', 'semana', 'cuidado', 'fim'] : ['objetivo', 'corpo', 'rotina', 'semana', 'cuidado', 'fim'];
+  const titles: Record<string, string> = { objetivo: 'O que você quer?', corpo: 'O que você quer mudar no seu corpo agora?', divisao: 'Qual divisão?', rotina: 'Tempo e lugar', semana: 'Sua semana', cuidado: 'Algo incomoda no seu corpo?', fim: 'Tudo certo?' };
+  const steps = ids.map((id) => titles[id]);
   const suggested = purposeFromDiet(goalsOf(assessment?.focus)[0]);
   const [at, setAt] = useState(0);
   const [purpose, setPurpose] = useState<Purpose | ''>(suggested);
   const [rotation, setRotation] = useState<Rotation | ''>('');
   const [count, setCount] = useState('');
-  const [chosen, setChosen] = useState<Focus[]>([]);
+  const [cardioCount, setCardioCount] = useState('0');
+  const [spread, setSpread] = useState('sim');
+  const [week, setWeek] = useState<Slot[]>([]);
+  const [openDay, setOpenDay] = useState<number | null>(null);
+  const [cardios, setCardios] = useState<Record<number, Cardio>>({});
+  const [cardio, setCardio] = useState<Cardio>(DEFAULT_CARDIO);
+  const [highlight, setHighlight] = useState<string[]>([]);
   const [level, setLevel] = useState(assessment?.focus?.trainingLevel ?? '');
   const [place, setPlace] = useState<Place | ''>('');
   const [minutes, setMinutes] = useState('');
@@ -57,23 +70,41 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   const age = assessment?.body?.age ?? null;
   const last = steps.length - 1;
   const careStep = last - 1;
-  const timeStep = last - 2;
-  const days = knows ? chosen : count && level ? prefill(suggestRotation(Number(count), level), Number(count)) : [];
-  const fill = (nextRotation: Rotation | '', nextCount: string) => {
-    setRotation(nextRotation);
-    setCount(nextCount);
-    setChosen(nextRotation && nextCount ? prefill(nextRotation, Number(nextCount)) : []);
+  const weekStep = last - 2;
+  const timeStep = last - 3;
+  const step1 = ids[at];
+  const focusesFor = (total: number, by = rotation) => (knows && by ? prefill(by, total) : suggestDays(total, level, female));
+  /** Refaz a semana quando muda a quantidade, o descanso ou a divisão. O que foi mudado à mão é trocado. */
+  const fill = (next: { count?: string; cardio?: string; spread?: string }) => {
+    const strength = Number(next.count ?? count);
+    const runs = Math.min(Number(next.cardio ?? cardioCount), 7 - strength);
+    setCount(next.count ?? count);
+    setCardioCount(String(runs));
+    setSpread(next.spread ?? spread);
+    setOpenDay(null);
+    if (strength) setWeek(spreadWeek(focusesFor(strength), runs, (next.spread ?? spread) === 'sim'));
   };
+  /** Quem deixa o app decidir escolhe só musculação, cardio ou descanso: a parte do corpo se ajusta à semana. */
+  const setDay = (index: number, value: string) => {
+    const next = week.map((slot, position) => (position === index ? (value === 'descanso' ? null : value === 'forca' ? 'corpo' : value as Slot) : slot));
+    if (knows) return setWeek(next);
+    const queue = focusesFor(next.filter((slot) => slot && slot !== 'cardio').length);
+    setWeek(next.map((slot) => (slot && slot !== 'cardio' ? queue.shift()! : slot)));
+  };
+  const active = week.flatMap((slot, index) => (slot ? [{ slot, index }] : []));
+  const runs = active.some(({ slot }) => slot === 'cardio');
+  const strengthDays = active.filter(({ slot }) => slot !== 'cardio').length;
   /** Confere só o que já foi perguntado e devolve as respostas quando todas existem. */
   const check = (until: number): WeekAnswers => {
     if (!purpose) throw new Error('Escolha o que você quer com os treinos.');
-    if (knows && until >= 1 && !rotation) throw new Error('Escolha uma divisão. Depois você muda cada dia, se quiser.');
-    if (until >= 1 && !count) throw new Error('Escolha quantos dias você vai treinar.');
+    if (knows && until >= 2 && !rotation) throw new Error('Escolha uma divisão. Depois você muda cada dia, se quiser.');
     if (until >= timeStep && !level) throw new Error('Diga como está o seu treino hoje.');
     if (until >= timeStep && !place) throw new Error('Escolha onde você vai treinar.');
     if (until >= timeStep && !minutes) throw new Error('Escolha quanto tempo você tem por treino.');
-    const answers: WeekAnswers = { purpose, days, level, place: place || 'nada', minutes: Number(minutes), rest: rest ? Number(rest) : null, volume, extras: extras as Kind[], activity: extras.includes('endurance') ? activity : '' };
-    if (until === timeStep) checkWeek(answers);
+    if (until >= timeStep && extras.includes('endurance') && !activity) throw new Error('Escolha qual cardio você vai fazer.');
+    if (until >= weekStep && !active.length) throw new Error('Escolha quantos dias você vai treinar.');
+    const answers: WeekAnswers = { purpose, days: active.map(({ slot }) => slot!), when: active.map(({ index }) => DAYS[index].id), cardios: active.map(({ slot, index }) => (slot === 'cardio' ? cardios[index] ?? DEFAULT_CARDIO : null)), cardio, female, highlight: highlightMuscles(highlight), level, place: place || 'nada', minutes: Number(minutes), rest: rest ? Number(rest) : null, volume, extras: extras as Kind[], activity: extras.includes('endurance') || runs ? activity : '' };
+    if (until === weekStep) checkWeek(answers);
     if (until < careStep) return answers;
     care.check();
     const careful = withCare({ ...answers, extras: allowedKinds(answers.extras, care.care), care: care.care });
@@ -83,6 +114,8 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   const advance = () => {
     check(at);
     if (at === careStep) care.remember();
+    // A semana parte da divisão e do nível já escolhidos.
+    if (at === timeStep && count) fill({});
     setError(null);
     setAt(at + 1);
   };
@@ -113,6 +146,7 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
       if (mine !== turn.current) return;
       const plans = planProgram(week, tools, sources, age);
       setStep('O Norbi está escolhendo os exercícios. Pode levar um minuto…');
+      if (!withSlots(plans).length) return setMade({ plans, notice: null });
       const read = await brain.complete(buildWeekPrompt(plans, tools, sources)).then((text) => readWeek(text, plans, tools, sources), (cause: unknown) => ({ error: messageOf(cause) }));
       if (mine !== turn.current) return;
       setMade('plans' in read ? { plans: read.plans, notice: null } : { plans, notice: `${read.error} Os exercícios foram escolhidos pelas regras do app.` });
@@ -131,7 +165,6 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
     if (at) setAt(at - 1);
     else onLeave();
   };
-  const dayCount = <Choice required label="Quantos dias por semana?" options={COUNTS} value={count} onChange={(value) => fill(rotation, value)} />;
   const target = purpose && level ? weeklyTarget({ purpose, level, volume }) : null;
   return (
     <Page key={at} title={steps[at]} onBack={back}
@@ -152,42 +185,64 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
           {suggested && purpose === suggested ? <Muted>Já marquei o objetivo da sua avaliação. Pode mudar.</Muted> : null}
           {GOALS.map(({ value, label, detail }) => <Option key={value} radio label={label} detail={detail} on={purpose === value} onPress={() => setPurpose(value)} />)}
         </>
-      ) : knows && at === 1 ? (
+      ) : step1 === 'corpo' ? (
         <>
-          {ROTATIONS.map(({ value, label, detail, usual }) => <Option key={value} radio label={label} detail={detail} on={rotation === value} onPress={() => fill(value, count || String(usual))} />)}
-          <Card>{dayCount}</Card>
+          <Muted>Escolha até {MAX_HIGHLIGHTS}. O que você marcar vem primeiro no treino, com mais séries e pelo menos duas vezes na semana. Se quiser o corpo todo por igual, toque em Continuar.</Muted>
+          <Card><MultiChoice label="Quero dar mais atenção a:" options={HIGHLIGHTS.map(({ value, label }) => ({ value, label }))} values={highlight} onChange={(values) => { if (values.length > MAX_HIGHLIGHTS) return setError(`Escolha até ${MAX_HIGHLIGHTS}. Tire um para trocar.`); setError(null); setHighlight(values); }} /></Card>
         </>
-      ) : knows && at === 2 ? (
+      ) : step1 === 'divisao' ? (
         <>
-          <Muted>Já preenchi pela divisão. Toque em um dia para mudar.</Muted>
-          {chosen.map((focus, index) => (
-            <Card key={index}>
-              <More label={`Treino ${index + 1}: ${focusName(focus)}`}>
-                <Choice required label="O que treinar neste dia?" options={FOCUSES} value={focus} onChange={(value) => setChosen(chosen.map((entry, position) => (position === index ? value as Focus : entry)))} />
-              </More>
-            </Card>
-          ))}
+          {ROTATIONS.map(({ value, label, detail, usual }) => <Option key={value} radio label={label} detail={detail} on={rotation === value} onPress={() => { setRotation(value); if (!count) setCount(String(usual)); }} />)}
+          {female && rotation && ['ppl', 'ppl_cima_baixo', 'abcde'].includes(rotation) ? <Card><Muted>Para dar mais estímulo a cada músculo na semana, Full body ou Upper / Lower costumam funcionar melhor.</Muted></Card> : null}
         </>
-      ) : at === timeStep ? (
+      ) : step1 === 'semana' ? (
         <>
           <Card>
-            {knows ? null : dayCount}
+            <Choice required label="Quantos dias de musculação?" options={COUNTS} value={count} onChange={(value) => fill({ count: value })} />
+            {count ? <Choice required label="Quantos dias só de cardio?" options={Array.from({ length: 8 - Number(count) }, (_, index) => ({ value: String(index), label: index ? String(index) : 'Nenhum' }))} value={cardioCount} onChange={(value) => fill({ cardio: value })} /> : null}
+            {count ? <Choice required label="Quer descanso entre os dias?" options={SPREADS} value={spread} onChange={(value) => fill({ spread: value })} /> : null}
+          </Card>
+          {week.length ? (
+            <Card title={`${active.length} ${active.length === 1 ? 'dia' : 'dias'} de treino e ${7 - active.length} de descanso`}>
+              <Muted>Toque em um dia para mudar.</Muted>
+              {week.map((slot, index) => (
+                <View key={DAYS[index].id}>
+                  <Row label={DAYS[index].name} detail={slot === 'cardio' ? `Zona ${(cardios[index] ?? DEFAULT_CARDIO).zone}, ${(cardios[index] ?? DEFAULT_CARDIO).minutes} minutos` : undefined} value={slotName(slot)} hint="Muda este dia" onPress={() => setOpenDay(openDay === index ? null : index)} />
+                  {openDay === index ? (
+                    <>
+                      <Choice required label="O que fazer neste dia?" options={[{ value: 'descanso', label: 'Descanso' }, { value: 'cardio', label: 'Cardio' }, ...(knows ? FOCUSES : [{ value: 'forca', label: 'Musculação' }])]} value={slot === null ? 'descanso' : slot === 'cardio' || knows ? slot : 'forca'} onChange={(value) => setDay(index, value)} />
+                      {slot === 'cardio' ? <CardioFields value={cardios[index] ?? DEFAULT_CARDIO} age={age} onChange={(value) => setCardios({ ...cardios, [index]: value })} /> : null}
+                    </>
+                  ) : null}
+                </View>
+              ))}
+              {backToBack(week).map(([from, to]) => <Muted key={from}>{DAYS.find(({ id }) => id === from)!.name} e {DAYS.find(({ id }) => id === to)!.name.toLowerCase()} treinam os mesmos músculos seguidos. Se der, deixe um dia entre eles.</Muted>)}
+            </Card>
+          ) : null}
+          {runs ? <Card><Choice required label="Qual cardio?" options={ACTIVITIES.filter(({ places }) => places.includes(place || 'nada'))} value={activity} onChange={setActivity} /></Card> : null}
+        </>
+      ) : step1 === 'rotina' ? (
+        <>
+          <Card>
             <Choice required label="Como está o seu treino hoje?" options={LEVELS} value={level} onChange={setLevel} />
-            <Choice required label="Quanto tempo você tem por treino?" options={MINUTES} value={minutes} onChange={setMinutes} />
+            <Choice required label="Quanto tempo você tem para a musculação?" options={MINUTES} value={minutes} onChange={setMinutes} />
             <Choice required label="Onde você vai treinar?" options={PLACES} value={place} onChange={(value) => { setPlace(value as Place); setActivity(''); }} />
           </Card>
           <Card>
             <Choice required label="Descanso entre as séries" options={RESTS} value={rest} onChange={setRest} />
             {knows ? <Choice required label="Séries por músculo na semana" options={VOLUMES} value={volume} onChange={(value) => setVolume(value as Volume)} /> : null}
-            <MultiChoice label="Quer incluir algo mais?" options={EXTRAS} values={extras} onChange={setExtras} />
-            {extras.includes('endurance') && place ? <Choice required label="Qual cardio? São 15 minutos no fim" options={ACTIVITIES.filter(({ places }) => places.includes(place))} value={activity} onChange={setActivity} /> : null}
+            <MultiChoice label="Quer incluir algo mais nos dias de musculação?" options={EXTRAS} values={extras} onChange={setExtras} />
+            {extras.includes('endurance') && place ? <Choice required label="Qual cardio, no fim do treino?" options={ACTIVITIES.filter(({ places }) => places.includes(place))} value={activity} onChange={setActivity} /> : null}
+            {extras.includes('endurance') ? <><CardioFields value={cardio} age={age} onChange={setCardio} /><Muted>O cardio é somado ao tempo da musculação.</Muted></> : null}
+            <Muted>Os dias só de cardio você escolhe no próximo passo.</Muted>
           </Card>
         </>
       ) : at === careStep ? <CareStep step={care} cloud={cloud} /> : step ? <StateCard busy text={step} /> : (
         <Card title={PURPOSES.find(({ value }) => value === purpose)?.label} help="O app calcula as séries, o descanso e o tempo. A IA só escolhe os exercícios de cada dia, com base em estudos do PubMed, no seu caderno e nos seus PDFs. Só com regras, tudo é feito na hora, no aparelho.">
-          {days.map((focus, index) => <Row key={index} label={`Treino ${index + 1}`} value={focusName(focus)} />)}
-          <Row label="Tempo por treino" value={`${minutes} min`} />
-          {target ? <Row label="Séries por músculo grande" detail="Meta da semana" value={String(target)} /> : null}
+          {active.map(({ slot, index }) => <Row key={index} label={DAYS[index].name} detail={slot === 'cardio' ? `Zona ${(cardios[index] ?? DEFAULT_CARDIO).zone}, ${(cardios[index] ?? DEFAULT_CARDIO).minutes} minutos` : undefined} value={slotName(slot)} />)}
+          {highlight.length ? <Row label="Em destaque" value={HIGHLIGHTS.filter(({ value }) => highlight.includes(value)).map(({ label }) => label).join(', ')} /> : null}
+          {strengthDays ? <Row label="Musculação" detail={extras.includes('endurance') ? `Mais ${cardio.minutes} minutos de cardio na zona ${cardio.zone}` : undefined} value={`${minutes} min`} /> : null}
+          {target && strengthDays ? <Row label="Séries por músculo grande" detail="Meta da semana" value={String(target)} /> : null}
           <Muted>{cloud ? 'Com a IA, estas respostas vão para a IA da Cloudflare, onde seus dados já ficam. ' : ''}Com dor ou doença, fale antes com um profissional de saúde.</Muted>
         </Card>
       )}
@@ -215,13 +270,13 @@ export function ProgramView({ plans, saved, notice, onChange, onKeep, onBack, on
       {notice ? <Card><Muted>{notice}</Muted></Card> : null}
       {cares(first.answers.care) ? <CareWarning /> : null}
       {plans.map((plan, index) => (
-        <MenuTile key={plan.id} icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label={plan.title} detail={`${minutesOf(plan.exercises)} minutos · ${plan.exercises.length} exercícios`}
+        <MenuTile key={plan.id} icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label={plan.title} detail={[DAYS.find(({ id }) => id === plan.week?.day)?.name, `${minutesOf(plan.exercises)} minutos`, plan.exercises.length > 1 ? `${plan.exercises.length} exercícios` : null].filter(Boolean).join(' · ')}
           onPress={() => (saved ? router.push({ pathname: '/novo-treino', params: { ver: plan.id } }) : setOpen(index))} />
       ))}
       {notes.length ? <Card title="Vale saber">{notes.map((note) => <Text key={note} style={styles.body}>{note}</Text>)}</Card> : null}
-      <Card title="Séries na semana" help="Conta as séries feitas para cada músculo. Entre 10 e 12 por semana, parando com até 3 repetições sobrando, já rende bem para ganhar músculo. Braços, glúteos, panturrilhas e abdômen têm menos séries próprias, porque também trabalham nos exercícios grandes.">
+      {withSlots(plans).length ? <Card title="Séries na semana" help="Conta as séries feitas para cada músculo. Entre 10 e 12 por semana, parando com até 3 repetições sobrando, já rende bem para ganhar músculo. Braços, glúteos, panturrilhas e abdômen têm menos séries próprias, porque também trabalham nos exercícios grandes.">
         {weeklySets(plans).map(({ muscle, name, sets, days }) => <Row key={muscle} label={name} detail={`${days} ${days === 1 ? 'vez' : 'vezes'} na semana`} value={`${sets} séries`} />)}
-      </Card>
+      </Card> : null}
       {first.rationale ? <Card title="Por que estes exercícios"><Text style={styles.body}>{first.rationale}</Text><Muted>Texto escrito por IA, que pode errar. Não substitui um profissional.</Muted></Card> : null}
       <More label="Estudos e referências"><Card><SourceList sources={first.sources} /><Muted>As práticas de treinador são resumos. Os autores não participam do app.</Muted></Card></More>
       {onDelete ? <ConfirmButton label="Apagar a semana" confirm="Apagar" explanation="Todos os treinos desta semana saem da sua lista. Os que você já fez continuam no histórico." onConfirm={onDelete} /> : null}

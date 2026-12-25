@@ -14,6 +14,9 @@ export const FOOD_LABELS: Record<string, string> = {
   pastaAmendoim: 'Pasta de amendoim', paoIntegral: 'Pão integral', leiteDesnatado: 'Leite desnatado',
   castanhaCaju: 'Castanha de caju', amendoas: 'Amêndoas', castanhaPara: 'Castanha-do-pará',
   whey: 'Dark Lab 100% Whey Chocolate', iogurte: 'Fazenda Bela Vista Iogurte Natural Desnatado', chocolate: 'Lindt Excellence 70% cacau',
+  banana: 'Banana prata', laranja: 'Laranja-pera', pera: 'Pera', melancia: 'Melancia',
+  brocolis: 'Brócolis cozido', cenoura: 'Cenoura cozida', abobrinha: 'Abobrinha cozida', alface: 'Alface', couve: 'Couve',
+  cuscuz: 'Cuscuz de milho', patinho: 'Patinho grelhado', lomboPorco: 'Lombo de porco assado',
 };
 
 let catalog: CoreFood[] | null = null;
@@ -31,7 +34,8 @@ export function foodCatalog() {
 
 export const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-const MEAT = ['frango', 'patinhoMoido'];
+const BEEF = ['patinhoMoido', 'patinho'];
+const MEAT = ['frango', ...BEEF, 'lomboPorco'];
 const FISH = ['tilapia', 'atumAgua'];
 const DAIRY = ['iogurte', 'whey', 'leiteDesnatado', 'chocolate', 'chocolateAoLeite', 'biscoitoChocolate', 'crackerQueijo'];
 const WHEAT = ['pao_frances', 'paoIntegral', 'macarrao', 'aveia', 'biscoitoChocolate', 'crackerQueijo'];
@@ -39,7 +43,9 @@ const PEANUT = ['amendoim', 'pastaAmendoim'];
 const NUTS = ['nozes', 'castanhaCaju', 'amendoas', 'castanhaPara'];
 const SWEETS = ['chocolate', 'chocolateAoLeite', 'biscoitoChocolate'];
 const SOY = ['whey', 'pao_frances', 'paoIntegral', ...SWEETS, 'crackerQueijo'];
-const FRUITS = ['abacaxi', 'morango', 'mamao', 'uva', 'maca', 'abacate'];
+const FRUITS = ['banana', 'laranja', 'pera', 'melancia', 'abacaxi', 'morango', 'mamao', 'uva', 'maca', 'abacate'];
+const LEAVES = ['alface', 'couve'];
+const VEGETABLES = ['tomate', 'brocolis', 'cenoura', 'abobrinha', ...LEAVES, 'legumes'];
 const BEANS = ['feijao', 'lentilha', 'graoDeBico'];
 
 /**
@@ -58,12 +64,15 @@ const VOCABULARY: [phrases: string, keys: string[], wanted?: string[]][] = [
   ['castanha de caju', ['castanhaCaju']], ['castanha do para', ['castanhaPara']], ['amendoa|amendoas', ['amendoas']],
   ['gergelim|sementes', ['chia', 'pao_frances', 'paoIntegral'], ['chia']], ['chia', ['chia']],
   ['peixe|peixes', FISH], ['frutos do mar|crustaceo|crustaceos|camarao|camaroes|marisco|mariscos', FISH, []], ['tilapia', ['tilapia']], ['atum', ['atumAgua']],
-  ['frango|peito de frango|ave|aves', ['frango']], ['carne vermelha|carne bovina|carne de boi|patinho|patinho moido|carne moida', ['patinhoMoido']],
-  ['carne|carnes', [...MEAT, ...FISH], MEAT], ['carne de porco|porco|carne suina', []],
+  ['frango|peito de frango|ave|aves', ['frango']], ['carne vermelha', [...BEEF, 'lomboPorco'], ['patinho', 'lomboPorco']], ['carne bovina|carne de boi|patinho|patinho moido|carne moida', BEEF, ['patinho']],
+  ['milho|cuscuz', ['cuscuz']],
+  ['carne|carnes', [...MEAT, ...FISH], ['frango', 'patinho', 'lomboPorco']], ['carne de porco|porco|carne suina|lombo|lombo de porco', ['lomboPorco']],
   ['vegetariano|vegetariana|ovolactovegetariano|ovolactovegetariana', [...MEAT, ...FISH]], ['vegano|vegana|vegetariano estrito|vegetariana estrita', [...MEAT, ...FISH, ...DAIRY, 'ovo', 'macarrao', 'paoIntegral']],
   ['chocolate|chocolates|cacau', [...SWEETS, 'whey'], ['chocolate']], ['doce|doces', SWEETS],
   ['fruta|frutas', FRUITS], ['abacaxi', ['abacaxi']], ['morango|morangos', ['morango']], ['mamao', ['mamao']], ['uva|uvas', ['uva']], ['maca|macas', ['maca']], ['abacate|abacates', ['abacate']],
-  ['tomate|tomates', ['tomate']], ['legumes', ['legumes']], ['azeite|azeite de oliva', ['azeite']],
+  ['tomate|tomates', ['tomate']], ['legumes', ['tomate', 'brocolis', 'cenoura', 'abobrinha', 'legumes'], ['brocolis', 'cenoura', 'abobrinha']], ['verdura|verduras|folhas|salada|saladas', VEGETABLES, LEAVES], ['vegetal|vegetais|hortalica|hortalicas', VEGETABLES],
+  ['brocolis|brocoli', ['brocolis', 'legumes'], ['brocolis']], ['cenoura|cenouras', ['cenoura', 'legumes'], ['cenoura']], ['abobrinha|abobrinhas', ['abobrinha']], ['alface', ['alface']], ['couve|couve manteiga', ['couve']],
+  ['banana|bananas', ['banana']], ['laranja|laranjas', ['laranja']], ['pera|peras', ['pera']], ['melancia|melancias', ['melancia']], ['azeite|azeite de oliva', ['azeite']],
   ['arroz', ['arroz']], ['feijao|feijoes', ['feijao']], ['lentilha|lentilhas', ['lentilha']], ['grao de bico', ['graoDeBico']], ['leguminosa|leguminosas', [...BEANS, ...PEANUT], BEANS],
   ['batata doce', ['batataDoce']],
 ];

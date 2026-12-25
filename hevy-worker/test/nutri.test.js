@@ -71,7 +71,7 @@ test("o PubMed só recebe os temas fixos, e a cópia evita nova busca", async (t
   globalThis.fetch = async () => new Response("", { status: 500 });
   assert.equal((await call({ DB }, "/api/nutri/evidence?topic=treino")).status, 502);
   assert.equal((await call({ DB }, "/api/nutri/evidence?topic=constructor")).status, 400);
-  assert.equal(Object.keys(TOPICS).length, 9);
+  assert.equal(Object.keys(TOPICS).length, 10);
 });
 
 test("só o dono, em página conhecida, usa o caderno e a IA", async () => {
@@ -140,4 +140,10 @@ test("foto do prato: confere a imagem, conta no limite e não guarda nada", asyn
   assert.match(model, /gemma-4/);
   assert.match(input.messages[1].content[0].text, /exatamente: Arroz branco\./);
   assert.equal(input.messages[1].content[1].image_url.url, `data:image/jpeg;base64,${image}`);
+  // Print da dieta: mesmo limite e mesma conferência, outro pedido.
+  assert.equal((await plate({ image, foods: [], kind: "outro" })).status, 400);
+  assert.equal((await plate({ image, foods: ["Arroz"], kind: "diet" })).body.left, 23);
+  const [system, user] = seen[1][1].messages;
+  assert.match(system.content, /Ignore nomes de pessoas/);
+  assert.match(user.content[0].text, /dieta/);
 });

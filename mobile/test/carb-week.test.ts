@@ -64,13 +64,13 @@ test('recusa dias iguais, dieta sem carboidrato para mudar e descanso abaixo do 
   assert.throws(() => planCarbWeek(read({ energy: { status: 'calculated', tmb: mean + 200, get: 2500 } }), loads), /abaixo do metabolismo basal/);
 });
 
-test('os dias vêm do Hevy quando há histórico e da avaliação quando não há', () => {
+test('os dias vêm dos treinos quando há histórico e da avaliação quando não há', () => {
   const session = (daysAgo: number, sets: number) => ({ id: `w${daysAgo}`, title: 'Treino', startTime: new Date(2026, 11, 23 - daysAgo, 18).toISOString(), exercises: [{ title: 'Supino', sets }] });
   // Segundas pesadas, quintas leves e um sábado avulso.
   const training = parseTraining(JSON.stringify({ workouts: [2, 9, 16, 23].map((age) => session(age, 20)).concat([6, 13, 20].map((age) => session(age, 8)), session(4, 20), session(30, 20)) }), now);
   const focus = { dietaryFocus: { trainingDays: 'ter,sab', trainingType: 'musculação' } };
   const habit = suggestLoads(read(focus), training, now)!;
-  assert.match(habit.from, /Hevy/);
+  assert.match(habit.from, /seus treinos/);
   assert.deepEqual(habit.loads, { seg: 'heavy', ter: 'rest', qua: 'rest', qui: 'light', sex: 'rest', sab: 'rest', dom: 'rest' });
   // Dia sim, dia não: nenhum dia da semana é fixo, então vale a avaliação.
   const alternate = parseTraining(JSON.stringify({ workouts: Array.from({ length: 20 }, (_, index) => session(index * 2, 20)) }), now);

@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { beatsOf, cardioForm, CARDIO_MAX, CARDIO_MIN, ZONES } from '../src/domain/cardio.ts';
 import { readLibrary } from '../src/domain/exercise-library.ts';
-import { buildWeekPrompt, DAY_COUNTS, planProgram, prefill, readWeek, ROTATIONS, suggestRotation, weekNotes, weeklySets, type WeekAnswers } from '../src/domain/training-program.ts';
-import { FOCUSES, groupPlans, keepPlan, keepWeek, minutesOf, PLACES, swapInPlan } from '../src/domain/workout-plan.ts';
+import { backToBack, buildWeekPrompt, DAY_COUNTS, planProgram, prefill, readWeek, ROTATIONS, spreadWeek, suggestDays, suggestRotation, weekNotes, weeklySets, type WeekAnswers } from '../src/domain/training-program.ts';
+import { FOCUSES, groupPlans, keepPlan, keepWeek, minutesOf, patternOf, PLACES, swapInPlan } from '../src/domain/workout-plan.ts';
 
 const tools = { library: readLibrary(JSON.parse(readFileSync(new URL('../src/data/exercise-library.json', import.meta.url), 'utf8'))), links: new Map() };
 const base: WeekAnswers = { purpose: 'hipertrofia', days: prefill('cima_baixo', 4), extras: [], volume: 'certo', place: 'academia', level: 'intermediário', minutes: 60, activity: '', rest: null };
@@ -54,7 +55,7 @@ test('respeita a escolha de cada dia, o descanso e os extras', () => {
     assert.equal(exercises.at(-1)!.kind, 'endurance');
     for (const { kind, rest, sets } of exercises) if (kind === 'musculacao' && sets[0].reps) assert.equal(rest, 120);
   }
-  assert.throws(() => planProgram({ ...base, minutes: 20, extras: ['endurance'], activity: 'running' }, tools), /não sobra tempo/);
+  assert.throws(() => planProgram({ ...base, minutes: 20, extras: ['mobilidade', 'potencia', 'alongamento'] }, tools), /não sobra tempo/);
   assert.throws(() => planProgram({ ...base, days: [] }, tools));
 });
 
@@ -67,7 +68,7 @@ test('quem não sabe montar recebe uma divisão simples; toda opção de dia tem
 test('a IA só escolhe dentro da vaga: séries e músculos não mudam', () => {
   const plans = planProgram(base, tools);
   const { sources } = plans[0];
-  const codes = [...buildWeekPrompt(plans, tools, sources).matchAll(/^(E\d+) \| ([^|]+) \| (.+)$/gm)].map(([, code, , title]) => ({ code, title }));
+  const codes = [...buildWeekPrompt(plans, tools, sources).matchAll(/^(E\d+) \| ([^|]+) \| ([^|]+) \| movimento: .+$/gm)].map(([, code, , title]) => ({ code, title }));
   const treinos = plans.map(({ exercises }) => exercises.map(({ title }) => codes.find((entry) => entry.title === title)!.code));
   const good = readWeek(JSON.stringify({ treinos, motivo: 'Boa [Fonte 1]. Falsa [Fonte 99].' }), plans, tools, sources);
   assert.ok('plans' in good, JSON.stringify(good));
@@ -92,4 +93,67 @@ test('a semana que o app escolhe sozinho treina todo músculo grande duas vezes,
     const notes = weekNotes(planProgram({ ...base, level, minutes: 90, days: prefill(suggestRotation(count, level), count) }, tools)).join(' ');
     assert.doesNotMatch(notes, /Só uma vez|não treina/, `${level} ${count}`);
   }
+});
+
+const patternsOf = (exercises: { kind: string; libraryId: string }[]) => exercises.filter(({ kind }) => kind === 'musculacao').map(({ libraryId }) => patternOf(libraryId));
+test('nenhum treino repete o mesmo movimento, e mulher não recebe três de empurrar', () => {
+  const presses = ['supino', 'inclinado', 'fechado', 'desenvolvimento'];
+  const problems: string[] = [];
+  for (const female of [true, false]) for (const { value } of ROTATIONS) for (const count of DAY_COUNTS) for (const { value: place } of PLACES) for (const level of ['iniciante', 'avançado']) for (const highlight of [[], ['glutes', 'hamstrings']]) {
+    for (const plan of planProgram({ ...base, days: prefill(value, count), place, level, minutes: 90, female, highlight }, tools)) {
+      const found = patternsOf(plan.exercises);
+      if (new Set(found).size !== found.length) problems.push(`${value} ${place} ${plan.title}: ${found}`);
+      if (found.filter((name) => presses.includes(name)).length > (female ? 2 : 3)) problems.push(`${value} ${place} ${plan.title}: empurrar`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('a semana sugerida para mulher treina cada músculo grande duas vezes, sem empurrar e puxar separados', () => {
+  for (const level of ['iniciante', 'avançado']) for (const count of [2, 3, 4, 5, 6]) {
+    const days = suggestDays(count, level, true);
+    assert.ok(!days.includes('empurrar') && !days.includes('puxar'));
+    assert.doesNotMatch(weekNotes(planProgram({ ...base, level, days, female: true, minutes: 90 }, tools)).join(' '), /Só uma vez|não treina/, `${level} ${count}`);
+  }
+});
+
+test('o que está em destaque ganha mais séries e aparece em pelo menos dois dias', () => {
+  const find = (highlight: string[], muscle: string) => weeklySets(planProgram({ ...base, days: ['cima', 'pernas', 'cima'], highlight }, tools)).find((entry) => entry.muscle === muscle);
+  const [plain, starred] = [find([], 'glutes'), find(['glutes'], 'glutes')!];
+  assert.ok(starred.sets > (plain?.sets ?? 0) && starred.days >= 2 && starred.sets <= 16, JSON.stringify([plain, starred]));
+});
+
+test('dias de descanso separam os treinos, e o cardio fica entre os de musculação', () => {
+  assert.deepEqual(spreadWeek(['corpo', 'corpo', 'corpo'], 2, true), ['corpo', 'cardio', 'corpo', null, 'corpo', 'cardio', null]);
+  for (const strength of [1, 2, 3, 4, 5, 6]) for (let cardio = 0; cardio <= 7 - strength; cardio += 1) for (const spread of [true, false]) {
+    const week = spreadWeek(Array(strength).fill('corpo'), cardio, spread);
+    assert.deepEqual([week.length, week.filter((slot) => slot === 'corpo').length, week.filter((slot) => slot === 'cardio').length], [7, strength, cardio]);
+    if (spread && strength <= 3) assert.deepEqual(backToBack(week), [], `${strength} ${cardio} ${week}`);
+  }
+  assert.deepEqual(backToBack(spreadWeek(['corpo', 'corpo'], 0, false)), [['seg', 'ter']]);
+});
+
+test('dia de cardio usa a zona e o tempo escolhidos, de 20 a 60 minutos', () => {
+  for (const { zone } of ZONES) for (let minutes = CARDIO_MIN; minutes <= CARDIO_MAX; minutes += 5) {
+    const { sets, rest } = cardioForm({ zone, minutes });
+    assert.equal(sets.reduce((sum, { seconds }) => sum + seconds!, 0) + rest * (sets.length - 1), minutes * 60, `${zone} ${minutes}`);
+    assert.ok(sets.every(({ seconds }) => seconds! >= 60));
+  }
+  const week: WeekAnswers = { ...base, days: ['corpo', 'cardio', 'corpo'], when: ['seg', 'qua', 'sex'], cardios: [null, { zone: 4, minutes: 30 }, null], activity: 'running' };
+  const plans = planProgram(week, tools);
+  assert.equal(plans[1].title, 'Treino 2: Cardio na zona 4, forte');
+  assert.deepEqual([plans[1].exercises.length, plans.map(({ week }) => week!.day)], [1, ['seg', 'qua', 'sex']]);
+  // A IA só recebe os dias com musculação, e o cardio continua no lugar.
+  const codes = [...buildWeekPrompt(plans, tools, []).matchAll(/^(E\d+) \| [^|]+ \| ([^|]+) \| movimento/gm)];
+  const treinos = [plans[0], plans[2]].map(({ exercises }) => exercises.map(({ title }) => codes.find(([, , name]) => name === title)![1]));
+  const read = readWeek(JSON.stringify({ treinos }), plans, tools, []);
+  assert.ok('plans' in read && read.plans[1].exercises[0].kind === 'endurance');
+  // Com algo incomodando, a intensidade cai.
+  const careful = planProgram({ ...week, care: { areas: ['joelho'], paused: [] } }, tools)[1];
+  assert.match(careful.title, /zona 3/);
+  for (const minutes of [15, 65]) assert.throws(() => planProgram({ ...week, cardios: [null, { zone: 2, minutes }, null] }, tools), /20 a 60/);
+  assert.throws(() => planProgram({ ...week, activity: '' }, tools), /cardio/);
+  assert.equal(planProgram({ ...week, days: ['cardio'], cardios: [{ zone: 2, minutes: 60 }] }, tools).length, 1);
+  assert.equal(beatsOf(2, null), null);
+  assert.deepEqual(beatsOf(2, 40), [108, 126]);
 });

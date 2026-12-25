@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { recentExtras, repeatExtra, typedFood } from '../src/domain/diary.ts';
+import type { OrbeSnapshot } from '../src/domain/orbe-state.ts';
+import { todaySession } from '../src/domain/today-session.ts';
+
+const FRIDAY = new Date(2026, 11, 25, 12);
+const snapshot = (measurements: unknown[]) => ({ schema: 1, source: 'cloud', mealsByDay: {}, consumedOn: {}, measurements }) as unknown as OrbeSnapshot;
+const assessed = (trainingDays: string) => snapshot([{ id: 'a1', date: '2026-12-12', sex: 'male', focus: { trainingDays, trainingLevel: 'Intermediário', goal: 'hipertrofia' } }]);
+
+test('sem avaliação não inventa treino do dia', () => {
+  assert.equal(todaySession(snapshot([]), FRIDAY), null);
+});
+
+test('sugere treino só nos dias escolhidos; nos outros é descanso', () => {
+  const session = todaySession(assessed('seg,qua,sex'), FRIDAY);
+  assert.ok(session && session !== 'descanso' && session.name);
+  assert.equal(todaySession(assessed('seg,qua,sex'), new Date(2026, 11, 26, 12)), 'descanso');
+});
+
+test('repetir um alimento cria outro registro com a mesma quantidade', () => {
+  const food = typedFood({ name: 'Pão de queijo', kcal: '150', p: '', c: '', g: '' });
+  const again = repeatExtra(food);
+  assert.notEqual(again.id, food.id);
+  assert.deepEqual({ ...again, id: '' }, { ...food, id: '' });
+  assert.equal(recentExtras({ diary: { '2026-12-25': { extras: [food, again] } } } as never).length, 1);
+});

@@ -5,7 +5,7 @@ import { useStyles as useUi } from '@/components/ui';
 import { useColors, themed, radius, spacing } from '@/theme';
 
 /** Botões grandes de menos e mais, com o valor no meio. */
-export function Stepper({ label, value, onLess, onMore, canLess = true }: { label: string; value: string; onLess: () => void; onMore: () => void; canLess?: boolean }) {
+export function Stepper({ label, value, onLess, onMore, canLess = true, canMore = true }: { label: string; value: string; onLess: () => void; onMore: () => void; canLess?: boolean; canMore?: boolean }) {
   const ui = useUi();
   const colors = useColors();
   const local = useLocal();
@@ -15,7 +15,7 @@ export function Stepper({ label, value, onLess, onMore, canLess = true }: { labe
         <SymbolView name={{ ios: 'minus', android: 'remove', web: 'remove' }} tintColor={colors.onPurple} size={28} />
       </Pressable>
       <Text accessibilityLiveRegion="polite" style={local.value}>{value}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Mais ${label}`} onPress={onMore} style={({ pressed }) => [local.button, pressed && ui.pressed]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Mais ${label}`} accessibilityState={{ disabled: !canMore }} disabled={!canMore} onPress={onMore} style={({ pressed }) => [local.button, !canMore && local.off, pressed && ui.pressed]}>
         <SymbolView name={{ ios: 'plus', android: 'add', web: 'add' }} tintColor={colors.onPurple} size={28} />
       </Pressable>
     </View>

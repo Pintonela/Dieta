@@ -3,7 +3,7 @@ import type { CatalogExercise } from './training-catalog.ts';
 import type { Routine, RoutineSet } from './training.ts';
 import type { Area } from './body-care.ts';
 import type { Best } from './load-advice.ts';
-import { isDict, type SetDetail, type Training, WARM_SHARE } from './workouts.ts';
+import { isDict, isZone, type SetDetail, type Training, WARM_SHARE } from './workouts.ts';
 
 export type LiveField = 'weight' | 'reps' | 'distance' | 'duration';
 /** Os números ficam como foram digitados; vazio é "não informado". */
@@ -30,6 +30,8 @@ export type LiveExercise = {
   stretch?: boolean;
   /** Semana leve: menos séries, com a mesma carga. */
   light?: boolean;
+  /** Zona do cardio, de 1 a 5. Ausente: não informada. */
+  zone?: number;
 };
 export type LiveWorkout = {
   version: 1; title: string; startedAt: string;
@@ -208,6 +210,9 @@ const lastWork = ({ fields, sets }: LiveExercise) => (fields.includes('reps') ? 
 export const asksEffort = (exercise: LiveExercise) => exercise.sets.length > 0 && exercise.sets.every(({ done }) => done) && lastWork(exercise) >= 0;
 export const setEffort = (live: LiveWorkout, index: number, effort: number | null | undefined) => changeExercise(live, index, (exercise) => ({ ...exercise, effort }));
 
+/** Tocar de novo na mesma zona desmarca. */
+export const setZone = (live: LiveWorkout, index: number, zone: number) => changeExercise(live, index, (exercise) => ({ ...exercise, zone: exercise.zone === zone ? undefined : zone }));
+
 export const asksFeeling = ({ care, felt, sets }: LiveExercise) => Boolean(care) && !felt && sets.length > 0 && sets.every(({ done }) => done);
 export const feltFine = (live: LiveWorkout, index: number) => changeExercise(live, index, (exercise) => ({ ...exercise, felt: 'bem' }));
 /** Piorou: para o descanso, tira o que falta da sequência daquela área e levanta o alerta. */
@@ -291,7 +296,8 @@ export function swapExercise(live: LiveWorkout, index: number, picked: Picked, t
   const plain = pickedExercise(picked, training, left.filter(({ share }) => !share).length, old.restSeconds);
   // As séries de antes seguem com a carga do exercício novo.
   const ladder = LADDER.filter(({ share }) => left.some((set) => set.share === share));
-  const next = ladder.length && takesLadder(plain) ? fillLadder({ ...plain, sets: [...ladder.map(ladderSet), ...plain.sets] }) : plain;
+  const same = old.zone && plain.fields.includes('duration') ? { ...plain, zone: old.zone } : plain;
+  const next = ladder.length && takesLadder(plain) ? fillLadder({ ...plain, sets: [...ladder.map(ladderSet), ...plain.sets] }) : same;
   return { ...live, exercises: live.exercises.flatMap((exercise, position) => (position !== index ? [exercise] : done.length ? [{ ...old, sets: done }, next] : [next])) };
 }
 
@@ -331,7 +337,7 @@ export function payloadOf(live: LiveWorkout) {
   const exercises = live.exercises.flatMap((exercise) => {
     const rated = exercise.effort ? lastWork(exercise) : -1;
     const sets = exercise.sets.flatMap((set, index) => (set.done ? [{ ...readSet(exercise, set), ...(index === rated ? { rpe: exercise.effort! } : {}) }] : []));
-    return sets.length ? [{ templateId: exercise.templateId, title: exercise.title.trim().slice(0, 120) || 'Exercício sem nome', sets }] : [];
+    return sets.length ? [{ templateId: exercise.templateId, title: exercise.title.trim().slice(0, 120) || 'Exercício sem nome', sets, ...(isZone(exercise.zone) ? { zone: exercise.zone } : {}) }] : [];
   });
   if (!live.finishedAt || !exercises.length) throw new Error('Marque pelo menos uma série feita antes de concluir.');
   return { title: live.title.trim().slice(0, 100) || 'Treino livre', startTime: live.startedAt, endTime: live.finishedAt, exercises };

@@ -126,6 +126,6 @@ test('guarda e lê os treinos, ignorando o que não entende', () => {
   assert.equal(keepPlan(keepPlan([], plan), plan).length, 1);
 });
 
-test('toda ideia de treinador tem vídeo e o que os estudos dizem', () => {
-  for (const { url, check, pmid } of COACH_IDEAS) assert.ok(url.startsWith('https://www.youtube.com/') && check && (pmid === null || /^\d{8}$/.test(pmid)));
+test('toda ideia de treinador tem origem e o que os estudos dizem', () => {
+  for (const { url, check, pmid } of COACH_IDEAS) assert.ok(/^https:\/\/(www\.youtube\.com|duduhaluch\.com\.br)\//.test(url) && check && (pmid === null || /^\d{8}$/.test(pmid)));
 });

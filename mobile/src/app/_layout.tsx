@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 
+import { Crash } from '@/components/crash';
 import { RestAlarm } from '@/components/rest-alarm';
 import { LiveProvider } from '@/data/live-provider';
 import { paintBrowser } from '@/data/look-storage';
@@ -12,6 +13,8 @@ import { palettes, useScheme } from '@/theme';
 const themeOf = (base: typeof DarkTheme, { background, surface, text, purpleBright }: (typeof palettes)['dark']) =>
   ({ ...base, colors: { ...base.colors, background, card: surface, text, primary: purpleBright } });
 const themes = { dark: themeOf(DarkTheme, palettes.dark), light: themeOf(DefaultTheme, palettes.light) };
+
+export const ErrorBoundary = Crash;
 
 export default function RootLayout() {
   const scheme = useScheme();

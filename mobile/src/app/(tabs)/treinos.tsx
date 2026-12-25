@@ -3,13 +3,14 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Alert, Button, Card, ConfirmButton, Heading, formatNumber, LinkButton, MenuTile, Muted, Row, Screen, StateCard, useStyles, WithSnapshot, UNDER_BAR } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, Heading, formatNumber, LinkButton, MenuTile, Muted, Row, Screen, StateCard, TileGrid, useStyles, WithSnapshot, UNDER_BAR } from '@/components/ui';
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { activeWeek, asksReason, stayQuiet } from '@/domain/light-week';
 import { startEmpty } from '@/domain/live-workout';
 import { DAYS, dayIdOf, formatDate, localDateKey } from '@/domain/orbe-state';
+import { todaySession } from '@/domain/today-session';
 import { exerciseKey } from '@/domain/training';
 import { outcomeOf } from '@/domain/training-catalog';
 import { describeSet, type Exercise, isOwn, joinWorkouts, lastSevenDays, parseTraining, previousTop, setNames, setsOf, topSet, type Training, type Workout } from '@/domain/workouts';
@@ -58,6 +59,7 @@ export default function TrainingScreen() {
   }
 
   const cloud = snapshot?.source === 'cloud';
+  const session = cloud && snapshot ? todaySession(snapshot) : null;
   const lightWeek = light ? activeWeek(light) : null;
   const sync = training?.sync;
   // Falha, login ou histórico incompleto aparecem no alto; com tudo em dia, a situação fica no fim.
@@ -89,14 +91,15 @@ export default function TrainingScreen() {
       }}
       ListHeaderComponent={
         <View style={local.stack}>
-          <Heading brand title="Treino" subtitle="Seus treinos e a sua evolução" />
+          <Heading brand scene="agacho" title="Treino" subtitle="Seus treinos e a sua evolução" />
           {live ? (
             <Card title="Treino em andamento">
               <Muted>{live.title}</Muted>
               <Button icon={PLAY} label="Continuar treino" onPress={() => router.push('/treino')} />
             </Card>
           ) : cloud ? (
-            <Card title="Vamos treinar?">
+            <Card title={session && session !== 'descanso' ? `Hoje: ${session.name}` : 'Vamos treinar?'}>
+              {session === 'descanso' ? <Muted>Hoje é descanso na sua semana. Se quiser treinar, tudo bem.</Muted> : null}
               <Button icon={PLAY} label="Começar treino" onPress={() => router.push('/rotinas')} />
               {live === null ? <Button variant="quiet" label="Treino livre, sem rotina" onPress={() => { begin(startEmpty()); router.push('/treino'); }} /> : null}
             </Card>
@@ -111,14 +114,14 @@ export default function TrainingScreen() {
                 <LinkButton label="Agora não" onPress={() => changeLight(stayQuiet(light))} />
               </Card>
             ) : null}
-          {training ? <Week training={training} /> : null}
+          {training?.workouts.length ? <Week training={training} /> : null}
           {cloud ? (
-            <>
-              <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Minha semana" detail="O que treinar em cada dia" onPress={() => router.push('/semana')} />
-              <MenuTile icon={{ ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }} label="Séries por músculo" detail="Quanto cada um treinou na semana" onPress={() => router.push('/volume')} />
-              <MenuTile icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label="Exercícios" detail="Como fazer e a sua evolução" onPress={() => router.push('/exercicios')} />
-              <MenuTile icon={{ ios: 'list.bullet', android: 'list_alt', web: 'list_alt' }} label="Rotinas" detail="Ver e editar seus treinos prontos" onPress={() => router.push('/rotinas')} />
-            </>
+            <TileGrid tiles={[
+              { icon: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }, label: 'Minha semana', onPress: () => router.push('/semana') },
+              { icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }, label: 'Volume da semana', onPress: () => router.push('/volume') },
+              { icon: { ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }, label: 'Exercícios', onPress: () => router.push('/exercicios') },
+              { icon: { ios: 'list.bullet', android: 'list_alt', web: 'list_alt' }, label: 'Rotinas', onPress: () => router.push('/rotinas') },
+            ]} />
           ) : null}
           {training && !training.workouts.length ? <StateCard text="Nenhum treino guardado ainda. Comece o primeiro!" /> : null}
         </View>
@@ -134,7 +137,7 @@ export default function TrainingScreen() {
           ) : null}
           {training?.sync?.done && next === null && workouts.length ? <Muted>Este é o começo do seu histórico.</Muted> : null}
           {training?.more && !training.sync && workouts.length ? <Muted>Estes são os {workouts.length} treinos mais recentes.</Muted> : null}
-          {attention ? null : <Status cloud={cloud} />}
+          {attention || !workouts.length ? null : <Status cloud={cloud} />}
         </View>
       }
     />
@@ -157,7 +160,7 @@ function Status({ cloud }: { cloud: boolean }) {
   const sync = training?.sync;
   const partial = sync && !sync.done;
   return (
-    <Card title={partial ? 'Trazendo seu histórico do Hevy' : undefined}>
+    <Card title={partial ? 'Trazendo seu histórico' : undefined}>
       {partial ? (
         <>
           <Text style={styles.body}>{formatNumber(sync.stored)}{sync.expected ? ` de ${formatNumber(sync.expected)}` : ''} treinos guardados</Text>

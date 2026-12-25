@@ -2,6 +2,7 @@ import { toMeasurement, type AssessmentAdd, type AssessmentDelete } from './asse
 import { applyDiary, type DiaryEdit } from './diary.ts';
 import type { DietChange } from './diet.ts';
 import { composedFood, type RawFood } from './engine.ts';
+import { removeFrom, shiftMarks, type FoodRemove } from './food-remove.ts';
 import { freeItem, isFreeMeal, type FreeMeal, type FreeMealUndo } from './free-meal.ts';
 import { dayIdOf, localDateKey, parseFood, parseMeals, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
 import type { DietDraft } from './nutri-draft.ts';
@@ -22,7 +23,7 @@ export type Mark = {
 };
 
 /** Tudo o que espera na fila. Marcações salvas por versões antigas não têm `kind`. */
-export type Change = Mark | QuantityEdit | FoodSwap | AssessmentAdd | AssessmentDelete | DietChange | DietDraft | ProjectionEdit | FreeMeal | FreeMealUndo | WaterEdit | DiaryEdit;
+export type Change = Mark | QuantityEdit | FoodSwap | AssessmentAdd | AssessmentDelete | DietChange | DietDraft | ProjectionEdit | FreeMeal | FreeMealUndo | WaterEdit | DiaryEdit | FoodRemove;
 
 const isEdit = (change: Change): change is QuantityEdit => 'kind' in change && change.kind === 'quantity';
 /** Com o nome, uma troca no meio da fila não apaga o que veio antes dela para o outro alimento. */
@@ -76,9 +77,9 @@ export function assertCanClear(pending: Change[], discardPending: boolean) {
 /** O que a tela mostra: dados da nuvem mais as mudanças que ainda vão subir. */
 export function withChanges(snapshot: OrbeSnapshot, pending: Change[]): OrbeSnapshot {
   if (!pending.length) return snapshot;
-  const consumedOn = { ...snapshot.consumedOn };
+  let consumedOn = { ...snapshot.consumedOn };
   let mealsByDay = { ...snapshot.mealsByDay };
-  const loggedOn = { ...snapshot.loggedOn };
+  let loggedOn = { ...snapshot.loggedOn };
   const removed = new Set<string>();
   let plan = snapshot.plan;
   let water = snapshot.water;
@@ -103,7 +104,13 @@ export function withChanges(snapshot: OrbeSnapshot, pending: Change[]): OrbeSnap
     else if ('kind' in change && change.kind === 'water') water = { ...water, [change.day]: { ml: change.ml, date: change.date } };
     else if ('kind' in change && (change.kind === 'extra' || change.kind === 'extraDelete' || change.kind === 'weigh')) diary = applyDiary(diary, change);
     // Cópia, modelos, reversão e volta da refeição livre são feitos pela nuvem: aparecem quando ela responder.
-    else if ('kind' in change && change.kind !== 'quantity') continue;
+    else if ('kind' in change && change.kind === 'foodRemove') {
+      const meals = removeFrom(mealsByDay[change.day], change);
+      if (!meals) continue;
+      mealsByDay[change.day] = meals;
+      consumedOn = shiftMarks(consumedOn, change);
+      loggedOn = shiftMarks(loggedOn, change);
+    } else if ('kind' in change && change.kind !== 'quantity') continue;
     else if (isEdit(change)) {
       mealsByDay[change.day] = mealsByDay[change.day]?.map((meal) => meal.id !== change.mealId ? meal : {
         ...meal,

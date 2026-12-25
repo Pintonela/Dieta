@@ -42,6 +42,8 @@ const answer = `
 export const buildAiScript = (prompt: string) => run(`const response = await post('/api/nutri/ai', input);${answer}`, { prompt });
 /** Só os nomes de alimentos vão junto: nada da conta da pessoa. */
 export const buildPlateScript = (image: string, foods: string[]) => run(`const response = await post('/api/nutri/plate', input);${answer}`, { image, foods });
+/** Print da dieta escrita: também só a imagem e os nomes de alimentos. */
+export const buildDietPrintScript = (image: string, foods: string[]) => run(`const response = await post('/api/nutri/plate', input);${answer}`, { image, foods, kind: 'diet' });
 export const buildNoteScript = (change: Note | { id: string; remove: true }) => run(`const response = await post('/api/nutri/notes', input);${answer}`, change);
 
 export const AI_TIMEOUT_MS = 90_000;

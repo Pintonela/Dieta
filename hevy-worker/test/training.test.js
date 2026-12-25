@@ -270,7 +270,7 @@ const post = async (env, route, body, { origin = app, ctx = owner } = {}) => {
 };
 const own = (extra = {}) => ({ title: "Treino livre", startTime: "2026-02-01T10:00:00.250Z", endTime: "2026-02-01T11:00:00.250Z", exercises: [
   { templateId: "ABC", title: "Supino", sets: [{ type: "normal", weightKg: 99.5, reps: 8, rpe: 5 }] },
-  { templateId: "aberta:cat-cow", title: "Cat Cow", sets: [{ type: "normal", durationSeconds: 40 }] },
+  { templateId: "aberta:cat-cow", title: "Cat Cow", sets: [{ type: "normal", durationSeconds: 40 }], zone: 2 },
   { templateId: "Seated Row (Cable)", title: "Seated Row (Cable)", sets: [{ type: "warmup", weightKg: 20, reps: 12 }] }], ...extra });
 
 test("o treino do Norbi é guardado sem o Hevy, junta-se ao histórico e não atrapalha a importação", async (t) => {
@@ -287,6 +287,7 @@ test("o treino do Norbi é guardado sem o Hevy, junta-se ao histórico e não at
   const { workouts, sync } = (await call(env, "/api/training/workouts?limit=50")).body;
   assert.deepEqual(workouts.map(({ title, source }) => [title, source]), [["Corrigido", "norbi"], ["Treino 2", "hevy"], ["Treino 1", "hevy"], ["Treino 0", "hevy"]]);
   assert.deepEqual([workouts[0].durationSeconds, workouts[0].exercises[0].setDetails[0].rpe, sync.stored, sync.own], [3600, 5, 3, 1]);
+  assert.deepEqual(workouts[0].exercises.map(({ zone }) => zone), [undefined, 2, undefined]);
   const { exercises } = (await call(env, "/api/training/exercises")).body;
   assert.deepEqual(exercises.map(({ id, sessions }) => [id, sessions]).sort(), [["ABC", 4], ["Seated Row (Cable)", 1], ["aberta:cat-cow", 1]]);
   assert.equal((await call(env, "/api/training/exercise?id=ABC")).body.sessions[0].setDetails[0].weightKg, 99.5);
@@ -314,7 +315,8 @@ test("salvar treino recusa conteúdo inválido, outra origem e outro e-mail", as
   const { env } = ready;
   const one = (set) => own({ exercises: [{ templateId: "ABC", title: "Supino", sets: [set] }] });
   for (const body of [null, own({ title: " " }), own({ endTime: "2026-02-01T09:00:00Z" }), own({ endTime: "2026-02-03T09:00:00Z" }), own({ startTime: "2999-01-01T10:00:00Z", endTime: "2999-01-01T11:00:00Z" }),
-    own({ exercises: [] }), own({ exercises: [{ templateId: "", title: "X", sets: [{ type: "normal", reps: 1 }] }] }), one({ type: "normal" }), one({ type: "normal", reps: -1 }), one({ type: "x", reps: 1 }), one({ type: "normal", reps: 1, rpe: 11 })]) {
+    own({ exercises: [] }), own({ exercises: [{ templateId: "", title: "X", sets: [{ type: "normal", reps: 1 }] }] }), one({ type: "normal" }), one({ type: "normal", reps: -1 }), one({ type: "x", reps: 1 }), one({ type: "normal", reps: 1, rpe: 11 }),
+    ...[0, 6, 2.5, "2"].map((zone) => own({ exercises: [{ templateId: "ABC", title: "Esteira", sets: [{ type: "normal", durationSeconds: 60 }], zone }] }))]) {
     assert.equal((await post(env, "workout/save", body)).status, 400, JSON.stringify(body));
   }
   assert.equal((await post(env, "workout/save", own(), { origin: "https://outro.example" })).status, 403);
