@@ -84,6 +84,7 @@ export default function ExtraScreen() {
                 <Card>
                   <Choice required paired label="Quando?" options={[{ value: 'hoje', label: 'Hoje' }, { value: 'ontem', label: 'Ontem' }]} value={when} onChange={setWhen} />
                   <Button icon={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} label="Tirar foto do prato" onPress={() => setCapture('foto')} />
+                  <Button variant="quiet" icon={{ ios: 'mic', android: 'mic', web: 'mic' }} label="Falar o que comi" onPress={() => router.push({ pathname: '/conversa', params: { modo: 'comida', falar: when } })} />
                   <Button variant="quiet" icon={{ ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' }} label="Ler código de barras" onPress={() => setCapture('barras')} />
                   <TextField label="Ou busque pelo nome" maxLength={60} value={search} onChange={setSearch} />
                   {again.length ? <Muted>Comeu de novo? Um toque soma a mesma quantidade:</Muted> : null}

@@ -111,3 +111,10 @@ test('o site preserva o diário ao salvar', () => {
   assert.deepEqual(normalize({ diary }).diary, diary);
   assert.ok(!('diary' in normalize({})));
 });
+
+test('o diário rápido chega à nuvem um campo por vez, sem mexer no resto do dia', async () => {
+  const row = cloud(state({ diary: { '2026-12-23': { weight: 80, note: { alcohol: 'no' } } } }));
+  await write(row, [{ kind: 'note', date: '2026-12-23', field: 'coffee', value: 'late' }]);
+  const snapshot = await write(row, [{ kind: 'note', date: '2026-12-23', field: 'alcohol', value: null }]);
+  assert.deepEqual(snapshot.diary, { '2026-12-23': { weight: 80, note: { coffee: 'late' } } });
+});

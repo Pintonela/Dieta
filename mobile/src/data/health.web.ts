@@ -1,11 +1,11 @@
 import { healthWindows, nightOf, type HealthDay, type HealthStatus, type Stage } from '@/domain/health';
 
-/** O navegador não alcança o relógio. No teste local, `localStorage['teste-relogio'] = 'ask' | 'ready' | 'sem-coracao'` mostra dados inventados. */
+/** O navegador não alcança o relógio. No teste local, `localStorage['teste-relogio'] = 'ask' | 'ready' | 'sem-sinais'` mostra dados inventados. */
 const fake = () => (typeof __DEV__ !== 'undefined' && __DEV__ ? localStorage.getItem('teste-relogio') : null);
 export const healthSupported = fake() !== null;
 
 export const healthStatus = async (): Promise<HealthStatus> => (fake() === 'ask' ? 'ask' : fake() ? 'ready' : 'off');
-export const heartGranted = async () => fake() === 'ready';
+export const signalsGranted = async () => fake() === 'ready';
 export async function askHealth(): Promise<HealthStatus> {
   if (fake()) localStorage.setItem('teste-relogio', 'ready');
   return healthStatus();
@@ -13,7 +13,7 @@ export async function askHealth(): Promise<HealthStatus> {
 export const openHealthSettings = () => {};
 
 const CYCLE: [Stage, number][] = [['light', 22], ['deep', 26], ['light', 18], ['rem', 17], ['awake', 4]];
-export async function readHealth(heart: boolean, now = new Date()): Promise<HealthDay[]> {
+export async function readHealth(now = new Date()): Promise<HealthDay[]> {
   return healthWindows(now).map(({ date, day, night }, index) => {
     const wave = Math.round(Math.sin(index * 1.7) * 40);
     const from = night[0].getTime() + (290 + wave) * 60_000;
@@ -27,7 +27,7 @@ export async function readHealth(heart: boolean, now = new Date()): Promise<Heal
     const slept = index % 9 === 4 ? null : nightOf([{ from, to: at, origin: 'teste', stages }], [night[0], new Date(night[0].getTime() + 86_400_000)]);
     return {
       date, steps: index % 11 === 5 ? null : index === 29 ? 5240 : 7600 + wave * 70 + (index % 7) * 260, activeKcal: index % 11 === 5 ? null : 380 + wave * 4 + (day[0].getDay() === 0 ? 150 : 0),
-      night: slept && heart ? { ...slept, heart: 56 + (index % 4), hrv: null } : slept,
+      night: slept && fake() === 'ready' ? { ...slept, heart: 56 + (index % 4), signals: { hrv: 44 + (index % 5) * 2, breath: 14 + (index % 3) * 0.3, oxygen: 96 - (index % 2), skin: index % 4 === 0 ? null : (index % 5) * 0.1 - 0.2 } } : slept,
     };
   });
 }

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { averageOf, energyScore, healthWindows, measuredTotal, metricOf, nightOf, sleepRange, sleepScore, sleepText, stageMinutes, stageOf, stepNote, stepRange, type HealthDay, type SleepSession, type Stage } from '../src/domain/health.ts';
+import { averageOf, energyScore, healthWindows, measuredTotal, metricOf, nightOf, NO_SIGNALS, signalIn, signalsOf, sleepRange, sleepScore, sleepText, stageMinutes, stageOf, stepNote, stepRange, type HealthDay, type Signals, type SleepSession, type Stage } from '../src/domain/health.ts';
 
 const MINUTE = 60_000;
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
-const night = (day: number, minutes = 480, extra: { late?: number; awake?: number; heart?: number | null; hrv?: number | null } = {}) => {
+const night = (day: number, minutes = 480, extra: { late?: number; awake?: number; heart?: number | null; signals?: Partial<Signals> } = {}) => {
   const from = at(day - 1, 23) + (extra.late ?? 0) * MINUTE;
   const awake = extra.awake ?? 0;
   const to = from + (minutes + awake) * MINUTE;
   const stages = [{ stage: 'light' as Stage, from, to: from + minutes * MINUTE }, ...(awake ? [{ stage: 'awake' as Stage, from: from + minutes * MINUTE, to }] : [])];
-  return { ...nightOf([{ from, to, origin: 'a', stages }], [new Date(at(day - 1, 18)), new Date(at(day, 18))])!, heart: extra.heart ?? null, hrv: extra.hrv ?? null };
+  return { ...nightOf([{ from, to, origin: 'a', stages }], [new Date(at(day - 1, 18)), new Date(at(day, 18))])!, heart: extra.heart ?? null, signals: { ...NO_SIGNALS, ...extra.signals } };
 };
 const day = (number: number, data: Partial<HealthDay> = {}): HealthDay => ({ date: `2026-12-${String(number).padStart(2, '0')}`, steps: null, activeKcal: null, night: null, ...data });
 const run = (count: number, make: (number: number) => Partial<HealthDay>) => Array.from({ length: count }, (_, index) => day(index + 1, make(index + 1)));
@@ -59,21 +59,42 @@ test('a noite desconta o tempo acordado e não soma dois apps nem trecho repetid
 test('a nota do sono só usa o que existe', () => {
   assert.equal(sleepScore([day(1)], 0, 30), null);
   const only = sleepScore([day(1, { night: { ...night(1), efficiency: null } })], 0, 30)!;
-  assert.deepEqual([only.value, only.parts.map(({ score }) => score)], [100, [100, null, null]]);
+  assert.deepEqual([only.value, only.parts.map(({ score }) => score)], [100, [100, null, null, null]]);
   const steady = run(5, (number) => ({ night: night(number) }));
   assert.equal(sleepScore(steady, 4, 30)!.value, 100);
   const late = [...steady.slice(0, 4), day(5, { night: night(5, 300, { late: 150, awake: 60 }) })];
   const poor = sleepScore(late, 4, 30)!;
-  assert.deepEqual(poor.parts.map(({ score }) => score), [33, 93, 0]);
+  assert.deepEqual(poor.parts.map(({ score }) => score), [33, 93, 0, null]);
   assert.equal(poor.value, 40);
   assert.deepEqual([sleepRange(30), sleepRange(70), sleepRange(16), sleepRange(null)], [[420, 540], [420, 480], [480, 600], [420, 540]]);
 });
 
+test('os sinais do corpo só contam contra o normal da própria pessoa', () => {
+  const usual: Signals = { hrv: 50, breath: 14, oxygen: 96, skin: 0 };
+  const base = run(6, (number) => ({ night: night(number, 480, { signals: usual }) }));
+  assert.equal(sleepScore(base, 5, 30)!.parts[3].score, 100);
+  assert.deepEqual(signalsOf(base, 2).map(({ usual: normal, score }) => [normal, score]), [[null, null], [null, null], [null, null], [null, null]]);
+  assert.equal(sleepScore(base, 2, 30)!.parts[3].score, null);
+  const off = [...base.slice(0, 5), day(6, { night: night(6, 480, { signals: { hrv: 25, breath: 18, oxygen: 91, skin: 1.5 } }) })];
+  assert.equal(sleepScore(off, 5, 30)!.parts[3].score, 0);
+  assert.equal(sleepScore(off, 5, 30)!.value, 85);
+  assert.deepEqual(signalsOf(off, 5).map(({ value }) => value), ['25 ms', '18,0 por minuto', '91%', '+1,5 °C']);
+  const some = [...base.slice(0, 5), day(6, { night: night(6, 480, { signals: { oxygen: 97 } }) })];
+  assert.deepEqual(signalsOf(some, 5).map(({ key, score }) => [key, score]), [['oxygen', 100]]);
+});
+
+test('o sinal é a média só do que foi medido dormindo, sem falha de sensor', () => {
+  const at = (from: number, value: number) => ({ from, to: from, value });
+  assert.equal(signalIn([at(5, 90), at(10, 95), at(20, 97), at(15, 0), at(31, 80)], { from: 10, to: 30 }, 'oxygen'), 96);
+  assert.equal(signalIn([], { from: 10, to: 30 }, 'oxygen'), null);
+  assert.equal(signalIn([at(12, 0)], { from: 10, to: 30 }, 'skin'), 0);
+});
+
 test('a energia compara a pessoa com ela mesma e não nasce sem o sono', () => {
-  const base = run(10, (number) => ({ night: night(number, 480, { heart: 55, hrv: 50 }), activeKcal: 400 }));
+  const base = run(10, (number) => ({ night: night(number, 480, { heart: 55 }), activeKcal: 400 }));
   assert.equal(energyScore(base, 9, 30)!.value, 100);
   assert.equal(energyScore([...base, day(11, { steps: 9000 })], 10, 30), null);
-  const tired = [...base.slice(0, 8), day(9, { ...base[8], activeKcal: 1300 }), day(10, { night: night(10, 480, { heart: 67, hrv: 25 }) })];
+  const tired = [...base.slice(0, 8), day(9, { ...base[8], activeKcal: 1300 }), day(10, { night: night(10, 480, { heart: 67 }) })];
   assert.deepEqual(energyScore(tired, 9, 30)!.parts.map(({ score }) => score), [100, 100, 0, 0]);
   assert.equal(energyScore(tired, 9, 30)!.value, 65);
   const first = energyScore([day(1, { night: night(1) })], 0, 30)!;

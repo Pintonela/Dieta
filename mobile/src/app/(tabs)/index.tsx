@@ -11,6 +11,7 @@ import { WeekStrip } from '@/components/week-strip';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { sawGuide, sawWelcome } from '@/data/snapshot-storage';
+import { NOTE_FIELDS } from '@/domain/day-note';
 import { extrasOn, isPartial } from '@/domain/diary';
 import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
 import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isBlank, isConsumed, localDateKey, plannedForDay, sumMacros, type Meal, type OrbeSnapshot } from '@/domain/orbe-state';
@@ -73,6 +74,7 @@ export default function TodayScreen() {
                 <TrainingTile snapshot={snapshot} now={now} />
                 {snapshot.source === 'cloud' ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
                 {snapshot.source === 'cloud' ? <WaterCard snapshot={snapshot} now={now} /> : null}
+                {snapshot.source === 'cloud' ? <DiaryTile snapshot={snapshot} date={dateKey} /> : null}
                 <Shortcuts week />
               </>
             );
@@ -119,6 +121,7 @@ export default function TodayScreen() {
               {meals.map((meal, index) => (index === nextIndex ? null : card(meal, false)))}
               {editable ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
               {editable ? <WaterCard snapshot={snapshot} now={now} /> : null}
+              {editable ? <DiaryTile snapshot={snapshot} date={dateKey} /> : null}
               {editable ? <More label="Ver a nota do dia"><DayScore snapshot={snapshot} now={now} /></More> : null}
               <Shortcuts week={!editable} />
             </>
@@ -218,6 +221,11 @@ function WaterCard({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
       {ml > 0 ? <LinkButton label="Tirar 250 ml" onPress={() => drink(-250)} /> : null}
     </Card>
   );
+}
+
+function DiaryTile({ snapshot, date }: { snapshot: OrbeSnapshot; date: string }) {
+  const done = Object.keys(snapshot.diary?.[date]?.note ?? {}).length;
+  return <MenuTile icon={{ ios: 'square.and.pencil', android: 'edit_note', web: 'edit_note' }} label="Diário do dia" detail={done ? `${done} de ${NOTE_FIELDS.length} respostas anotadas` : 'Café, álcool e estresse, em três toques'} onPress={() => router.push('/diario')} />;
 }
 
 /** O que o dia pede em treino. A falta de treino na cópia não quer dizer que a pessoa não treinou: por isso só sugere. */

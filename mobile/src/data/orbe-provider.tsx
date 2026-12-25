@@ -16,6 +16,7 @@ import { dayIdOf, isOtherAccount, parseBackup, parseCloudState, type DayId, type
 import { createAssessment } from '@/domain/assessment';
 import type { DietDraft } from '@/domain/nutri-draft';
 import type { ProjectionEdit } from '@/domain/projection';
+import type { NoteField } from '@/domain/day-note';
 import { addWater } from '@/domain/water';
 import { createQuantityEdit, findFood, inputFor, type FoodTarget } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
@@ -66,6 +67,8 @@ type OrbeData = {
   deleteExtra: (date: string, id: string) => void;
   /** Peso do dia, sem ser uma avaliação; `null` apaga. */
   weigh: (date: string, kg: number | null) => void;
+  /** Resposta do diário rápido; `null` apaga. */
+  answerNote: (date: string, field: NoteField, value: string | null) => void;
   /** Marca como não consumido o que ainda não foi registrado hoje. */
   finishDay: (day: DayId, open: { mealId: string; indexes: number[] }[]) => void;
   /** As mudanças de dieta partem do que está na nuvem: lançam um erro se ainda há algo para enviar. */
@@ -295,6 +298,10 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     enqueue(editable(), [{ kind: 'weigh', date, kg }]);
   }
 
+  function answerNote(date: string, field: NoteField, value: string | null) {
+    enqueue(editable(), [{ kind: 'note', date, field, value }]);
+  }
+
   function finishDay(day: DayId, open: { mealId: string; indexes: number[] }[]) {
     const current = editable();
     // A tela pode ter ficado aberta depois da meia-noite.
@@ -488,6 +495,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     addExtra,
     deleteExtra,
     weigh,
+    answerNote,
     finishDay,
     applyDiet,
     applyDraft,
