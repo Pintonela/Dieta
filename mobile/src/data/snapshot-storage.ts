@@ -7,6 +7,7 @@ const shoppingFile = () => new File(Paths.document, 'orbe-compras.json');
 const plansFile = () => new File(Paths.document, 'orbe-meus-treinos.json');
 const careFile = () => new File(Paths.document, 'orbe-cuidados.json');
 const lightFile = () => new File(Paths.document, 'orbe-semana-leve.json');
+const remindersFile = () => new File(Paths.document, 'orbe-lembretes.json');
 const liveFile = () => new File(Paths.document, 'orbe-treino.json');
 
 export async function readSnapshot(): Promise<string | null> {
@@ -29,7 +30,7 @@ export async function writeSnapshot(content: string) {
 
 /** Apaga tudo o que o app guarda, inclusive as marcações de compra, o treino aberto e o último relatório em PDF. */
 export async function deleteSnapshot() {
-  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile(), consentFile()]) if (target.exists) await target.delete();
+  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile(), consentFile(), remindersFile()]) if (target.exists) await target.delete();
 }
 
 /** Marcações da lista de compras: ficam só neste aparelho. */

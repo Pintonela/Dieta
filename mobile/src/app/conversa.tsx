@@ -36,7 +36,7 @@ type Message = Body & { id: number };
 type ExercisePlace = { title: string; where: string; go: () => void };
 
 const START: Record<Exclude<Mode, null>, string> = {
-  comida: 'O que você comeu? Conte com a quantidade, como “2 ovos e 100 g de arroz”.',
+  comida: 'O que você comeu? Conte com a quantidade, como “2 ovos e 100 g de arroz”. Para falar, toque no microfone do teclado.',
   troca: 'O que você quer trocar? Escreva o nome do alimento ou escolha abaixo.',
   duvida: 'Qual é a sua dúvida? Respondo com estudos e com o que você me ensinou.',
 };
@@ -70,14 +70,14 @@ function Chat({ snapshot }: { snapshot: OrbeSnapshot }) {
   const styles = useStyles();
   const local = useLocal();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ texto?: string; modo?: string }>();
+  const params = useLocalSearchParams<{ texto?: string; modo?: string; falar?: string }>();
   const brain = useBrain();
   const { training, readTraining, refreshTraining } = useOrbe();
   const { live } = useLive();
   const left = useAiLeft();
   const [mode, setMode] = useState<Mode>(() => modeOf(params.modo));
   const [messages, setMessages] = useState<Message[]>(() => (params.texto ? [] : first(modeOf(params.modo), snapshot).map((body, id) => ({ ...body, id }))));
-  const [text, setText] = useState('');
+  const [text, setText] = useState(params.falar === 'ontem' ? 'Ontem comi ' : '');
   const [busy, setBusy] = useState<string | null>(null);
   const list = useRef<ScrollViewInstance>(null);
   const count = useRef(100);
@@ -188,6 +188,7 @@ function Chat({ snapshot }: { snapshot: OrbeSnapshot }) {
       <View style={[styles.footer, local.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
         <TextInput
           accessibilityLabel="Escreva para o Norbi"
+          autoFocus={Boolean(params.falar)}
           maxLength={300}
           multiline
           onChangeText={setText}

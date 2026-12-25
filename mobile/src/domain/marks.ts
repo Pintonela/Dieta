@@ -30,6 +30,7 @@ const isEdit = (change: Change): change is QuantityEdit => 'kind' in change && c
 const queueKey = (change: Change) => {
   if ('kind' in change && change.kind === 'water') return `w:${change.day}`;
   if ('kind' in change && change.kind === 'weigh') return `p:${change.date}`;
+  if ('kind' in change && change.kind === 'note') return `n:${change.date}:${change.field}`;
   if ('kind' in change && change.kind !== 'quantity') return JSON.stringify(change);
   return `${isEdit(change) ? 'q' : 'm'}:${markKey(change)}:${change.name}`;
 };
@@ -102,7 +103,7 @@ export function withChanges(snapshot: OrbeSnapshot, pending: Change[]): OrbeSnap
     }
     else if ('kind' in change && change.kind === 'projection') plan = plan && { ...plan, projection: { ...plan.projection, ...change.values } };
     else if ('kind' in change && change.kind === 'water') water = { ...water, [change.day]: { ml: change.ml, date: change.date } };
-    else if ('kind' in change && (change.kind === 'extra' || change.kind === 'extraDelete' || change.kind === 'weigh')) diary = applyDiary(diary, change);
+    else if ('kind' in change && (change.kind === 'extra' || change.kind === 'extraDelete' || change.kind === 'weigh' || change.kind === 'note')) diary = applyDiary(diary, change);
     // Cópia, modelos, reversão e volta da refeição livre são feitos pela nuvem: aparecem quando ela responder.
     else if ('kind' in change && change.kind === 'foodRemove') {
       const meals = removeFrom(mealsByDay[change.day], change);

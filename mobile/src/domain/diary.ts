@@ -1,4 +1,5 @@
 /** Diário por data: o que foi comido do plano, o que veio de fora dele e o peso do dia. É o que não se perde quando a semana vira. */
+import { applyNote, parseNote, type DayNote, type NoteEdit } from './day-note.ts';
 import { composedFood, type RawFood } from './engine.ts';
 import { FREE_ITEM, isUnknownFood } from './free-meal.ts';
 import { FOOD_LABELS, normalize } from './nutri-foods.ts';
@@ -10,11 +11,12 @@ import { SWAPS } from './swap-table.ts';
 export type DiaryFood = { id: string; name: string; key: string; qty: string; grams: number | null; kcal: number | null; p: number | null; c: number | null; g: number | null; f: number | null };
 /** Soma do plano naquele dia. `n` de `of` alimentos registrados; `open`: comeu algo de calorias desconhecidas. */
 export type DiaryTotal = { kcal: number; p: number; c: number; g: number; n: number; of: number; open?: boolean };
-export type Diary = Record<string, { total?: DiaryTotal; extras?: DiaryFood[]; weight?: number }>;
+export type Diary = Record<string, { total?: DiaryTotal; extras?: DiaryFood[]; weight?: number; note?: DayNote }>;
 
 export type DiaryEdit =
   | { kind: 'extra'; date: string; food: DiaryFood }
   | { kind: 'extraDelete'; date: string; id: string }
+  | NoteEdit
   /** `null` apaga o peso do dia. */
   | { kind: 'weigh'; date: string; kg: number | null };
 
@@ -29,9 +31,10 @@ export function parseDiary(raw: unknown): Diary {
     const extras = (Array.isArray(entry.extras) ? entry.extras : []).filter(isDict).filter(({ id, name }) => typeof id === 'string' && typeof name === 'string')
       .map((food): DiaryFood => ({ id: String(food.id), name: String(food.name), key: typeof food.key === 'string' ? food.key : '', qty: typeof food.qty === 'string' ? food.qty : '', grams: known(food.grams), kcal: known(food.kcal), p: known(food.p), c: known(food.c), g: known(food.g), f: known(food.f) }));
     const weight = known(entry.weight);
+    const note = parseNote(entry.note);
     diary[date] = {
       ...(total && known(total.of) ? { total: { kcal: known(total.kcal) ?? 0, p: known(total.p) ?? 0, c: known(total.c) ?? 0, g: known(total.g) ?? 0, n: known(total.n) ?? 0, of: known(total.of)!, ...(total.open === true ? { open: true } : {}) } } : {}),
-      ...(extras.length ? { extras } : {}), ...(weight ? { weight } : {}),
+      ...(extras.length ? { extras } : {}), ...(weight ? { weight } : {}), ...(note ? { note } : {}),
     };
   }
   return diary;
@@ -41,6 +44,11 @@ export function applyDiary(diary: Diary | undefined, change: DiaryEdit): Diary {
   const day = { ...diary?.[change.date] };
   if (change.kind === 'extra') day.extras = [...(day.extras ?? []).filter(({ id }) => id !== change.food.id), change.food];
   else if (change.kind === 'extraDelete') day.extras = (day.extras ?? []).filter(({ id }) => id !== change.id);
+  else if (change.kind === 'note') {
+    const note = applyNote(day.note, change);
+    if (note) day.note = note;
+    else delete day.note;
+  }
   else if (change.kg === null) delete day.weight;
   else day.weight = change.kg;
   return { ...diary, [change.date]: day };

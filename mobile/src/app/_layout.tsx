@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 
 import { ConsentGate } from '@/components/consent-gate';
 import { Crash } from '@/components/crash';
+import { ReminderSync } from '@/components/reminder-sync';
 import { RestAlarm } from '@/components/rest-alarm';
 import { LiveProvider } from '@/data/live-provider';
 import { paintBrowser } from '@/data/look-storage';
@@ -31,6 +32,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }} />
           <ConsentGate />
           <RestAlarm />
+          <ReminderSync />
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         </LiveProvider>
       </OrbeProvider>

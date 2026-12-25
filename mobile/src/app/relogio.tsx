@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { DayBars, Gauge, metricColor, NightChart } from '@/components/health-charts';
+import { HabitSleep } from '@/components/habit-sleep';
 import { Alert, Button, Card, formatNumber, LinkButton, More, Muted, Row, Screen, StateCard, useStyles } from '@/components/ui';
 import { openHealthSettings } from '@/data/health';
 import { useOrbe } from '@/data/orbe-provider';
 import { useHealth } from '@/data/use-health';
-import { averageOf, clock, energyScore, energyTip, metricOf, scoreWord, sleepRange, sleepScore, sleepText, stepNote, stepRange, type HealthDay, type Metric, type Score } from '@/domain/health';
+import { averageOf, clock, energyScore, energyTip, metricOf, scoreWord, signalsOf, sleepRange, sleepScore, sleepText, stepNote, stepRange, type HealthDay, type Metric, type Score } from '@/domain/health';
 import { dayIdOf, DAYS, formatDate } from '@/domain/orbe-state';
 import { useColors, themed, radius, spacing } from '@/theme';
 
@@ -22,7 +23,7 @@ const dayName = (days: HealthDay[], index: number) => (index === days.length - 1
 /** Relógio de qualquer marca que grave no Health Connect, só para leitura. */
 export default function WatchScreen() {
   const { snapshot } = useOrbe();
-  const { status, days, heart, failed, ask, refresh } = useHealth();
+  const { status, days, complete, failed, ask, refresh } = useHealth();
   const [view, setView] = useState<View3>('dia');
   const [picked, setPicked] = useState<string | null>(null);
   const age = snapshot?.measurements[0]?.body?.age ?? null;
@@ -38,7 +39,7 @@ export default function WatchScreen() {
       {status === 'install' ? <StateCard text="O seu celular precisa do Health Connect atualizado. Procure por ele na Play Store e depois volte aqui." /> : null}
       {status === 'ask' ? (
         <Card title="Ligar o relógio">
-          <Muted>O app do seu relógio grava no Health Connect, do Android. O Norbi lê de lá passos, sono, gasto e batimentos. Ele não grava nada.</Muted>
+          <Muted>O app do seu relógio grava no Health Connect, do Android. O Norbi lê de lá passos, sono, gasto e os sinais do corpo durante a noite. Ele não grava nada.</Muted>
           <Muted>Esses dados ficam neste aparelho: não vão para a nuvem.</Muted>
           <Button label="Permitir a leitura" onPress={() => void ask()} />
         </Card>
@@ -48,10 +49,11 @@ export default function WatchScreen() {
           {empty ? <StateCard text="Ligado, mas ainda não chegou nada. Abra o app do seu relógio e ative o envio para o Health Connect." /> : null}
           <Tabs label="Período" options={VIEWS} value={view} onChange={(next) => { setView(next); if (next === 'dia') setPicked(null); }} />
           {view === 'dia' ? <DayReport days={days} index={index} age={age} onMove={openDay} /> : <PeriodReport key={view} days={days} count={view === 'semana' ? 7 : days.length} age={age} onOpen={openDay} />}
-          {heart ? null : (
-            <Card title="Deixe a energia mais certeira">
-              <Muted>Com os batimentos durante o sono, a nota de energia compara a noite com o seu normal.</Muted>
-              <Button variant="quiet" label="Permitir batimentos" onPress={() => void ask()} />
+          {view === 'dia' || !snapshot ? null : <HabitSleep diary={snapshot.diary} age={age} />}
+          {complete ? null : (
+            <Card title="Deixe as notas mais certeiras">
+              <Muted>Libere batimentos, respiração, oxigênio e temperatura da pele. O Norbi compara cada noite com o seu normal.</Muted>
+              <Button variant="quiet" label="Permitir os sinais do corpo" onPress={() => void ask()} />
             </Card>
           )}
         </>
@@ -60,14 +62,15 @@ export default function WatchScreen() {
         <>
           <More label="Como as notas são feitas?">
             <Muted>As notas são do Norbi. As da Samsung e de outras marcas não saem do app delas, então os números podem ser diferentes.</Muted>
-            <Muted>Sono: metade é o tempo dormido, um quarto é o sono sem interrupção e um quarto é o horário de dormir. As fases aparecem, mas não contam, porque os relógios erram nelas.</Muted>
+            <Muted>Sono, de 100 pontos: tempo dormido vale 45, sono sem interrupção 20, horário de dormir 20 e sinais do corpo 15. As fases aparecem, mas não contam, porque os relógios erram nelas.</Muted>
             <Muted>Energia: metade é o sono da noite. O resto vem das últimas noites, do coração dormindo e do esforço de ontem, comparados com o seu normal. O que falta sai da conta.</Muted>
+            <Muted>Sinais do corpo: variação do coração, respiração, oxigênio e temperatura da pele. Cada um é comparado só com as suas últimas noites. Um valor diferente em uma noite pode ser só o sensor. Se repetir ou você se sentir mal, fale com um médico.</Muted>
             <Muted>Os pesos foram escolhidos pelo Norbi. As horas de sono, a continuidade e a regularidade seguem a National Sleep Foundation (PubMed 29073412, 28346153 e 37684151).</Muted>
             <Muted>Os passos vêm de um estudo de 2022 que juntou 15 pesquisas (Paluch, PubMed 35247352). Nada aqui é diagnóstico.</Muted>
           </More>
           <More label="Não aparece nada?">
             <Muted>1. Abra o app do relógio, como Samsung Health, Mi Fitness ou Garmin Connect.</Muted>
-            <Muted>2. Nas configurações dele, procure Health Connect e permita gravar passos, sono, calorias e batimentos.</Muted>
+            <Muted>2. Nas configurações dele, procure Health Connect e permita gravar passos, sono, calorias, batimentos, respiração, oxigênio e temperatura.</Muted>
             <Muted>3. Volte aqui. O que chega muda com a marca e o modelo.</Muted>
           </More>
           <LinkButton label="Abrir o Health Connect" onPress={openHealthSettings} />
@@ -127,11 +130,12 @@ function DayReport({ days, index, age, onMove }: { days: HealthDay[]; index: num
                 <Text style={ui.small}>Nota do sono · {scoreWord(sleep.value)}</Text>
                 <Text style={local.medium}>{sleepText(night.minutes)}</Text>
                 <Text style={ui.small}>Das {clock(night.from)} às {clock(night.to)}</Text>
+                <Text style={ui.small}>Feita com {sleep.parts.filter(({ score }) => score !== null).length} de {sleep.parts.length} partes</Text>
               </View>
             </View>
             <NightChart night={night} />
             {night.heart === null ? null : <Row label="Coração dormindo" detail="Média da noite" value={`${night.heart} bpm`} />}
-            {night.hrv === null ? null : <Row label="Variação do coração" detail="Compare só com você" value={`${Math.round(night.hrv)} ms`} />}
+            {signalsOf(days, index).map(({ key, label, value, usual }) => <Row key={key} label={label} detail={usual ? `O seu normal: ${usual}` : 'Ainda conhecendo o seu normal'} value={value} />)}
             <More label="De onde vem a nota"><Parts score={sleep} color={metricColor(colors, 'sleep')} /></More>
           </>
         ) : <Muted>O relógio não mandou o sono desta noite.</Muted>}

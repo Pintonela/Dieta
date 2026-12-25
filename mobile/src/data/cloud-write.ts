@@ -303,6 +303,15 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
           changed = true;
           continue;
         }
+        if (mark.kind === 'note') {
+          const entry = entryOf(state, mark.date);
+          if (!isDict(entry.note)) entry.note = {};
+          if ((entry.note[mark.field] ?? null) === mark.value) continue;
+          if (mark.value === null) delete entry.note[mark.field];
+          else entry.note[mark.field] = mark.value;
+          changed = true;
+          continue;
+        }
         if (mark.kind === 'weigh') {
           const entry = entryOf(state, mark.date);
           if ((entry.weight ?? null) === mark.kg) continue;

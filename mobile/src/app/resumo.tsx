@@ -6,7 +6,9 @@ import { Alert, Button, Card, formatNumber, More, Muted, Row, Screen, useStyles,
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate } from '@/domain/orbe-state';
 import { useTrainingSince } from '@/data/training-history';
+import { useHealth } from '@/data/use-health';
 import { consistencyOf, type Consistency } from '@/domain/consistency';
+import { sleepText, weekBody } from '@/domain/health';
 import type { Metric } from '@/domain/progress';
 import { summarizeWeek, type DietDay, type WeekSummary } from '@/domain/week-summary';
 import { describeSet } from '@/domain/workouts';
@@ -38,6 +40,7 @@ export default function SummaryScreen() {
               </Card>
               <Diet diet={summary.diet} />
               <Training summary={summary} status={trainingStatus} cloud={snapshot.source === 'cloud'} consistency={training ? consistencyOf(training, snapshot.measurements[0], now) : null} />
+              <Body age={snapshot.measurements[0]?.body?.age ?? null} />
               <Measures measures={summary.measures} />
             </>
           );
@@ -82,6 +85,25 @@ function Diet({ diet: { days, full, average } }: { diet: WeekSummary['diet'] }) 
           </More>
         </>
       ) : <Muted>A média aparece quando você registrar um dia inteiro.</Muted>}
+    </Card>
+  );
+}
+
+/** Vem do relógio e fica no aparelho. Sem ele, o resumo segue como antes. */
+function Body({ age }: { age: number | null }) {
+  const styles = useStyles();
+  const { status, days } = useHealth();
+  const week = status === 'ready' && days ? weekBody(days, age) : null;
+  if (!week) return null;
+  return (
+    <Card title="Sono e energia">
+      <Text style={styles.big}>{week.score} <Text style={styles.unit}>de nota média do sono</Text></Text>
+      <Text style={styles.body}>{week.tip}</Text>
+      {week.change === null ? null : <Muted>{week.change === 0 ? 'Igual à semana anterior.' : `${Math.abs(week.change)} ${Math.abs(week.change) === 1 ? 'ponto' : 'pontos'} a ${week.change > 0 ? 'mais' : 'menos'} que na semana anterior.`}</Muted>}
+      <Row label="Sono por noite" detail={`${week.nights} ${week.nights === 1 ? 'noite medida' : 'noites medidas'}`} value={sleepText(week.sleep)} />
+      {week.energy === null ? null : <Row label="Energia média" value={`${week.energy} de 100`} />}
+      {week.steps === null ? null : <Row label="Passos por dia" detail="Sem contar hoje" value={formatNumber(week.steps)} />}
+      <Button variant="quiet" label="Ver o relatório do corpo" onPress={() => router.push('/relogio')} />
     </Card>
   );
 }

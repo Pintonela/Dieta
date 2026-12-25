@@ -3,9 +3,13 @@ import { localDateKey } from './orbe-state.ts';
 
 export type Stage = 'awake' | 'rem' | 'light' | 'deep' | 'asleep';
 export type StageSpan = { stage: Stage; from: number; to: number };
+/** Médias durante o sono principal. A temperatura é a diferença que o próprio relógio calcula, em graus. */
+export type Signals = { hrv: number | null; breath: number | null; oxygen: number | null; skin: number | null };
+export type Reading = { from: number; to: number; value: number };
+export const NO_SIGNALS: Signals = { hrv: null, breath: null, oxygen: null, skin: null };
 export type SleepSession = { from: number; to: number; origin: string; stages: StageSpan[] };
 /** `minutes` soma os cochilos; horários, fases e tempo acordado são do sono principal. */
-export type Night = { minutes: number; from: number; to: number; stages: StageSpan[]; awakeMinutes: number | null; efficiency: number | null; heart: number | null; hrv: number | null };
+export type Night = { minutes: number; from: number; to: number; stages: StageSpan[]; awakeMinutes: number | null; efficiency: number | null; heart: number | null; signals: Signals };
 export type HealthDay = { date: string; steps: number | null; activeKcal: number | null; night: Night | null };
 export type HealthStatus = 'off' | 'install' | 'ask' | 'ready';
 export type Metric = 'steps' | 'sleep' | 'energy' | 'active';
@@ -52,9 +56,16 @@ export function nightOf(sessions: SleepSession[], [start, end]: readonly [Date, 
   const main = best.reduce((longest, session) => (asleepIn(session) > asleepIn(longest) ? session : longest));
   const known = main.stages.length > 0;
   return {
-    minutes: Math.round(total(best) / MINUTE), from: main.from, to: main.to, stages: main.stages, heart: null, hrv: null,
+    minutes: Math.round(total(best) / MINUTE), from: main.from, to: main.to, stages: main.stages, heart: null, signals: NO_SIGNALS,
     awakeMinutes: known ? Math.round(awakeIn(main) / MINUTE) : null, efficiency: known ? asleepIn(main) / (main.to - main.from) : null,
   };
+}
+
+/** Fora do que um corpo pode ter, é falha do sensor. */
+const LIMITS: Record<keyof Signals, [number, number]> = { hrv: [1, 400], breath: [4, 40], oxygen: [60, 100], skin: [-10, 10] };
+export function signalIn(readings: Reading[], { from, to }: { from: number; to: number }, key: keyof Signals): number | null {
+  const values = readings.filter((entry) => entry.to >= from && entry.from <= to && entry.value >= LIMITS[key][0] && entry.value <= LIMITS[key][1]).map(({ value }) => value);
+  return values.length ? mean(values) : null;
 }
 
 /** Minutos por fase. O relógio que não separa as fases devolve lista vazia. */
@@ -92,17 +103,42 @@ const nights = (days: HealthDay[]) => days.flatMap(({ night }) => night ?? []);
 export const sleepText = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
 export const clock = (time: number) => new Date(time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-/** Nota do Norbi: tempo (50), continuidade (25) e horário (25). As fases aparecem, mas não contam: o relógio erra muito nelas. */
+/** Cada sinal vale pela distância do normal da própria pessoa, com 5 noites ou mais: não existe aqui um número certo para todos. */
+const SIGNALS: { key: keyof Signals; label: string; unit: string; digits: number; score: (now: number, usual: number) => number }[] = [
+  { key: 'hrv', label: 'Variação do coração', unit: 'ms', digits: 0, score: (now, usual) => ramp(now / usual, 0.5, 0.95) },
+  { key: 'breath', label: 'Respiração', unit: 'por minuto', digits: 1, score: (now, usual) => ramp(Math.abs(now - usual), 4, 1) },
+  { key: 'oxygen', label: 'Oxigênio no sangue', unit: '%', digits: 0, score: (now, usual) => ramp(usual - now, 5, 1) },
+  { key: 'skin', label: 'Temperatura da pele', unit: '°C', digits: 1, score: (now, usual) => ramp(Math.abs(now - usual), 1.5, 0.5) },
+];
+export type SignalView = { key: keyof Signals; label: string; value: string; usual: string | null; score: number | null };
+export function signalsOf(days: HealthDay[], index: number): SignalView[] {
+  const night = days[index]?.night;
+  if (!night) return [];
+  const past = nights(before(days, index, 14));
+  return SIGNALS.flatMap(({ key, label, unit, digits, score }) => {
+    const now = night.signals[key];
+    if (now === null) return [];
+    const known = past.flatMap(({ signals }) => signals[key] ?? []);
+    const usual = known.length >= 5 ? mean(known) : null;
+    const show = (value: number) => `${key === 'skin' && value >= 0.05 ? '+' : ''}${(Math.round(value * 10 ** digits) / 10 ** digits || 0).toFixed(digits).replace('.', ',')}${unit === '%' ? '' : ' '}${unit}`;
+    return [{ key, label, value: show(now), usual: usual === null ? null : show(usual), score: usual === null ? null : score(now, usual) }];
+  });
+}
+
+/** Nota do Norbi: tempo (45), continuidade (20), horário (20) e sinais do corpo (15). As fases aparecem, mas não contam: o relógio erra muito nelas. */
 export function sleepScore(days: HealthDay[], index: number, age: number | null): Score | null {
   const night = days[index]?.night;
   if (!night) return null;
   const [low, high] = sleepRange(age);
   const usual = nights(before(days, index, 14)).map(bedtime);
   const shift = usual.length >= 3 ? Math.abs(bedtime(night) - mean(usual)) : null;
+  const signals = signalsOf(days, index);
+  const compared = signals.flatMap(({ score }) => score ?? []);
   return weigh([
-    { weight: 50, part: { label: 'Tempo de sono', detail: `${sleepText(night.minutes)} · referência de ${low / 60} a ${high / 60} h`, score: night.minutes > high ? 60 + ramp(night.minutes, high + 180, high) * 0.4 : ramp(night.minutes, low - 180, low) } },
-    { weight: 25, part: { label: 'Sono sem interrupção', detail: night.efficiency === null ? 'O relógio não informou' : `${Math.round(night.efficiency * 100)}% do tempo dormindo`, score: night.efficiency === null ? null : ramp(night.efficiency, 0.6, 0.85) } },
-    { weight: 25, part: { label: 'Horário de dormir', detail: shift === null ? 'Aparece depois de 3 noites' : shift <= 30 ? 'Perto do seu horário de sempre' : `${Math.round(shift)} min fora do seu horário`, score: shift === null ? null : ramp(shift, 150, 30) } },
+    { weight: 45, part: { label: 'Tempo de sono', detail: `${sleepText(night.minutes)} · referência de ${low / 60} a ${high / 60} h`, score: night.minutes > high ? 60 + ramp(night.minutes, high + 180, high) * 0.4 : ramp(night.minutes, low - 180, low) } },
+    { weight: 20, part: { label: 'Sono sem interrupção', detail: night.efficiency === null ? 'O relógio não informou' : `${Math.round(night.efficiency * 100)}% do tempo dormindo`, score: night.efficiency === null ? null : ramp(night.efficiency, 0.6, 0.85) } },
+    { weight: 20, part: { label: 'Horário de dormir', detail: shift === null ? 'Aparece depois de 3 noites' : shift <= 30 ? 'Perto do seu horário de sempre' : `${Math.round(shift)} min fora do seu horário`, score: shift === null ? null : ramp(shift, 150, 30) } },
+    { weight: 15, part: { label: 'Sinais do corpo', detail: !signals.length ? 'O relógio não enviou' : !compared.length ? 'Precisa de 5 noites para saber o seu normal' : `${compared.length} ${compared.length === 1 ? 'sinal comparado' : 'sinais comparados'} com o seu normal`, score: compared.length ? mean(compared) : null } },
   ]);
 }
 
@@ -114,17 +150,14 @@ export function energyScore(days: HealthDay[], index: number, age: number | null
   const recent = before(days, index, 6).flatMap((_, at) => sleepScore(days, Math.max(0, index - 6) + at, age)?.value ?? []);
   const past = nights(before(days, index, 14));
   const hearts = past.flatMap(({ heart }) => heart ?? []);
-  const variations = past.flatMap(({ hrv }) => hrv ?? []);
   const beat = night.heart !== null && hearts.length >= 5 ? night.heart - mean(hearts) : null;
-  const vary = night.hrv !== null && variations.length >= 5 ? night.hrv / mean(variations) : null;
-  const heart = [...(beat === null ? [] : [ramp(beat, 12, 1)]), ...(vary === null ? [] : [ramp(vary, 0.5, 0.95)])];
   const yesterday = days[index - 1]?.activeKcal ?? null;
   const efforts = before(days, Math.max(0, index - 1), 14).flatMap(({ activeKcal }) => activeKcal ?? []);
   const load = yesterday !== null && efforts.length >= 5 && mean(efforts) > 0 ? yesterday / mean(efforts) : null;
   return weigh([
     { weight: 50, part: { label: 'Sono desta noite', detail: `Nota ${slept.value}`, score: slept.value } },
     { weight: 15, part: { label: 'Últimas noites', detail: recent.length >= 3 ? `Média ${Math.round(mean(recent))} em ${recent.length} noites` : 'Aparece depois de 3 noites', score: recent.length >= 3 ? mean(recent) : null } },
-    { weight: 20, part: { label: 'Coração durante o sono', detail: beat !== null ? `${night.heart} bpm · o seu normal é ${Math.round(mean(hearts))}` : vary !== null ? 'Variação comparada com o seu normal' : 'Precisa de 5 noites com batimentos', score: heart.length ? mean(heart) : null } },
+    { weight: 20, part: { label: 'Coração durante o sono', detail: beat === null ? 'Precisa de 5 noites com batimentos' : `${night.heart} bpm · o seu normal é ${Math.round(mean(hearts))}`, score: beat === null ? null : ramp(beat, 12, 1) } },
     { weight: 15, part: { label: 'Esforço de ontem', detail: load === null ? 'Aparece depois de alguns dias com gasto' : load > 1.25 ? 'Acima do seu normal' : 'Dentro do seu normal', score: load === null ? null : ramp(load, 3, 1.25) } },
   ]);
 }
@@ -157,4 +190,28 @@ export function stepNote(average: number, range: [number, number] | null) {
   if (!range) return 'Diga a sua idade na avaliação para ver a faixa de referência.';
   if (average < range[0]) return `A faixa dos estudos para a sua idade começa em ${range[0].toLocaleString('pt-BR')}. Um pouco mais a cada semana já ajuda.`;
   return average <= range[1] ? 'Dentro da faixa dos estudos para a sua idade.' : 'Acima da faixa dos estudos para a sua idade.';
+}
+
+export type WeekBody = { sleep: number; score: number; nights: number; energy: number | null; steps: number | null; change: number | null; tip: string };
+/** Sono, energia e passos dos últimos 7 dias. `null` sem nenhuma noite medida. */
+export function weekBody(days: HealthDay[], age: number | null): WeekBody | null {
+  const scoresIn = (start: number, end: number) => days.slice(Math.max(0, start), end).flatMap((_, at) => sleepScore(days, Math.max(0, start) + at, age) ?? []);
+  const scores = scoresIn(days.length - 7, days.length);
+  const sleep = averageOf(days, 'sleep', age, [days.length - 7, days.length]);
+  if (!scores.length || !sleep) return null;
+  const before = scoresIn(days.length - 14, days.length - 7);
+  const score = Math.round(mean(scores.map(({ value }) => value)));
+  const parts = scores[0].parts.flatMap(({ label }, at) => {
+    const known = scores.flatMap(({ parts: list }) => list[at].score ?? []);
+    // Os sinais do corpo mostram a noite, mas não são algo que a pessoa muda.
+    return known.length && label !== 'Sinais do corpo' ? [{ label, score: mean(known) }] : [];
+  }).sort((a, b) => a.score - b.score);
+  return {
+    sleep: sleep.value, score, nights: scores.length,
+    energy: averageOf(days, 'energy', age, [days.length - 7, days.length])?.value ?? null,
+    steps: averageOf(days, 'steps', age, [days.length - 7, days.length])?.value ?? null,
+    // Com menos de 3 noites de um lado, a comparação seria acaso.
+    change: scores.length >= 3 && before.length >= 3 ? score - Math.round(mean(before.map(({ value }) => value))) : null,
+    tip: parts[0].score >= 80 ? 'O seu sono foi bem em tudo o que consegui medir.' : `O que mais pode melhorar o seu sono: ${parts[0].label.toLowerCase()}.`,
+  };
 }
