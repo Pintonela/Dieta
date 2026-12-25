@@ -4,9 +4,11 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IconBadge } from '@/components/icon-badge';
 import { BAR_HEIGHT } from '@/components/tab-bar';
 import { Norbi, type Mood, type Scene } from '@/components/norbi';
 import { NorbiScene } from '@/components/norbi-scene';
+import { Touch } from '@/components/touch';
 import { useOrbe } from '@/data/orbe-provider';
 import { signIn, signOut } from '@/data/session';
 import { SESSION_HELP } from '@/domain/session-help';
@@ -123,29 +125,28 @@ export function MenuTile({ icon, label, detail, onPress, highlight }: { icon: Ic
   const colors = useColors();
   const styles = useStyles();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.tile, highlight && styles.tileOn, pressed && styles.pressed]}>
-      <View style={styles.tileIcon}><SymbolView name={icon} tintColor={colors.goldSoft} size={30} /></View>
+    <Touch accessibilityRole="button" onPress={onPress} style={[styles.tile, highlight && styles.tileOn]}>
+      <IconBadge icon={icon} />
       <View style={styles.rowLabel}>
         <Text style={styles.tileLabel}>{label}</Text>
         {detail ? <Text style={styles.small}>{detail}</Text> : null}
       </View>
-      <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={colors.goldSoft} size={24} />
-    </Pressable>
+      <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={colors.muted} size={24} />
+    </Touch>
   );
 }
 
 /** Dois por linha, para a tela caber sem rolar muito. Com letra grande, cada um ocupa a linha toda. */
 export function TileGrid({ tiles }: { tiles: { icon: Icon; label: string; onPress: () => void }[] }) {
-  const colors = useColors();
   const styles = useStyles();
   const big = useWindowDimensions().fontScale > 1.3;
   return (
     <View style={styles.grid}>
       {tiles.map(({ icon, label, onPress }) => (
-        <Pressable key={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.gridTile, big && styles.gridWide, pressed && styles.pressed]}>
-          <SymbolView name={icon} tintColor={colors.goldSoft} size={30} />
+        <Touch key={label} accessibilityRole="button" onPress={onPress} style={[styles.gridTile, big && styles.gridWide]}>
+          <IconBadge icon={icon} />
           <Text style={styles.gridLabel}>{label}</Text>
-        </Pressable>
+        </Touch>
       ))}
     </View>
   );
@@ -209,7 +210,7 @@ export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
       accessibilityState={{ checked }}
       onPress={onPress}
       style={({ pressed }) => [styles.row, styles.rowLabel, styles.checkRow, pressed && styles.pressed]}>
-      <View style={[styles.check, checked && styles.checkOn]}>{checked ? <Text style={styles.checkMark}>✓</Text> : null}</View>
+      <View style={[styles.check, checked && styles.checkOn]}>{checked ? <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={colors.onAction} size={22} /> : null}</View>
       <View style={styles.rowLabel}>
         <Text style={styles.body}>{label}</Text>
         <Text style={styles.small}>{detail ? `${detail} · ` : ''}{value}</Text>
@@ -297,15 +298,15 @@ export function Button({ label, onPress, variant = 'primary', icon, disabled, bu
   const off = Boolean(disabled || busy);
   const ink = variant === 'primary' ? colors.onAction : variant === 'danger' ? colors.danger : colors.text;
   return (
-    <Pressable
+    <Touch
       accessibilityRole="button"
       accessibilityState={{ disabled: off, busy: Boolean(busy) }}
       disabled={off}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, variant !== 'primary' && styles.buttonQuiet, variant === 'danger' && styles.buttonDanger, disabled && styles.off, pressed && styles.pressed]}>
+      style={[styles.button, variant !== 'primary' && styles.buttonQuiet, variant === 'danger' && styles.buttonDanger, disabled && styles.off]}>
       {busy ? <ActivityIndicator color={ink} /> : icon ? <SymbolView name={icon} tintColor={ink} size={24} /> : null}
       <Text style={[styles.buttonLabel, { color: ink }]}>{label}</Text>
-    </Pressable>
+    </Touch>
   );
 }
 
@@ -379,12 +380,14 @@ export const useStyles = themed((colors) => ({
   /** Espaço para o Norbi flutuante não cobrir o último botão das abas. */
   backBar: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: spacing.xs, backgroundColor: colors.background },
   brand: { color: colors.gold, fontSize: 15, fontWeight: '700', letterSpacing: 2 },
-  title: { color: colors.text, fontSize: 30, fontWeight: '800', marginTop: spacing.xs },
+  title: { color: colors.text, fontSize: 32, lineHeight: 40, fontWeight: '800', letterSpacing: -0.5, marginTop: spacing.xs },
   card: {
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    boxShadow: colors.lift,
     padding: spacing.md,
     gap: spacing.md,
   },
@@ -417,19 +420,18 @@ export const useStyles = themed((colors) => ({
   stripTrack: { height: 6, marginTop: 4, borderRadius: 3, backgroundColor: colors.track, overflow: 'hidden' },
   stripFill: { height: 6, borderRadius: 3 },
   button: { minHeight: 60, borderRadius: radius.md, backgroundColor: colors.action, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  buttonQuiet: { minHeight: 56, backgroundColor: colors.cardElevated, borderWidth: 1.5, borderColor: colors.purpleBright },
+  buttonQuiet: { minHeight: 56, backgroundColor: colors.cardElevated, borderWidth: 1, borderColor: colors.outline },
   buttonDanger: { borderColor: colors.danger, backgroundColor: 'transparent' },
   off: { opacity: 0.4 },
   footer: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
   help: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: colors.purpleBright, alignItems: 'center', justifyContent: 'center' },
   more: { gap: spacing.md },
-  tile: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  tile: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, boxShadow: colors.lift },
   tileOn: { borderWidth: 2, borderColor: colors.goldSoft, backgroundColor: colors.cardElevated },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  gridTile: { flexGrow: 1, flexBasis: '45%', minHeight: 96, justifyContent: 'space-between', gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  gridTile: { flexGrow: 1, flexBasis: '45%', minHeight: 96, justifyContent: 'space-between', gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, boxShadow: colors.lift },
   gridWide: { flexBasis: '100%' },
   gridLabel: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  tileIcon: { width: 36, alignItems: 'center' },
   tileLabel: { color: colors.text, fontSize: 19, fontWeight: '700' },
   state: { alignItems: 'center', paddingVertical: spacing.lg },
   centered: { textAlign: 'center' },

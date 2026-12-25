@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
 
 import { FirstSteps } from '@/components/first-steps';
+import { Gauge } from '@/components/health-charts';
 import { Orbit } from '@/components/orbit';
+import { BodyToday } from '@/components/steps-card';
 import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';
 import { useLive } from '@/data/live-provider';
@@ -20,6 +22,7 @@ import { waterGoal, waterOf } from '@/domain/water';
 import { useColors, themed, spacing } from '@/theme';
 
 export default function TodayScreen() {
+  const colors = useColors();
   const styles = useStyles();
   const local = useLocal();
   const { setConsumed, loading, sessionIssue, snapshot: current } = useOrbe();
@@ -66,6 +69,7 @@ export default function TodayScreen() {
               <>
                 <FirstSteps snapshot={snapshot} />
                 {isBlank(snapshot) ? null : <StateCard text="Não há dieta planejada para hoje." />}
+                <BodyToday />
                 <TrainingTile snapshot={snapshot} now={now} />
                 {snapshot.source === 'cloud' ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
                 {snapshot.source === 'cloud' ? <WaterCard snapshot={snapshot} now={now} /> : null}
@@ -91,10 +95,10 @@ export default function TodayScreen() {
                   accessible
                   accessibilityLabel={known ? `Consumido: ${formatNumber(consumed.kcal)} de ${formatNumber(planned.kcal)} quilocalorias. Faltam ${formatNumber(left)}.` : 'As calorias do plano de hoje não são conhecidas.'}
                   style={local.hero}>
-                  <Orbit progress={consumed.kcal / planned.kcal} size={148} stroke={10}>
+                  <Gauge share={known ? consumed.kcal / planned.kcal : null} size={168} color={colors.progress}>
                     <Text style={local.kcal} maxFontSizeMultiplier={1.3}>{known ? formatNumber(consumed.kcal) : '—'}</Text>
                     <Text style={styles.small} maxFontSizeMultiplier={1.3}>{known ? `de ${formatNumber(planned.kcal)} kcal` : 'kcal'}</Text>
-                  </Orbit>
+                  </Gauge>
                   <View style={local.beside}>
                     {known && over >= 1 ? <Left big={formatNumber(over)} text="kcal além do plano" />
                       : complete ? <Left text="Tudo do plano de hoje foi marcado" />
@@ -108,6 +112,7 @@ export default function TodayScreen() {
                 {hasUnknownFood(meals) ? <Muted>A refeição livre fica fora desta conta: as calorias e os macros dela não são conhecidos.</Muted> : null}
                 {editable ? <SyncStatus /> : <Muted>Dados do backup de {formatDate(localDateKey(new Date(snapshot.importedAt)))}. Para marcar o que comeu, busque os dados da nuvem em Mais.</Muted>}
               </Card>
+              <BodyToday />
               {nextIndex >= 0 ? card(meals[nextIndex], true) : null}
               <TrainingTile snapshot={snapshot} now={now} />
               {editable ? <WeekStrip snapshot={snapshot} now={now} /> : null}
@@ -295,7 +300,7 @@ const useLocal = themed((colors) => ({
   next: { color: colors.goldSoft, fontSize: 15, fontWeight: '700' },
   hero: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   beside: { flexGrow: 1, flexShrink: 1, flexBasis: 90 },
-  kcal: { color: colors.text, fontSize: 34, lineHeight: 40, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  kcal: { color: colors.text, fontSize: 42, lineHeight: 50, fontWeight: '300', fontVariant: ['tabular-nums'] },
   pair: { flexDirection: 'row', gap: spacing.sm },
   half: { flex: 1 },
   left: { color: colors.goldSoft, fontSize: 17, fontWeight: '700' },

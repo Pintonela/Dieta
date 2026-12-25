@@ -14,7 +14,11 @@ const dark = {
   cardElevated: '#2a2038',
   /** Fundo da aba aberta na barra de baixo. */
   highlight: '#4a3770',
-  border: 'rgba(197, 161, 91, 0.35)',
+  border: 'rgba(169, 139, 214, 0.2)',
+  /** Contorno dos botões de apoio. */
+  outline: 'rgba(169, 139, 214, 0.6)',
+  /** Luz de cima e sombra embaixo: dá relevo aos cartões sem peso para o celular. */
+  lift: 'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px rgba(0, 0, 0, 0.28)',
   /** Botão principal e item escolhido; `onAction` é o que se escreve em cima. */
   action: '#e0c78f',
   onAction: '#0f0b16',
@@ -47,7 +51,9 @@ const light: Colors = {
   card: '#ffffff',
   cardElevated: '#efe7f8',
   highlight: '#e6dbf5',
-  border: 'rgba(118, 84, 13, 0.3)',
+  border: 'rgba(106, 69, 163, 0.18)',
+  outline: 'rgba(106, 69, 163, 0.65)',
+  lift: '0 6px 18px rgba(74, 48, 120, 0.1)',
   action: '#e0c78f',
   onAction: '#0f0b16',
   purple: '#7654a8',
