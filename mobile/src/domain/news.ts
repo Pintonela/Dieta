@@ -2,6 +2,11 @@
 export type News = { date: string; items: string[] };
 export const NEWS: News[] = [
   { date: '2026-12-25', items: [
+    'A próxima refeição aparece primeiro em Hoje.',
+    'Botão “Preciso de ajuda”, em Mais.',
+    'Versões anteriores, em Conta e dados, para desfazer um engano.',
+    'Limite mínimo de calorias, para a sua segurança.',
+    'Ícone novo, com o rosto do Norbi.',
     'Conquistas por constância, em Evolução.',
     'O Norbi abre mais rápido no navegador.',
     'Guia “Como usar o Norbi”.',

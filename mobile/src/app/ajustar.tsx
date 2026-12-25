@@ -9,6 +9,7 @@ import { balance, goalSource, initialSettings, planAdjustment, readGoal, type Ad
 import { macroTargets, totalsOf, verifiedMeals } from '@/domain/engine';
 import { energyFactor } from '@/domain/goals';
 import { DAYS, formatDate, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
+import { healthOf, MIN_KCAL } from '@/domain/safety';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
 const nameOf = (day: DayId) => DAYS.find((entry) => entry.id === day)?.name;
@@ -54,7 +55,7 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
     setForm((current) => ({ ...current, [id]: value }));
     setError(null);
   };
-  const read = () => readGoal({ kcal: form.kcal, protein: form.protein, fat: form.fat }, source?.weight ?? null, source?.date ?? null);
+  const read = () => readGoal({ kcal: form.kcal, protein: form.protein, fat: form.fat }, source?.weight ?? null, source?.date ?? null, { tmb: source?.tmb, get: source?.get, health: healthOf(snapshot.measurements) });
   let goal = null;
   let problem = null;
   try {
@@ -73,7 +74,7 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
   const kcalFor = (aim: string) => String(Math.round(source!.get! * energyFactor([aim])!));
   const foods = (snapshot.mealsByDay[day] ?? []).flatMap((meal) => meal.items.map((item, index) => ({ value: `${meal.id}:${index}`, label: `${item.name} (${meal.title.toLowerCase()})` })));
 
-  const calories = <NumberFields fields={[{ id: 'kcal', label: 'Calorias por dia', unit: 'kcal', min: 1, max: 10000 }]} form={form} onChange={change} />;
+  const calories = <NumberFields fields={[{ id: 'kcal', label: 'Calorias por dia', unit: 'kcal', min: MIN_KCAL, max: 10000 }]} form={form} onChange={change} />;
 
   if (preview) {
     return (
@@ -102,7 +103,6 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
       <Card title="O que você quer?">
         {source?.get ? <Choice required label="Toque em uma opção" options={AIMS} value={AIMS.find(({ value }) => kcalFor(value) === form.kcal)?.value ?? ''} onChange={(aim) => change('kcal', kcalFor(aim))} /> : calories}
         {goal ? <Text style={styles.big}>{formatNumber(goal.kcal)} <Text style={styles.unit}>kcal por dia</Text></Text> : <Alert>{problem}</Alert>}
-        <Alert>{goal ? lowGoalWarning(goal.kcal, source?.tmb ?? null) : null}</Alert>
         {source ? (
           <Muted>
             Avaliação de {formatDate(source.date)}: {source.weight ? `${formatNumber(source.weight, 1)} kg` : 'sem peso'} · {source.get ? `você gasta cerca de ${formatNumber(source.get)} kcal por dia` : 'sem gasto diário calculado'}.

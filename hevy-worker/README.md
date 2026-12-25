@@ -150,3 +150,10 @@ Tabela `privacy_consents` (migração `0008_privacy_consents.sql`, só cria a ta
 - `POST /api/privacy/delete` com `{ "confirm": "APAGAR" }`: apaga a conta de todas as tabelas em um lote só. Ou sai tudo, ou não sai nada.
 
 Tabela nova com `owner_id` precisa entrar em `TABLES`, em `src/privacy.js`: um teste confere. Sem a migração, as rotas respondem 503 e o app segue sem pedir o aceite.
+
+## Versões anteriores e ajuda
+
+Tabelas `state_history` e `help_messages` (migração `0009_history_help.sql`, só cria tabelas). Sem a migração, salvar continua funcionando e estas rotas respondem 503.
+
+- `GET /api/state/history` e `POST /api/state/restore` com `{ version, current }`: até 10 versões por conta, uma por dia. Voltar guarda também a versão atual.
+- `POST /api/help` com `{ message, context }`: qualquer pessoa da lista, até 5 por dia. `GET /api/help` e `POST /api/help/done`: só o dono.

@@ -8,6 +8,8 @@ export const DELETE_WORD = "APAGAR";
 /** `columns`: o que entra na cópia. `null` fica de fora dela, mas é apagado junto. A ordem respeita as ligações entre tabelas. */
 export const TABLES = [
   ["app_state", "state_json, version, updated_at"],
+  ["state_history", null], // Versões anteriores de app_state.
+  ["help_messages", "*"],
   // O texto dos PDFs não entra: a pessoa já tem os arquivos originais.
   ["orbe_nutri_chunks", null],
   ["orbe_nutri_documents", "*"],

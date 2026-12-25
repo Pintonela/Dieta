@@ -203,3 +203,14 @@ export function drawNorbi({ scene, mood = scene === 'agacho' || scene === 'rosca
   const art = scene === 'bike' ? bike(SHAPES[stage], `<g transform="translate(${RIDE.x} ${RIDE.y}) scale(${RIDE.scale})">${figure}</g>`) : figure;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box ?? (close ? '50 0 180 180' : '0 0 280 280')}"><defs>${gradient('pelo', skin.fur, skin.dark)}${gradient('casco', '#a98bd6', '#6a4a9e')}${gradient('barriga', '#ffffff', '#ddd0ec')}</defs>${background ? `<rect width="280" height="280" fill="${background}"/>` : ''}${halo(art)}${art}</svg>`;
 }
+
+/** Só o rosto do guerreiro, para o ícone do app: pequeno, os braços e a armadura viram um borrão. `span` é o tamanho do quadro; o rosto ocupa cerca de 126. */
+export function drawFace(span: number, background?: string) {
+  const [x, y] = [60 - span / 2, 61 - span / 2];
+  const art = head('rosto', 'forte', 4, NORMAL);
+  const gradient = (name: string, from: string, to: string) => `<linearGradient id="rosto${name}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${span} ${span}"><defs>${gradient('pelo', NORMAL.fur, NORMAL.dark)}${gradient('casco', '#a98bd6', '#6a4a9e')}</defs>${background ? `<rect x="${x}" y="${y}" width="${span}" height="${span}" fill="${background}"/>` : ''}${halo(art)}${art}</svg>`;
+}
+
+/** Silhueta de uma cor só: o Android pinta assim o ícone dos lembretes e os ícones na cor do celular. O panda ocupa 20 do quadro. */
+export const drawSilhouette = (span: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${12 - span / 2} ${12 - span / 2} ${span} ${span}"><path fill="#fff" fill-rule="evenodd" d="M5.500 2.500a3.600 3.600 0 0 1 3.300 2 9.500 9.500 0 0 1 6.400 0 3.600 3.600 0 1 1 5 4.700A9 9 0 0 1 21 13c0 5-4 8.500-9 8.500S3 18 3 13a9 9 0 0 1 .8-3.800A3.600 3.600 0 0 1 5.500 2.500ZM8 10.200c-1.600 0-2.900 1.600-2.700 3.300.2 1.500 1.700 1.900 2.900.900 1-.8 1.900-1.900 1.700-2.900-.1-.8-.9-1.300-1.900-1.300Zm8 0c-1 0-1.800.5-1.900 1.300-.2 1 .7 2.100 1.700 2.900 1.200 1 2.700.6 2.900-.9.2-1.700-1.100-3.300-2.700-3.300Zm-4 5.300c-.9 0-1.500.4-1.500.9 0 .6.8 1.300 1.500 1.300s1.500-.7 1.500-1.300c0-.5-.6-.9-1.500-.9Z"/></svg>`;

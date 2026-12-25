@@ -1,4 +1,6 @@
 import { withAccess } from "./access.js";
+import { handleHelp, HELP_ROUTES } from "./help.js";
+import { handleHistory, HISTORY_ROUTES, keepPrevious } from "./history.js";
 import { handleNutri, NUTRI_ROUTES } from "./nutri.js";
 import { handlePhotos, PHOTO_ROUTES } from "./photos.js";
 import { handlePrivacy, PRIVACY_ROUTES } from "./privacy.js";
@@ -227,6 +229,7 @@ async function handleState(request, env, origin, ctx) {
       return jsonResponse({ error: "Invalid state payload" }, 400, cors);
     }
 
+    await keepPrevious(env.DB, ownerId, payload.version);
     const result = await env.DB.prepare(
       `INSERT INTO app_state (owner_id, state_json, version, updated_at)
        SELECT ?1, ?2, ?3 + 1, CURRENT_TIMESTAMP
@@ -691,14 +694,16 @@ export default {
     const nutriRoute = NUTRI_ROUTES.has(url.pathname);
     const photoRoute = PHOTO_ROUTES.has(url.pathname);
     const privacyRoute = PRIVACY_ROUTES.has(url.pathname);
-    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute && !nutriRoute && !photoRoute && !privacyRoute) {
+    const historyRoute = HISTORY_ROUTES.has(url.pathname);
+    const helpRoute = HELP_ROUTES.has(url.pathname);
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute && !nutriRoute && !photoRoute && !privacyRoute && !historyRoute && !helpRoute) {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
     const allowedOrigin = getAllowedOrigin(env);
     const requestOrigin = request.headers.get("Origin");
     // O app do celular grava a partir de uma página deste próprio Worker, já autenticada no Access.
-    const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute || photoRoute || privacyRoute) && requestOrigin === url.origin;
+    const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute || photoRoute || privacyRoute || historyRoute || helpRoute) && requestOrigin === url.origin;
     if (!allowedOrigin ||
         (requestOrigin !== null && requestOrigin !== allowedOrigin && !sameOriginApp)) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
@@ -707,6 +712,8 @@ export default {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
     const ctx = await withAccess(request, env, context);
+    if (historyRoute) return handleHistory(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
+    if (helpRoute) return handleHelp(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getAccount, readJsonBody });
     if (privacyRoute) return handlePrivacy(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (photoRoute) return handlePhotos(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (nutriRoute) return handleNutri(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });

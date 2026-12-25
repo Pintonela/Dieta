@@ -3,6 +3,7 @@
  * Só escuta neste computador e nunca acessa a nuvem de verdade. Tudo volta ao começo quando o comando é reiniciado.
  */
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 
 import worker from '../../hevy-worker/src/index.js';
@@ -38,25 +39,11 @@ const row = { version: 1, state_json: JSON.stringify({
     dietaryFocus: { primary: 'recomposição corporal', secondary: 'hipertrofia', tertiary: 'ganho de massa muscular', trainingDays: 'seg,ter,qui,sex', trainingLevel: 'intermediário', trainingType: 'musculação', mealCount: '4' } })),
 }) };
 
-/** Um estado por conta: a primeira que aparece é a do dono, com os dados inventados; as outras começam vazias. */
-const states = new Map();
-const stateOf = (owner) => { if (!states.has(owner)) states.set(owner, states.size ? { version: 0 } : row); return states.get(owner); };
-const stateDb = { prepare: (sql) => ({ bind: (owner, json, version) => ({
-  first: async () => (stateOf(owner).version ? { ...stateOf(owner) } : null),
-  all: async () => ({ results: stateOf(owner).version ? [{ ...stateOf(owner) }] : [] }),
-  run: async () => {
-    if (sql.startsWith('DELETE')) { states.set(owner, { version: 0 }); return { meta: { changes: 1 } }; }
-    if (stateOf(owner).version !== version) return { meta: { changes: 0 } };
-    Object.assign(stateOf(owner), { state_json: json, version: version + 1 });
-    return { meta: { changes: 1 } };
-  },
-}) }) };
-// Treinos usam um SQLite em memória, com a migração de verdade. Sem ele (Node antigo), o app cai na leitura direta.
-const trainingDb = await createTrainingDatabase();
-const DB = {
-  prepare: (sql) => (/training_|orbe_nutri_|evolution_photos|privacy_consents/.test(sql) && trainingDb ? trainingDb : stateDb).prepare(sql),
-  batch: (statements) => trainingDb.batch(statements),
-};
+// SQLite em memória, com as migrações de verdade. A conta do dono começa com os dados inventados; as outras, vazias.
+const DB = await createTrainingDatabase();
+if (!DB) throw new Error('Este teste precisa do Node 24.');
+DB.sqlite.exec('CREATE TABLE app_state (owner_id TEXT PRIMARY KEY, state_json TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT)');
+DB.sqlite.prepare('INSERT INTO app_state VALUES (?, ?, ?, CURRENT_TIMESTAMP)').run(createHash('sha256').update('teste@example.com').digest('hex'), row.state_json, row.version);
 const env = { ALLOWED_ORIGIN: 'https://pintonela.github.io', ALLOWED_EMAIL: 'teste@example.com', ALLOWED_TESTERS: 'nova@example.com', HEVY_API_KEY: 'teste', DB };
 // IA inventada: responde com um texto fixo que cita a primeira fonte e, no pedido de dieta, falha de propósito para mostrar o caminho das regras.
 /** Semana inventada: em cada vaga, o último exercício livre do músculo pedido. */
@@ -177,7 +164,7 @@ globalThis.fetch = async (input, { method = 'GET', body } = {}) => {
 };
 
 // Um PDF inventado na biblioteca, importado pela mesma rota que o site usa.
-if (trainingDb) await worker.fetch(new Request('https://orbe.example.workers.dev/api/drive/index', { method: 'POST', headers: { Origin: env.ALLOWED_ORIGIN, 'Content-Type': 'application/json' }, body: JSON.stringify({
+await worker.fetch(new Request('https://orbe.example.workers.dev/api/drive/index', { method: 'POST', headers: { Origin: env.ALLOWED_ORIGIN, 'Content-Type': 'application/json' }, body: JSON.stringify({
   document: { id: 'pdf-teste-0001', name: 'Guia de teste.pdf', mimeType: 'application/pdf', size: 1000 }, reset: true, startIndex: 0, expectedChunks: 1, chunks: ['[Página 3] Texto inventado: a proteína ajuda na recuperação muscular.'] }) }), env, ctx);
 
 createServer(async (request, response) => {

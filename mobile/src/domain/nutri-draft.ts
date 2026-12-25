@@ -2,7 +2,7 @@
  * Rascunho de dieta por regras, sem modelo de IA. Parte só da avaliação mais recente salva.
  * São estimativas para revisar, não prescrição: nada é gravado antes de a pessoa aplicar.
  */
-import { goalLabels, GOALS } from './goals.ts';
+import { goalLabels, goalRange, GOALS } from './goals.ts';
 import { composedFood, copyOf, totalsOf, type MacroSettings, type RawMeal } from './engine.ts';
 import { dietKey } from './diet.ts';
 import { FRUITS, LEAVES, MIN_FRUIT, VEGETABLES } from './food-groups.ts';
@@ -13,6 +13,7 @@ import { foodCatalog, readFoodRules, type FoodRules } from './nutri-foods.ts';
 import { RED_KEYS, redDays, redMeatOf } from './red-meat.ts';
 import { solvePortions, type Portion } from './nutri-portions.ts';
 import { DAYS, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
+import { CARE_TEXT, dotted, kcalFloor, needsCare } from './safety.ts';
 
 /** O que a avaliação guarda sobre a dieta. Texto vazio quer dizer "não informado", e não "nenhuma". */
 export type Focus = { primary: string; mealCount: string; foodPreferences: string; foodRestrictions: string };
@@ -20,7 +21,7 @@ export type Focus = { primary: string; mealCount: string; foodPreferences: strin
 export type AssessmentWithFocus = Measurement & { focus?: Focus };
 
 /** Respostas da tela. `restrictions: null` significa que a pessoa ainda não respondeu; '' é "não tenho". */
-export type NutriAnswers = { goal: string; /** Objetivos seguintes, em ordem. */ others?: string[]; mealCount: number; preferences: string; restrictions: string | null; removed: string[]; /** O que a pessoa come hoje e quanto costuma seguir. */ habits?: Habits; /** Porcentagens escolhidas à mão. */ split?: Split | null };
+export type NutriAnswers = { goal: string; /** Objetivos seguintes, em ordem. */ others?: string[]; mealCount: number; preferences: string; restrictions: string | null; /** Resposta de saúde; lista vazia é "ainda não respondeu". */ health: string[]; removed: string[]; /** O que a pessoa come hoje e quanto costuma seguir. */ habits?: Habits; /** Porcentagens escolhidas à mão. */ split?: Split | null };
 
 /** Troca o dia inteiro e, como os alimentos são outros, apaga as marcações de consumo dele. Pode ser desfeita em Planejar. */
 export type DietDraft = { kind: 'draft'; day: DayId; before: string; meals: RawMeal[]; settings: MacroSettings; /** Anamnese usada na conta: fica guardada na conta da pessoa. */ habits?: Habits };
@@ -87,6 +88,8 @@ export function prepareDraft(snapshot: OrbeSnapshot, days: DayId[], answers: Nut
   const goal = GOALS.find(({ value }) => value === answers.goal);
   if (!goal) throw new Error('Escolha o objetivo.');
   if (answers.restrictions === null) throw new Error('Responda se há alergia, restrição ou alimento que você não come.');
+  if (!answers.health.length) throw new Error('Responda à pergunta de saúde.');
+  if (needsCare(answers.health)) throw new Error(CARE_TEXT);
   const recorded = assessment.focus?.foodRestrictions.trim() ?? '';
   const typed = answers.restrictions.trim();
   const rules = readFoodRules(typed, answers.preferences);
@@ -103,9 +106,13 @@ export function prepareDraft(snapshot: OrbeSnapshot, days: DayId[], answers: Nut
   if (rules.ignored.length) warnings.push(`Preferências que não entendi e não usei: ${rules.ignored.join(', ')}.`);
   const goals = [goal.value, ...(answers.others ?? []).filter((value) => value !== goal.value)];
   const { habits, split = null } = answers;
-  const { kcal, full: fullKcal } = startingKcal(assessment.get, goals, habits)!;
+  const start = startingKcal(assessment.get, goals, habits)!;
+  const floor = kcalFloor(assessment.tmb);
+  // Subir até o piso só vale dentro da faixa do objetivo; fora dela, a conta não serve para esta pessoa.
+  if (start.kcal < floor && floor > assessment.get * goalRange(goals)![1]) throw new Error(`Para este objetivo, a dieta ficaria abaixo de ${dotted(floor)} kcal por dia. Por segurança, escolha manter o peso ou monte com um nutricionista.`);
+  const [kcal, fullKcal] = [Math.max(start.kcal, floor), Math.max(start.full, floor)];
   if (habits?.kcal && habits.kcal < assessment.get * 0.7) warnings.push('O que você disse comer hoje é bem menos do que o seu gasto estimado. É comum esquecer bebidas, óleo e beliscos. Por isso, a dieta não foi reduzida por causa desse número.');
-  if (assessment.tmb && kcal < assessment.tmb) warnings.push('A meta ficou abaixo do metabolismo basal estimado. Converse com um profissional antes de seguir.');
+  if (start.kcal < floor) warnings.push(`Subi a meta para ${dotted(floor)} kcal por dia, o mínimo seguro que eu uso para você.`);
 
   const permitted = foodCatalog().filter(({ key }) => !rules.excluded.has(key) && !answers.removed.includes(key));
   // A carne vermelha tem limite por semana: entra depois, só em alguns almoços.

@@ -19,7 +19,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/norbi-foreground.png",
+          "icon": "./assets/images/norbi-lembrete.png",
           "color": "#7654a8"
         }
       ],

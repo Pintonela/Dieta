@@ -83,6 +83,6 @@ test('os dias vêm dos treinos quando há histórico e da avaliação quando nã
 
 test('sem peso não inventa meta por quilo, e macarrão não é maçã', () => {
   assert.ok(planCarbWeek(read({ weight: null }), loads).days.every(({ change }) => change.settings === null));
-  const pasta = verifiedMeals([{ id: 'a', items: [food('Macarrão cozido', 'macarrao', 250)] }] as any);
+  const pasta = verifiedMeals([{ id: 'a', items: [food('Macarrão cozido', 'macarrao', 250), food('Peito de Frango Grelhado', 'frango', 500), food('Azeite', 'azeite', 60)] }] as any);
   assert.ok(planCarbWeek(read({}, { mealsByDay: { seg: pasta, qui: pasta } }), loads).days.some(({ foods }) => foods.length));
 });

@@ -5,6 +5,7 @@
 import { hasUnknownFood, hasUnknownMacros } from './free-meal.ts';
 import { goalsOf, GOALS } from './goals.ts';
 import { DAYS, formatDate, localDateKey, sumMacros, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
+import { HEALTH, readHealth } from './safety.ts';
 import { exerciseKey } from './training.ts';
 import { summarizeWeek } from './week-summary.ts';
 import { describeSet, readUntil, setsOf, topSet, type SetDetail, type Training } from './workouts.ts';
@@ -126,6 +127,7 @@ function goalsSection(latest: Measurement | undefined) {
     goals.length ? `<ol>${goals.map((goal) => `<li>${escapeHtml(goal)}</li>`).join('')}</ol>` : note('Objetivos: não informados.'),
     pairs([
       ['Restrições alimentares', textOf(focus?.foodRestrictions)],
+      ['Saúde', textOf(readHealth(focus?.health).map((value) => HEALTH.find((entry) => entry.value === value)!.label).join(', '))],
       ['Preferências alimentares', textOf(focus?.foodPreferences)],
       ['Refeições por dia desejadas', textOf(focus?.mealCount)],
       ['Frequência de treino', textOf(focus?.trainingFrequency)],

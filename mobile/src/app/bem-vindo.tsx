@@ -53,6 +53,7 @@ export default function WelcomeScreen() {
       footer={
         <>
           <Button label={last ? 'Começar' : 'Continuar'} onPress={() => (last ? finish() : setAt(at + 1))} />
+          {isNew && at === 0 ? <Button variant="quiet" label="Pular a apresentação" onPress={() => setAt(steps.length - 1)} /> : null}
           {isNew && (items === DAILY || items === BEST) ? <Button variant="quiet" label="Ver o guia depois" onPress={() => setAt(steps.length - 1)} /> : null}
           {last || snapshot ? null : <Button variant="quiet" label="Pular" onPress={close} />}
         </>

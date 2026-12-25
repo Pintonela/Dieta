@@ -30,7 +30,7 @@ export type Measurement = {
   tmb?: number | null;
   get?: number | null;
   /** Objetivo, refeições, preferências e restrições. Vazio é "não informado", e não "nenhuma". */
-  focus?: { primary: string; mealCount: string; foodPreferences: string; foodRestrictions: string } & { [Field in 'secondary' | 'tertiary' | 'trainingDays' | 'trainingFrequency' | 'trainingType' | 'trainingLevel']?: string };
+  focus?: { primary: string; mealCount: string; foodPreferences: string; foodRestrictions: string } & { [Field in 'secondary' | 'tertiary' | 'trainingDays' | 'trainingFrequency' | 'trainingType' | 'trainingLevel' | 'health']?: string };
   /** O que a pessoa informou na própria avaliação; `null` é não informado. */
   body?: { height: number | null; age: number | null; sex: 'male' | 'female' | null };
 };
@@ -189,7 +189,7 @@ export function parseMeasurement(entry: Dict): Measurement {
     tmb: measured(energy.tmb),
     get: measured(energy.get),
     focus: { primary: text(focus.primary), mealCount: text(focus.mealCount), foodPreferences: text(focus.foodPreferences), foodRestrictions: text(focus.foodRestrictions),
-      secondary: text(focus.secondary), tertiary: text(focus.tertiary), trainingDays: text(focus.trainingDays), trainingFrequency: text(focus.trainingFrequency), trainingType: text(focus.trainingType), trainingLevel: text(focus.trainingLevel) },
+      secondary: text(focus.secondary), tertiary: text(focus.tertiary), trainingDays: text(focus.trainingDays), trainingFrequency: text(focus.trainingFrequency), trainingType: text(focus.trainingType), trainingLevel: text(focus.trainingLevel), health: text(focus.health) },
     body: { height: measured(isDict(entry.metrics) ? entry.metrics.height : null), age: measured(entry.age), sex: entry.sex === 'male' || entry.sex === 'female' ? entry.sex : null },
   };
 }

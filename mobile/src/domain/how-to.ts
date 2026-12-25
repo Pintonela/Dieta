@@ -22,7 +22,7 @@ export const BEST: Tip[] = [
   { label: 'Não sabe onde fica? Toque em mim', text: 'Escreva “comi 2 ovos” ou “monta um treino de peito”. Nada muda sem você confirmar.' },
 ];
 
-export type Topic = { title: string; items: Tip[]; open: { label: string; path: '/' | '/planejar' | '/treinos' | '/evolucao' | '/conversa' | '/diario' } };
+export type Topic = { title: string; items: Tip[]; open: { label: string; path: '/' | '/ajuda' | '/planejar' | '/treinos' | '/evolucao' | '/conversa' | '/diario' } };
 export const TOPICS: Topic[] = [
   { title: 'Comida', open: { label: 'Abrir Hoje', path: '/' }, items: [
     { label: 'Trocar e ajustar', text: 'Toque no alimento para mudar a quantidade ou trocar por um parecido.' },
@@ -46,6 +46,10 @@ export const TOPICS: Topic[] = [
   ] },
   { title: 'Diário do dia', open: { label: 'Abrir o diário', path: '/diario' }, items: [
     { label: 'Café, álcool e estresse', text: 'Três toques por dia. Com o relógio ligado, eu mostro se mexem no seu sono.' },
+  ] },
+  { title: 'Ajuda e segurança', open: { label: 'Pedir ajuda', path: '/ajuda' }, items: [
+    { label: 'Preciso de ajuda', text: 'Travou ou ficou com dúvida? Escreva em Mais, e a resposta chega no seu e-mail.' },
+    { label: 'Versões anteriores', text: 'Mudou algo sem querer? Em Mais, Conta e dados, você volta a dieta, as avaliações e o diário a outro dia.' },
   ] },
   { title: 'Conversar comigo', open: { label: 'Falar com o Norbi', path: '/conversa' }, items: [
     { label: 'Pedir e perguntar', text: 'Registro comida, troco alimentos, monto treinos e respondo dúvidas com base em estudos.' },

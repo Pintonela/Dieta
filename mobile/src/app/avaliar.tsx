@@ -10,6 +10,7 @@ import { ACTIVITIES, BASICS, CIRCUMFERENCES, FOCUS, LEVELS, MANUAL_SOURCES, meth
 import { TAPE_FIELDS } from '@/domain/first-assessment';
 import { GOALS, goalsOf } from '@/domain/goals';
 import { DAYS, formatDate, localDateKey } from '@/domain/orbe-state';
+import { HEALTH, pickHealth, readHealth } from '@/domain/safety';
 import { themed, spacing } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/evolucao'));
@@ -172,6 +173,7 @@ function Goals({ form, set }: StepProps) {
       <RankedChoice label="Até três objetivos. Toque na ordem de importância" options={GOALS} values={goalsOf(form)} max={3}
         onChange={([primary = '', secondary = '', tertiary = '']) => { set('primary', primary); set('secondary', secondary); set('tertiary', tertiary); }} />
       <MultiChoice label="Dias de treino" options={DAYS.map(({ id, short }) => ({ value: id, label: short }))} values={(form.trainingDays ?? '').split(',').filter(Boolean)} onChange={(values) => set('trainingDays', values.join(','))} />
+      <MultiChoice label="Saúde: marque o que vale para você" options={HEALTH} values={readHealth(form.health)} onChange={(values) => set('health', pickHealth(readHealth(form.health), values).join(','))} />
       <TextField multiline label="Restrições e alergias" value={form.foodRestrictions ?? ''} onChange={(value) => set('foodRestrictions', value)} />
       <More label="Mais sobre treino e alimentação">
         <Choice label="Experiência com musculação" options={LEVELS} value={form.trainingLevel ?? ''} onChange={(value) => set('trainingLevel', value)} />

@@ -16,7 +16,7 @@ const food = (name: string, grams = 100, kcal = 100) => ({ name, key: '', grams,
 const state = (extra = {}): any => ({ mealsByDay: { seg: [], ter: [] }, checks: {}, checkDates: {}, measurements: [{ id: 'm-1', date: '2026-12-10', weight: 80, energy: { status: 'calculated', tmb: 1700, get: 2600 } }], ...extra });
 const read = (raw: unknown) => parseCloudState(JSON.stringify({ state: raw }), now);
 const habits = (extra: Partial<Habits> = {}): Habits => ({ date: '2026-12-23', kcal: null, source: null, foods: [], adherence: null, barriers: [], ...extra });
-const answers = (extra: Partial<NutriAnswers> = {}): NutriAnswers => ({ goal: 'emagrecimento', mealCount: 4, preferences: '', restrictions: '', removed: [], ...extra });
+const answers = (extra: Partial<NutriAnswers> = {}): NutriAnswers => ({ goal: 'emagrecimento', mealCount: 4, preferences: '', restrictions: '', health: ['none'], removed: [], ...extra });
 const week = DAYS.map(({ id }) => id);
 
 test('a meta parte do que a pessoa já faz, sem sair da faixa do objetivo', () => {

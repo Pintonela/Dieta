@@ -169,6 +169,8 @@ test('marcação antiga na fila não passa para a refeição livre', async () =>
 
 test('calorias desconhecidas não viram zero nas contas', async () => {
   const start = sample();
+  // Dias normais, acima do mínimo de calorias, para a distribuição da semana valer.
+  for (const [day, meals] of Object.entries<any[]>(start.mealsByDay)) if (day !== 'qua') meals[0].items.push(...verifiedMeals([{ id: 'x', items: [{ name: 'Peito de Frango Grelhado', key: 'frango', grams: 500, qty: '500 g' }, { name: 'Azeite', key: 'azeite', grams: 60, qty: '60 g' }] }] as any)[0].items);
   const { state } = await write(start, [free(start)]);
   const snapshot = read(state);
   const [item] = snapshot.mealsByDay.qua![2].items;
