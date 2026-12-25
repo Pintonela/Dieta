@@ -46,14 +46,15 @@ test('tira séries do fim, guarda aquecimento, cuidado e cardio, e mantém a car
   assert.match(advice.why, /Semana leve/);
 });
 
+const days = (loads: [number, number][]) => loads.map(([day, weight]) => workout(day, [exercise('supino', 3, weight), exercise('rosca', 3, weight)]));
+
 test('só pergunta quando a queda se repete em mais de um exercício', () => {
-  const days = (loads: [number, number][]) => loads.map(([day, weight]) => workout(day, [exercise('supino', 3, weight), exercise('rosca', 3, weight)]));
   const falling = days([[1, 70], [4, 70], [8, 80], [12, 80]]);
   assert.deepEqual(droppedExercises(falling, now), { names: ['supino', 'rosca'], seen: 2 });
-  assert.equal(asksReason(falling, NO_LIGHT, now), true);
-  assert.equal(asksReason(falling, { week: null, quietUntil: '2026-12-25' }, now), false);
-  assert.equal(asksReason(days([[1, 70], [4, 80], [8, 80]]), NO_LIGHT, now), false);
-  assert.equal(asksReason(days([[1, 70], [4, 70]]), NO_LIGHT, now), false);
+  assert.equal(asksReason(falling, NO_LIGHT, now), 'treino');
+  assert.equal(asksReason(falling, { week: null, quietUntil: '2026-12-25' }, now), null);
+  assert.equal(asksReason(days([[1, 70], [4, 80], [8, 80]]), NO_LIGHT, now), null);
+  assert.equal(asksReason(days([[1, 70], [4, 70]]), NO_LIGHT, now), null);
 });
 
 test('o motivo decide: doença e dor não viram semana leve, cabeça cheia mantém o treino', () => {
@@ -64,4 +65,13 @@ test('o motivo decide: doença e dor não viram semana leve, cabeça cheia mant�
   const mind = decide(['cabeca'], 'semanas');
   assert.equal(mind.kind, 'manter');
   assert.match(mind.tips.join(' '), /188/);
+});
+
+test('o relógio é um sinal a mais: sozinho, só depois de duas semanas, e nunca durante o silêncio', () => {
+  const steady = days([[1, 80], [4, 80], [8, 80]]);
+  const tired = (weeks: 1 | 2) => ({ low: 5, measured: 7, weeks });
+  assert.equal(asksReason(steady, NO_LIGHT, now, tired(1)), null);
+  assert.equal(asksReason(steady, NO_LIGHT, now, tired(2)), 'relogio');
+  assert.equal(asksReason([], NO_LIGHT, now, tired(2)), null);
+  assert.equal(asksReason(steady, { week: null, quietUntil: '2099-01-01' }, now, tired(2)), null);
 });

@@ -12,6 +12,8 @@ import { NorbiScene } from '@/components/norbi-scene';
 import { Stepper } from '@/components/stepper';
 import { Alert, Button, Card, ConfirmButton, LinkButton, More, Muted, Row, Screen, StateCard, useStyles } from '@/components/ui';
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
+import { WatchWorkout } from '@/components/watch-workout';
+import { tap } from '@/data/touch-feedback';
 import { useLive } from '@/data/live-provider';
 import { useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { useCare } from '@/data/use-care';
@@ -222,6 +224,7 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
   const values = target ? textOfSet(exercise, target) : null;
   const lost = values ? `Os valores dela (${values}) serão perdidos` : 'Ela sai deste treino';
   const tick = (set: number) => {
+    tap();
     setPicked(null);
     change((live) => toggleSet(live, index, set));
   };
@@ -398,6 +401,7 @@ function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number
           <Stepper label="5 minutos" value={`${Math.round(seconds / 60)} min`} canLess={!busy && seconds > 60} onLess={() => update((current) => changeDuration(current, -5))} onMore={() => { if (!busy) update((current) => changeDuration(current, 5)); }} />
         </View>
       </Card>
+      {live.finishedAt ? <WatchWorkout fresh from={Date.parse(live.startedAt)} to={Date.parse(live.finishedAt)} /> : null}
       {records.length ? (
         <Card title={records.length === 1 ? 'Um recorde hoje' : `${records.length} recordes hoje`}>
           {records.map(({ title, record }, index) => <Row key={index} label={title} detail={`Antes: ${record.before}`} value={record.now} />)}

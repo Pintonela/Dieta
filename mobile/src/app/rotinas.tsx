@@ -8,7 +8,7 @@ import { useOrbe } from '@/data/orbe-provider';
 import { closeDraft, openDraft, useDraft } from '@/data/routine-draft';
 import { useCatalog } from '@/data/use-catalog';
 import { useSaved } from '@/data/use-saved';
-import { getLibrary } from '@/data/use-library';
+import { getLibrary, loadLibrary } from '@/data/use-library';
 import { startRoutine } from '@/domain/live-workout';
 import { groupTargets, type Routine } from '@/domain/training';
 import { newRoutine } from '@/domain/routines';
@@ -79,9 +79,10 @@ function RoutineCard({ routine }: { routine: Routine }) {
   const { training } = useOrbe();
   // Diz o que cada exercício anota: carga, repetições, tempo ou distância.
   const { catalog } = useCatalog();
-  const start = () => {
-    const known = [...(catalog?.exercises ?? []), ...getLibrary()];
+  const start = async () => {
     try {
+      await loadLibrary();
+      const known = [...(catalog?.exercises ?? []), ...getLibrary()];
       begin(startRoutine(routine, known, training));
       router.push('/treino');
     } catch (cause) {

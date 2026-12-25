@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
 
+import { AchievementNews } from '@/components/achievement-news';
 import { FirstSteps } from '@/components/first-steps';
 import { Gauge } from '@/components/health-charts';
 import { Orbit } from '@/components/orbit';
@@ -70,6 +71,7 @@ export default function TodayScreen() {
               <>
                 <FirstSteps snapshot={snapshot} />
                 {isBlank(snapshot) ? null : <StateCard text="Não há dieta planejada para hoje." />}
+                <AchievementNews />
                 <BodyToday />
                 <TrainingTile snapshot={snapshot} now={now} />
                 {snapshot.source === 'cloud' ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
@@ -114,6 +116,7 @@ export default function TodayScreen() {
                 {hasUnknownFood(meals) ? <Muted>A refeição livre fica fora desta conta: as calorias e os macros dela não são conhecidos.</Muted> : null}
                 {editable ? <SyncStatus /> : <Muted>Dados do backup de {formatDate(localDateKey(new Date(snapshot.importedAt)))}. Para marcar o que comeu, busque os dados da nuvem em Mais.</Muted>}
               </Card>
+              <AchievementNews />
               <BodyToday />
               {nextIndex >= 0 ? card(meals[nextIndex], true) : null}
               <TrainingTile snapshot={snapshot} now={now} />

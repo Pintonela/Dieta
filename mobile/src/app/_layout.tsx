@@ -10,6 +10,7 @@ import { RestAlarm } from '@/components/rest-alarm';
 import { LiveProvider } from '@/data/live-provider';
 import { paintBrowser } from '@/data/look-storage';
 import { OrbeProvider } from '@/data/orbe-provider';
+import { loadLibrary } from '@/data/use-library';
 import { palettes, useScheme } from '@/theme';
 
 const themeOf = (base: typeof DarkTheme, { background, surface, text, purpleBright }: (typeof palettes)['dark']) =>
@@ -25,6 +26,11 @@ export default function RootLayout() {
     paintBrowser(palettes[scheme].background);
     SystemUI.setBackgroundColorAsync(palettes[scheme].background).catch(() => {});
   }, [scheme]);
+  // Deixa a lista de exercícios pronta depois que o app abriu.
+  useEffect(() => {
+    const timer = setTimeout(() => { loadLibrary().catch(() => {}); }, 5000);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <ThemeProvider value={themes[scheme]}>
       <OrbeProvider>

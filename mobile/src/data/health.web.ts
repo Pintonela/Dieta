@@ -1,6 +1,6 @@
-import { healthWindows, nightOf, type HealthDay, type HealthStatus, type Stage } from '@/domain/health';
+import { healthWindows, nightOf, type HealthDay, type HealthStatus, type Stage, type WatchWorkout } from '@/domain/health';
 
-/** O navegador não alcança o relógio. No teste local, `localStorage['teste-relogio'] = 'ask' | 'ready' | 'sem-sinais'` mostra dados inventados. */
+/** O navegador não alcança o relógio. No teste local, `localStorage['teste-relogio'] = 'ask' | 'ready' | 'sem-sinais' | 'cansado'` mostra dados inventados. */
 const fake = () => (typeof __DEV__ !== 'undefined' && __DEV__ ? localStorage.getItem('teste-relogio') : null);
 export const healthSupported = fake() !== null;
 
@@ -15,11 +15,12 @@ export const openHealthSettings = () => {};
 const CYCLE: [Stage, number][] = [['light', 22], ['deep', 26], ['light', 18], ['rem', 17], ['awake', 4]];
 export async function readHealth(now = new Date()): Promise<HealthDay[]> {
   return healthWindows(now).map(({ date, day, night }, index) => {
+    const tired = fake() === 'cansado' && index > 9;
     const wave = Math.round(Math.sin(index * 1.7) * 40);
     const from = night[0].getTime() + (290 + wave) * 60_000;
     const stages: { stage: Stage; from: number; to: number }[] = [];
     let at = from;
-    for (let round = 0; round < 5 - (index % 6 === 2 ? 1 : 0); round += 1) for (const [stage, minutes] of CYCLE) {
+    for (let round = 0; round < (tired ? 2 : 5) - (index % 6 === 2 ? 1 : 0); round += 1) for (const [stage, minutes] of CYCLE) {
       const to = at + (stage === 'deep' ? Math.max(6, minutes - round * 5) : stage === 'rem' ? minutes + round * 4 : minutes) * 60_000;
       stages.push({ stage, from: at, to });
       at = to;
@@ -31,3 +32,5 @@ export async function readHealth(now = new Date()): Promise<HealthDay[]> {
     };
   });
 }
+
+export const readWorkout = async (from: number, to: number): Promise<WatchWorkout> => (!fake() || fake() === 'ask' ? 'off' : fake() === 'sem-sinais' ? { kcal: null, heart: null, peak: null } : { kcal: Math.round((to - from) / 60_000 * 5.5), heart: 118, peak: 152 });

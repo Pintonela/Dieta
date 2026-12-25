@@ -3,7 +3,8 @@ import { useCallback, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { askHealth, healthStatus, healthSupported, signalsGranted, readHealth } from '@/data/health';
-import type { HealthDay, HealthStatus } from '@/domain/health';
+import { useOrbe } from '@/data/orbe-provider';
+import { tirednessOf, type HealthDay, type HealthStatus } from '@/domain/health';
 
 /** Lê ao abrir a tela e ao voltar ao app. Fica só na memória: nada é gravado nem enviado. */
 export function useHealth() {
@@ -31,4 +32,11 @@ export function useHealth() {
     return () => listener.remove();
   }, [refresh]));
   return { status, days, complete, failed, ask: () => refresh(askHealth), refresh: () => refresh() };
+}
+
+/** Energia baixa por vários dias, ou null: sem relógio, sem dado bastante ou tudo bem. */
+export function useTiredness() {
+  const { snapshot } = useOrbe();
+  const { status, days } = useHealth();
+  return status === 'ready' && days ? tirednessOf(days, snapshot?.measurements[0]?.body?.age ?? null) : null;
 }

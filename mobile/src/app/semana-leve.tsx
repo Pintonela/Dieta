@@ -6,6 +6,7 @@ import { SourceList } from '@/components/nutri-brain';
 import { Alert, Button, Card, More, Muted, Row, Screen, StateCard } from '@/components/ui';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
+import { useTiredness } from '@/data/use-health';
 import { useMuscles } from '@/data/use-muscles';
 import { activeWeek, decide, endLight, FLOOR, LIGHT_STUDIES, lightTarget, REASONS, SINCE, startLight, stayQuiet, usualSets, type Reason, type Since } from '@/domain/light-week';
 import { baseSource } from '@/domain/nutri-brain';
@@ -21,6 +22,7 @@ export default function LightWeekScreen() {
   const reading = !training && trainingStatus === 'loading';
   const { light, changeLight } = useLive();
   const muscleOf = useMuscles();
+  const tired = useTiredness();
   const [reasons, setReasons] = useState<Reason[]>([]);
   const [since, setSince] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +30,7 @@ export default function LightWeekScreen() {
   if (!light || reading) return <Screen title="Semana leve" onBack={close}><StateCard busy text="Abrindo…" /></Screen>;
   const workouts = training?.workouts ?? [];
   const week = activeWeek(light);
+  const watch = tired ? <Card title="O que o relógio mostra"><Muted>{`Energia baixa em ${tired.low} dos ${tired.measured} dias medidos nesta semana${tired.weeks === 2 ? ', e na semana anterior também' : ''}. É só um sinal: vale mais o que você sente.`}</Muted></Card> : null;
   const studies = <More label="De onde vem isso"><SourceList sources={LIGHT_STUDIES.map(baseSource)} label="Estudo" /></More>;
   if (week) {
     return (
@@ -57,6 +60,7 @@ export default function LightWeekScreen() {
           {kind === 'cuidar' ? <Button label="Montar treino com cuidado" onPress={() => router.push('/novo-treino')} /> : null}
           {reasons.includes('comida') ? <Button variant="quiet" label="Ver minha dieta" onPress={() => router.push('/planejar')} /> : null}
         </Card>
+        {watch}
         {canLighten ? (
           <Card title="Como ficaria a semana">
             {usual.map(({ muscle, before, after }) => <Row key={muscle} label={MUSCLES[muscle] ?? muscle} value={`${before} → ${after} séries`} />)}
@@ -71,6 +75,7 @@ export default function LightWeekScreen() {
   }
   return (
     <Screen title="O que houve?" subtitle="O motivo muda o que vale a pena fazer" onBack={close}>
+      {watch}
       <Card>
         <MultiChoice label="Pode marcar mais de um" options={REASONS} values={reasons} onChange={(values) => { setReasons(values as Reason[]); setError(null); }} />
         <Choice required paired label="Desde quando?" options={SINCE} value={since} onChange={(value) => { setSince(value); setError(null); }} />

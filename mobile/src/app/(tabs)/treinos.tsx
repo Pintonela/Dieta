@@ -7,6 +7,8 @@ import { Alert, Button, Card, ConfirmButton, Heading, formatNumber, LinkButton, 
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
+import { useTiredness } from '@/data/use-health';
+import { WatchWorkout } from '@/components/watch-workout';
 import { activeWeek, asksReason, stayQuiet } from '@/domain/light-week';
 import { startEmpty } from '@/domain/live-workout';
 import { DAYS, dayIdOf, formatDate, localDateKey } from '@/domain/orbe-state';
@@ -61,6 +63,8 @@ export default function TrainingScreen() {
   const cloud = snapshot?.source === 'cloud';
   const session = cloud && snapshot ? todaySession(snapshot) : null;
   const lightWeek = light ? activeWeek(light) : null;
+  const tired = useTiredness();
+  const asks = light && cloud && training ? asksReason(training.workouts, light, undefined, tired) : null;
   const sync = training?.sync;
   // Falha, login ou histórico incompleto aparecem no alto; com tudo em dia, a situação fica no fim.
   const attention = !cloud || !training || trainingStatus === 'login' || trainingStatus === 'failed' || Boolean(sync && (!sync.done || (sync.paused && trainingStatus === 'idle')));
@@ -107,11 +111,12 @@ export default function TrainingScreen() {
           <MenuTile highlight icon={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} label="Criar treino com o Norbi" detail="Musculação, cardio, mobilidade e mais" onPress={() => router.push('/novo-treino')} />
           {attention ? <Status cloud={cloud} /> : trainingStatus === 'loading' ? <Muted>Buscando treinos novos…</Muted> : null}
           {lightWeek ? <MenuTile icon={LIGHT} label="Semana leve" detail={`Menos séries até ${formatDate(lightWeek.until)}`} onPress={() => router.push('/semana-leve')} />
-            : light && cloud && training && asksReason(training.workouts, light) ? (
-              <Card title="Seu rendimento caiu um pouco">
+            : asks ? (
+              <Card title={asks === 'relogio' ? 'O seu corpo parece cansado' : 'Seu rendimento caiu um pouco'}>
+                {asks === 'relogio' && tired ? <Muted>{`O relógio mostrou energia baixa em ${tired.low} dos ${tired.measured} dias medidos nesta semana.`}</Muted> : null}
                 <Muted>Isso acontece. Conte o que houve e o Norbi diz se vale ter uma semana mais leve.</Muted>
                 <Button label="Contar o que houve" onPress={() => router.push('/semana-leve')} />
-                <LinkButton label="Agora não" onPress={() => changeLight(stayQuiet(light))} />
+                <LinkButton label="Agora não" onPress={() => changeLight(stayQuiet(light!))} />
               </Card>
             ) : null}
           {training?.workouts.length ? <Week training={training} /> : null}
@@ -266,6 +271,7 @@ function WorkoutCard({ previousIn, workout }: { previousIn: Workout[]; workout: 
       {open ? workout.exercises.map((exercise, index) => (
         <ExerciseSets key={index} exercise={exercise} previous={previousTop({ workouts: previousIn }, workout, exercise.title)} />
       )) : null}
+      {open && workout.durationSeconds ? <WatchWorkout from={start.getTime()} to={start.getTime() + workout.durationSeconds * 1000} /> : null}
       {open && isOwn(workout) ? <DeleteWorkout id={workout.id} /> : null}
     </Card>
   );

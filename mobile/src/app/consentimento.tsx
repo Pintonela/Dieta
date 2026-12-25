@@ -8,14 +8,14 @@ import { ACCEPT_SCRIPT } from '@/data/cloud-privacy';
 import { useOrbe } from '@/data/orbe-provider';
 import { signOut } from '@/data/session';
 import { acceptConsent, useConsent } from '@/data/use-consent';
-import { isAccepted, parseConsent } from '@/domain/privacy';
+import { isAccepted, parseConsent, TERMS_NEWS } from '@/domain/privacy';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** Pedido de autorização, separado em dois itens que a pessoa marca. Nada vem marcado. */
 export default function ConsentScreen() {
   const { clear, pendingCount } = useOrbe();
-  const { account, ask } = useConsent();
+  const { account, ask, consent } = useConsent();
   const [adult, setAdult] = useState(false);
   const [health, setHealth] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,6 +35,7 @@ export default function ConsentScreen() {
   return (
     <Page title="Os seus dados são seus" subtitle="Leia antes de continuar"
       footer={<><Alert>{error}</Alert><Button label="Aceitar e continuar" disabled={!adult || !health} busy={busy} onPress={() => void accept()} /></>}>
+      {consent?.renewed ? <Card title="O que mudou">{TERMS_NEWS.map((line) => <Muted key={line}>{line}</Muted>)}</Card> : null}
       <Terms />
       <Card title="Para continuar, marque os dois">
         <CheckRow label="Tenho 18 anos ou mais" value="Obrigatório no teste" checked={adult} onPress={() => setAdult(!adult)} />

@@ -215,3 +215,20 @@ export function weekBody(days: HealthDay[], age: number | null): WeekBody | null
     tip: parts[0].score >= 80 ? 'O seu sono foi bem em tudo o que consegui medir.' : `O que mais pode melhorar o seu sono: ${parts[0].label.toLowerCase()}.`,
   };
 }
+
+/** Medido pelo relógio durante um treino. `off`: relógio não ligado. */
+export type WatchWorkout = { kcal: number | null; heart: number | null; peak: number | null } | 'off';
+
+/** Dias de energia baixa por semana, da mais nova para a mais antiga. Com menos de 4 medidos, a semana não diz nada. */
+export type Tiredness = { low: number; measured: number; weeks: 1 | 2 };
+const LOW_ENERGY = 60;
+export function tirednessOf(days: HealthDay[], age: number | null): Tiredness | null {
+  const week = (back: number) => {
+    const end = days.length - 7 * back;
+    const values = days.slice(Math.max(0, end - 7), Math.max(0, end)).flatMap((_, at) => energyScore(days, Math.max(0, end - 7) + at, age)?.value ?? []);
+    const low = values.filter((value) => value < LOW_ENERGY).length;
+    return { low, measured: values.length, tired: values.length >= 4 && low * 2 > values.length };
+  };
+  const [now, before] = [week(0), week(1)];
+  return now.tired ? { low: now.low, measured: now.measured, weeks: before.tired ? 2 : 1 } : null;
+}

@@ -1,15 +1,20 @@
 /** Termo de privacidade do teste. Mudou o sentido do texto? Suba TERMS_VERSION: todos leem e aceitam de novo. */
-export const TERMS_VERSION = 1;
+export const TERMS_VERSION = 2;
+/** Para quem já aceitou a versão anterior. */
+export const TERMS_NEWS = [
+  'O diário do dia guarda na sua conta o que você responde sobre café, álcool e estresse.',
+  'O relógio, se você ligar, mostra também batimentos, respiração, oxigênio e temperatura da pele. Isso fica só no aparelho.',
+];
 export const DELETE_WORD = 'APAGAR';
 
 export const TERMS: { title: string; text: string[] }[] = [
-  { title: 'O que eu guardo', text: ['O que você registra: medidas, dieta, treinos, fotos de evolução, objetivo e anotações.', 'Serve só para o Norbi funcionar para você. Não vendo os seus dados e não mostro propaganda.'] },
+  { title: 'O que eu guardo', text: ['O que você registra: medidas, dieta, treinos, fotos de evolução, objetivo e anotações.', 'No diário do dia, guardo o que você responde sobre café, álcool e estresse. Responder é opcional.', 'Serve só para o Norbi funcionar para você. Não vendo os seus dados e não mostro propaganda.'] },
   { title: 'Quem pode ver', text: ['As outras pessoas do teste não veem nada seu.', 'Quem cuida do Norbi administra o servidor e, por isso, tem acesso técnico a ele.'] },
   { title: 'Para onde vai', text: [
     'Os dados ficam na Cloudflare, uma empresa que guarda dados em servidores de vários países.',
     'A inteligência artificial também roda lá. Ela recebe só o que o pedido precisa. Para montar a dieta, por exemplo, vão peso, altura, idade, medidas e restrições. A foto do prato vai para ser lida, e eu não a guardo.',
     'Para buscar estudos, o PubMed recebe só o tema. No código de barras, o Open Food Facts recebe só o número. As animações dos exercícios vêm do GitHub.',
-    'Se um dia você ligar o relógio, eu leio passos, sono e gasto só no aparelho. Eles não vão para a nuvem.',
+    'Se você ligar o relógio, no app Android, eu leio passos, sono, gasto, batimentos, respiração, oxigênio e temperatura da pele. Leio só no aparelho: nada disso vai para a nuvem.',
   ] },
   { title: 'O que você pode fazer', text: ['Baixar uma cópia ou apagar a conta quando quiser, em Mais, Conta e dados, Privacidade.', 'Para retirar a sua autorização, apague a conta: sem esses dados, o Norbi não funciona.', 'Dúvidas? Responda ao e-mail do convite.'] },
   { title: 'O que eu não sou', text: ['Eu ajudo, mas não substituo médico, nutricionista ou treinador. Esta é uma versão de teste e pode falhar.'] },
@@ -25,7 +30,7 @@ export function parseConsent(body: string): Consent {
 export const isAccepted = ({ version }: Consent) => version !== null && version >= TERMS_VERSION;
 
 /** Telas que abrem antes do aceite: ler o termo, baixar, apagar, entrar e sair. */
-const FREE = new Set(['/consentimento', '/privacidade', '/conectar', '/conta', '/bem-vindo']);
+const FREE = new Set(['/consentimento', '/privacidade', '/conectar', '/conta', '/bem-vindo', '/como-usar', '/instalar']);
 /** Conta nova vê a apresentação primeiro e aceita logo antes da primeira avaliação. */
 export const asksConsent = (path: string, blank: boolean) => !FREE.has(path) && !(blank && path === '/');
 
