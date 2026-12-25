@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { averageOf, energyScore, healthWindows, measuredTotal, metricOf, nightOf, NO_SIGNALS, signalIn, signalsOf, sleepRange, sleepScore, sleepText, stageMinutes, stageOf, stepNote, stepRange, type HealthDay, type Signals, type SleepSession, type Stage } from '../src/domain/health.ts';
+import { averageOf, energyScore, healthWindows, measuredTotal, metricOf, nightOf, NO_SIGNALS, signalIn, signalsOf, tirednessOf, sleepRange, sleepScore, sleepText, stageMinutes, stageOf, stepNote, stepRange, type HealthDay, type Signals, type SleepSession, type Stage } from '../src/domain/health.ts';
 
 const MINUTE = 60_000;
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -110,4 +110,13 @@ test('a faixa de passos segue a idade e não é inventada sem ela', () => {
   assert.match(stepNote(12000, [8000, 10000]), /^Acima/);
   assert.match(stepNote(9000, null), /idade/);
   assert.equal(sleepText(425), '7 h 05 min');
+});
+
+test('cansaço no relógio pede a maioria dos dias medidos, e 4 medidos no mínimo', () => {
+  const tired = (minutes: (number: number) => number | null, count = 14) => tirednessOf(run(count, (number) => { const value = minutes(number); return { night: value === null ? null : night(number, value) }; }), 30);
+  assert.equal(tired(() => 480), null);
+  assert.deepEqual(tired(() => 200), { low: 7, measured: 7, weeks: 2 });
+  assert.equal(tired((number) => (number <= 7 ? 480 : 150))?.weeks, 1);
+  assert.equal(tired((number) => (number > 11 ? 150 : null)), null);
+  assert.equal(tirednessOf([], 30), null);
 });

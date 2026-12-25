@@ -20,7 +20,8 @@ export default function MoreScreen() {
         <View style={{ alignItems: 'center' }}><Norbi stage={stage} size={210} /></View>
         <Text accessibilityRole="header" style={styles.cardTitle}>Um panda que quis mudar</Text>
         <Text style={styles.body}>O Norbi nasceu para ser o seu assistente de saúde, com dieta e treino no mesmo lugar. Tem a força do tatu e a agilidade do mico-leão-dourado.</Text>
-        <Button label="Ver a história do Norbi" onPress={() => router.push('/bem-vindo')} />
+        <Button label="Como usar o Norbi" onPress={() => router.push('/como-usar')} />
+        <Button variant="quiet" label="Ver a história do Norbi" onPress={() => router.push('/bem-vindo')} />
       </Card>
       <Card>
         <Row label="Fase do seu Norbi" detail={`${STAGE_NAMES[stage]}. Ele evolui com as suas semanas de treino`} value={`${stage} de 4`} />

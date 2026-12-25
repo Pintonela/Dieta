@@ -7,6 +7,7 @@ const LIVE_KEY = 'orbe-treino';
 const PLANS_KEY = 'orbe-meus-treinos';
 const CARE_KEY = 'orbe-cuidados';
 const LIGHT_KEY = 'orbe-semana-leve';
+const SEEN_KEY = 'orbe-conquistas';
 const GUIDE_KEY = 'orbe-primeira-avaliacao';
 const CONSENT_KEY = 'orbe-termo';
 
@@ -26,6 +27,8 @@ export async function deleteSnapshot() {
   localStorage.removeItem(CARE_KEY);
   localStorage.removeItem(LIGHT_KEY);
   localStorage.removeItem(GUIDE_KEY);
+  localStorage.removeItem(SEEN_KEY);
+  localStorage.removeItem('orbe-lembretes');
   localStorage.removeItem(CONSENT_KEY);
 }
 
@@ -96,3 +99,7 @@ export const readConsent = async () => localStorage.getItem(CONSENT_KEY);
 export async function keepConsent(content: string) {
   localStorage.setItem(CONSENT_KEY, content);
 }
+
+/** Conquistas já vistas, para comemorar cada uma só uma vez. */
+export const readSeen = async () => localStorage.getItem(SEEN_KEY);
+export const keepSeen = async (content: string) => localStorage.setItem(SEEN_KEY, content);

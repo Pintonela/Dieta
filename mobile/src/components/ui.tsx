@@ -13,6 +13,7 @@ import { useOrbe } from '@/data/orbe-provider';
 import { signIn, signOut } from '@/data/session';
 import { SESSION_HELP } from '@/domain/session-help';
 import { sumFiber, sumMacros, type FoodItem, type Macros, type OrbeSnapshot } from '@/domain/orbe-state';
+import { tap } from '@/data/touch-feedback';
 import { BRAND, useColors, themed, radius, spacing } from '@/theme';
 
 export type Icon = SymbolViewProps['name'];
@@ -208,7 +209,7 @@ export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
       accessibilityRole="checkbox"
       accessibilityLabel={`${label}${detail ? `, ${detail}` : ''}, ${value}`}
       accessibilityState={{ checked }}
-      onPress={onPress}
+      onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => [styles.row, styles.rowLabel, styles.checkRow, pressed && styles.pressed]}>
       <View style={[styles.check, checked && styles.checkOn]}>{checked ? <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={colors.onAction} size={22} /> : null}</View>
       <View style={styles.rowLabel}>

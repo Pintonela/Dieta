@@ -1,7 +1,7 @@
 import { Platform, TurboModuleRegistry } from 'react-native';
 import type * as HealthConnect from 'react-native-health-connect';
 
-import { HEALTH_DAYS, healthWindows, measuredTotal, nightOf, signalIn, stageOf, type HealthDay, type HealthStatus, type Night, type Reading, type Signals, type SleepSession } from '@/domain/health';
+import { HEALTH_DAYS, healthWindows, measuredTotal, nightOf, signalIn, stageOf, type HealthDay, type HealthStatus, type Night, type Reading, type Signals, type SleepSession, type WatchWorkout } from '@/domain/health';
 import { localDateKey } from '@/domain/orbe-state';
 
 const read = <T extends string>(recordType: T) => ({ accessType: 'read' as const, recordType });
@@ -113,4 +113,24 @@ export async function readHealth(now = new Date()): Promise<HealthDay[]> {
   const days = fresh ? [...fresh.days.slice(0, -2), ...(await readDays(now, 2))] : await readDays(now, HEALTH_DAYS);
   kept = { at: fresh?.at ?? now.getTime(), days };
   return days;
+}
+
+const workouts = new Map<string, WatchWorkout>();
+export async function readWorkout(from: number, to: number): Promise<WatchWorkout> {
+  const key = `${from}:${to}`;
+  const known = workouts.get(key);
+  if (known) return known;
+  if (!(to > from) || (await healthStatus()) !== 'ready') return 'off';
+  const timeRangeFilter = filter([new Date(from), new Date(to)]);
+  const [active, rate] = await Promise.all([
+    library().aggregateRecord({ recordType: 'ActiveCaloriesBurned', timeRangeFilter }).catch(() => null),
+    library().aggregateRecord({ recordType: 'HeartRate', timeRangeFilter }).catch(() => null),
+  ]);
+  const reading = {
+    kcal: measuredTotal(active?.ACTIVE_CALORIES_TOTAL?.inKilocalories, active?.dataOrigins, 5_000) || null,
+    heart: measuredTotal(rate?.BPM_AVG, rate?.dataOrigins, 240) || null, peak: measuredTotal(rate?.BPM_MAX, rate?.dataOrigins, 240) || null,
+  };
+  // O relógio pode mandar o resto mais tarde: só guarda o treino que já tem um dia.
+  if (Date.now() - to > 86_400_000) workouts.set(key, reading);
+  return reading;
 }

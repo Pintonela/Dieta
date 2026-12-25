@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { AchievementTile } from '@/components/achievement-news';
 import { WeightCard } from '@/components/weight-card';
 import { TrendChart } from '@/components/trend-chart';
 import { Alert, Button, Card, ConfirmButton, formatNumber, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
@@ -78,6 +79,7 @@ export default function ProgressScreen() {
                   ? <TrendChart key={selected} points={points} unit={metric.unit} label={metric.label} />
                   : <Muted>{points.length ? 'O gráfico aparece a partir da segunda avaliação com esta medida.' : 'Nenhuma avaliação tem esta medida.'}</Muted>}
               </Card>
+              <AchievementTile />
               {healthSupported ? <MenuTile icon={{ ios: 'applewatch', android: 'watch', web: 'watch' }} label="Energia, sono e passos" detail="Do relógio, por dia, semana e mês" onPress={() => router.push('/relogio')} /> : null}
               {editable ? <MenuTile icon={{ ios: 'photo', android: 'photo_library', web: 'photo_library' }} label="Minhas fotos" detail="Compare o começo com agora" onPress={() => router.push('/fotos')} /> : null}
               <WeightCard snapshot={snapshot} />

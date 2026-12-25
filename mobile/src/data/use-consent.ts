@@ -6,7 +6,7 @@ import { keepConsent, readConsent } from '@/data/snapshot-storage';
 import { isAccepted, parseConsent, type Consent } from '@/domain/privacy';
 
 /** `off`: o servidor ainda não tem esta parte. `failed`: não deu para conferir agora. */
-type State = { account: string; status: 'accepted' | 'needed' | 'failed' | 'off'; acceptedAt: string | null };
+type State = { account: string; status: 'accepted' | 'needed' | 'failed' | 'off'; acceptedAt: string | null; /** Aceitou uma versão anterior: a tela mostra o que mudou. */ renewed?: boolean };
 let state: State | null = null;
 const listeners = new Set<() => void>();
 const put = (next: State | null) => {
@@ -54,7 +54,7 @@ export function useConsentCheck() {
       const answer = await ask.current(READ_CONSENT_SCRIPT);
       if (answer.type !== 'loaded') return { account, status: answer.type === 'failed' && (answer.status === 404 || answer.status === 503) ? 'off' : 'failed', acceptedAt: null };
       const found = parseConsent(answer.body);
-      if (!isAccepted(found)) return { account, status: 'needed', acceptedAt: null };
+      if (!isAccepted(found)) return { account, status: 'needed', acceptedAt: null, renewed: found.version !== null };
       keepConsent(JSON.stringify({ account, ...found })).catch(() => {});
       return { account, status: 'accepted', acceptedAt: found.acceptedAt };
     };

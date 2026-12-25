@@ -4,6 +4,7 @@
  */
 import { BASE } from './nutri-base.ts';
 import type { LiveExercise, LiveWorkout } from './live-workout.ts';
+import type { Tiredness } from './health.ts';
 import { localDateKey } from './orbe-state.ts';
 import { MUSCLES } from './training-catalog.ts';
 import { isDict, topSet, type Exercise, type SetDetail, type Workout } from './workouts.ts';
@@ -154,11 +155,16 @@ export function droppedExercises(workouts: Workout[], now = new Date()): { names
   }
   return { names, seen };
 }
-/** Vale perguntar: pelo menos dois exercícios caíram, e eles são a metade ou mais. */
-export function asksReason(workouts: Workout[], state: LightState, now = new Date()) {
-  if (activeWeek(state, now) || (state.quietUntil && localDateKey(now) < state.quietUntil)) return false;
+/**
+ * Vale perguntar: pelo menos dois exercícios caíram, e eles são a metade ou mais. O relógio é um sinal a mais: com a energia baixa na semana,
+ * basta um exercício cair; com duas semanas assim, pergunta mesmo sem queda. Sem relógio, nada muda.
+ */
+export function asksReason(workouts: Workout[], state: LightState, now = new Date(), tired: Tiredness | null = null): 'treino' | 'relogio' | null {
+  if (activeWeek(state, now) || (state.quietUntil && localDateKey(now) < state.quietUntil)) return null;
   const { names, seen } = droppedExercises(workouts, now);
-  return names.length >= 2 && names.length * 2 >= seen;
+  if (names.length >= 2 && names.length * 2 >= seen) return 'treino';
+  const trained = workouts.some(({ startTime }) => Date.parse(startTime) >= dayStart(now, 14));
+  return tired && trained && (names.length || tired.weeks === 2) ? 'relogio' : null;
 }
 
 export type Reason = 'cabeca' | 'sono' | 'comida' | 'corpo' | 'dor' | 'doente' | 'nenhum';
