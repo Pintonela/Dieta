@@ -79,6 +79,7 @@ test("pedido de ajuda: todos enviam, só o dono lê e resolve", async (t) => {
   assert.equal((await call(DB, "dono@example.com", "/api/help/done", { from: entry.from, sentAt: entry.sentAt })).status, 200);
   assert.deepEqual((await call(DB, "dono@example.com", "/api/help")).body.messages, []);
   assert.equal((await call(DB, "ana@example.com", "/api/help", { message: "" })).status, 400);
-  for (let index = 0; index < 5; index += 1) await call(DB, "bia@example.com", "/api/help", { message: `oi ${index}` });
+  for (let index = 0; index < 5; index += 1) assert.equal((await call(DB, "bia@example.com", "/api/help", { message: `oi ${index}` })).status, 200);
+  assert.equal((await call(DB, "dono@example.com", "/api/help")).body.messages.length, 5);
   assert.equal((await call(DB, "bia@example.com", "/api/help", { message: "mais uma" })).status, 429);
 });

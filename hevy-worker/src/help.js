@@ -30,11 +30,13 @@ export async function handleHelp(request, env, origin, ctx, { corsHeaders, jsonR
     if (!message || message.length > MAX_MESSAGE) return reply({ error: "Invalid message" }, 400);
     const context = Object.fromEntries(FIELDS.flatMap((name) => (typeof body.context?.[name] === "string" ? [[name, body.context[name].slice(0, 80)]] : [])));
     const at = new Date().toISOString();
-    const today = await env.DB.prepare("SELECT COUNT(*) AS total FROM help_messages WHERE owner_id = ?1 AND sent_at >= ?2").bind(account.id, at.slice(0, 10)).first();
+    // Último pedido no mesmo instante: o novo ganha um milésimo a mais, para nenhum se perder.
+    const today = await env.DB.prepare("SELECT COUNT(*) AS total, MAX(sent_at) AS last FROM help_messages WHERE owner_id = ?1 AND sent_at >= ?2").bind(account.id, at.slice(0, 10)).first();
     if (today.total >= MAX_PER_DAY) return reply({ error: "Daily limit" }, 429);
+    const sentAt = today.last >= at ? new Date(Date.parse(today.last) + 1).toISOString() : at;
     const identity = await ctx.access.getIdentity();
     await env.DB.prepare("INSERT INTO help_messages (owner_id, sent_at, email, message, context_json) VALUES (?1, ?2, ?3, ?4, ?5)")
-      .bind(account.id, at, String(identity?.email ?? ""), message, JSON.stringify(context)).run();
+      .bind(account.id, sentAt, String(identity?.email ?? ""), message, JSON.stringify(context)).run();
     return reply({ sent: true }, 200);
   } catch (cause) {
     console.error("help_failed", cause?.name);
