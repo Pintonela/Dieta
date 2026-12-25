@@ -24,7 +24,7 @@ export default function InstallScreen() {
       <Card title="Apareceu “Bloqueador automático”?">
         <Muted>É uma proteção dos celulares Samsung Galaxy. Ela impede apps de fora da loja. Desligue só para instalar e ligue de novo depois.</Muted>
         <Steps list={['Abra Configurações.', 'Toque em Segurança e privacidade.', 'Toque em Bloqueador automático e desligue. O celular pode pedir a sua senha ou digital.', 'Volte ao arquivo baixado e instale o Norbi.', 'Volte ao Bloqueador automático e ligue de novo.']} />
-        <Muted>O Norbi continua funcionando com ele ligado. Só para instalar uma versão nova é preciso desligar outra vez.</Muted>
+        <Muted>O Norbi continua funcionando com ele ligado. Quase todas as novidades chegam por dentro do app. Só é preciso desligar outra vez se o Norbi pedir para instalar um arquivo novo.</Muted>
       </Card>
       <Card title="Outras dúvidas">
         <More label="Não acho o Bloqueador automático"><Muted>Nas Configurações, toque na lupa e escreva “bloqueador”. Se não aparecer, o seu celular não tem essa função: siga só o passo a passo.</Muted></More>

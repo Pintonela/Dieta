@@ -13,7 +13,7 @@ export const TERMS: { title: string; text: string[] }[] = [
   { title: 'Para onde vai', text: [
     'Os dados ficam na Cloudflare, uma empresa que guarda dados em servidores de vários países.',
     'A inteligência artificial também roda lá. Ela recebe só o que o pedido precisa. Para montar a dieta, por exemplo, vão peso, altura, idade, medidas e restrições. A foto do prato vai para ser lida, e eu não a guardo.',
-    'Para buscar estudos, o PubMed recebe só o tema. No código de barras, o Open Food Facts recebe só o número. As animações dos exercícios vêm do GitHub.',
+    'Para buscar estudos, o PubMed recebe só o tema. No código de barras, o Open Food Facts recebe só o número. As animações dos exercícios e as atualizações do app Android vêm do GitHub.',
     'Se você ligar o relógio, no app Android, eu leio passos, sono, gasto, batimentos, respiração, oxigênio e temperatura da pele. Leio só no aparelho: nada disso vai para a nuvem.',
   ] },
   { title: 'O que você pode fazer', text: ['Baixar uma cópia ou apagar a conta quando quiser, em Mais, Conta e dados, Privacidade.', 'Para retirar a sua autorização, apague a conta: sem esses dados, o Norbi não funciona.', 'Dúvidas? Responda ao e-mail do convite.'] },
@@ -30,7 +30,7 @@ export function parseConsent(body: string): Consent {
 export const isAccepted = ({ version }: Consent) => version !== null && version >= TERMS_VERSION;
 
 /** Telas que abrem antes do aceite: ler o termo, baixar, apagar, entrar e sair. */
-const FREE = new Set(['/consentimento', '/privacidade', '/conectar', '/conta', '/bem-vindo', '/como-usar', '/instalar']);
+const FREE = new Set(['/consentimento', '/privacidade', '/conectar', '/conta', '/bem-vindo', '/como-usar', '/instalar', '/atualizar']);
 /** Conta nova vê a apresentação primeiro e aceita logo antes da primeira avaliação. */
 export const asksConsent = (path: string, blank: boolean) => !FREE.has(path) && !(blank && path === '/');
 

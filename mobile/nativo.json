@@ -1,0 +1,116 @@
+{
+  "runtime": "1",
+  "config": {
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f8f5fb",
+          "image": "./assets/images/norbi-foreground.png",
+          "imageWidth": 200,
+          "dark": {
+            "backgroundColor": "#17121f",
+            "image": "./assets/images/norbi-foreground.png"
+          }
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/norbi-foreground.png",
+          "color": "#7654a8"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "O Norbi usa a câmera para as suas fotos de evolução, a foto do prato e o código de barras.",
+          "photosPermission": "O Norbi abre só as fotos que você escolher.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Norbi usa a câmera para as suas fotos de evolução, a foto do prato e o código de barras.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ]
+    ],
+    "permissions": [
+      "android.permission.health.READ_STEPS",
+      "android.permission.health.READ_SLEEP",
+      "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+      "android.permission.health.READ_HEART_RATE",
+      "android.permission.health.READ_HEART_RATE_VARIABILITY",
+      "android.permission.health.READ_RESPIRATORY_RATE",
+      "android.permission.health.READ_OXYGEN_SATURATION",
+      "android.permission.health.READ_SKIN_TEMPERATURE"
+    ]
+  },
+  "modules": {
+    "@expo/dom-webview": "58.0.2",
+    "@expo/log-box": "58.0.16",
+    "@expo/ui": "58.2.1",
+    "expo": "58.1.5",
+    "expo-application": "58.1.2",
+    "expo-asset": "58.0.21",
+    "expo-audio": "58.0.12",
+    "expo-camera": "58.0.15",
+    "expo-constants": "58.0.16",
+    "expo-document-picker": "58.0.5",
+    "expo-eas-client": "58.0.2",
+    "expo-file-system": "58.0.18",
+    "expo-font": "58.0.12",
+    "expo-haptics": "58.0.8",
+    "expo-image": "58.0.19",
+    "expo-image-loader": "58.0.3",
+    "expo-image-manipulator": "58.0.16",
+    "expo-image-picker": "58.0.10",
+    "expo-json-utils": "58.0.1",
+    "expo-keep-awake": "58.0.4",
+    "expo-linking": "58.0.18",
+    "expo-manifests": "58.0.1",
+    "expo-modules-core": "58.2.4",
+    "expo-notifications": "58.1.12",
+    "expo-print": "58.0.9",
+    "expo-router": "58.1.2",
+    "expo-sharing": "58.0.25",
+    "expo-splash-screen": "58.0.16",
+    "expo-status-bar": "58.0.6",
+    "expo-structured-headers": "58.0.1",
+    "expo-system-ui": "58.0.7",
+    "expo-updates": "58.0.25",
+    "expo-updates-interface": "58.0.1",
+    "react-native": "0.88.2",
+    "react-native-gesture-handler": "3.3.0",
+    "react-native-health-connect": "5.2.0",
+    "react-native-pager-view": "9.0.7",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-screens": "4.31.0",
+    "react-native-svg": "15.16.0",
+    "react-native-webview": "14.0.1",
+    "react-native-worklets": "0.13.3"
+  }
+}
