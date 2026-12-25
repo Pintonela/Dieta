@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import worker from "../src/index.js";
-import { gradeStudies, TOPICS } from "../src/nutri.js";
+import { gradeStudies, printToJson, TOPICS } from "../src/nutri.js";
 import { createTrainingDatabase } from "../test-support/d1-sqlite.js";
 
 const app = "https://dieta-hevy-proxy.example.workers.dev";
@@ -146,4 +146,16 @@ test("foto do prato: confere a imagem, conta no limite e não guarda nada", asyn
   const [system, user] = seen[1][1].messages;
   assert.match(system.content, /Ignore nomes de pessoas/);
   assert.match(user.content[0].text, /dieta/);
+});
+
+test("as linhas curtas do print viram o JSON que o app já lê", () => {
+  const read = (answer) => JSON.parse(printToJson(answer)).alimentos;
+  assert.deepEqual(read("# Café da manhã\nPão francês|50|S|300\n- Mamão | 90,5 g | N | 45\n\n# Almoço\nSopa da casa|?|N|"), [
+    { refeicao: "Café da manhã", nome: "Pão francês", gramas: 50, escrito: true, kcal100: 300 },
+    { refeicao: "Café da manhã", nome: "Mamão", gramas: 90.5, escrito: false, kcal100: 45 },
+    { refeicao: "Almoço", nome: "Sopa da casa", gramas: null, escrito: false, kcal100: null },
+  ]);
+  assert.deepEqual(read("NADA"), []);
+  // Se a IA teimar no formato antigo, ele segue como veio.
+  assert.equal(printToJson('{"alimentos":[]}'), '{"alimentos":[]}');
 });
