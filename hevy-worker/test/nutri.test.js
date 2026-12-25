@@ -146,6 +146,10 @@ test("foto do prato: confere a imagem, conta no limite e não guarda nada", asyn
   const [system, user] = seen[1][1].messages;
   assert.match(system.content, /Ignore nomes de pessoas/);
   assert.match(user.content[0].text, /dieta/);
+  assert.equal(seen[1][1].chat_template_kwargs.enable_thinking, false);
+  // Resposta cortada no meio não vira uma dieta com comida faltando.
+  const cut = { run: async () => ({ choices: [{ finish_reason: "length", message: { content: "# Almoço\nArroz|150|S|130" } }] }) };
+  assert.equal((await call({ DB, AI: cut }, "/api/nutri/plate", { body: { image, foods: [], kind: "diet" } })).status, 422);
 });
 
 test("as linhas curtas do print viram o JSON que o app já lê", () => {

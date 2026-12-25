@@ -197,7 +197,9 @@ async function handlePlate(request, env, ownerId, reply, readJsonBody) {
     const { system, text } = dietPrint(foods);
     return askModel(env, ownerId, reply, VISION_MODEL, {
       messages: [{ role: "system", content: system }, { role: "user", content: [{ type: "text", text }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${value.image}` } }] }],
-      max_completion_tokens: 3000, temperature: 0.1,
+      max_completion_tokens: 5000, temperature: 0.1,
+      // Copiar o que está escrito não precisa de raciocínio, que era quase todo o tempo de espera.
+      chat_template_kwargs: { enable_thinking: false },
     }, printToJson);
   }
   return askModel(env, ownerId, reply, VISION_MODEL, {
@@ -213,7 +215,7 @@ async function handlePlate(request, env, ownerId, reply, readJsonBody) {
 }
 
 /** Conta o pedido no limite do dia e chama o modelo. */
-async function askModel(env, ownerId, reply, model, input, shape = (text) => text) {
+async function askModel(env, ownerId, reply, model, input, shape) {
   let used;
   try {
     used = await env.DB.prepare("INSERT INTO orbe_nutri_ai_usage (owner_id, day, calls) VALUES (?1, ?2, 1) ON CONFLICT(owner_id, day) DO UPDATE SET calls = calls + 1 WHERE calls < ?3 RETURNING calls")
@@ -227,7 +229,9 @@ async function askModel(env, ownerId, reply, model, input, shape = (text) => tex
     const result = await env.AI.run(model, input);
     const text = result?.choices?.[0]?.message?.content ?? result?.response;
     if (typeof text !== "string" || !text.trim()) throw new Error("empty");
-    return reply({ text: shape(text.trim()), left: AI_CALLS_PER_DAY - used.calls }, 200);
+    // Print cortado no meio: faltaria comida sem ninguém saber.
+    if (shape && result?.choices?.[0]?.finish_reason === "length") return reply({ error: "Answer cut short" }, 422);
+    return reply({ text: shape ? shape(text.trim()) : text.trim(), left: AI_CALLS_PER_DAY - used.calls }, 200);
   } catch (cause) {
     console.error("orbe_nutri_ai_failed", cause?.name);
     return reply({ error: "Workers AI is unavailable" }, 502);

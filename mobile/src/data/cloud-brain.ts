@@ -52,6 +52,7 @@ export function describeNutriFailure({ type, status }: { type: string; status?: 
   if (type === 'login') return 'Sua sessão terminou. Entre de novo em Mais.';
   if (status === 404 || status === 503) return 'Esta parte ainda não foi ligada no servidor.';
   if (status === 429) return 'O limite de pedidos à IA de hoje acabou. Volta amanhã.';
+  if (status === 422) return 'Tem comida demais em uma imagem só. Mande a dieta em duas ou mais imagens.';
   if (status === 409) return 'O caderno está cheio. Apague uma anotação antiga.';
   if (status === 400) return 'O servidor não aceitou o texto. Confira o tamanho.';
   return 'Não foi possível falar com o servidor. Confira a internet e tente de novo.';
