@@ -29,7 +29,7 @@ export async function writeSnapshot(content: string) {
 
 /** Apaga tudo o que o app guarda, inclusive as marcações de compra, o treino aberto e o último relatório em PDF. */
 export async function deleteSnapshot() {
-  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile()]) if (target.exists) await target.delete();
+  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile(), consentFile()]) if (target.exists) await target.delete();
 }
 
 /** Marcações da lista de compras: ficam só neste aparelho. */
@@ -118,4 +118,16 @@ export async function pickBackupText(): Promise<string | null> {
   // Alguns gerenciadores do Android não identificam .json; o conteúdo é validado depois.
   const picked = await File.pickFileAsync({ mimeTypes: '*/*' });
   return picked.canceled ? null : picked.result.text();
+}
+
+/** Aceite do termo de privacidade, para não perguntar de novo sem internet. O registro que vale é o do servidor. */
+const consentFile = () => new File(Paths.document, 'orbe-termo.json');
+export async function readConsent(): Promise<string | null> {
+  const target = consentFile();
+  return target.exists ? target.text() : null;
+}
+export async function keepConsent(content: string) {
+  const target = consentFile();
+  if (!target.exists) target.create();
+  await target.write(content);
 }

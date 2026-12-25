@@ -16,9 +16,9 @@ Levantamento de 24/12/2026, feito pelo Claude com as fontes citadas. **Não é p
 Dado de saúde é sensível ([Lei 13.709](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm), arts. 5º e 11).
 
 - [ ] ⚖️ Política de privacidade e termos de uso, em página pública e dentro do app
-- [ ] Consentimento específico e destacado, separado dos termos, com registro da data e do texto aceito (art. 11)
+- [x] Consentimento específico e destacado, com registro da data e da versão do texto (art. 11). ⚖️ O texto ainda precisa de revisão
 - [ ] Dizer para onde os dados vão: Cloudflare (servidor e IA), Google Drive e Hevy, se ligados, e PubMed (só o tema). ⚖️ Conferir a transferência para fora do país (art. 33)
-- [ ] Ver, corrigir, exportar e apagar os dados, e retirar o consentimento (art. 18)
+- [x] Ver, corrigir, exportar e apagar os dados; retirar o consentimento é apagar a conta (art. 18)
 - [ ] Canal de contato e responsável pelos dados (art. 41; pode haver dispensa para empresa pequena ⚖️)
 - [ ] Idade mínima. Para criança, a lei pede consentimento de um responsável (art. 14). Sugestão: primeira versão só para maiores de 18
 - [ ] Plano para vazamento: a referência encontrada é avisar a ANPD e as pessoas em 3 dias úteis e guardar o registro por 5 anos (Resolução CD/ANPD 15/2024; conferir no texto oficial)
@@ -49,7 +49,7 @@ Já existe:
 Falta:
 - [ ] Login para várias pessoas, com sair, recuperar acesso e sessão que vence
 - [ ] Teste com duas contas em cada rota: uma nunca vê, altera ou apaga dado da outra
-- [ ] Apagar conta em todas as tabelas, e apagar a cópia local ao trocar de conta
+- [x] Apagar conta em todas as tabelas, e apagar a cópia local ao trocar de conta
 - [ ] Limite de pedidos por pessoa em todas as rotas, não só na IA
 - [ ] Cópia de segurança do banco, com um teste de restauração
 - [ ] Proteger os dados guardados no aparelho (hoje ficam em arquivos do app, sem criptografia própria)

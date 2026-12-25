@@ -1,0 +1,50 @@
+/** Termo de privacidade do teste. Mudou o sentido do texto? Suba TERMS_VERSION: todos leem e aceitam de novo. */
+export const TERMS_VERSION = 1;
+export const DELETE_WORD = 'APAGAR';
+
+export const TERMS: { title: string; text: string[] }[] = [
+  { title: 'O que eu guardo', text: ['O que você registra: medidas, dieta, treinos, fotos de evolução, objetivo e anotações.', 'Serve só para o Norbi funcionar para você. Não vendo os seus dados e não mostro propaganda.'] },
+  { title: 'Quem pode ver', text: ['As outras pessoas do teste não veem nada seu.', 'Quem cuida do Norbi administra o servidor e, por isso, tem acesso técnico a ele.'] },
+  { title: 'Para onde vai', text: [
+    'Os dados ficam na Cloudflare, uma empresa que guarda dados em servidores de vários países.',
+    'A inteligência artificial também roda lá. Ela recebe só o que o pedido precisa. Para montar a dieta, por exemplo, vão peso, altura, idade, medidas e restrições. A foto do prato vai para ser lida, e eu não a guardo.',
+    'Para buscar estudos, o PubMed recebe só o tema. No código de barras, o Open Food Facts recebe só o número. As animações dos exercícios vêm do GitHub.',
+    'Se um dia você ligar o relógio, eu leio passos, sono e gasto só no aparelho. Eles não vão para a nuvem.',
+  ] },
+  { title: 'O que você pode fazer', text: ['Baixar uma cópia ou apagar a conta quando quiser, em Mais, Conta e dados, Privacidade.', 'Para retirar a sua autorização, apague a conta: sem esses dados, o Norbi não funciona.', 'Dúvidas? Responda ao e-mail do convite.'] },
+  { title: 'O que eu não sou', text: ['Eu ajudo, mas não substituo médico, nutricionista ou treinador. Esta é uma versão de teste e pode falhar.'] },
+];
+
+export type Consent = { version: number | null; acceptedAt: string | null };
+
+export function parseConsent(body: string): Consent {
+  const raw = JSON.parse(body) as Partial<Consent> | null;
+  if (typeof raw !== 'object' || raw === null || !('version' in raw)) throw new Error('Resposta inválida.');
+  return { version: typeof raw.version === 'number' ? raw.version : null, acceptedAt: typeof raw.acceptedAt === 'string' ? raw.acceptedAt : null };
+}
+export const isAccepted = ({ version }: Consent) => version !== null && version >= TERMS_VERSION;
+
+/** Telas que abrem antes do aceite: ler o termo, baixar, apagar, entrar e sair. */
+const FREE = new Set(['/consentimento', '/privacidade', '/conectar', '/conta', '/bem-vindo']);
+/** Conta nova vê a apresentação primeiro e aceita logo antes da primeira avaliação. */
+export const asksConsent = (path: string, blank: boolean) => !FREE.has(path) && !(blank && path === '/');
+
+/** Lista de fotos dentro da cópia vinda do servidor. */
+export function photoIds(body: string): string[] {
+  const raw = JSON.parse(body) as { data?: { evolution_photos?: { photo_id?: unknown }[] } };
+  if (!raw?.data) throw new Error('Resposta inválida.');
+  return (raw.data.evolution_photos ?? []).flatMap(({ photo_id: id }) => (typeof id === 'string' ? [id] : []));
+}
+
+/** Junta a cópia da nuvem, o que só existe no aparelho e as imagens. Em partes, porque as fotos podem ser muitas. */
+export function copyParts(cloud: string, device: Record<string, string | null>, images: { id: string; image: string }[]): string[] {
+  const own = Object.fromEntries(Object.entries(device).flatMap(([name, content]) => {
+    if (!content) return [];
+    try {
+      return [[name, JSON.parse(content) as unknown]];
+    } catch {
+      return [[name, content]];
+    }
+  }));
+  return ['{"nuvem":', cloud, ',"aparelho":', JSON.stringify(own), ',"fotos":[', ...images.map((photo, index) => (index ? ',' : '') + JSON.stringify(photo)), ']}'];
+}

@@ -140,3 +140,13 @@ Tabela `evolution_photos` (migração 0006), uma linha por foto e por conta. Rot
 - Migration `0007_training_items.sql`: rotinas, treinos montados e exercícios próprios. Copia o que havia em `training_saved` e não apaga nada.
 - `POST /api/nutri/plate`: `{ image, foods }`, com JPEG em base64. Devolve o que a IA viu; não guarda a foto e usa o mesmo limite diário de `/api/nutri/ai`.
 - `[assets]`: o Worker entrega o app de `mobile/dist-web`. Rode `npm run web:publicar --prefix mobile` antes de um deploy manual, senão ele falha por falta da pasta. `/api/*` e `/app` passam sempre pelo código.
+
+## Privacidade
+
+Tabela `privacy_consents` (migração `0008_privacy_consents.sql`, só cria a tabela). Rotas, com a mesma proteção das fotos:
+
+- `GET /api/privacy` e `POST /api/privacy/accept`: versão do termo aceita pela conta e a data do primeiro aceite.
+- `GET /api/privacy/export`: tudo da conta, sem o código interno dela. O texto dos PDFs não vai, e o app busca as fotos uma a uma.
+- `POST /api/privacy/delete` com `{ "confirm": "APAGAR" }`: apaga a conta de todas as tabelas em um lote só. Ou sai tudo, ou não sai nada.
+
+Tabela nova com `owner_id` precisa entrar em `TABLES`, em `src/privacy.js`: um teste confere. Sem a migração, as rotas respondem 503 e o app segue sem pedir o aceite.

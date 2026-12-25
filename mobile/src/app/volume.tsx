@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 
 import { NorbiScene } from '@/components/norbi-scene';
 import { Button, Card, LinkButton, More, Muted, Screen, StateCard, useStyles } from '@/components/ui';
+import { StepsCard } from '@/components/steps-card';
 import { SourceList } from '@/components/nutri-brain';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
@@ -70,6 +71,7 @@ export default function VolumeScreen() {
           {cardio.noTime ? <Muted>{cardio.noTime} {cardio.noTime === 1 ? 'cardio ficou' : 'cardios ficaram'} de fora: faltou o tempo.</Muted> : null}
         </Card>
       ) : null}
+      <StepsCard />
       <Card title={week ? 'Você está na semana leve' : 'Está rendendo menos?'}>
         <Muted>{week ? 'Menos séries, com a mesma carga.' : 'Conte o motivo. O Norbi diz se vale ter uma semana mais leve.'}</Muted>
         <Button variant="quiet" label={week ? 'Ver a semana leve' : 'Contar o que houve'} onPress={() => router.push('/semana-leve')} />

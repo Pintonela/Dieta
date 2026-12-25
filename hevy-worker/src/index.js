@@ -1,6 +1,7 @@
 import { withAccess } from "./access.js";
 import { handleNutri, NUTRI_ROUTES } from "./nutri.js";
 import { handlePhotos, PHOTO_ROUTES } from "./photos.js";
+import { handlePrivacy, PRIVACY_ROUTES } from "./privacy.js";
 import { handleTraining, TRAINING_ROUTES } from "./training.js";
 
 const HEVY_API_URL = "https://api.hevyapp.com/v1/workouts";
@@ -689,14 +690,15 @@ export default {
     const trainingRoute = TRAINING_ROUTES.has(url.pathname);
     const nutriRoute = NUTRI_ROUTES.has(url.pathname);
     const photoRoute = PHOTO_ROUTES.has(url.pathname);
-    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute && !nutriRoute && !photoRoute) {
+    const privacyRoute = PRIVACY_ROUTES.has(url.pathname);
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute && !nutriRoute && !photoRoute && !privacyRoute) {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
     const allowedOrigin = getAllowedOrigin(env);
     const requestOrigin = request.headers.get("Origin");
     // O app do celular grava a partir de uma página deste próprio Worker, já autenticada no Access.
-    const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute || photoRoute) && requestOrigin === url.origin;
+    const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute || photoRoute || privacyRoute) && requestOrigin === url.origin;
     if (!allowedOrigin ||
         (requestOrigin !== null && requestOrigin !== allowedOrigin && !sameOriginApp)) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
@@ -705,6 +707,7 @@ export default {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
     const ctx = await withAccess(request, env, context);
+    if (privacyRoute) return handlePrivacy(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (photoRoute) return handlePhotos(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (nutriRoute) return handleNutri(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (trainingRoute) {

@@ -15,7 +15,12 @@
         "backgroundColor": "#fbe3b4",
         "foregroundImage": "./assets/images/norbi-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED"
+      ]
     },
     "web": {
       "output": "single",
@@ -59,6 +64,15 @@
           "cameraPermission": "O Norbi usa a câmera para as suas fotos de evolução, a foto do prato e o código de barras.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
         }
       ]
     ],

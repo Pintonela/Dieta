@@ -1,5 +1,5 @@
 /** Fotos de evolução no Worker, com a sessão do Access. A conta vem da sessão, nunca do que o app envia. */
-const run = (path: string, value?: unknown) => `(async function (value, send) {
+export const run = (path: string, value?: unknown) => `(async function (value, send) {
   const post = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) };
   try {
     const response = await fetch(${JSON.stringify(path)}, { mode: 'same-origin', credentials: 'same-origin', redirect: 'manual', cache: 'no-store', ...(value ? post : {}) });

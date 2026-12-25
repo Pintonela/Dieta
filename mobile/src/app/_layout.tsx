@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 
+import { ConsentGate } from '@/components/consent-gate';
 import { Crash } from '@/components/crash';
 import { RestAlarm } from '@/components/rest-alarm';
 import { LiveProvider } from '@/data/live-provider';
@@ -28,6 +29,7 @@ export default function RootLayout() {
       <OrbeProvider>
         <LiveProvider>
           <Stack screenOptions={{ headerShown: false }} />
+          <ConsentGate />
           <RestAlarm />
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         </LiveProvider>

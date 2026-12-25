@@ -8,6 +8,7 @@ const PLANS_KEY = 'orbe-meus-treinos';
 const CARE_KEY = 'orbe-cuidados';
 const LIGHT_KEY = 'orbe-semana-leve';
 const GUIDE_KEY = 'orbe-primeira-avaliacao';
+const CONSENT_KEY = 'orbe-termo';
 
 export async function readSnapshot() {
   return localStorage.getItem(KEY);
@@ -25,6 +26,7 @@ export async function deleteSnapshot() {
   localStorage.removeItem(CARE_KEY);
   localStorage.removeItem(LIGHT_KEY);
   localStorage.removeItem(GUIDE_KEY);
+  localStorage.removeItem(CONSENT_KEY);
 }
 
 export const sawWelcome = async () => localStorage.getItem('orbe-boas-vindas') !== null;
@@ -88,3 +90,9 @@ export async function pickBackupText() {
 
 /** No navegador não sobra arquivo temporário. */
 export async function discardCached(_uri: string) {}
+
+/** Aceite do termo de privacidade, para não perguntar de novo sem internet. O registro que vale é o do servidor. */
+export const readConsent = async () => localStorage.getItem(CONSENT_KEY);
+export async function keepConsent(content: string) {
+  localStorage.setItem(CONSENT_KEY, content);
+}
