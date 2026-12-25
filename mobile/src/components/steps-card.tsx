@@ -1,47 +1,79 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
-import { Button, Card, formatNumber, Muted, Row, useStyles } from '@/components/ui';
+import { Gauge, metricColor } from '@/components/health-charts';
+import { Button, Card, formatNumber, MenuTile, Muted, Row, useStyles } from '@/components/ui';
+import { Touch } from '@/components/touch';
 import { useHealth } from '@/data/use-health';
 import { useOrbe } from '@/data/orbe-provider';
-import { averageOf, stepNote, stepRange, type HealthDay } from '@/domain/health';
-import { dayIdOf, DAYS } from '@/domain/orbe-state';
-import { useColors } from '@/theme';
+import { averageOf, energyScore, energyTip, sleepScore, sleepText, stepNote, stepRange } from '@/domain/health';
+import { useColors, themed, spacing } from '@/theme';
 
-/** Barras dos 7 dias. Dia sem dado aparece escrito, e não como zero. */
-export function StepBars({ days }: { days: HealthDay[] }) {
-  const colors = useColors();
-  const styles = useStyles();
-  const top = Math.max(1, ...days.map(({ steps }) => steps ?? 0));
-  return days.map(({ date, steps }, index) => {
-    const name = index === days.length - 1 ? 'Hoje, até agora' : DAYS.find(({ id }) => id === dayIdOf(new Date(`${date}T12:00:00`)))?.name ?? date;
-    const value = steps === null ? 'Sem dados' : formatNumber(steps);
-    return (
-      <View key={date} accessible accessibilityLabel={`${name}: ${steps === null ? value : `${value} passos`}`} style={{ gap: 4 }}>
-        <View style={styles.row}><Text style={[styles.body, styles.rowLabel]}>{name}</Text><Text style={steps === null ? styles.small : styles.value}>{value}</Text></View>
-        {steps === null ? null : <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.purpleBright, width: `${(steps / top) * 100}%` }]} /></View>}
-      </View>
-    );
-  });
-}
+const open = () => router.push('/relogio');
 
 /** Junto do cardio. Só existe onde o relógio pode ser lido. */
 export function StepsCard() {
   const { status, days } = useHealth();
   const { snapshot } = useOrbe();
   if (status === 'off' || status === null) return null;
-  const average = days && averageOf(days, 'steps');
+  const age = snapshot?.measurements[0]?.body?.age ?? null;
+  const average = days && averageOf(days, 'steps', age, [days.length - 7, days.length]);
   const today = days?.at(-1)?.steps ?? null;
   return (
     <Card title="Passos">
       {status === 'ready' ? (
         <>
           <Row label="Hoje, até agora" value={today === null ? 'Sem dados' : formatNumber(today)} />
-          <Row label="Média por dia" detail={average ? `${average.days} ${average.days === 1 ? 'dia com dado' : 'dias com dados'}` : undefined} value={average ? formatNumber(average.value) : 'Sem dados'} />
-          {average ? <Muted>{stepNote(average.value, stepRange(snapshot?.measurements[0]?.body?.age ?? null))}</Muted> : null}
+          <Row label="Média da semana" detail={average ? `${average.days} ${average.days === 1 ? 'dia com dado' : 'dias com dados'}` : undefined} value={average ? formatNumber(average.value) : 'Sem dados'} />
+          {average ? <Muted>{stepNote(average.value, stepRange(age))}</Muted> : null}
         </>
       ) : <Muted>Ligue o relógio para ver os seus passos aqui.</Muted>}
-      <Button variant="quiet" label={status === 'ready' ? 'Ver o relógio' : 'Ligar o relógio'} onPress={() => router.push('/relogio')} />
+      <Button variant="quiet" label={status === 'ready' ? 'Ver o relógio' : 'Ligar o relógio'} onPress={open} />
     </Card>
   );
 }
+
+/** Aba Hoje: energia, sono e passos num olhar. Não aparece no navegador nem no iPhone. */
+export function BodyToday() {
+  const colors = useColors();
+  const ui = useStyles();
+  const local = useLocal();
+  const { status, days } = useHealth();
+  const { snapshot } = useOrbe();
+  if (status === 'ask') return <MenuTile icon={{ ios: 'applewatch', android: 'watch', web: 'watch' }} label="Ligar o relógio" detail="Energia, sono e passos aqui no seu dia" onPress={open} />;
+  if (status !== 'ready' || !days) return null;
+  const age = snapshot?.measurements[0]?.body?.age ?? null;
+  const last = days.length - 1;
+  const energy = energyScore(days, last, age)?.value ?? null;
+  const sleep = sleepScore(days, last, age)?.value ?? null;
+  const { steps, night } = days[last];
+  const goal = stepRange(age)?.[0] ?? null;
+  const dials = [
+    { metric: 'energy' as const, name: 'Energia', value: energy === null ? '—' : String(energy), share: energy === null ? null : energy / 100, detail: energy === null ? 'sem dados' : 'de 100' },
+    { metric: 'sleep' as const, name: 'Sono', value: sleep === null ? '—' : String(sleep), share: sleep === null ? null : sleep / 100, detail: night ? sleepText(night.minutes) : 'sem dados' },
+    { metric: 'steps' as const, name: 'Passos', value: steps === null ? '—' : formatNumber(steps), share: steps === null || !goal ? null : steps / goal, detail: steps === null ? 'sem dados' : goal ? `meta ${formatNumber(goal)}` : 'até agora' },
+  ];
+  return (
+    <Touch accessibilityRole="button" accessibilityHint="Abre o relatório do relógio" onPress={open} style={ui.card}>
+      <Text style={ui.cardTitle}>Seu corpo hoje</Text>
+      <View style={local.dials}>
+        {dials.map(({ metric, name, value, share, detail }) => (
+          <View key={metric} style={local.dial}>
+            <Gauge share={share} size={92} color={metricColor(colors, metric)}><Text maxFontSizeMultiplier={1.1} style={[local.number, value.length > 4 && local.long]}>{value}</Text></Gauge>
+            <Text style={local.name}>{name}</Text>
+            <Text style={ui.small}>{detail}</Text>
+          </View>
+        ))}
+      </View>
+      {energy === null ? null : <Text style={ui.muted}>{energyTip(energy)}</Text>}
+    </Touch>
+  );
+}
+
+const useLocal = themed((colors) => ({
+  dials: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', gap: spacing.sm },
+  dial: { alignItems: 'center' },
+  number: { color: colors.text, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  long: { fontSize: 18 },
+  name: { color: colors.text, fontSize: 16, fontWeight: '700' },
+}));
