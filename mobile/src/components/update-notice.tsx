@@ -1,32 +1,19 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { AppState, Text } from 'react-native';
+import { router } from 'expo-router';
+import { Text } from 'react-native';
 
 import { Button, Muted, useStyles } from '@/components/ui';
-import { applyUpdate, checkUpdate } from '@/data/app-update';
+import { useUpdate } from '@/data/use-update';
 
-/** Fica embaixo da versão: confere ao abrir a tela e quando a pessoa volta para o app. */
+/** Fica embaixo da versão, em Mais, e leva à tela de atualização. */
 export function UpdateNotice() {
   const styles = useStyles();
-  const [fresh, setFresh] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState(false);
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    const check = () => { checkUpdate().then((next) => { if (active && next !== null) setFresh(next); }); };
-    check();
-    const listener = AppState.addEventListener('change', (state) => { if (state === 'active') check(); });
-    return () => {
-      active = false;
-      listener.remove();
-    };
-  }, []));
-  if (fresh === null) return null;
-  if (!fresh) return <Muted>Você já está na versão mais nova.</Muted>;
+  const { state } = useUpdate();
+  const open = () => router.push('/atualizar');
+  if (!state || state === 'latest') return <>{state ? <Muted>Você já está na versão mais nova.</Muted> : null}<Button variant="quiet" label="Ver novidades e atualizar" onPress={open} /></>;
   return (
     <>
       <Text accessibilityLiveRegion="polite" style={styles.value}>Tem uma versão nova do Norbi!</Text>
-      <Muted>Leva poucos segundos, e o que você marcou continua guardado.</Muted>
-      <Button icon={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }} busy={busy} label="Atualizar agora" onPress={() => { setBusy(true); applyUpdate(); }} />
+      <Button icon={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }} label="Ver e atualizar" onPress={open} />
     </>
   );
 }

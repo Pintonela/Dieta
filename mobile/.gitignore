@@ -7,6 +7,8 @@ node_modules/
 .expo/
 dist/
 dist-web/
+dist-app/
+dist-app-bruto/
 web-build/
 expo-env.d.ts
 

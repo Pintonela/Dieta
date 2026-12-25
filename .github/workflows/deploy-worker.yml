@@ -72,3 +72,47 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Atualização do app Android por dentro dele. Só esta etapa pode escrever, e só na área de downloads.
+  app:
+    needs: deploy
+    name: Publish Norbi app update
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+
+      - name: Install the same native versions as the APK
+        working-directory: mobile
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm install --no-save --ignore-scripts --no-audit --no-fund $(node scripts/app-atualizacao.mjs fixas)
+
+      - name: Build
+        working-directory: mobile
+        run: npm run app:atualizacao
+
+      # A descrição vai por último: até ela chegar, os celulares seguem na versão anterior.
+      - name: Publish
+        working-directory: mobile/dist-app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view norbi-app > /dev/null 2>&1 || gh release create norbi-app --title "Atualizações do Norbi" --notes "Arquivos que o app Android baixa sozinho." --latest=false
+          gh release view norbi-app --json assets --jq '.assets[].name' > /tmp/publicados
+          for file in *; do
+            case "$file" in android-*.json | versao.json) continue ;; esac
+            grep -qxF "$file" /tmp/publicados || gh release upload norbi-app "$file"
+          done
+          gh release upload norbi-app android-*.json versao.json --clobber
