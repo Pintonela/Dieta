@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { LookChoice } from '@/components/look-choice';
 import { Button, Card, ErrorMessage, More, Muted, Row, Screen, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
+import { healthSupported } from '@/data/health';
 import { signOut } from '@/data/session';
 import { formatDate, localDateKey } from '@/domain/orbe-state';
 
@@ -26,6 +27,8 @@ export default function AccountScreen() {
               <SyncStatus />
               <Button label={snapshot.source === 'cloud' ? 'Atualizar da nuvem' : 'Entrar e buscar da nuvem'} onPress={() => router.push('/conectar')} />
             </Card>
+            {healthSupported ? <Card title="Relógio"><Muted>Passos, sono e gasto, de qualquer relógio que grave no Health Connect.</Muted><Button variant="quiet" label="Abrir relógio" onPress={() => router.push('/relogio')} /></Card> : null}
+            <Card title="Privacidade"><Muted>Veja como os seus dados são usados, baixe uma cópia ou apague a conta.</Muted><Button variant="quiet" label="Abrir privacidade" onPress={() => router.push('/privacidade')} /></Card>
             <Card title="Aparência"><LookChoice /></Card>
             {snapshot.hevy ? <Card title="Hevy"><Muted>O Norbi não usa mais o Hevy. Traga uma última vez o que é seu.</Muted><Button variant="quiet" label="Trazer do Hevy" onPress={() => router.push('/trazer-hevy')} /></Card> : null}
             {signOut ? <Card title="Sair"><Muted>{pendingCount ? 'Envie as alterações antes de sair, para não perdê-las.' : 'Seus dados saem deste aparelho e continuam na sua conta.'}</Muted><Button variant="quiet" label="Sair da conta" disabled={pendingCount > 0} onPress={() => { void clear().then(signOut); }} /></Card> : null}

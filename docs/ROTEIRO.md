@@ -72,9 +72,9 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 ## Bloco 5: relógio (PR 59)
 
 - [ ] **Qualquer relógio, não só Samsung** (pedido em 24/12/2026): no Android, ler do **Health Connect**, onde Samsung Health, Mi Fitness (Xiaomi), Garmin e Google Health (Fitbit) gravam. No iPhone, ler do app **Saúde** da Apple (HealthKit), o que exige uma versão do Norbi para iPhone. O que chega muda com a marca e o modelo: mostrar só o que existe. Samsung Health Data SDK fica como extra, se faltar algo no Health Connect
-- [ ] *Development build*, permissões e leitura por Samsung Health Data SDK e Health Connect
-- [ ] Passos, sono, atividade e Energy Score, com origem e sem duplicar
-- [ ] **Passos na tela de cardio** (pedido em 25/12/2026): passos do dia e média da semana, lidos do relógio, no cartão de cardio de “Volume da semana”. Faixa de referência: 8 a 10 mil por dia até 59 anos e 6 a 8 mil a partir de 60 (Paluch 2022, PubMed 35247352); revisão de 2025 já vê boa parte do ganho perto de 7 mil (PubMed 40713949). Não atribuir à OMS: a recomendação dela é em minutos por semana. Sem relógio, mostrar ausente, e não zero.
+- [ ] Leitura pelo Health Connect: código, permissões e telas prontos em 25/12/2026; falta o teste em celular de verdade. Samsung Health Data SDK só se faltar algo
+- [ ] Passos, sono e gasto ativo: prontos no código, com a soma do próprio Health Connect, que não conta duas vezes. Energy Score não existe no Health Connect
+- [ ] (feito no código, falta o celular) **Passos na tela de cardio** (pedido em 25/12/2026): passos do dia e média da semana, lidos do relógio, no cartão de cardio de “Volume da semana”. Faixa de referência: 8 a 10 mil por dia até 59 anos e 6 a 8 mil a partir de 60 (Paluch 2022, PubMed 35247352); revisão de 2025 já vê boa parte do ganho perto de 7 mil (PubMed 40713949). Não atribuir à OMS: a recomendação dela é em minutos por semana. Sem relógio, mostrar ausente, e não zero.
 - [ ] Calorias do relógio durante o treino ao vivo
 - [ ] Validar no aparelho, comparando com o Samsung Health
 
@@ -182,5 +182,5 @@ Decisão do usuário em 24/12/2026: o app terá banco de treinos próprio, sem d
 - [ ] Testes com duas contas em cada rota: uma nunca lê, altera nem apaga dado da outra
 - [ ] Senha nunca guardada por nós em texto: preferir um serviço de login pronto a criar um
 - [ ] Ao trocar de conta no mesmo celular, a cópia local da anterior é apagada
-- [ ] Consentimento, exportar e apagar conta (dados de saúde)
+- [x] Consentimento, exportar e apagar conta (dados de saúde): pronto em 25/12/2026, falta publicar e aplicar a migração 0008
 - [ ] ORBE Treinos: sugerir, explicar e ajustar treinos, com regras antes da IA

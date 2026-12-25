@@ -10,7 +10,7 @@ export async function createTrainingDatabase({ migrated = true } = {}) {
     return null;
   }
   const sqlite = new DatabaseSync(":memory:");
-  if (migrated) for (const name of ["0002_orbe_nutri_library", "0003_training_history", "0004_orbe_nutri_brain", "0005_training_saved", "0006_evolution_photos", "0007_training_items"]) sqlite.exec(readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8"));
+  if (migrated) for (const name of ["0002_orbe_nutri_library", "0003_training_history", "0004_orbe_nutri_brain", "0005_training_saved", "0006_evolution_photos", "0007_training_items", "0008_privacy_consents"]) sqlite.exec(readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8"));
   const statement = (sql, values = []) => ({
     bind: (...next) => statement(sql, next),
     first: async () => sqlite.prepare(sql).get(...values) ?? null,

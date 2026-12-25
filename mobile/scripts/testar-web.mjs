@@ -41,9 +41,11 @@ const row = { version: 1, state_json: JSON.stringify({
 /** Um estado por conta: a primeira que aparece é a do dono, com os dados inventados; as outras começam vazias. */
 const states = new Map();
 const stateOf = (owner) => { if (!states.has(owner)) states.set(owner, states.size ? { version: 0 } : row); return states.get(owner); };
-const stateDb = { prepare: () => ({ bind: (owner, json, version) => ({
+const stateDb = { prepare: (sql) => ({ bind: (owner, json, version) => ({
   first: async () => (stateOf(owner).version ? { ...stateOf(owner) } : null),
+  all: async () => ({ results: stateOf(owner).version ? [{ ...stateOf(owner) }] : [] }),
   run: async () => {
+    if (sql.startsWith('DELETE')) { states.set(owner, { version: 0 }); return { meta: { changes: 1 } }; }
     if (stateOf(owner).version !== version) return { meta: { changes: 0 } };
     Object.assign(stateOf(owner), { state_json: json, version: version + 1 });
     return { meta: { changes: 1 } };
@@ -52,7 +54,7 @@ const stateDb = { prepare: () => ({ bind: (owner, json, version) => ({
 // Treinos usam um SQLite em memória, com a migração de verdade. Sem ele (Node antigo), o app cai na leitura direta.
 const trainingDb = await createTrainingDatabase();
 const DB = {
-  prepare: (sql) => (/training_|orbe_nutri_|evolution_photos/.test(sql) && trainingDb ? trainingDb : stateDb).prepare(sql),
+  prepare: (sql) => (/training_|orbe_nutri_|evolution_photos|privacy_consents/.test(sql) && trainingDb ? trainingDb : stateDb).prepare(sql),
   batch: (statements) => trainingDb.batch(statements),
 };
 const env = { ALLOWED_ORIGIN: 'https://pintonela.github.io', ALLOWED_EMAIL: 'teste@example.com', ALLOWED_TESTERS: 'nova@example.com', HEVY_API_KEY: 'teste', DB };
