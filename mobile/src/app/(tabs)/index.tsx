@@ -182,14 +182,14 @@ function MealCard({ snapshot, now, meal, next, mark }: {
 function ExtrasCard({ snapshot, date }: { snapshot: OrbeSnapshot; date: string }) {
   const extras = extrasOn(snapshot, date);
   const add = () => router.push('/comi');
-  const icon = { ios: 'plus', android: 'add', web: 'add' } as const;
-  if (!extras.length) return <MenuTile icon={icon} label="Comi algo fora do plano" detail="Some ao dia sem mudar a dieta" onPress={add} />;
+  const icon = { ios: 'camera', android: 'photo_camera', web: 'photo_camera' } as const;
+  if (!extras.length) return <MenuTile icon={icon} label="Comi algo fora do plano" detail="Foto do prato, código de barras ou busca" onPress={add} />;
   return (
     <Card title="Fora do plano">
       {extras.map((food) => <Row key={food.id} label={food.name} detail={food.qty || undefined} value={food.kcal === null ? '— kcal' : `${formatNumber(food.kcal)} kcal`} />)}
       {extras.some(({ kcal }) => kcal === null) ? <Muted>O que está com “—” não entra na soma: as calorias não são conhecidas.</Muted>
         : extras.some(isPartial) ? <Muted>Nem tudo tem os macros informados: proteína, carboidratos e gorduras podem ser maiores.</Muted> : null}
-      <Button variant="quiet" icon={icon} label="Somar ou tirar" onPress={add} />
+      <Button variant="quiet" icon={icon} label="Somar mais ou tirar" onPress={add} />
     </Card>
   );
 }
