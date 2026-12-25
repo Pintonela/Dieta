@@ -138,5 +138,6 @@ Lista completa e ordem em `docs/ROTEIRO.md`. Pendências desta etapa:
 - Corrigido o botão de opção que saía da tela com texto comprido (`form.tsx`).
 - **Revisão, layout:** Hoje com anel menor e o que falta ao lado; treino do dia (`today-session.ts`) e “Sua semana” (`week-strip.tsx`) em Hoje; atalhos dois por linha em Treino (`TileGrid`); “Comeu de novo?” soma em um toque (`repeatExtra`); calorias embaixo do nome do alimento; gráfico com área.
 - **Revisão, erros corrigidos:** nome de alimento partido em tela de 320 px; `/nutrientes` sem dia; endereço errado em inglês (`+not-found.tsx`); tela branca em falha (`crash.tsx`); cópia local estragada impedia ler a nuvem (`orbe-provider.tsx`); página marcada como inglês (`app.json`); textos que ainda citavam o Hevy; “0 treinos guardados” repetido; arquivos do app sem cache (`_headers`).
+- **Aviso de versão nova** (`update-notice.tsx`, `app-version.ts`): em Mais, embaixo da versão, no app do navegador. Compara os arquivos em uso com os publicados e recarrega. No APK não aparece.
 - **Aceito:** colunas dos dias em Dieta têm 34 px de largura em tela de 320 px (altura de 150 px).
 - **Falta:** aparelho real, IA e PubMed reais com os prompts novos. Depois de publicar: liberar e convidar os dois próximos testadores.
