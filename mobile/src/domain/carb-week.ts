@@ -3,6 +3,7 @@ import { balance, dietKey, LIMITS, type Adjustment } from './diet.ts';
 import { composedFood, copyOf, formatRawQuantity, totalsOf, unitConfig, verifiedMeals, type MacroTotals, type RawFood, type RawMeal } from './engine.ts';
 import { hasUnknownMacros } from './free-meal.ts';
 import { dayIdOf, DAYS, formatDate, localDateKey, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
+import { kcalFloor } from './safety.ts';
 import { parseDays, planWeek } from './training-week.ts';
 import { setsOf, type Training } from './workouts.ts';
 
@@ -158,7 +159,7 @@ export function planCarbWeek(snapshot: OrbeSnapshot, loads: WeekLoads): CarbWeek
       if (!meals) return null;
       const after = totalsOf(meals) as MacroTotals;
       // O descanso não desce abaixo do metabolismo basal por causa desta distribuição.
-      if (after.kcal < total.kcal && after.kcal < (latest?.tmb ?? 0)) return null;
+      if (after.kcal < total.kcal && after.kcal < kcalFloor(latest?.tmb)) return null;
       const weight = latest?.weight ?? 0;
       const energy = after.p * 4 + after.c * 4 + after.g * 9;
       // Sem peso na avaliação, não se inventa meta por quilo.

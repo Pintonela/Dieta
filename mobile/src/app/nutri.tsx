@@ -20,6 +20,7 @@ import { ADHERENCE, shiftSplit, splitLimits, splitOf, type Split } from '@/domai
 import { draftWithModel } from '@/domain/nutri-model';
 import { RED_KEYS, redMeatText } from '@/domain/red-meat';
 import { dayIdOf, DAYS, formatDate, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
+import { HEALTH, healthOf, pickHealth } from '@/domain/safety';
 import { themed, spacing } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
@@ -113,6 +114,7 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
   const [mealCount, setMealCount] = useState(() => String(Math.min(6, Math.max(3, Number.parseInt(focus?.mealCount ?? '', 10) || snapshot.mealsByDay[today]?.length || 3))));
   // Restrição não registrada é "não sei", e não "não tenho": a pessoa precisa responder.
   const [restricted, setRestricted] = useState(focus?.foodRestrictions.trim() ? 'yes' : '');
+  const [health, setHealth] = useState(() => healthOf(snapshot.measurements));
   const [restrictions, setRestrictions] = useState(focus?.foodRestrictions ?? '');
   const [preferences, setPreferences] = useState(focus?.foodPreferences ?? '');
   const [days, setDays] = useState<string[]>([today]);
@@ -128,7 +130,7 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
 
   const answersFor = (without: string[], macros: Split | null = null): NutriAnswers => {
       if (restricted === 'yes' && !restrictions.trim()) throw new Error('Escreva quais alimentos você não pode ou não quer comer.');
-      return { goal: goals[0] ?? '', others: goals.slice(1), mealCount: Number(mealCount), preferences, restrictions: restricted === 'yes' ? restrictions : restricted === 'no' ? '' : null, removed: without, habits: habits.read(), split: macros };
+      return { goal: goals[0] ?? '', others: goals.slice(1), mealCount: Number(mealCount), preferences, restrictions: restricted === 'yes' ? restrictions : restricted === 'no' ? '' : null, health, removed: without, habits: habits.read(), split: macros };
   };
   const chosenDays = DAYS.map(({ id }) => id).filter((id) => days.includes(id));
   const slots = mealSlots(snapshot.plan?.meals[chosenDays[0] ?? today] ?? [], Number(mealCount));
@@ -261,6 +263,7 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
       ) : at === 1 ? <HabitsStep snapshot={snapshot} habits={habits} /> : at === 2 ? (
         <Card>
           <Choice required label="Quantas refeições por dia?" options={mealOptions} value={mealCount} onChange={setMealCount} />
+          <MultiChoice label="Saúde: marque o que vale para você (obrigatório)" options={HEALTH} values={health} onChange={(values) => setHealth(pickHealth(health, values))} />
           <Choice required paired label="Alergia, restrição ou algo que não come?" options={[{ value: 'no', label: 'Não' }, { value: 'yes', label: 'Sim' }]} value={restricted} onChange={setRestricted} />
           {restricted === 'yes' ? <TextField multiline label="Quais? Separe por vírgula, como: leite, amendoim" value={restrictions} onChange={setRestrictions} /> : null}
           <TextField multiline label="Alimentos que você prefere (opcional)" value={preferences} onChange={setPreferences} />

@@ -1,9 +1,10 @@
 /** Primeira avaliação em conversa: uma pergunta por vez, nenhuma obrigatória. As contas são as mesmas da avaliação completa. */
 type Form = Record<string, string>;
-export type Ask = { id: 'goal' | 'body' | 'about' | 'activity' | 'tape' | 'training' | 'food'; title: string; text: string; fields: string[] };
+export type Ask = { id: 'goal' | 'body' | 'about' | 'activity' | 'tape' | 'training' | 'food' | 'health'; title: string; text: string; fields: string[] };
 
 export const ASKS: Ask[] = [
   { id: 'goal', title: 'O que você quer?', text: 'Escolha até três, começando pelo mais importante. A sua dieta e o seu treino partem daqui.', fields: ['primary', 'secondary', 'tertiary'] },
+  { id: 'health', title: 'Tem algo de saúde que eu preciso saber?', text: 'Marque o que vale para você. Assim eu sei quando a sua dieta precisa de um profissional.', fields: ['health'] },
   { id: 'body', title: 'Quanto você pesa e mede?', text: 'Vale o último número que você lembra. Depois a gente acompanha juntos.', fields: ['weight', 'height'] },
   { id: 'about', title: 'Me conta de você', text: 'Com a idade e a categoria, eu calculo quanta energia você gasta por dia.', fields: ['age', 'sex'] },
   { id: 'activity', title: 'Como é o seu dia?', text: 'Pense na semana inteira: trabalho, caminhada e treino.', fields: ['activityLevel'] },

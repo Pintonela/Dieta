@@ -2,6 +2,7 @@
 import { composeInPlace, copyOf, formatRawQuantity, macroTargets, previewAdjustment, totalsOf, verifiedMeals, type MacroSettings, type MacroTotals, type RawMeal } from './engine.ts';
 import { hasUnknownMacros } from './free-meal.ts';
 import type { DayId, Measurement, OrbeSnapshot } from './orbe-state.ts';
+import { goalProblem } from './safety.ts';
 
 /** Troca as refeições do dia pelo resultado do ajuste. `before` identifica a dieta que a pessoa viu. */
 export type DietAdjust = {
@@ -60,7 +61,7 @@ export function balance(settings: MacroSettings): MacroSettings & { proteinPerce
 }
 
 /** Lê os campos digitados. Lança a explicação quando algo não serve. */
-export function readGoal(form: { kcal: string; protein: string; fat: string }, weight: number | null, date: string | null) {
+export function readGoal(form: { kcal: string; protein: string; fat: string }, weight: number | null, date: string | null, person: Parameters<typeof goalProblem>[1] = {}) {
   const read = (label: string, typed: string, [low, high]: readonly [number, number], unit: string) => {
     const value = /^\d{1,5}([.,]\d{1,2})?$/.test(typed.trim()) ? Number(typed.trim().replace(',', '.')) : NaN;
     if (!(value >= low && value <= high)) throw new Error(`${label}: informe um valor entre ${String(low).replace('.', ',')} e ${String(high).replace('.', ',')} ${unit}, sem ponto de milhar.`);
@@ -72,6 +73,8 @@ export function readGoal(form: { kcal: string; protein: string; fat: string }, w
     fatPercent: read('Gorduras', form.fat, LIMITS.fat, '%'), carbsPercent: 0, assessmentWeight: weight, assessmentDate: date,
   });
   if (!goal.valid) throw new Error('A proteína e a gordura já passam das calorias. Aumente as calorias ou reduza uma delas.');
+  const problem = goalProblem(goal.kcal, person);
+  if (problem) throw new Error(problem);
   return goal;
 }
 

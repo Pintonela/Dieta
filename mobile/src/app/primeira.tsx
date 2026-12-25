@@ -14,6 +14,7 @@ import { ACTIVITIES, BASICS, CIRCUMFERENCES, LEVELS, previewAssessment, SEXES } 
 import { ASKS, finalForm, isAnswered, TAPE_FIELDS, type Ask } from '@/domain/first-assessment';
 import { GOALS, goalsOf } from '@/domain/goals';
 import { DAYS, formatDate, isBlank, localDateKey } from '@/domain/orbe-state';
+import { HEALTH, pickHealth, readHealth } from '@/domain/safety';
 import { radius, spacing, themed } from '@/theme';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -112,6 +113,7 @@ function Answer({ ask, form, set }: { ask: Ask; form: Record<string, string>; se
     case 'goal':
       return <RankedChoice label="Toque na ordem de importância" options={GOALS} values={goalsOf(form)} max={3}
         onChange={([primary = '', secondary = '', tertiary = '']) => { set('primary', primary); set('secondary', secondary); set('tertiary', tertiary); }} />;
+    case 'health': return <MultiChoice label="Marque o que vale para você" options={HEALTH} values={readHealth(form.health)} onChange={(values) => set('health', pickHealth(readHealth(form.health), values).join(','))} />;
     case 'body': return <NumberFields fields={BASICS.filter(({ id }) => id !== 'age')} form={form} onChange={set} />;
     case 'about': return <><NumberFields fields={BASICS.filter(({ id }) => id === 'age')} form={form} onChange={set} />{sex}</>;
     case 'activity': return <Choice label="Atividade física" options={ACTIVITIES} value={form.activityLevel ?? ''} onChange={(value) => set('activityLevel', value)} />;

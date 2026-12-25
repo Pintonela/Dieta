@@ -4,7 +4,7 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 
 import { ConsentGate } from '@/components/consent-gate';
-import { Crash } from '@/components/crash';
+import { Crash, ScreenGuard } from '@/components/crash';
 import { ReminderSync } from '@/components/reminder-sync';
 import { RestAlarm } from '@/components/rest-alarm';
 import { LiveProvider } from '@/data/live-provider';
@@ -35,7 +35,7 @@ export default function RootLayout() {
     <ThemeProvider value={themes[scheme]}>
       <OrbeProvider>
         <LiveProvider>
-          <Stack screenOptions={{ headerShown: false }} />
+          <Stack screenOptions={{ headerShown: false }} screenLayout={({ children }) => <ScreenGuard>{children}</ScreenGuard>} />
           <ConsentGate />
           <RestAlarm />
           <ReminderSync />

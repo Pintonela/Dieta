@@ -94,6 +94,7 @@ export default function TodayScreen() {
           const card = (meal: Meal, next: boolean) => <MealCard key={meal.id} snapshot={snapshot} now={now} meal={meal} next={next} mark={mark} />;
           return (
             <>
+              {nextIndex >= 0 ? card(meals[nextIndex], true) : null}
               <Card>
                 <View
                   accessible
@@ -116,10 +117,9 @@ export default function TodayScreen() {
                 {hasUnknownFood(meals) ? <Muted>A refeição livre fica fora desta conta: as calorias e os macros dela não são conhecidos.</Muted> : null}
                 {editable ? <SyncStatus /> : <Muted>Dados do backup de {formatDate(localDateKey(new Date(snapshot.importedAt)))}. Para marcar o que comeu, busque os dados da nuvem em Mais.</Muted>}
               </Card>
+              <TrainingTile snapshot={snapshot} now={now} />
               <AchievementNews />
               <BodyToday />
-              {nextIndex >= 0 ? card(meals[nextIndex], true) : null}
-              <TrainingTile snapshot={snapshot} now={now} />
               {editable ? <WeekStrip snapshot={snapshot} now={now} /> : null}
               {meals.map((meal, index) => (index === nextIndex ? null : card(meal, false)))}
               {editable ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}

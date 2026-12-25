@@ -108,7 +108,7 @@ export function createAssessment(form: AssessmentInput, now = new Date()): Asses
   const [primary = '', secondary = '', tertiary = ''] = goalsOf(form);
   const focus: Record<string, string> = { primary, secondary, ...Object.fromEntries([...FOCUS.map(({ id }) => id), 'foodPreferences', 'foodRestrictions'].map((id) => [id, form[id]?.trim() ?? ''])) };
   // Campos que o site ainda não tem: só entram quando preenchidos.
-  for (const [id, value] of Object.entries({ tertiary, trainingDays: form.trainingDays, trainingLevel: form.trainingLevel })) if (value) focus[id] = value;
+  for (const [id, value] of Object.entries({ tertiary, trainingDays: form.trainingDays, trainingLevel: form.trainingLevel, health: form.health })) if (value) focus[id] = value;
   return { kind: 'assessment', record: {
     id: `m-${now.getTime()}`, date,
     weight: metrics.weight, bf: result.bf, waist: metrics.armyWaistAverage ?? metrics.abdomen ?? metrics.waist,

@@ -89,14 +89,17 @@ export function Helper() {
   const start = (modo: string) => go({ pathname: '/conversa', params: { modo } });
   return (
     <>
+      {/* Metade dele fica fora da tela, para não cobrir números. O corte evita que a página alargue no navegador. */}
+      <View pointerEvents="box-none" style={local.clip}>
       <Animated.View
         {...drag.handlers}
-        onLayout={() => drag.limit(width - SIZE - spacing.md * 2, height - insets.top - insets.bottom - BAR_HEIGHT - SIZE - spacing.xl * 2)}
+        onLayout={() => drag.limit(width - SIZE / 2, height - insets.top - insets.bottom - BAR_HEIGHT - SIZE - spacing.xl * 2)}
         style={[local.float, { bottom: BAR_HEIGHT + insets.bottom + spacing.lg, transform: drag.move.getTranslateTransform() }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Norbi, ajudante. Ele ${SEEN[humor]}`} accessibilityHint="Abre a ajuda e as perguntas" onPress={() => { setNow(new Date()); setOpen(true); }} style={({ pressed }) => [local.face, pressed && local.pressed]}>
           <Norbi mood={face} size={64} stage={stage} />
         </Pressable>
       </Animated.View>
+      </View>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <KeyboardAvoidingView behavior="padding" style={local.fill}>
         <Pressable accessibilityLabel="Fechar a ajuda" onPress={() => setOpen(false)} style={local.shade} />
@@ -136,7 +139,8 @@ export function Helper() {
 }
 
 const useLocal = themed((colors) => ({
-  float: { userSelect: 'none', position: 'absolute', right: spacing.md, width: SIZE, height: SIZE },
+  clip: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
+  float: { userSelect: 'none', position: 'absolute', right: -SIZE / 2, width: SIZE, height: SIZE },
   face: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.goldSoft, backgroundColor: colors.cardElevated, boxShadow: '0 6px 16px rgba(0, 0, 0, 0.45)' },
   pressed: { transform: [{ scale: 0.94 }] },
   fill: { flex: 1 },

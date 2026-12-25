@@ -1,14 +1,15 @@
 /** Termo de privacidade do teste. Mudou o sentido do texto? Suba TERMS_VERSION: todos leem e aceitam de novo. */
-export const TERMS_VERSION = 2;
+export const TERMS_VERSION = 3;
 /** Para quem já aceitou a versão anterior. */
 export const TERMS_NEWS = [
-  'O diário do dia guarda na sua conta o que você responde sobre café, álcool e estresse.',
-  'O relógio, se você ligar, mostra também batimentos, respiração, oxigênio e temperatura da pele. Isso fica só no aparelho.',
+  'Pergunto sobre a sua saúde (gravidez, transtorno alimentar, doença ou remédio) para saber quando a dieta precisa de um profissional.',
+  'Guardo até 10 versões anteriores da sua dieta, das avaliações e do diário, para você poder desfazer um engano.',
+  'No botão “Preciso de ajuda”, a sua mensagem chega a quem cuida do Norbi com o seu e-mail.',
 ];
 export const DELETE_WORD = 'APAGAR';
 
 export const TERMS: { title: string; text: string[] }[] = [
-  { title: 'O que eu guardo', text: ['O que você registra: medidas, dieta, treinos, fotos de evolução, objetivo e anotações.', 'No diário do dia, guardo o que você responde sobre café, álcool e estresse. Responder é opcional.', 'Serve só para o Norbi funcionar para você. Não vendo os seus dados e não mostro propaganda.'] },
+  { title: 'O que eu guardo', text: ['O que você registra: medidas, dieta, treinos, fotos de evolução, objetivo e anotações.', 'No diário do dia, guardo o que você responde sobre café, álcool e estresse. Responder é opcional.', 'Guardo também a sua resposta de saúde e até 10 versões anteriores da dieta, das avaliações e do diário. Ao apagar a conta, tudo isso sai junto.', 'Se você pedir ajuda, guardo a sua mensagem, o seu e-mail, a versão do app, o tipo de aparelho e, se uma tela falhou, qual foi, até resolver.', 'Serve só para o Norbi funcionar para você. Não vendo os seus dados e não mostro propaganda.'] },
   { title: 'Quem pode ver', text: ['As outras pessoas do teste não veem nada seu.', 'Quem cuida do Norbi administra o servidor e, por isso, tem acesso técnico a ele.'] },
   { title: 'Para onde vai', text: [
     'Os dados ficam na Cloudflare, uma empresa que guarda dados em servidores de vários países.',
@@ -16,7 +17,7 @@ export const TERMS: { title: string; text: string[] }[] = [
     'Para buscar estudos, o PubMed recebe só o tema. No código de barras, o Open Food Facts recebe só o número. As animações dos exercícios e as atualizações do app Android vêm do GitHub.',
     'Se você ligar o relógio, no app Android, eu leio passos, sono, gasto, batimentos, respiração, oxigênio e temperatura da pele. Leio só no aparelho: nada disso vai para a nuvem.',
   ] },
-  { title: 'O que você pode fazer', text: ['Baixar uma cópia ou apagar a conta quando quiser, em Mais, Conta e dados, Privacidade.', 'Para retirar a sua autorização, apague a conta: sem esses dados, o Norbi não funciona.', 'Dúvidas? Responda ao e-mail do convite.'] },
+  { title: 'O que você pode fazer', text: ['Baixar uma cópia ou apagar a conta quando quiser, em Mais, Conta e dados, Privacidade.', 'Para retirar a sua autorização, apague a conta: sem esses dados, o Norbi não funciona.', 'Dúvidas? Toque em “Preciso de ajuda”, em Mais, ou responda ao e-mail do convite.'] },
   { title: 'O que eu não sou', text: ['Eu ajudo, mas não substituo médico, nutricionista ou treinador. Esta é uma versão de teste e pode falhar.'] },
 ];
 

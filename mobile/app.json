@@ -2,7 +2,7 @@
   "expo": {
     "name": "Norbi",
     "slug": "orbe-saude",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "runtimeVersion": "1",
     "updates": {
       "url": "https://github.com/Pintonela/Dieta/releases/download/norbi-app/android-1.json",
@@ -15,11 +15,12 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.orbe.saude",
-      "versionCode": 4,
+      "versionCode": 5,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#fbe3b4",
-        "foregroundImage": "./assets/images/norbi-foreground.png"
+        "foregroundImage": "./assets/images/norbi-rosto.png",
+        "monochromeImage": "./assets/images/norbi-cor-unica.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -56,7 +57,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/norbi-foreground.png",
+          "icon": "./assets/images/norbi-lembrete.png",
           "color": "#7654a8"
         }
       ],

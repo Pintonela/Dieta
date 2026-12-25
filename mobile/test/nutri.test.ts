@@ -25,7 +25,7 @@ const sample = (measurements: unknown[] = [assessment('m-1', '2026-12-10')]): an
   macroDietBaseByDay: { seg: [1] }, priorityFoodsByDay: { seg: ['cafe:0'] }, measurements,
 });
 const read = (state: unknown) => parseCloudState(JSON.stringify({ state }), now);
-const answers = (extra: Partial<NutriAnswers> = {}): NutriAnswers => ({ goal: 'recomposição corporal', mealCount: 4, preferences: '', restrictions: '', removed: [], ...extra });
+const answers = (extra: Partial<NutriAnswers> = {}): NutriAnswers => ({ goal: 'recomposição corporal', mealCount: 4, preferences: '', restrictions: '', health: ['none'], removed: [], ...extra });
 const keysOf = (draft: { meals: { items: { key?: string }[] }[] }) => draft.meals.flatMap((meal) => meal.items.map((item) => item.key!));
 
 test('o núcleo e o catálogo são os do site', () => {
@@ -210,4 +210,9 @@ test('os trechos trazem título e página certos, ou dizem que a página não é
   }
   const titleOnly = { documents: [], results: [{ name: 'Proteína', documentId: 'e', chunkIndex: 0, content: '[Página 1] Sumário do livro.' }] };
   assert.deepEqual(parseLibrary(JSON.stringify(titleOnly), 'proteína').passages, []);
+});
+
+test('sem resposta de saúde ou com cuidado especial, não monta sozinho', () => {
+  assert.throws(() => createDraft(read(sample()), ['seg'], answers({ health: [] })), /pergunta de saúde/);
+  assert.throws(() => createDraft(read(sample()), ['seg'], answers({ health: ['pregnancy'] })), /médico ou nutricionista/);
 });
