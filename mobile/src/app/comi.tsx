@@ -83,13 +83,13 @@ export default function ExtraScreen() {
               ) : (
                 <Card>
                   <Choice required paired label="Quando?" options={[{ value: 'hoje', label: 'Hoje' }, { value: 'ontem', label: 'Ontem' }]} value={when} onChange={setWhen} />
-                  <TextField label="O que você comeu?" maxLength={60} value={search} onChange={setSearch} />
+                  <Button icon={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} label="Tirar foto do prato" onPress={() => setCapture('foto')} />
+                  <Button variant="quiet" icon={{ ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' }} label="Ler código de barras" onPress={() => setCapture('barras')} />
+                  <TextField label="Ou busque pelo nome" maxLength={60} value={search} onChange={setSearch} />
                   {again.length ? <Muted>Comeu de novo? Um toque soma a mesma quantidade:</Muted> : null}
                   {again.map((food) => <Row key={food.id} label={food.name} detail={food.qty || undefined} value={`+ ${kcalOf(food.kcal)}`} hint="Soma ao dia a mesma quantidade" onPress={() => add(() => repeatExtra(food))} />)}
                   {found.map((choice) => <Row key={choice.name} label={choice.name} detail="Por 100 g" value={kcalOf(choice.per100.kcal)} hint="Escolhe este alimento" onPress={() => choose(choice)} />)}
                   {search.trim() && !found.length ? <Muted>Não está na lista. Escreva à mão: basta o nome e as calorias.</Muted> : null}
-                  <Button icon={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} label="Tirar foto do prato" onPress={() => setCapture('foto')} />
-                  <Button variant="quiet" icon={{ ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' }} label="Ler código de barras" onPress={() => setCapture('barras')} />
                   <Button variant="quiet" label="Escrever à mão" onPress={() => { setByHand(BLANK); setError(null); }} />
                   <Alert>{error}</Alert>
                 </Card>
