@@ -1,5 +1,5 @@
 /** Junta o que o ORBE Nutri sabe: caderno da pessoa, base inicial, PubMed filtrado e PDFs. */
-import { methodsFor, methodsForQuestion, plainNotes } from './coach-methods.ts';
+import { dietMethods, methodsFor, methodsForQuestion, plainNotes } from './coach-methods.ts';
 import { GOALS, type Topic } from './goals.ts';
 import { BASE } from './nutri-base.ts';
 import { normalize } from './nutri-foods.ts';
@@ -12,7 +12,7 @@ export type Note = { id: string; title: string; source: string; content: string 
 /** Fonte numerada mostrada à pessoa e à IA. */
 export type Source = { kind: 'caderno' | 'base' | 'estudo' | 'pdf' | 'treinador'; name: string; content: string; url: string | null; level?: string };
 
-export const TOPIC_NAMES: Record<Topic, string> = { proteina: 'Proteína e músculo', emagrecimento: 'Emagrecimento sem perder músculo', recomposicao: 'Recomposição corporal', manutencao: 'Manter o peso', treino: 'Volume e frequência de treino', forca: 'Força, esforço e descanso', endurance: 'Cardio e resistência', mobilidade: 'Mobilidade e alongamento', potencia: 'Saltos e potência' };
+export const TOPIC_NAMES: Record<Topic, string> = { proteina: 'Proteína e músculo', emagrecimento: 'Emagrecimento sem perder músculo', recomposicao: 'Recomposição corporal', manutencao: 'Manter o peso', treino: 'Volume e frequência de treino', forca: 'Força, esforço e descanso', endurance: 'Cardio e resistência', mobilidade: 'Mobilidade e alongamento', potencia: 'Saltos e potência', alimentacao: 'Frutas, vegetais, gorduras boas e adesão' };
 export const pubmedUrl = (id: string) => `https://pubmed.ncbi.nlm.nih.gov/${id}/`;
 
 const word = (value: unknown) => (typeof value === 'string' && value ? value : null);
@@ -54,6 +54,7 @@ export function topicsForQuestion(question: string, goals: string[]): Topic[] {
   const text = normalize(question);
   const found: Topic[] = [
     ...(/along|flexib|mobilid|amplitude/.test(text) ? ['mobilidade' as const] : []),
+    ...(/frut|vegeta|legume|verdur|salada|fibra|azeite|castanh|nozes|oleagin|amendoim|gordura boa|adesao|seguir a dieta/.test(text) ? ['alimentacao' as const] : []),
     ...(/cardio|corrida|correr|caminh|bicicleta|endurance|folego|vo2/.test(text) ? ['endurance' as const] : []),
     ...(/salto|pliomet|potencia|explos/.test(text) ? ['potencia' as const] : []),
     ...(/forca|falha|descans|reserva|\brpe\b|\brir\b/.test(text) ? ['forca' as const] : []),
@@ -84,12 +85,15 @@ export function sourcesFor(question: string, topics: Topic[], { evidence, notes,
   ];
 }
 
-/** Para a dieta: o melhor estudo de cada um dos dois primeiros temas, e trechos do caderno e dos PDFs. */
+/** Para a dieta: o melhor estudo de cada um dos três primeiros temas, trechos do caderno e dos PDFs e uma ideia dos treinadores do app. */
 export function dietSources(question: string, topics: Topic[], gathered: Gathered) {
   const all = sourcesFor(question, topics, gathered);
   const seen = new Set<string>();
-  const studies = topics.flatMap((topic) => gathered.evidence.find((entry) => entry.topic === topic)?.studies.find(({ id }) => !seen.has(id) && seen.add(id)) ?? []).slice(0, 2).map(studySource);
-  return { documents: all.filter(({ kind, name }) => kind === 'caderno' || kind === 'pdf' || (kind === 'treinador' && methodsFor(topics, gathered.notes).some(({ name: known }) => known === name))).slice(0, 3), studies: studies.length ? studies : BASE.filter(({ topic }) => topics.includes(topic)).slice(0, 2).map(baseSource) };
+  const studies = topics.flatMap((topic) => gathered.evidence.find((entry) => entry.topic === topic)?.studies.find(({ id }) => !seen.has(id) && seen.add(id)) ?? []).slice(0, 3).map(studySource);
+  const missing = topics.slice(0, 3).filter((topic) => !gathered.evidence.some((entry) => entry.topic === topic && entry.studies.length));
+  return { documents: [...all.filter(({ kind, name }) => kind === 'caderno' || kind === 'pdf' || (kind === 'treinador' && methodsFor(topics, gathered.notes).some(({ name: known }) => known === name))).slice(0, 3), ...dietMethods(1)],
+    // Tema sem estudo do PubMed agora: vale a base conferida que vem com o app.
+    studies: [...studies, ...missing.flatMap((topic) => BASE.find((entry) => entry.topic === topic) ?? []).map(baseSource)].slice(0, 3) };
 }
 
 /** Tira do texto as citações de fontes que não existem e devolve só as que foram usadas. */

@@ -27,7 +27,7 @@ const brief = (text: string) => eaten(text).map(({ choice, byUnit, amount }) => 
 
 test('comida com quantidade vira rascunho com o nome da tabela', () => {
   assert.deepEqual(brief('comi 100g de arroz e 2 maçãs'), [['Arroz cozido', 'g', '100'], ['Maçã Fuji', 'un', '2']]);
-  assert.deepEqual(brief('Hoje eu comi cento e vinte gramas de lentilha, uma maçã e meia banana'), [['Lentilha cozida', 'g', '120'], ['Maçã Fuji', 'un', '1'], ['Banana prata', 'g', '']]);
+  assert.deepEqual(brief('Hoje eu comi cento e vinte gramas de lentilha, uma maçã e meia banana'), [['Lentilha cozida', 'g', '120'], ['Maçã Fuji', 'un', '1'], ['Banana prata', 'un', '0,5']]);
   assert.deepEqual(brief('jantei macarrão 200 g com tomate 50g'), [['Macarrão cozido', 'g', '200'], ['Tomate', 'g', '50']]);
   assert.deepEqual(brief('comi 62,5 g de aveia no café da manhã'), [['Aveia em flocos', 'g', '62,5']]);
   assert.deepEqual(brief('comi dois pães franceses e meio, e tomate'), [['Pão francês', 'un', '2,5'], ['Tomate', 'g', '']]);

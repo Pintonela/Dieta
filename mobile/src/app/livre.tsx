@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { TextField } from '@/components/form';
+import { FreeKcal } from '@/components/free-kcal';
 import { Alert, Button, Card, formatNumber, Muted, Row, Screen, StateCard, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { foodsToRestore, isFreeMeal, readFreeKcal } from '@/domain/free-meal';
@@ -38,15 +38,14 @@ export default function FreeMealScreen() {
           const save = () => attempt((onDay, id) => freeMeal(onDay, id, readFreeKcal(kcal)));
           const field = (
             <>
-              <TextField numeric label="Quantas calorias você imagina? (opcional)" maxLength={4} value={kcal} onChange={(value) => { setTyped(value); setError(null); }} />
+              <FreeKcal snapshot={snapshot} label="Quantas calorias você imagina? (opcional)" value={kcal} onChange={(value) => { setTyped(value); setError(null); }} />
               <Muted>Se deixar vazio, a refeição fica fora das somas do dia.</Muted>
             </>
           );
-          const tip = 'Um lanche completo costuma passar de 1.000 kcal.';
           if (!free) {
             return (
               <>
-                <Card title={meal.title} help={`Você come o que quiser nesta refeição. ${tip} Os alimentos de hoje ficam guardados para voltar depois. O dia não recebe nota se você marcar a refeição livre como consumida.`}>
+                <Card title={meal.title} help={`Você come o que quiser nesta refeição. Os alimentos de hoje ficam guardados para voltar depois. O dia não recebe nota se você marcar a refeição livre como consumida.`}>
                   {field}
                   <Muted>Vale para toda {dayName}, até você desfazer. As marcações desta refeição são retiradas e a “dieta anterior” guardada para este dia é substituída.</Muted>
                   <Alert>{error}</Alert>
@@ -69,7 +68,7 @@ export default function FreeMealScreen() {
           }
           return (
             <>
-              <Card title={meal.title} help={tip}>
+              <Card title={meal.title}>
                 <Muted>{known ? `Hoje conta como ${formatNumber(known)} kcal.` : 'Hoje as calorias dela não são conhecidas.'}</Muted>
                 {field}
                 <Alert>{error}</Alert>

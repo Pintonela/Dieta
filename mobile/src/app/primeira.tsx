@@ -72,6 +72,7 @@ function Guide({ required }: { required: boolean }) {
       <Page title="Pronto, já te conheço!" onBack={leave}
         footer={<><Button label="Montar a minha dieta" onPress={() => router.replace({ pathname: '/nutri', params: { aba: 'diet' } })} /><Button variant="quiet" label="Agora não" onPress={leave} /></>}>
         <Says mood="festa">A sua primeira avaliação está guardada em Evolução. Quer que eu monte a sua dieta agora? Eu sugiro e você muda o que quiser.</Says>
+        <Muted>Já segue uma dieta? Separe um print ou uma foto dela. Eu leio e monto a nova a partir do que você já come.</Muted>
       </Page>
     );
   }

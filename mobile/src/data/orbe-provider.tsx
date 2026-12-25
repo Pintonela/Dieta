@@ -9,6 +9,7 @@ import { readSession, type SessionIssue } from '@/data/session';
 import { deleteSnapshot, pickBackupText, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
 import type { DiaryFood } from '@/domain/diary';
 import { MAX_TEMPLATES, dietKey, type DietAdjust } from '@/domain/diet';
+import { createFoodRemove } from '@/domain/food-remove';
 import { createFreeMeal, createFreeMealUndo } from '@/domain/free-meal';
 import { assertCanClear, createMarks, queueChanges, removeSent, withChanges, type Change } from '@/domain/marks';
 import { dayIdOf, isOtherAccount, parseBackup, parseCloudState, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
@@ -75,6 +76,8 @@ type OrbeData = {
   /** Troca os alimentos pela refeição livre, guardando-os para `undoFreeMeal`. */
   freeMeal: (day: DayId, mealId: string, kcal: number | null) => void;
   undoFreeMeal: (day: DayId, mealId: string) => void;
+  /** Tira um alimento de uma refeição da dieta. */
+  removeFood: (target: FoodTarget) => void;
   saveTemplate: (name: string, day: DayId) => void;
   applyTemplate: (id: string, days: DayId[]) => void;
   deleteTemplate: (id: string) => void;
@@ -106,6 +109,16 @@ const cachedRead = (script: string) => {
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Erro inesperado.');
 
 // Sem `throw` nem condição direto num `try`: com eles o React Compiler deixa este componente sem otimizar.
+/** A cópia do aparelho pode ter sido cortada no meio, por falta de espaço ou de bateria. */
+function isReadable(content: string | null) {
+  try {
+    const raw: unknown = JSON.parse(content ?? 'null');
+    return typeof raw === 'object' && raw !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function OrbeProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [sessionIssue, setSessionIssue] = useState<SessionIssue | null>(null);
@@ -129,7 +142,10 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     const open = async () => {
-      const [kept, session] = await Promise.all([readSnapshot(), readSession()]);
+      const [content, session] = await Promise.all([readSnapshot(), readSession()]);
+      const kept = isReadable(content) ? content : null;
+      // Cópia estragada: sai do caminho, e os dados voltam da nuvem.
+      if (content !== null && kept === null) await deleteSnapshot();
       if (active) setSessionIssue(session.issue);
       const fresh = session.body === null ? null : parseCloudState(session.body);
       const mine = kept !== null && fresh !== null && isOtherAccount(JSON.parse(kept) as OrbeSnapshot, fresh) ? null : kept;
@@ -314,6 +330,11 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     enqueue(current, [createFreeMeal(current.snapshot, day, mealId, kcal)]);
   }
 
+  function removeFood({ day, mealId, index }: FoodTarget) {
+    const current = editable();
+    enqueue(current, [createFoodRemove(withChanges(current.snapshot, current.pending), day, mealId, index)]);
+  }
+
   function undoFreeMeal(day: DayId, mealId: string) {
     const { current } = synced();
     enqueue(current, [createFreeMealUndo(current.snapshot, day, mealId)]);
@@ -474,6 +495,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     revertDay,
     freeMeal,
     undoFreeMeal,
+    removeFood,
     saveTemplate,
     applyTemplate,
     deleteTemplate,

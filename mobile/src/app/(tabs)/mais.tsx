@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { Norbi } from '@/components/norbi';
+import { UpdateNotice } from '@/components/update-notice';
 import { Button, Card, LinkButton, Muted, Row, Screen, useStyles } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { trainedWeeks } from '@/domain/consistency';
@@ -24,6 +25,7 @@ export default function MoreScreen() {
       <Card>
         <Row label="Fase do seu Norbi" detail={`${STAGE_NAMES[stage]}. Ele evolui com as suas semanas de treino`} value={`${stage} de 4`} />
         <Row label="Versão do app" value={Constants.expoConfig?.version ?? '—'} />
+        <UpdateNotice />
       </Card>
       {pendingCount ? <Muted>{`${pendingCount} ${pendingCount === 1 ? 'alteração ainda não foi enviada' : 'alterações ainda não foram enviadas'}. Veja em Conta e dados.`}</Muted> : null}
       <LinkButton label="Conta e dados" onPress={() => router.push('/conta')} />

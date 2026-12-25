@@ -67,6 +67,8 @@ function parseOwnWorkout(body, now) {
     if (!isRecord(exercise) || typeof exercise.templateId !== "string" || !exercise.templateId.trim() || exercise.templateId.length > 120) return null;
     if (typeof exercise.title !== "string" || !exercise.title.trim() || exercise.title.trim().length > 120) return null;
     if (!Array.isArray(exercise.sets) || !exercise.sets.length || exercise.sets.length > 100) return null;
+    const { zone = null } = exercise;
+    if (zone !== null && !(Number.isInteger(zone) && zone >= 1 && zone <= 5)) return null;
     const setDetails = [];
     for (const set of exercise.sets) {
       if (!isRecord(set) || !KINDS.has(set.type)) return null;
@@ -75,7 +77,7 @@ function parseOwnWorkout(body, now) {
       if (reps === null && distanceMeters === null && durationSeconds === null) return null;
       setDetails.push({ type, weightKg, reps, distanceMeters, durationSeconds, rpe });
     }
-    exercises.push({ title: exercise.title.trim(), sets: setDetails.length, setDetails, templateId: exercise.templateId });
+    exercises.push({ title: exercise.title.trim(), sets: setDetails.length, setDetails, templateId: exercise.templateId, ...(zone === null ? {} : { zone }) });
   }
   return { id: `norbi-${start}`, title: body.title.trim(), startTime: new Date(start).toISOString(), durationSeconds: Math.round((end - start) / 1000), exercises };
 }

@@ -3,6 +3,7 @@
  * O modelo só propõe: o validador confere tudo e, se algo falhar, valem as regras.
  */
 import { buildDietDraftPrompt, parseDietDraftResponse, type CoreSource } from './nutri-core.mjs';
+import { shortOf } from './food-groups.ts';
 import { finishDraft, mealsByRules, type NutriDraft, type Prepared } from './nutri-draft.ts';
 import type { OrbeSnapshot } from './orbe-state.ts';
 
@@ -21,7 +22,14 @@ export async function draftWithModel(model: NutriModel, snapshot: OrbeSnapshot, 
     proposed = parseDietDraftResponse(await model.complete(buildDietDraftPrompt(prepared.prompt, sources.documents, sources.studies)), prepared.check);
     // Mesmo limite do cardápio por regras: acima disso, o selênio da castanha-do-pará passa do seguro.
     if (proposed.ok && nutGrams(proposed.draft.meals) > MAX_BRAZIL_NUT) proposed = { ok: false as const, error: 'Castanha-do-pará acima do limite diário.' };
-    if (!proposed.ok) problem = 'A proposta da IA não passou na conferência de segurança.';
+    let poor: string[] = [];
+    if (proposed.ok) {
+      const byRules = mealsByRules(prepared);
+      if (byRules.ok) poor = shortOf(proposed.draft.meals.flatMap(({ items }) => items), byRules.draft.meals.flatMap(({ items }) => items));
+      if (poor.length) proposed = { ok: false as const, error: 'Proposta incompleta.' };
+    }
+    if (poor.length) problem = `A proposta da IA veio com pouco de: ${poor.join(', ')}.`;
+    else if (!proposed.ok) problem = 'A proposta da IA não passou na conferência de segurança.';
   } catch (cause) {
     proposed = null;
     problem = cause instanceof Error ? cause.message : 'A IA não respondeu.';

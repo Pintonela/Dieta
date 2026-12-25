@@ -19,6 +19,7 @@
     },
     "web": {
       "output": "single",
+      "lang": "pt-BR",
       "favicon": "./assets/images/norbi-icon.png"
     },
     "plugins": [

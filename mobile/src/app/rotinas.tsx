@@ -19,7 +19,7 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/trein
 
 export default function RoutinesScreen() {
   return (
-    <Screen title="Rotinas" subtitle="Escolha uma e comece" onBack={close}>
+    <Screen scene="rosca" title="Rotinas" subtitle="Escolha uma e comece" onBack={close}>
       <WithSnapshot>
         {(snapshot) => (
           <Mine cloud={snapshot.source === 'cloud'} />

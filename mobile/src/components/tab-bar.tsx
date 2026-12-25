@@ -1,6 +1,6 @@
 import type { MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
 import { SymbolView } from 'expo-symbols';
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -45,7 +45,7 @@ export function TabBar({ state, navigateToTab, position }: MaterialTopTabBarProp
         </Svg>
       </View>
       <View accessibilityRole="tablist" style={[local.capsule, { width }]}>
-        <Animated.View pointerEvents="none" style={[local.pill, { width: slot, transform: [{ translateX: position.interpolate({ inputRange: STEPS, outputRange: STEPS.map((index) => index * slot) }) }] }]} />
+        <Animated.View pointerEvents="none" style={[local.pill, glide('transform'), { width: slot, transform: [{ translateX: position.interpolate({ inputRange: STEPS, outputRange: STEPS.map((index) => index * slot) }) }] }]} />
         {TABS.map(({ name, title, icon }, index) => {
           const selected = name === active;
           const lit = position.interpolate({ inputRange: [index - 1, index, index + 1], outputRange: [0, 1, 0], extrapolate: 'clamp' });
@@ -55,7 +55,7 @@ export function TabBar({ state, navigateToTab, position }: MaterialTopTabBarProp
               style={({ pressed }) => [local.press, pressed && local.pressed]}>
               <View style={local.icon}>
                 <SymbolView name={icon} tintColor={colors.muted} size={26} />
-                <Animated.View style={[StyleSheet.absoluteFill, local.center, { opacity: lit }]}><SymbolView name={icon} tintColor={colors.goldSoft} size={26} /></Animated.View>
+                <Animated.View style={[StyleSheet.absoluteFill, local.center, glide('opacity'), { opacity: lit }]}><SymbolView name={icon} tintColor={colors.goldSoft} size={26} /></Animated.View>
               </View>
               <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={[local.label, selected && local.labelOn]}>{title}</Text>
             </Pressable>
@@ -65,6 +65,9 @@ export function TabBar({ state, navigateToTab, position }: MaterialTopTabBarProp
     </View>
   );
 }
+
+/** No navegador, o destaque anda por transição do próprio navegador, junto com a tela. */
+const glide = (property: string) => (Platform.OS === 'web' ? { transitionProperty: property, transitionDuration: '260ms', transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' } as object : null);
 
 const useLocal = themed((colors) => ({
   float: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 28, alignItems: 'center' },

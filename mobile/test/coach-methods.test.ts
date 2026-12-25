@@ -50,9 +50,11 @@ test('o método ensinado entra no treino antes das ideias do app, e na resposta 
 });
 
 test('os treinadores do app se alternam no treino, sem ideia de dieta', () => {
-  const picked = builtInMethods(COACHES.length);
-  assert.equal(COACHES.length, 5);
-  assert.ok(COACHES.every((coach) => picked.filter(({ name }) => name.endsWith(coach)).length === 1));
+  // Dudu Haluch ensina só sobre dieta.
+  const trainers = COACHES.filter((coach) => coach !== 'Dudu Haluch');
+  const picked = builtInMethods(trainers.length);
+  assert.equal(trainers.length, 5);
+  assert.ok(trainers.every((coach) => picked.filter(({ name }) => name.endsWith(coach)).length === 1));
   const diet = COACH_IDEAS.filter(({ topic }) => topic !== 'treino').map(({ title }) => title);
   assert.ok(diet.length && builtInMethods(99).every(({ name }) => !diet.some((title) => name.startsWith(title))));
   assert.deepEqual(builtInMethods(-1), []);

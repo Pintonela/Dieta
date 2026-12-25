@@ -141,6 +141,8 @@ export function recentExtras({ diary }: Pick<OrbeSnapshot, 'diary'>): DiaryFood[
 }
 
 const newId = (now: Date) => `x${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+/** O mesmo alimento e a mesma quantidade, somados de novo. */
+export const repeatExtra = (food: DiaryFood, now = new Date()): DiaryFood => ({ ...food, id: newId(now) });
 const round = (value: number) => Math.round(value * 10) / 10;
 
 export const choiceUnit = ({ key }: FoodChoice) => unitOf({ key } as FoodItem);

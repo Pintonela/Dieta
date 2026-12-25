@@ -4,8 +4,10 @@ import { Text, TextInput, View } from 'react-native';
 
 import { Choice } from '@/components/form';
 import { Stepper } from '@/components/stepper';
-import { Alert, Button, Card, formatNumber, MacroRow, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, formatNumber, MacroRow, More, Muted, Row, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
+import { dayLabel } from '@/domain/food-remove';
+import { isFreeMeal } from '@/domain/free-meal';
 import { DAYS, type DayId, type FoodItem } from '@/domain/orbe-state';
 import { amountOf, canEditQuantity, findFood, gramsOf, inputFor, parseAmount, stepGrams, unitOf, withGrams, type FoodTarget } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
@@ -18,11 +20,15 @@ export default function EditScreen() {
   const target = { day, mealId, index: Number(index) };
   const { loading, snapshot } = useOrbe();
   const item = !loading && snapshot?.source === 'cloud' ? findFood(snapshot, target) : undefined;
-  if (item && (canEditQuantity(item) || canSwap(item))) {
-    const swaps = canSwap(item) ? <SwapList key={item.name} item={item} target={target} /> : null;
+  const meal = snapshot?.mealsByDay[day]?.find(({ id }) => id === mealId);
+  if (item && meal && !isFreeMeal(meal)) {
+    const swaps = <>
+      <RemoveFood key={`tirar-${item.name}`} item={item} target={target} />
+      {canSwap(item) ? <SwapList key={item.name} item={item} target={target} /> : null}
+    </>;
     return canEditQuantity(item)
       ? <QuantityForm key={item.name} item={item} target={target}>{swaps}</QuantityForm>
-      : <Screen title="Trocar alimento" subtitle={item.name} onBack={close}>{swaps}</Screen>;
+      : <Screen title={canSwap(item) ? 'Trocar ou tirar' : 'Tirar alimento'} subtitle={item.name} onBack={close}>{swaps}</Screen>;
   }
   return (
     <Screen title="Editar alimento" onBack={close}>
@@ -30,6 +36,26 @@ export default function EditScreen() {
         {() => <StateCard text="Este alimento não pode ser editado aqui. Atualize os dados da nuvem em Mais e tente de novo." action="Voltar" onPress={close} />}
       </WithSnapshot>
     </Screen>
+  );
+}
+
+function RemoveFood({ item, target }: { item: FoodItem; target: FoodTarget }) {
+  const { removeFood } = useOrbe();
+  const [error, setError] = useState<string | null>(null);
+  const day = dayLabel(target.day);
+  const remove = () => {
+    try {
+      removeFood(target);
+      close();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível tirar.');
+    }
+  };
+  return (
+    <View>
+      <ConfirmButton label="Tirar da dieta" explanation={`${item.name} sai desta refeição em toda ${day}. Se você já marcou que comeu hoje, ele também sai da conta de hoje. Dá para voltar na aba Dieta.`} confirm="Tirar alimento" onConfirm={remove} />
+      <Alert>{error}</Alert>
+    </View>
   );
 }
 

@@ -5,6 +5,7 @@ import { AppState, Text, View } from 'react-native';
 import { FirstSteps } from '@/components/first-steps';
 import { Orbit } from '@/components/orbit';
 import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { WeekStrip } from '@/components/week-strip';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { sawGuide, sawWelcome } from '@/data/snapshot-storage';
@@ -14,6 +15,7 @@ import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isBlank, isConsume
 import { canEditQuantity } from '@/domain/quantity';
 import { nutritionScore } from '@/domain/score';
 import { canSwap } from '@/domain/swaps';
+import { todaySession } from '@/domain/today-session';
 import { waterGoal, waterOf } from '@/domain/water';
 import { useColors, themed, spacing } from '@/theme';
 
@@ -64,10 +66,10 @@ export default function TodayScreen() {
               <>
                 <FirstSteps snapshot={snapshot} />
                 {isBlank(snapshot) ? null : <StateCard text="Não há dieta planejada para hoje." />}
-                <TrainingTile today={dateKey} />
+                <TrainingTile snapshot={snapshot} now={now} />
                 {snapshot.source === 'cloud' ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
                 {snapshot.source === 'cloud' ? <WaterCard snapshot={snapshot} now={now} /> : null}
-                <Shortcuts />
+                <Shortcuts week />
               </>
             );
           }
@@ -89,11 +91,17 @@ export default function TodayScreen() {
                   accessible
                   accessibilityLabel={known ? `Consumido: ${formatNumber(consumed.kcal)} de ${formatNumber(planned.kcal)} quilocalorias. Faltam ${formatNumber(left)}.` : 'As calorias do plano de hoje não são conhecidas.'}
                   style={local.hero}>
-                  <Orbit progress={consumed.kcal / planned.kcal} size={224} stroke={12}>
+                  <Orbit progress={consumed.kcal / planned.kcal} size={148} stroke={10}>
                     <Text style={local.kcal} maxFontSizeMultiplier={1.3}>{known ? formatNumber(consumed.kcal) : '—'}</Text>
-                    <Text style={styles.muted} maxFontSizeMultiplier={1.3}>{known ? `de ${formatNumber(planned.kcal)} kcal` : 'kcal'}</Text>
+                    <Text style={styles.small} maxFontSizeMultiplier={1.3}>{known ? `de ${formatNumber(planned.kcal)} kcal` : 'kcal'}</Text>
                   </Orbit>
-                  <Text style={local.left}>{known && over >= 1 ? `${formatNumber(over)} kcal além do plano` : complete ? 'Tudo do plano de hoje foi marcado' : !known ? 'Calorias de hoje desconhecidas' : left < 0.5 ? 'Calorias do plano completas' : `Faltam ${formatNumber(left)} kcal do plano`}</Text>
+                  <View style={local.beside}>
+                    {known && over >= 1 ? <Left big={formatNumber(over)} text="kcal além do plano" />
+                      : complete ? <Left text="Tudo do plano de hoje foi marcado" />
+                      : !known ? <Left text="Calorias de hoje desconhecidas" />
+                      : left < 0.5 ? <Left text="Calorias do plano completas" />
+                      : <Left above="Faltam" big={formatNumber(left)} text="kcal do plano" />}
+                  </View>
                 </View>
                 <MacroStrip items={meals.flatMap(({ items }) => items)} eaten={eatenOn(snapshot, now)} />
                 {hasUnknownMacros(meals) && !hasUnknownFood(meals) ? <Muted>Os macros da refeição livre não entram nesta conta.</Muted> : null}
@@ -101,12 +109,13 @@ export default function TodayScreen() {
                 {editable ? <SyncStatus /> : <Muted>Dados do backup de {formatDate(localDateKey(new Date(snapshot.importedAt)))}. Para marcar o que comeu, busque os dados da nuvem em Mais.</Muted>}
               </Card>
               {nextIndex >= 0 ? card(meals[nextIndex], true) : null}
-              <TrainingTile today={dateKey} />
+              <TrainingTile snapshot={snapshot} now={now} />
+              {editable ? <WeekStrip snapshot={snapshot} now={now} /> : null}
               {meals.map((meal, index) => (index === nextIndex ? null : card(meal, false)))}
               {editable ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
               {editable ? <WaterCard snapshot={snapshot} now={now} /> : null}
               {editable ? <More label="Ver a nota do dia"><DayScore snapshot={snapshot} now={now} /></More> : null}
-              <Shortcuts />
+              <Shortcuts week={!editable} />
             </>
           );
         }}
@@ -206,21 +215,37 @@ function WaterCard({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
   );
 }
 
-/** Só o que o aparelho já sabe: a falta de treino na cópia não quer dizer que a pessoa não treinou. */
-function TrainingTile({ today }: { today: string }) {
+/** O que o dia pede em treino. A falta de treino na cópia não quer dizer que a pessoa não treinou: por isso só sugere. */
+function TrainingTile({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
+  const today = localDateKey(now);
   const { training } = useOrbe();
   const { live } = useLive();
   const icon = { ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' } as const;
   if (live) return <MenuTile icon={icon} label="Continuar treino" detail={live.title} onPress={() => router.push('/treino')} />;
   const done = training?.workouts.filter((workout) => localDateKey(new Date(workout.startTime)) === today) ?? [];
-  return done.length ? <MenuTile icon={icon} label="Treino de hoje feito" detail={done.map(({ title }) => title).join(', ')} onPress={() => router.push('/treinos')} /> : null;
+  if (done.length) return <MenuTile icon={icon} label="Treino de hoje feito" detail={done.map(({ title }) => title).join(', ')} onPress={() => router.push('/treinos')} />;
+  const session = snapshot.source === 'cloud' ? todaySession(snapshot, now) : null;
+  return session && session !== 'descanso' ? <MenuTile icon={icon} label="Treino de hoje" detail={session.name} onPress={() => router.push('/semana')} /> : null;
 }
 
-function Shortcuts() {
+/** O número que mais importa, grande e ao lado do anel. */
+function Left({ above, big, text }: { above?: string; big?: string; text: string }) {
+  const styles = useStyles();
+  const local = useLocal();
+  return (
+    <>
+      {above ? <Text style={styles.muted}>{above}</Text> : null}
+      {big ? <Text style={styles.big} maxFontSizeMultiplier={1.5}>{big}</Text> : null}
+      <Text style={big ? styles.muted : local.left}>{text}</Text>
+    </>
+  );
+}
+
+function Shortcuts({ week }: { week?: boolean }) {
   return (
     <>
       <MenuTile icon={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }} label="Norbi" detail="Monta sua dieta e responde com base em estudos" onPress={() => router.push('/nutri')} />
-      <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Resumo da semana" detail="Dieta, cargas e medidas em uma tela" onPress={() => router.push('/resumo')} />
+      {week ? <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Resumo da semana" detail="Dieta, cargas e medidas em uma tela" onPress={() => router.push('/resumo')} /> : null}
     </>
   );
 }
@@ -268,9 +293,10 @@ function DayScore({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
 
 const useLocal = themed((colors) => ({
   next: { color: colors.goldSoft, fontSize: 15, fontWeight: '700' },
-  hero: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
-  kcal: { color: colors.text, fontSize: 48, lineHeight: 54, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  hero: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
+  beside: { flexGrow: 1, flexShrink: 1, flexBasis: 90 },
+  kcal: { color: colors.text, fontSize: 34, lineHeight: 40, fontWeight: '800', fontVariant: ['tabular-nums'] },
   pair: { flexDirection: 'row', gap: spacing.sm },
   half: { flex: 1 },
-  left: { color: colors.goldSoft, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  left: { color: colors.goldSoft, fontSize: 17, fontWeight: '700' },
 }));

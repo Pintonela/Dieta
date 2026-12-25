@@ -6,6 +6,9 @@
 export type Mood = 'oi' | 'forte' | 'festa' | 'fogo' | 'duvida' | 'dorme' | 'bravo' | 'gelado';
 /** A fase acompanha a constância, nunca o peso nem o corpo da pessoa: 1 magrinho, 2 gordinho, 3 fortinho, 4 guerreiro. */
 export type Stage = 1 | 2 | 3 | 4;
+/** Cena de cada tela: cardio na bicicleta, agachamento, bíceps, comida e gráfico da evolução. */
+export type Scene = 'bike' | 'agacho' | 'rosca' | 'prato' | 'grafico';
+export const SCENES: Scene[] = ['bike', 'agacho', 'rosca', 'prato', 'grafico'];
 export const STAGE_NAMES: Record<Stage, string> = { 1: 'Aprendiz', 2: 'Cheio de energia', 3: 'Forte', 4: 'Guerreiro' };
 export const stageOf = (weeksTrained: number): Stage => (weeksTrained >= 6 ? 4 : weeksTrained >= 4 ? 3 : weeksTrained >= 2 ? 2 : 1);
 
@@ -94,7 +97,55 @@ ${mood === 'gelado' ? `<path d="M38 26Q60 40 82 26L80 42L75 35L70 50L64 40L59 54
 }
 
 const C = 140;
-function body(id: string, mood: Mood, stage: Stage, close: boolean) {
+const fist = (x: number, y: number, size: number) => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(size)}" fill="${INK}"/>${open(`M${n(x - size * 0.5)} ${n(y - 5)}Q${n(x)} ${n(y - 10)} ${n(x + size * 0.5)} ${n(y - 5)}`, 2.8, SOFT)}`;
+const plate = (x: number, y: number, width: number, height: number, color: string) => `<rect x="${n(x - width / 2)}" y="${n(y - height / 2)}" width="${width}" height="${height}" rx="5" fill="${color}" ${line(4)}/>`;
+
+type Prop = { behind?: string; legs?: string; arms: string; front?: string };
+/** Braços, pernas e objetos de cada cena. A bicicleta é montada em `drawNorbi`, com o corpo menor. */
+function propsOf(scene: Scene, { shoulder, hip, arm, leg }: Shape): Prop {
+  const at = (side: number, x: number, y: number) => `${n(C + side * x)} ${n(y)}`;
+  const size = arm * 0.62;
+  if (scene === 'agacho') {
+    const hand = Math.max(shoulder + 24, 68);
+    return {
+      behind: `${open('M10 136H270', 11)}${open('M10 136H270', 5, '#cfc6dc')}`,
+      legs: sides((side) => {
+        const [knee, foot] = [hip + 32, hip + 26];
+        return `${open(`M${at(side, hip * 0.5, 214)}L${at(side, knee, 216)}L${at(side, foot, 248)}`, leg)}<ellipse cx="${n(C + side * (foot + 6))}" cy="257" rx="${n(leg * 0.66)}" ry="11" fill="${INK}"/>${open(`M${at(side, knee - 12, 209)}Q${at(side, knee, 204)} ${at(side, knee + 9, 212)}`, 3, SOFT)}`;
+      }),
+      arms: sides((side) => `${open(`M${at(side, shoulder * 0.8, 154)}L${at(side, hand + 4, 178)}L${at(side, hand, 140)}`, arm)}${fist(C + side * hand, 136, size)}${plate(C + side * 112, 136, 15, 84, '#e5586b')}${plate(C + side * 126, 136, 12, 58, '#e0b84f')}`),
+    };
+  }
+  if (scene === 'rosca') {
+    const elbow = shoulder + 22;
+    return { arms: sides((side) => {
+      const [x, y] = side > 0 ? [elbow + 14, 138] : [elbow + 10, 214];
+      const middle = side > 0 ? `L${at(side, elbow, 186)}` : `Q${at(side, elbow + 8, 172)} `;
+      const weight = C + side * x;
+      return `${open(`M${at(side, shoulder * 0.8, 152)}${middle}${side > 0 ? 'L' : ''}${at(side, x, y)}`, arm)}${open(`M${n(weight - 24)} ${y}H${n(weight + 24)}`, 11)}${open(`M${n(weight - 24)} ${y}H${n(weight + 24)}`, 5, '#cfc6dc')}${plate(weight - 24, y, 14, 40, '#a98bd6')}${plate(weight + 24, y, 14, 40, '#a98bd6')}${fist(weight, y, size)}`;
+    }) };
+  }
+  const held = (x: number, y: number) => sides((side) => open(`M${at(side, shoulder * 0.85, 152)}L${at(side, Math.max(shoulder + 14, x + 10), 184)}L${at(side, x, y)}`, arm));
+  if (scene === 'prato') {
+    return { arms: held(44, 206), front: `<circle cx="118" cy="184" r="15" fill="#e5586b" ${line(4)}/>${open('M118 170Q119 163 124 161', 4)}<circle cx="162" cy="184" r="14" fill="#ff9d3d" ${line(4)}/><path d="M126 190C120 166 132 156 140 154C150 158 158 168 152 190Z" fill="#4fc38a" ${line(4)}/>${open('M140 164V186', 3)}<path d="M92 190H188C186 220 168 232 140 232C112 232 94 220 92 190Z" fill="#f4eff8" ${line(5)}/>${open('M106 206Q112 218 124 222', 4, '#cbb9e0')}${fist(90, 206, size)}${fist(190, 206, size)}` };
+  }
+  return { arms: held(58, 204), front: `<rect x="82" y="154" width="116" height="80" rx="8" fill="#ffffff" ${line(5)}/>${[[98, 18, '#a98bd6'], [122, 30, '#a98bd6'], [146, 42, '#a98bd6'], [170, 56, '#4fc38a']].map(([x, height, color]) => `<rect x="${x}" y="${226 - Number(height)}" width="15" height="${height}" rx="3" fill="${color}" ${line(3)}/>`).join('')}${open('M96 194L128 180L158 164', 4, '#e0b84f')}${fist(82, 204, size)}${fist(198, 204, size)}` };
+}
+
+/** Cena da bicicleta: o corpo encolhe e senta no selim; a perna da frente passa por cima do quadro. */
+const RIDE = { x: 6, y: 6, scale: 0.76 };
+function bike({ shoulder, arm, leg }: Shape, art: string) {
+  const { x, scale } = RIDE;
+  const wheel = (cx: number) => `<circle cx="${cx}" cy="232" r="33" fill="none" ${line(12)}/><circle cx="${cx}" cy="232" r="33" fill="none" ${line(3, '#8f7bb0')}/>${open(`M${cx - 24} 232H${cx + 24}M${cx} 208V256M${cx - 17} 215L${cx + 17} 249M${cx + 17} 215L${cx - 17} 249`, 2.4, '#a98bd6')}<circle cx="${cx}" cy="232" r="6" fill="${GOLD}" ${line(3)}/>`;
+  const frame = 'M62 232L98 196L176 190L136 238L98 196M62 232L136 238M172 168L212 232';
+  const shoulderX = x + (C + shoulder * 0.7) * scale;
+  const [limb, thigh] = [Math.max(14, arm * scale), Math.max(15, leg * scale)];
+  return `${open('M116 194L150 208L146 226', thigh)}${wheel(62)}${wheel(212)}${open(frame, 13)}${open(frame, 6, '#e5586b')}${art}
+${open('M172 170L184 160H202', 12)}${open('M172 170L184 160H202', 5, '#cfc6dc')}${open(`M${n(shoulderX)} 123L${n(Math.max(shoulderX + 14, 176))} 152L196 159`, limb)}${fist(197, 158, limb * 0.62)}
+<circle cx="136" cy="238" r="10" fill="${GOLD}" ${line(4)}/>${open('M118 192L160 198L142 246', thigh)}${open('M128 189Q146 188 158 192', 3, SOFT)}<ellipse cx="148" cy="254" rx="16" ry="9" fill="${INK}"/>${open('M130 265H166', 6)}${open('M10 150H34M4 172H26M12 194H32', 5, '#a98bd6')}`;
+}
+
+function body(id: string, mood: Mood, stage: Stage, close: boolean, scene?: Scene) {
   const { shoulder, belly, hip, arm, leg, shell, belt } = SHAPES[stage];
   const pose: Pose = !close && (mood === 'forte' || mood === 'festa' || mood === 'fogo') ? 'forca' : SHAPES[stage].pose;
   const torso = `M${C} 132C${C + shoulder} 132 ${C + shoulder + 4} 158 ${C + belly} 192C${C + belly} 222 ${C + hip} 232 ${C} 232C${C - hip} 232 ${C - belly} 222 ${C - belly} 192C${C - shoulder - 4} 158 ${C - shoulder} 132 ${C} 132Z`;
@@ -125,6 +176,14 @@ ${stage >= 3 ? open(`M${C - 26} 172Q${C - 13} 184 ${C} 174Q${C + 13} 184 ${C + 2
     return `${open(path, arm + 4, SOFT)}${open(path, arm)}<path d="M${at(side, 44, 181.5)}L${at(side, 34, 178.5)}" stroke="${belt}" stroke-width="${arm + 2}"/>
 <g transform="translate(${n(C + side * (shoulder * 0.86 + 5))} 150) scale(${side} 1) rotate(18)"><path d="M-22 12C-24 -14 24 -20 32 20Q4 26 -22 12Z" fill="url(#${id}casco)" ${line(4.5)}/><path d="M-20 5Q6 -1 29 12L31 17Q6 10 -21 10Z" fill="#c3aaee"/>${open('M-19 2Q6 -4 27 8', 3.2)}${open('M-12 -5Q-4 -10 7 -8', 3, '#ffffff')}</g>`;
   });
+  if (scene === 'bike') {
+    const wave = `${open(`M${at(-1, shoulder * 0.8, 152)}L${at(-1, shoulder + 34, 166)}L${at(-1, shoulder + 40, 124)}`, arm)}${fist(C - shoulder - 40, 116, arm * 0.62)}`;
+    return `${back}${trunk}${wave}`;
+  }
+  if (scene) {
+    const { behind = '', legs: bent = legs, arms: busy, front = '' } = propsOf(scene, SHAPES[stage]);
+    return `${back}${behind}${bent}${trunk}${busy}${front}`;
+  }
   const fists = pose === 'saudacao' ? `<circle cx="${C - 6}" cy="170" r="17" fill="${INK}" ${line(3, SOFT)}/>${open(`M${C + 13} 153Q${C + 27} 168 ${C + 16} 187`, 4, SOFT)}` : '';
   return `${back}${legs}${trunk}${arms}${fists}`;
 }
@@ -136,10 +195,11 @@ const halo = (art: string) => art
   .replace(/stroke-width="([\d.]+)"/g, (_, width: string) => `stroke-width="${Number(width) + 6}"`);
 
 /** `close` mostra da cabeça ao peito, para tamanhos pequenos. `id` não pode repetir na mesma página. */
-export function drawNorbi({ mood = 'oi', stage = 2, close = false, id = 'norbi', background, box }: { box?: string; mood?: Mood; stage?: Stage; close?: boolean; id?: string; background?: string }) {
+export function drawNorbi({ scene, mood = scene === 'agacho' || scene === 'rosca' ? 'forte' : 'oi', stage = 2, close = false, id = 'norbi', background, box }: { scene?: Scene; box?: string; mood?: Mood; stage?: Stage; close?: boolean; id?: string; background?: string }) {
   const skin = SKINS[mood] ?? NORMAL;
   const { head: scale, headY } = SHAPES[stage];
   const gradient = (name: string, from: string, to: string) => `<linearGradient id="${id}${name}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`;
-  const art = `${body(id, mood, stage, close)}<g transform="translate(${C} ${headY}) scale(${scale}) translate(-60 -62)">${head(id, mood, stage, skin)}</g>`;
+  const figure = `${body(id, mood, stage, close, scene)}<g transform="translate(${C} ${headY}) scale(${scale}) translate(-60 -62)">${head(id, mood, stage, skin)}</g>`;
+  const art = scene === 'bike' ? bike(SHAPES[stage], `<g transform="translate(${RIDE.x} ${RIDE.y}) scale(${RIDE.scale})">${figure}</g>`) : figure;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box ?? (close ? '50 0 180 180' : '0 0 280 280')}"><defs>${gradient('pelo', skin.fur, skin.dark)}${gradient('casco', '#a98bd6', '#6a4a9e')}${gradient('barriga', '#ffffff', '#ddd0ec')}</defs>${background ? `<rect width="280" height="280" fill="${background}"/>` : ''}${halo(art)}${art}</svg>`;
 }

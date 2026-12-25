@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { readCode, readProduct } from '../src/domain/barcode.ts';
 import { foodFrom, foodNames, isPartial } from '../src/domain/diary.ts';
-import { parsePlate } from '../src/domain/plate.ts';
+import { joinPrints, parseDietPrint, parsePlate } from '../src/domain/plate.ts';
 
 const snapshot = { mealsByDay: {}, diary: {} } as any;
 
@@ -32,4 +32,17 @@ test('foto do prato: a tabela manda, a IA só completa o que falta', () => {
   const guess = foodFrom(items[1].food, 30);
   assert.deepEqual([guess.kcal, guess.p], [120, null]);
   for (const text of ['não sei', '{"alimentos":[]}']) assert.throws(() => parsePlate(text, snapshot), /Não reconheci/);
+});
+
+test('print da dieta: guarda a refeição, diz o que foi estimado e não repete a sobra entre prints', () => {
+  const answer = JSON.stringify({ alimentos: [
+    { refeicao: ' ALMOÇO ', nome: 'arroz cozido', gramas: 200, escrito: true, kcal100: 999 }, { refeicao: 'Almoço', nome: 'Feijão cozido', gramas: null, escrito: false },
+    { refeicao: 'Lanche', nome: 'Bolo da vó', gramas: 60, escrito: false, kcal100: 350 }, { nome: 'Sem nada' }, { refeicao: 'x' }] });
+  const items = parseDietPrint(answer, snapshot);
+  assert.deepEqual(items.map(({ meal, food, guessed, measured }) => [meal, food.name, guessed, measured]), [['Almoço', 'Arroz cozido', false, true], ['Almoço', 'Feijão carioca cozido', false, false], ['Lanche', 'Bolo da vó', true, false]]);
+  assert.equal(items[1].grams, Math.round(items[1].food.usual), 'sem quantidade, vale a porção comum do app');
+  assert.equal(joinPrints([items, [...items.slice(1), { ...items[0], meal: 'Jantar' }]]).length, 4);
+  // Duas porções iguais no mesmo print são da pessoa, não sobra.
+  assert.equal(joinPrints([[items[0], items[0]]]).length, 2);
+  assert.throws(() => parseDietPrint('{"alimentos":[]}', snapshot), /Não consegui ler/);
 });

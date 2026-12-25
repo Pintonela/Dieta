@@ -4,15 +4,21 @@ import { Pressable, Text, View } from 'react-native';
 
 import { MethodsBrain } from '@/components/coach-methods';
 import { Choice, MultiChoice, RankedChoice, TextField } from '@/components/form';
+import { FreeKcal } from '@/components/free-kcal';
+import { HabitsStep, useHabits } from '@/components/habits-step';
 import { AskBrain, newLesson, Page, SourceList, StudiesBrain, TeachBrain, useBrain } from '@/components/nutri-brain';
-import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, MenuTile, More, Muted, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Stepper } from '@/components/stepper';
+import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { GOALS, goalLabels, goalsOf, MAX_GOALS, topicsOf } from '@/domain/goals';
 import { checkCitations, dietSources, type Source } from '@/domain/nutri-brain';
 import { readFreeKcal } from '@/domain/free-meal';
-import { createDraft, draftChanges, freeDayKcal, mealSlots, prepareDraft, latestAssessment, type AssessmentWithFocus, type FreePlan, type NutriAnswers, type NutriDraft } from '@/domain/nutri-draft';
+import { createDraft, draftChanges, finishDraft, freeDayKcal, keptFoods, mealsByRules, mealSlots, prepareDraft, latestAssessment, type AssessmentWithFocus, type FreePlan, type NutriAnswers, type NutriDraft } from '@/domain/nutri-draft';
 import { FOOD_LABELS } from '@/domain/nutri-foods';
+import { MIN_FRUIT, qualityRows } from '@/domain/food-groups';
+import { ADHERENCE, shiftSplit, splitLimits, splitOf, type Split } from '@/domain/habits';
 import { draftWithModel } from '@/domain/nutri-model';
+import { RED_KEYS, redMeatText } from '@/domain/red-meat';
 import { dayIdOf, DAYS, formatDate, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
 import { themed, spacing } from '@/theme';
 
@@ -20,11 +26,12 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/plane
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível concluir.');
 const dayOptions = DAYS.map(({ id, short }) => ({ value: id as string, label: short }));
 const mealOptions = ['3', '4', '5', '6'].map((value) => ({ value, label: value }));
-const namesOf = (days: DayId[]) => DAYS.filter(({ id }) => days.includes(id)).map(({ name }) => name.toLowerCase()).join(', ');
+const namesOf = (days: DayId[]) => (days.length === DAYS.length ? 'todos os dias' : DAYS.filter(({ id }) => days.includes(id)).map(({ name }) => name.toLowerCase()).join(', '));
 
 const MODES = ['diet', 'ask', 'studies', 'teach', 'methods'];
-const STEPS = ['Seu objetivo', 'Sua comida', 'Seus dias', 'Montar'];
-/** Estudos e PDFs que embasaram a proposta da IA. */
+const STEPS = ['Seu objetivo', 'O que você come hoje', 'Sua comida', 'Seus dias', 'Montar'];
+const LAST = STEPS.length - 1;
+/** Estudos, PDFs e treinadores consultados antes de montar. `rationale` só existe quando a IA escreveu a proposta. */
 type Basis = { sources: { documents: Source[]; studies: Source[] }; rationale: string };
 
 export default function NutriScreen() {
@@ -110,6 +117,8 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
   const [preferences, setPreferences] = useState(focus?.foodPreferences ?? '');
   const [days, setDays] = useState<string[]>([today]);
   const [removed, setRemoved] = useState<string[]>([]);
+  const [split, setSplit] = useState<Split | null>(null);
+  const habits = useHabits(snapshot);
   const [draft, setDraft] = useState<NutriDraft | null>(null);
   const [hasFree, setHasFree] = useState('');
   const [freeDays, setFreeDays] = useState<string[]>([]);
@@ -117,9 +126,9 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
   const [freeKcal, setFreeKcal] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const answersFor = (without: string[]): NutriAnswers => {
+  const answersFor = (without: string[], macros: Split | null = null): NutriAnswers => {
       if (restricted === 'yes' && !restrictions.trim()) throw new Error('Escreva quais alimentos você não pode ou não quer comer.');
-      return { goal: goals[0] ?? '', others: goals.slice(1), mealCount: Number(mealCount), preferences, restrictions: restricted === 'yes' ? restrictions : restricted === 'no' ? '' : null, removed: without };
+      return { goal: goals[0] ?? '', others: goals.slice(1), mealCount: Number(mealCount), preferences, restrictions: restricted === 'yes' ? restrictions : restricted === 'no' ? '' : null, removed: without, habits: habits.read(), split: macros };
   };
   const chosenDays = DAYS.map(({ id }) => id).filter((id) => days.includes(id));
   const slots = mealSlots(snapshot.plan?.meals[chosenDays[0] ?? today] ?? [], Number(mealCount));
@@ -134,34 +143,44 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
     return { days: when, mealId: freeSlot, kcal: readFreeKcal(freeKcal) };
   };
 
-  /** Regras: na hora, sem internet. Também refaz a conta quando um alimento sai. */
-  const build = (without: string[]) => {
+  /** Regras: na hora, sem internet. Refaz a conta quando um alimento sai ou os macros mudam. As fontes já consultadas continuam valendo. */
+  const build = (without: string[], macros: Split | null = split) => {
     try {
       freePlan();
-      setDraft(createDraft(snapshot, chosenDays, answersFor(without)));
-      setBasis(null);
-      setNotice(basis ? 'Ao tirar um alimento, a dieta foi refeita pelas regras do app, e não pela IA.' : null);
+      setDraft(createDraft(snapshot, chosenDays, answersFor(without, macros)));
+      setBasis(basis ? { ...basis, rationale: '' } : null);
+      setNotice(basis?.rationale ? 'A dieta foi refeita pelas regras do app, e não pela IA.' : null);
       setRemoved(without);
+      setSplit(macros);
       setError(null);
     } catch (cause) {
       setError(messageOf(cause));
     }
   };
 
-  const buildWithModel = async () => {
+  /** Sempre consulta os estudos, o caderno, os PDFs e os treinadores antes de montar. */
+  const buildWithSources = async (useModel: boolean) => {
     if (step) return;
     setError(null);
     try {
       // Confere tudo antes de gastar um pedido à IA.
       freePlan();
       const prepared = prepareDraft(snapshot, chosenDays, answersFor([]));
-      setStep('Lendo estudos, seu caderno e seus PDFs…');
-      const topics = topicsOf(goals).slice(0, 2);
-      const sources = dietSources(`dieta ${goals.join(' ')} proteína`, topics, await brain.gather(topics, `dieta ${goals.join(' ')} proteína`));
+      setStep('Lendo estudos do PubMed, seus PDFs, seu caderno e os treinadores…');
+      const topics = topicsOf(goals).slice(0, 3);
+      const question = `dieta ${goals.join(' ')} proteína frutas vegetais gorduras`;
+      const nothing = { evidence: [], notes: [], library: null, failed: [] };
+      // Sem resposta agora, valem a base conferida e os treinadores que vêm com o app.
+      const sources = dietSources(question, topics, await brain.gather(topics, question).catch(() => nothing));
+      if (!useModel) {
+        setDraft(finishDraft(snapshot, prepared, mealsByRules(prepared)));
+        setBasis({ sources, rationale: '' });
+        return;
+      }
       setStep('A IA está montando a proposta. Pode levar um minuto…');
       const { draft: made, from, problem } = await draftWithModel({ complete: brain.complete }, snapshot, prepared, sources);
       setDraft(made);
-      setBasis(from === 'model' ? { sources, rationale: made.rationale } : null);
+      setBasis({ sources, rationale: from === 'model' ? made.rationale || ' ' : '' });
       setNotice(from === 'rules' ? `${problem ?? 'A IA não respondeu.'} Este rascunho foi montado pelas regras do app.` : null);
     } catch (cause) {
       setError(messageOf(cause));
@@ -174,8 +193,9 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
   const next = () => {
     try {
       if (at === 0 && !goals.length) throw new Error('Escolha o objetivo.');
-      if (at === 1) prepareDraft(snapshot, [today], answersFor([]));
-      if (at === 2) {
+      if (at === 1) habits.read();
+      if (at === 2) prepareDraft(snapshot, [today], answersFor([]));
+      if (at === 3) {
         if (!chosenDays.length) throw new Error('Escolha pelo menos um dia.');
         freePlan();
       }
@@ -187,9 +207,15 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
   };
   const previous = () => { setError(null); setAt(at - 1); };
 
+  const habitsText = () => {
+    const read = habits.read();
+    const follows = ADHERENCE.find(({ value }) => value === read?.adherence)?.label.toLowerCase();
+    return [read?.kcal ? `Cerca de ${formatNumber(read.kcal)} kcal por dia` : 'Não informado', follows ? `segue dietas: ${follows}` : null].filter(Boolean).join(' · ');
+  };
+
   if (hidden) return null;
   if (draft) {
-    return <Review snapshot={snapshot} draft={draft} free={freePlan()} basis={basis} notice={notice} removed={removed} error={error} onRemoved={build} onBack={() => { setDraft(null); setBasis(null); setNotice(null); setRemoved([]); setError(null); }} />;
+    return <Review snapshot={snapshot} draft={draft} free={freePlan()} basis={basis} notice={notice} removed={removed} error={error} onRemoved={(keys) => build(keys)} onSplit={(macros) => build(removed, macros)} onBack={() => { setSplit(null); setDraft(null); setBasis(null); setNotice(null); setRemoved([]); setError(null); }} />;
   }
   const used = `Avaliação usada: ${formatDate(assessment.date)}`;
   if (!assessment.get || !assessment.weight) {
@@ -200,7 +226,7 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
     );
   }
   const cloud = snapshot.source === 'cloud';
-  const rules = () => { setBasis(null); build([]); };
+  const rules = () => { if (cloud) buildWithSources(false); else build([], null); };
   return (
     <Page key={at} title={STEPS[at]} subtitle={used}
       // Durante a montagem, voltar não muda as respostas que a IA está usando.
@@ -208,10 +234,10 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
       footer={
         <>
           <Alert>{error}</Alert>
-          {at < 3 ? <Button label="Continuar" onPress={next} /> : (
+          {at < LAST ? <Button label="Continuar" onPress={next} /> : (
             <>
-              {cloud ? <Button label="Montar com a IA e os estudos" busy={Boolean(step)} onPress={buildWithModel} /> : null}
-              {step ? null : <Button variant={cloud ? 'quiet' : 'primary'} label="Montar só com regras" onPress={rules} />}
+              {cloud ? <Button label="Montar minha dieta" busy={Boolean(step)} onPress={() => buildWithSources(true)} /> : null}
+              {step ? null : <Button variant={cloud ? 'quiet' : 'primary'} label={cloud ? 'Montar sem a IA' : 'Montar minha dieta'} onPress={rules} />}
             </>
           )}
           {at && !step ? <LinkButton label="Voltar" onPress={previous} /> : null}
@@ -232,14 +258,14 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
             </Card>
           </More>
         </>
-      ) : at === 1 ? (
+      ) : at === 1 ? <HabitsStep snapshot={snapshot} habits={habits} /> : at === 2 ? (
         <Card>
           <Choice required label="Quantas refeições por dia?" options={mealOptions} value={mealCount} onChange={setMealCount} />
           <Choice required paired label="Alergia, restrição ou algo que não come?" options={[{ value: 'no', label: 'Não' }, { value: 'yes', label: 'Sim' }]} value={restricted} onChange={setRestricted} />
           {restricted === 'yes' ? <TextField multiline label="Quais? Separe por vírgula, como: leite, amendoim" value={restrictions} onChange={setRestrictions} /> : null}
           <TextField multiline label="Alimentos que você prefere (opcional)" value={preferences} onChange={setPreferences} />
         </Card>
-      ) : at === 2 ? (
+      ) : at === 3 ? (
         <>
           <Card>
             <MultiChoice label="Para quais dias é a dieta nova?" options={dayOptions} values={days} onChange={setDays} />
@@ -250,15 +276,16 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
               <>
                 <MultiChoice label="Em qual dia? Ele também recebe a dieta nova." options={dayOptions} values={freeDays.filter((id) => days.includes(id))} onChange={(values) => { setFreeDays(values); setDays([...new Set([...days, ...values])]); }} />
                 <Choice required label="Qual refeição?" options={slots.map(({ id, title }) => ({ value: id, label: title }))} value={freeSlot} onChange={setFreeMealId} />
-                <TextField numeric label="Quantas calorias ela vai ter?" maxLength={4} value={freeKcal} onChange={setFreeKcal} />
+                <FreeKcal snapshot={snapshot} label="Quantas calorias ela vai ter?" value={freeKcal} onChange={setFreeKcal} />
                 <Muted>Se não souber, deixe vazio: ela fica fora das somas do dia.</Muted>
               </>
             ) : null}
           </Card>
         </>
       ) : step ? <StateCard busy text={step} /> : (
-        <Card title="Suas escolhas" help="Com a IA, o app lê estudos, o seu caderno e os seus PDFs, e confere a proposta antes de mostrar. Só com regras, a conta é feita na hora, no aparelho.">
+        <Card title="Suas escolhas" help="Antes de montar, o app consulta estudos do PubMed, os seus PDFs, o seu caderno e os treinadores. Depois confere calorias, macros, frutas, vegetais e gorduras boas. Sem a IA, quem escolhe os alimentos são as regras do app.">
           <Answer label="Objetivo" text={goalLabels(goals)} />
+          <Answer label="Come hoje" text={habitsText()} />
           <Answer label="Refeições por dia" text={mealCount} />
           <Answer label="Não come" text={restricted === 'yes' ? restrictions.trim() : 'Sem restrição'} />
           {preferences.trim() ? <Answer label="Prefere" text={preferences.trim()} /> : null}
@@ -276,10 +303,10 @@ function BasisCard({ basis: { sources, rationale } }: { basis: Basis }) {
   const { text } = checkCitations(checkCitations(rationale, sources.studies, 'ESTUDO').text, sources.documents, 'PDF');
   return (
     <Card title="Por que esta dieta">
-      {text ? <Text style={styles.body}>{text}</Text> : null}
-      <Muted>Explicação escrita pela IA. As calorias e os limites foram conferidos pelo app.</Muted>
+      {text ? <><Text style={styles.body}>{text}</Text><Muted>Explicação escrita pela IA. As calorias e os limites foram conferidos pelo app.</Muted></>
+        : <Muted>As quantidades vêm das regras do app: proteína pelo seu peso, pelo menos {MIN_FRUIT} porções de frutas e 3 de vegetais, azeite, oleaginosas e carne vermelha com limite na semana. Estas são as fontes.</Muted>}
       <SourceList label="Estudo" sources={sources.studies} />
-      {sources.documents.length ? <SourceList label="PDF ou caderno" sources={sources.documents} /> : null}
+      {sources.documents.length ? <SourceList label="PDF, caderno ou treinador" sources={sources.documents} /> : null}
     </Card>
   );
 }
@@ -301,8 +328,80 @@ function FreeCard({ draft, free }: { draft: NutriDraft; free: FreePlan }) {
   );
 }
 
-function Review({ snapshot, draft, free, basis, notice, removed, error, onRemoved, onBack }: {
-  snapshot: OrbeSnapshot; draft: NutriDraft; free: FreePlan | null; basis: Basis | null; notice: string | null; removed: string[]; error: string | null; onRemoved: (keys: string[]) => void; onBack: () => void;
+const NAMES: [keyof Split, string][] = [['protein', 'Proteína'], ['carbs', 'Carboidratos'], ['fat', 'Gorduras']];
+
+/** Porcentagens dos macros, antes de usar a dieta. A soma é sempre 100. */
+function MacroCard({ draft, onSplit }: { draft: NutriDraft; onSplit: (split: Split | null) => void }) {
+  const styles = useStyles();
+  const now = splitOf(draft.total);
+  const [split, setSplit] = useState<Split | null>(null);
+  const limits = splitLimits(draft.total.kcal, draft.assessment.weight);
+  const asked = draft.split;
+  const far = asked && NAMES.some(([id]) => Math.abs(asked[id] - now[id]) > 1);
+  const text = (value: Split) => NAMES.map(([id, name]) => `${name.toLowerCase()} ${value[id]}%`).join(', ');
+  const grams = (id: keyof Split, percent: number) => (draft.total.kcal * percent) / (id === 'fat' ? 900 : 400);
+  if (!split) {
+    return (
+      <Card title="Porcentagem dos macros">
+        <Text style={styles.body}>{NAMES.map(([id, name]) => `${name} ${now[id]}%`).join(' · ')}</Text>
+        {far ? <Muted>Você pediu {text(asked)}. Isto foi o mais perto que deu, por causa dos limites de porção de cada refeição.{asked.protein - now.protein > 1 ? ' Para mais proteína, escreva “whey” nas suas preferências.' : ''}</Muted> : null}
+        <Button variant="quiet" label="Ajustar os macros" onPress={() => setSplit(asked ?? now)} />
+        {asked ? <LinkButton label="Voltar aos macros sugeridos" onPress={() => onSplit(null)} /> : null}
+      </Card>
+    );
+  }
+  return (
+    <Card title="Porcentagem dos macros" help="As calorias do dia não mudam. Quando um macro sobe, outro desce, para a soma ser sempre 100%.">
+      {NAMES.map(([id, name]) => {
+        const less = shiftSplit(split, id, -1, limits);
+        const more = shiftSplit(split, id, 1, limits);
+        return (
+          <View key={id} style={styles.section}>
+            <Text style={styles.body}>{name}</Text>
+            <Stepper label={name} value={`${split[id]}% · ${formatNumber(grams(id, split[id]))} g`} canLess={Boolean(less)} canMore={Boolean(more)} onLess={() => setSplit(less ?? split)} onMore={() => setSplit(more ?? split)} />
+          </View>
+        );
+      })}
+      <Muted>Proteína: {formatNumber(grams('protein', split.protein) / draft.assessment.weight, 1)} g por kg de peso.</Muted>
+      <Button label="Refazer com estes macros" onPress={() => onSplit(split)} />
+      <LinkButton label="Cancelar" onPress={() => setSplit(null)} />
+    </Card>
+  );
+}
+
+/** Compara a dieta com o que a pessoa come hoje e explica por que ela começa deste ponto. */
+function StartCard({ draft }: { draft: NutriDraft }) {
+  const { habits, startKcal, fullKcal, total, tips } = draft;
+  if (!habits) return null;
+  const change = habits.kcal ? Math.round((total.kcal - habits.kcal) / 10) * 10 : 0;
+  const eased = Math.abs(startKcal - fullKcal) >= 20;
+  const kept = keptFoods(draft).map((name) => name.toLowerCase());
+  if (!habits.kcal && !eased && !tips.length && !kept.length) return null;
+  return (
+    <Card title="Partindo do que você já faz">
+      {habits.kcal ? <Muted>Hoje você come cerca de {formatNumber(habits.kcal)} kcal. {Math.abs(change) < 50 ? 'Esta dieta fica quase igual.' : `Esta dieta tem ${formatNumber(Math.abs(change))} kcal a ${change < 0 ? 'menos' : 'mais'} por dia.`}</Muted> : null}
+      {kept.length ? <Muted>Continuam na sua dieta: {kept.join(', ')}.</Muted> : null}
+      {eased ? <Muted>A meta cheia do seu objetivo seria {formatNumber(fullKcal)} kcal. Comecei em {formatNumber(startKcal)}, uma mudança menor e mais fácil de manter. Quando estiver seguindo bem, monte de novo.</Muted> : null}
+      {tips.map((tip) => <Muted key={tip}>{tip}</Muted>)}
+    </Card>
+  );
+}
+
+function QualityCard({ draft }: { draft: NutriDraft }) {
+  const red = draft.red.length ? `No almoço de ${namesOf(draft.red.map(({ day }) => day))}: ${[...new Set(draft.red.map(({ name, grams }) => `${name.toLowerCase()} (${grams} g)`))].join(' ou ')}. ` : '';
+  return (
+    <Card title="Comida de verdade no dia">
+      {qualityRows(draft.meals.flatMap(({ items }) => items)).map(({ label, amount, ok, goal }) => (
+        <Row key={label} label={label} detail={ok ? undefined : `O ideal é ${goal}. Não coube com os alimentos permitidos.`} value={amount} />
+      ))}
+      <Row label="Carne vermelha" detail={`${red}${redMeatText(draft.redTotal)}`} value="" />
+      <Muted>Uma porção de fruta ou vegetal tem 80 g.</Muted>
+    </Card>
+  );
+}
+
+function Review({ snapshot, draft, free, basis, notice, removed, error, onRemoved, onSplit, onBack }: {
+  snapshot: OrbeSnapshot; draft: NutriDraft; free: FreePlan | null; basis: Basis | null; notice: string | null; removed: string[]; error: string | null; onRemoved: (keys: string[]) => void; onSplit: (split: Split | null) => void; onBack: () => void;
 }) {
   const styles = useStyles();
   const { applyDraft } = useOrbe();
@@ -346,12 +445,16 @@ function Review({ snapshot, draft, free, basis, notice, removed, error, onRemove
           </Muted>
         </More>
       </Card>
+      <MacroCard key={`${draft.total.kcal}-${draft.total.protein}`} draft={draft} onSplit={onSplit} />
+      <StartCard draft={draft} />
+      <QualityCard draft={draft} />
       <Card title="Confira antes">
         {draft.warnings.map((warning) => <Muted key={warning}>{warning}</Muted>)}
         <Muted>É uma estimativa, não uma prescrição. Com doença, gravidez ou uso de remédio, fale antes com um nutricionista ou médico.</Muted>
       </Card>
       {free ? <FreeCard draft={draft} free={free} /> : null}
-      <Muted>Não quer algum alimento? Toque em “Tirar”, e a conta é refeita{basis ? ' pelas regras do app, sem a IA' : ''}.</Muted>
+      {draft.red.length && !removed.some((key) => RED_KEYS.includes(key)) ? <LinkButton label="Não quero carne vermelha" onPress={() => onRemoved([...removed, ...RED_KEYS])} /> : null}
+      <Muted>Não quer algum alimento? Toque em “Tirar”, e a conta é refeita{basis?.rationale ? ' pelas regras do app, sem a IA' : ''}.</Muted>
       <Alert>{error}</Alert>
       {removed.length ? <Button variant="quiet" label={`Devolver ${removed.map((key) => FOOD_LABELS[key] ?? key).join(', ')}`} onPress={() => onRemoved([])} /> : null}
       {draft.meals.map((meal) => (

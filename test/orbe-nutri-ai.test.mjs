@@ -42,7 +42,7 @@ test("connects saved assessment goals to the ORBE Nutri assistant", async () => 
   assert.match(assistant, /do_sample: false/);
   assert.match(assistant, /buildEvidenceFallback/);
   const serviceWorker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(serviceWorker, /orbe-saude-mobile-v11/);
+  assert.match(serviceWorker, /orbe-saude-mobile-v12/);
   assert.match(assistant, /buildAssessmentDietQuestion/);
   assert.match(assistant, /window\.addEventListener\("orbe:nutrition-assessment"/);
   assert.match(assistant, /event\.detail\?\.autoStart/);
@@ -247,8 +247,8 @@ test("rejects a draft that exceeds fruit, yogurt, papaya or animal-protein limit
   tooMuchYogurt.meals[0].items[1].grams = 180;
   assert.match(validateDietDraft(tooMuchYogurt, draftContext).error, /170 g/);
   const tooMuchFruit = structuredClone(validDraft);
-  tooMuchFruit.meals[0].items[2].grams = 210;
-  assert.match(validateDietDraft(tooMuchFruit, draftContext).error, /200 g/);
+  tooMuchFruit.meals[0].items[2].grams = 490;
+  assert.match(validateDietDraft(tooMuchFruit, draftContext).error, /480 g/);
 });
 
 test("enforces breakfast oats and daily vegetable portion limits", () => {

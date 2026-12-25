@@ -35,6 +35,16 @@ export function readFreeKcal(typed: string): number | null {
   return kcal;
 }
 
+type Sex = 'male' | 'female';
+/** Indicação de calorias da refeição livre, definida pelo dono do app. É uma sugestão, e não um limite. */
+const FREE_RANGES: { sex: Sex; who: string; range: [number, number] }[] = [
+  { sex: 'female', who: 'mulheres', range: [500, 1000] }, { sex: 'male', who: 'homens', range: [1000, 1500] },
+];
+/** Só a faixa da pessoa; sem o sexo na avaliação, as duas. */
+export const freeRanges = (sex: Sex | null | undefined) => (sex ? FREE_RANGES.filter((entry) => entry.sex === sex) : FREE_RANGES);
+const thousands = (kcal: number) => String(kcal).replace(/(\d)(\d{3})$/, '$1.$2');
+export const freeRangeText = (ranges: ReturnType<typeof freeRanges>) => `Indicação: ${ranges.map(({ who, range: [from, to] }) => `${thousands(from)} a ${thousands(to)} kcal para ${who}`).join(', e ')}.`;
+
 export const mealKey = (items: RawFood[]) => JSON.stringify(items.map((item) => [item.name, item.grams]));
 export const freeKey = (day: DayId, mealId: string) => `${day}:${mealId}`;
 

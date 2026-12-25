@@ -138,7 +138,8 @@ export function TextField({ label, value, onChange, multiline, numeric, decimal,
 const useLocal = themed((colors) => ({
   group: { gap: spacing.sm },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  option: { minHeight: 56, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  // Texto comprido quebra a linha dentro do botão, em vez de sair da tela.
+  option: { maxWidth: '100%', flexShrink: 1, minHeight: 56, paddingVertical: spacing.sm, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   optionPaired: { flexBasis: '45%', flexGrow: 1, alignItems: 'center' },
   optionOn: { backgroundColor: colors.action, borderColor: colors.goldSoft },
   optionOff: { opacity: 0.45 },

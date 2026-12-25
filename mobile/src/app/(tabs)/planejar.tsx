@@ -9,7 +9,6 @@ import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/d
 import { dayIdOf, DAYS, plannedForDay, sumMacros, type DayId } from '@/domain/orbe-state';
 import { lowDietWarning } from '@/domain/projection';
 import { canEditQuantity } from '@/domain/quantity';
-import { canSwap } from '@/domain/swaps';
 
 export default function PlanScreen() {
   const styles = useStyles();
@@ -18,7 +17,7 @@ export default function PlanScreen() {
   const { revertDay } = useOrbe();
   const [error, setError] = useState<string | null>(null);
   return (
-    <Screen title="Dieta" subtitle="Escolha o dia para ver as refeições">
+    <Screen scene="prato" title="Dieta" subtitle="Escolha o dia para ver as refeições">
       <WithSnapshot>
         {(snapshot) => {
           const values: Partial<Record<DayId, number>> = {};
@@ -52,6 +51,7 @@ export default function PlanScreen() {
                 {meals.length ? null : <Muted>Não há dieta planejada para este dia.</Muted>}
                 {DAYS.some(({ id }) => hasUnknownFood(snapshot.mealsByDay[id])) ? <Muted>Refeições livres sem calorias informadas ficam fora das somas.</Muted> : null}
                 <Alert>{lowDietWarning(snapshot)}</Alert>
+                {meals.length && editable ? <Muted>Toque em um alimento para mudar a quantidade, trocar ou tirar.</Muted> : null}
                 {editable ? <SyncStatus /> : <Muted>Para mudar a dieta, busque os dados da nuvem em Mais.</Muted>}
                 {meals.length ? (
                   <More label="Ver mais sobre este dia">
@@ -78,8 +78,8 @@ export default function PlanScreen() {
                         label={item.name}
                         detail={item.quantity}
                         value={isUnknownFood(item) ? '— kcal' : `${formatNumber(item.kcal)} kcal`}
-                        hint="Muda a quantidade ou troca o alimento"
-                        onPress={editable && (canEditQuantity(item) || canSwap(item)) ? () => router.push({ pathname: '/editar', params: { day: selected, mealId: meal.id, index } }) : undefined}
+                        hint="Muda a quantidade, troca ou tira o alimento"
+                        onPress={editable && !isFreeMeal(meal) ? () => router.push({ pathname: '/editar', params: { day: selected, mealId: meal.id, index } }) : undefined}
                       />
                     ))}
                     {editable && !isFreeMeal(meal) && meal.items.some(canEditQuantity) ? <Button variant="quiet" label="Editar refeição" onPress={() => router.push({ pathname: '/refeicao', params: { day: selected, mealId: meal.id } })} /> : null}

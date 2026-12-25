@@ -12,8 +12,8 @@ export function installNutritionEngine(deps) {
     'vitaminA','vitaminC','vitaminD','vitaminE','thiamin','riboflavin',
     'niacin','vitaminB6','folate','vitaminB12'
   ];
-  const PLANT_KEYS = new Set(['abacate','abacaxi','tomate','morango','mamao','arroz','feijao','aveia','amendoim','uva','maca','nozes','legumes','chia','lentilha','graoDeBico','batataDoce','macarrao','pastaAmendoim','paoIntegral','pao_frances','castanhaCaju','amendoas','castanhaPara']);
-  const ANIMAL_KEYS = new Set(['frango','ovo','iogurte','whey','tilapia','atumAgua','patinhoMoido','leiteDesnatado']);
+  const PLANT_KEYS = new Set(['abacate','abacaxi','tomate','morango','mamao','arroz','feijao','aveia','amendoim','uva','maca','nozes','legumes','chia','lentilha','graoDeBico','batataDoce','macarrao','pastaAmendoim','paoIntegral','pao_frances','castanhaCaju','amendoas','castanhaPara','banana','laranja','pera','melancia','brocolis','cenoura','abobrinha','alface','couve','cuscuz']);
+  const ANIMAL_KEYS = new Set(['frango','ovo','iogurte','whey','tilapia','atumAgua','patinhoMoido','leiteDesnatado','patinho','lomboPorco']);
 
   function sourceType(ref) {
     const source = String(ref?.source || '');
@@ -294,7 +294,7 @@ export function installNutritionEngine(deps) {
     const portionGroups=new Map();
     const animalProteinMealGroups=new Map();
     const nutKeys=new Set(['amendoim','nozes','pastaAmendoim','castanhaCaju','amendoas','castanhaPara','chia']);
-    const proteinKeys=new Set(['whey','ovo','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado']);
+    const proteinKeys=new Set(['whey','ovo','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado','patinho','lomboPorco']);
     const carbKeys=new Set(['arroz','feijao','aveia','lentilha','graoDeBico','batataDoce','macarrao','paoIntegral','pao_frances']);
     const fruitKeys=FRUIT_KEYS;
     selected.forEach(entry=>{

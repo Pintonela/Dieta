@@ -124,3 +124,20 @@ Lista completa e ordem em `docs/ROTEIRO.md`. Pendências desta etapa:
 
 1. Comparar os números da nuvem com o ORBE atual.
 2. Separar o estado único do D1 em tabelas com data e origem, sem apagar o antigo.
+
+## Rodada de 25/12/2026 (PR 86)
+
+- **Dieta nova** (`nutri-draft.ts`, `habits.ts`, `food-groups.ts`, `red-meat.ts`, `nutri.tsx`): passo “O que você come hoje” (diário, dia comum, calorias ou não sei; adesão e o que atrapalha), guardado em `state.eatingHabits`. Sempre consulta PubMed, PDFs, caderno e treinadores (Dudu Haluch entrou na base) antes de montar, com ou sem IA. Toda dieta tem de 3 a 6 porções de frutas, 3 ou mais de vegetais, azeite e oleaginosas, salvo restrição. Carne vermelha (boi, porco, cordeiro, cabrito) de 300 a 500 g por semana, em almoços espaçados. As porcentagens dos macros podem ser mudadas antes de usar a dieta.
+- **Tirar alimento** (`food-remove.ts`, `editar.tsx`): na aba Dieta e na tela da refeição. Desce as marcações dos seguintes e pode ser desfeito.
+- **Deslizar entre abas no navegador** (`tab-swipe.web.tsx`): substitui o paginador por JavaScript da biblioteca por uma transição do navegador. No aparelho continua o nativo.
+- **Treino** (`cardio.ts`, `workout-plan.ts`, `training-program.ts`, `week-builder.tsx`): semana com dias de musculação, cardio e descanso, separados ou seguidos; cardio de 20 a 60 minutos em zonas 1 a 5, somado ao tempo da musculação; músculos em destaque (até 3) em pelo menos dois dias; movimentos iguais não se repetem no mesmo treino; mulher recebe no máximo dois movimentos de empurrar por treino e a sugestão não separa empurrar e puxar.
+- **Volume de cardio** (`volume.tsx`, `cardioWeek` em `cardio.ts`): minutos dos últimos 7 dias em alta (zonas 4 e 5), média (zona 3) e baixa intensidade (zonas 1 e 2). O treino guarda a zona (`zone`, de 1 a 5) no exercício, e o Worker confere. Cardio antigo aparece como “sem zona informada”.
+- **Print da dieta atual** (`diet-print.tsx`, `parseDietPrint` em `plate.ts`, `kind: "diet"` em `/api/nutri/plate`): até 4 imagens; a pessoa confere e a dieta nova parte dela. A imagem não é guardada. Falta testar com a IA real.
+- **Cenas do Norbi** (`Scene` em `norbi-art.ts`, `norbi-scene.tsx`): bicicleta no cardio, agachamento em Treino, bíceps em Volume e Rotinas, comida na Dieta e gráfico na Evolução.
+- **Refeição livre** (`free-kcal.tsx`): indicação de 500 a 1.000 kcal para mulheres e 1.000 a 1.500 para homens, pelo sexo da avaliação; sem ele, mostra as duas. É sugestão, não limite.
+- Corrigido o botão de opção que saía da tela com texto comprido (`form.tsx`).
+- **Revisão, layout:** Hoje com anel menor e o que falta ao lado; treino do dia (`today-session.ts`) e “Sua semana” (`week-strip.tsx`) em Hoje; atalhos dois por linha em Treino (`TileGrid`); “Comeu de novo?” soma em um toque (`repeatExtra`); calorias embaixo do nome do alimento; gráfico com área.
+- **Revisão, erros corrigidos:** nome de alimento partido em tela de 320 px; `/nutrientes` sem dia; endereço errado em inglês (`+not-found.tsx`); tela branca em falha (`crash.tsx`); cópia local estragada impedia ler a nuvem (`orbe-provider.tsx`); página marcada como inglês (`app.json`); textos que ainda citavam o Hevy; “0 treinos guardados” repetido; arquivos do app sem cache (`_headers`).
+- **Aviso de versão nova** (`update-notice.tsx`, `app-version.ts`): em Mais, embaixo da versão, no app do navegador. Compara os arquivos em uso com os publicados e recarrega. No APK não aparece.
+- **Aceito:** colunas dos dias em Dieta têm 34 px de largura em tela de 320 px (altura de 150 px).
+- **Falta:** aparelho real, IA e PubMed reais com os prompts novos. Depois de publicar: liberar e convidar os dois próximos testadores.

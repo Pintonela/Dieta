@@ -143,7 +143,9 @@ test('aplicar em vários dias mantém nome e horário e recusa dados que mudaram
   const [monday, tuesday] = draftChanges(draft, snapshot);
   assert.deepEqual([monday.day, tuesday.day, monday.kind], ['seg', 'ter', 'draft']);
   assert.deepEqual([monday.meals[0].title, monday.meals[0].time, monday.meals[0].nota], ['Meu café', '06:15', 'fica']);
-  assert.deepEqual(monday.meals.map(({ items }) => items), tuesday.meals.map(({ items }) => items));
+  // Só o almoço pode mudar entre os dias, por causa da carne vermelha da semana.
+  const others = (meals: typeof monday.meals) => meals.filter(({ id }) => id !== 'almoco').map(({ items }) => items);
+  assert.deepEqual(others(monday.meals), others(tuesday.meals));
   const changed = sample();
   changed.mealsByDay.seg[0].items[0].grams = 60;
   assert.throws(() => draftChanges(draft, read(changed)), /A dieta mudou/);

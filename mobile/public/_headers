@@ -2,3 +2,9 @@
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
+
+# O nome destes arquivos muda a cada versão: o aparelho pode guardar e abrir mais rápido.
+/_expo/static/*
+  Cache-Control: public, max-age=604800, immutable
+/assets/*
+  Cache-Control: public, max-age=604800, immutable

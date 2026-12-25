@@ -14,7 +14,6 @@ export const GROW = 10;
 export const CEILING = 20;
 export const LIGHT_STUDIES = BASE.filter(({ id }) => ['treino-manutencao', 'treino-semana-leve', 'treino-semana-parada', 'treino-volume-faixa'].includes(id));
 
-const DAY_MS = 86_400_000;
 const LIGHT_DAYS = 7;
 const SKIPPED = new Set(['cardio', 'full_body', 'other', 'neck']);
 /** Já trabalham junto nos exercícios grandes: poucas séries diretas não são um problema. */

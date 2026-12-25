@@ -10,7 +10,9 @@ export type SetDetail = {
   rpe: number | null;
 };
 /** `details` é null quando o Worker não informou as séries uma a uma; `templateId` só vem do histórico guardado. */
-export type Exercise = { title: string; sets: number | null; details: SetDetail[] | null; templateId?: string };
+export type Exercise = { title: string; sets: number | null; details: SetDetail[] | null; templateId?: string;
+  /** Zona do cardio, de 1 a 5. Ausente: não informada. */
+  zone?: number };
 
 export type Workout = {
   id: string;
@@ -36,6 +38,8 @@ export type Training = { fetchedAt: string; more: boolean; workouts: Workout[]; 
 type Dict = Record<string, unknown>;
 export const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
 export const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);
+
+export const isZone = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5;
 
 export const SET_NAMES = { warmup: 'Aquecimento', dropset: 'Drop set', failure: 'Até a falha' };
 
@@ -87,6 +91,7 @@ export function parseTraining(body: string, now = new Date()): Training {
         sets: count(exercise.sets),
         details: Array.isArray(exercise.setDetails) ? exercise.setDetails.map(parseSet) : null,
         ...(typeof exercise.templateId === 'string' ? { templateId: exercise.templateId } : {}),
+        ...(isZone(exercise.zone) ? { zone: exercise.zone } : {}),
       })),
     });
   }

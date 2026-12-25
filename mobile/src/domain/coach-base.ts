@@ -14,6 +14,7 @@ const TCHELLOW = 'Coach Tchellow';
 const MELLER = 'Samuel Meller';
 const BIZZO = 'Vitor Bizzo';
 const FIUZA = 'Lucas Fiuza';
+const HALUCH = 'Dudu Haluch';
 
 export const COACH_IDEAS: CoachIdea[] = [
   { coach: SAIZEN, topic: 'treino', id: 'coach-volume', url: VOLUME, pmid: '35291645', title: 'Volume que você consegue recuperar',
@@ -62,6 +63,10 @@ export const COACH_IDEAS: CoachIdea[] = [
   { coach: FIUZA, topic: 'treino', id: 'fiuza-simples', url: 'https://www.youtube.com/watch?v=hJ9S5V7gORI', pmid: '38595233', title: 'O simples que você consegue seguir',
     content: 'Escolha uma divisão de que você goste, cuide primeiro da execução e acompanhe o progresso sem deixar que ele mande em tudo. Técnicas complicadas mudam pouco para quem já treina e come bem.',
     check: 'Combina em parte: com o mesmo número de séries, corpo inteiro e treino dividido deram ganhos parecidos. O estudo não comparou execução nem técnicas complicadas.' },
+
+  { coach: HALUCH, topic: 'alimentacao', id: 'haluch-ordem', url: 'https://duduhaluch.com.br/modulacao-de-gorduras-na-dieta-dudu/', pmid: '28630601', title: 'Calorias primeiro, macros depois',
+    content: 'As calorias do dia pesam mais no resultado. Depois vem a proteína, perto de 2 g por kg para quem treina, as gorduras entre 20% e 30% das calorias, e os carboidratos completam o que falta.',
+    check: 'Combina com os estudos: dietas com proporções bem diferentes de gordura e carboidrato funcionam de forma parecida, e o sucesso a longo prazo depende de conseguir seguir. Para músculo, o ganho médio com proteína parou perto de 1,6 g por kg.' },
 ];
 
 /** Os treinadores que já vêm com o app, na ordem em que aparecem. */

@@ -92,6 +92,8 @@ export function methodsFor(topics: Topic[], notes: Note[], limit = 4): Source[] 
   return picked;
 }
 const TRAINING: Topic[] = ['treino', 'forca', 'potencia', 'mobilidade', 'endurance'];
+/** Para montar a dieta: o que os treinadores e nutricionistas do app ensinam sobre comida. */
+export const dietMethods = (limit: number): Source[] => builtIn.filter(({ topic }) => topic === 'alimentacao').slice(0, limit).map(({ source }) => source);
 /** Para montar o treino: a primeira ideia de cada treinador do app, depois a segunda, até o limite. */
 export function builtInMethods(limit: number): Source[] {
   const lists = COACHES.map((name) => builtIn.filter(({ coach, topic }) => coach === name && TRAINING.includes(topic)));

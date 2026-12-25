@@ -7,7 +7,7 @@ import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, More, Muted, S
 import { useOrbe } from '@/data/orbe-provider';
 import { DAYS, sumMacros, type DayId, type Meal } from '@/domain/orbe-state';
 import { canEditQuantity, gramsOf, stepGrams, withGrams } from '@/domain/quantity';
-import { canSwap } from '@/domain/swaps';
+import { isFreeMeal } from '@/domain/free-meal';
 import { spacing } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
@@ -73,8 +73,8 @@ function MealForm({ day, meal }: { day: DayId; meal: Meal }) {
           {canEditQuantity(item) ? (
             <Stepper label={item.name} value={gramsOf(item) === 0 ? 'Não comer' : item.quantity} canLess={stepGrams(item, -1) !== gramsOf(item)} onLess={() => move(index, -1)} onMore={() => move(index, 1)} />
           ) : <Muted>{item.quantity}</Muted>}
-          {canEditQuantity(item) || canSwap(item) ? (
-            <View style={local.links}><LinkButton label="Trocar ou digitar a quantidade" onPress={() => router.push({ pathname: '/editar', params: { day, mealId: meal.id, index } })} /></View>
+          {!isFreeMeal(meal) ? (
+            <View style={local.links}><LinkButton label="Trocar, tirar ou digitar" onPress={() => router.push({ pathname: '/editar', params: { day, mealId: meal.id, index } })} /></View>
           ) : null}
         </Card>
       ))}

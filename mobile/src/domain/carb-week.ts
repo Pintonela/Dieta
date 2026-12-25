@@ -74,9 +74,9 @@ function plannedOf(assessment: Measurement | undefined): WeekLoads | null {
 /** Ponto de partida, que a pessoa pode mudar: o que ela tem feito vale mais que o que planejou. */
 export function suggestLoads({ measurements }: OrbeSnapshot, training: Training | null, now = new Date()): { loads: WeekLoads; from: string } | null {
   const habit = training && habitOf(training, now);
-  if (habit) return { loads: habit, from: 'Pelos seus treinos das últimas semanas no Hevy.' };
+  if (habit) return { loads: habit, from: 'Pelos seus treinos das últimas semanas.' };
   const planned = plannedOf(measurements[0]);
-  return planned && { loads: planned, from: `Pela avaliação de ${formatDate(measurements[0].date)}. O Hevy ainda não mostra dias fixos de treino.` };
+  return planned && { loads: planned, from: `Pela avaliação de ${formatDate(measurements[0].date)}. Seus treinos ainda não mostram dias fixos.` };
 }
 
 const names = (meals: RawMeal[]) => JSON.stringify(meals.map(({ id, items }) => [id, items.map(({ name }) => name)]));

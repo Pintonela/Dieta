@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { Card, formatNumber, More, Muted, Row, Screen, StateCard, WithSnapshot } from '@/components/ui';
 import { nutrientsOf } from '@/domain/diet';
-import { DAYS, type DayId } from '@/domain/orbe-state';
+import { dayIdOf, DAYS } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
 
@@ -10,9 +10,11 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/plane
 const MAIN = ['fiber', 'sugarsTotal', 'fatSaturated', 'sodium', 'calcium', 'iron'];
 
 export default function NutrientsScreen() {
-  const { day } = useLocalSearchParams<{ day: DayId }>();
+  const params = useLocalSearchParams<{ day?: string }>();
+  // Endereço aberto sem o dia, ou com um que não existe: vale o de hoje.
+  const { id: day, name } = DAYS.find(({ id }) => id === params.day) ?? DAYS.find(({ id }) => id === dayIdOf(new Date()))!;
   return (
-    <Screen title="Nutrientes" subtitle={`Dieta de ${DAYS.find((entry) => entry.id === day)?.name.toLowerCase()}`} onBack={close}>
+    <Screen title="Nutrientes" subtitle={`Dieta de ${name.toLowerCase()}`} onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           const meals = snapshot.plan?.meals[day];

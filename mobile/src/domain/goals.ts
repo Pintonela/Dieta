@@ -1,6 +1,6 @@
 /** Objetivos da avaliação, em ordem de importância. O primeiro define a faixa de calorias; os outros só a ajustam. */
 type GoalOption = { value: string; label: string; factor: number; range: [number, number]; topic: Topic };
-export type Topic = 'proteina' | 'emagrecimento' | 'recomposicao' | 'manutencao' | 'treino' | 'forca' | 'endurance' | 'mobilidade' | 'potencia';
+export type Topic = 'proteina' | 'emagrecimento' | 'recomposicao' | 'manutencao' | 'treino' | 'forca' | 'endurance' | 'mobilidade' | 'potencia' | 'alimentacao';
 
 /** Fração do gasto diário e a faixa que o validador do site aceita para cada objetivo. */
 export const GOALS: GoalOption[] = [
@@ -31,7 +31,13 @@ export function energyFactor(goals: string[]) {
   return Math.min(max - 0.01, Math.max(min + 0.01, mean));
 }
 
+/** Faixa do objetivo principal, com a mesma folga de 1%. */
+export function goalRange(goals: string[]): [number, number] | null {
+  const range = GOALS.find((goal) => goal.value === goals[0])?.range;
+  return range ? [range[0] + 0.01, range[1] - 0.01] : null;
+}
+
 export const goalLabels = (goals: string[]) => goals.map((value, index) => `${index + 1}. ${GOALS.find((goal) => goal.value === value)?.label ?? value}`).join('  ');
 
-/** Temas de estudo dos objetivos, do mais importante ao menos. Proteína vale para todos. */
-export const topicsOf = (goals: string[]): Topic[] => [...new Set([...goals.flatMap((value) => GOALS.find((goal) => goal.value === value)?.topic ?? []), 'proteina' as const])];
+/** Temas de estudo da dieta: qualidade da comida e objetivos, do mais importante ao menos. Proteína vale para todos. */
+export const topicsOf = (goals: string[]): Topic[] => [...new Set(['alimentacao' as const, ...goals.flatMap((value) => GOALS.find((goal) => goal.value === value)?.topic ?? []), 'proteina' as const])];

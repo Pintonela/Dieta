@@ -5,7 +5,7 @@ import { BarcodeReader, PlatePhoto } from '@/components/food-capture';
 import { Choice, TextField } from '@/components/form';
 import { Alert, Button, Card, formatNumber, LinkButton, More, Muted, Row, Screen, StateCard, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { choiceUnit, extrasOn, foodFrom, readGrams, searchFoods, typedFood, type DiaryFood, type FoodChoice } from '@/domain/diary';
+import { choiceUnit, extrasOn, foodFrom, readGrams, recentExtras, repeatExtra, searchFoods, typedFood, type DiaryFood, type FoodChoice } from '@/domain/diary';
 import { localDateKey } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -56,7 +56,8 @@ export default function ExtraScreen() {
         {(snapshot) => {
           if (snapshot.source !== 'cloud') return <StateCard text="Para anotar o que comeu, busque os dados da nuvem em Mais." action="Voltar" onPress={close} />;
           const extras = extrasOn(snapshot, date);
-          const found = searchFoods(snapshot, search);
+          const found = search.trim() ? searchFoods(snapshot, search) : [];
+          const again = search.trim() ? [] : recentExtras(snapshot).slice(0, 4);
           return (
             <>
               {picked ? (
@@ -83,12 +84,14 @@ export default function ExtraScreen() {
                 <Card>
                   <Choice required paired label="Quando?" options={[{ value: 'hoje', label: 'Hoje' }, { value: 'ontem', label: 'Ontem' }]} value={when} onChange={setWhen} />
                   <TextField label="O que você comeu?" maxLength={60} value={search} onChange={setSearch} />
-                  {!search.trim() && found.length ? <Muted>Você já somou antes:</Muted> : null}
+                  {again.length ? <Muted>Comeu de novo? Um toque soma a mesma quantidade:</Muted> : null}
+                  {again.map((food) => <Row key={food.id} label={food.name} detail={food.qty || undefined} value={`+ ${kcalOf(food.kcal)}`} hint="Soma ao dia a mesma quantidade" onPress={() => add(() => repeatExtra(food))} />)}
                   {found.map((choice) => <Row key={choice.name} label={choice.name} detail="Por 100 g" value={kcalOf(choice.per100.kcal)} hint="Escolhe este alimento" onPress={() => choose(choice)} />)}
                   {search.trim() && !found.length ? <Muted>Não está na lista. Escreva à mão: basta o nome e as calorias.</Muted> : null}
                   <Button icon={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} label="Tirar foto do prato" onPress={() => setCapture('foto')} />
                   <Button variant="quiet" icon={{ ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' }} label="Ler código de barras" onPress={() => setCapture('barras')} />
                   <Button variant="quiet" label="Escrever à mão" onPress={() => { setByHand(BLANK); setError(null); }} />
+                  <Alert>{error}</Alert>
                 </Card>
               )}
               {extras.length ? (

@@ -7,12 +7,12 @@ export type Portion = {
 };
 
 /** Mínimos quadrados com limites, um alimento por vez. O problema é convexo: a ordem não muda o resultado. */
-export function solvePortions(portions: Portion[], targets: { kcal: number; protein: number; fat: number }, shares: Record<string, number>) {
+export function solvePortions(portions: Portion[], targets: { kcal: number; protein: number; fat: number }, shares: Record<string, number>, /** Quanto proteína e gordura pesam a mais quando a pessoa escolheu as porcentagens. */ focus = 1) {
   const energy = ({ per100: { p, c, g } }: Portion) => (p * 4 + c * 4 + g * 9) / 100;
   const goals = [
     { weight: 30, target: targets.kcal, scale: targets.kcal, of: energy },
-    { weight: 4, target: targets.protein, scale: targets.protein, of: (item: Portion) => item.per100.p / 100 },
-    { weight: 3, target: targets.fat, scale: targets.fat, of: (item: Portion) => item.per100.g / 100 },
+    { weight: 4 * focus, target: targets.protein, scale: targets.protein, of: (item: Portion) => item.per100.p / 100 },
+    { weight: 3 * focus, target: targets.fat, scale: targets.fat, of: (item: Portion) => item.per100.g / 100 },
     ...Object.entries(shares).map(([meal, share]) => ({ weight: 10, target: targets.kcal * share, scale: targets.kcal, of: (item: Portion) => (item.meal === meal ? energy(item) : 0) })),
   ];
   const rows = goals.map(({ weight, target, scale, of }) => ({ weight, target: target / scale, factors: portions.map((item) => of(item) / scale) }));
