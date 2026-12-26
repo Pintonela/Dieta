@@ -196,4 +196,4 @@ Local, não publicado. Testes automáticos e tela de 360 px no computador; nada 
 
 - O texto do app, os pedidos à IA e o identificador do Android (`br.com.appnorbi`, antes `com.orbe.saude`) passaram a ser Norbi. O Android trata como outro app: quem tinha a versão 1.3 instala a 1.4 e apaga a antiga.
 - Ficam com o nome antigo, sem aparecer para ninguém: chaves e arquivos salvos no aparelho (`orbe-*`), tabelas `orbe_nutri_*` e nomes de arquivos do código. Trocar perderia dados ou pediria migração. O site antigo, no GitHub Pages, continua como ORBE Saúde.
-- Antes de deixar o repositório privado: levar para fora do GitHub o instalador e as atualizações do Android (hoje na release `norbi-app`), publicar um app que aponte para o endereço novo e desligar o Pages.
+- **Downloads do Android na Cloudflare:** `https://baixar.appnorbi.com.br`, Worker `norbi-arquivos` (`hevy-worker/downloads`), sem banco nem chave. O deploy leva a atualização e o `Norbi.apk` guardado na release `norbi-app`. Antes de deixar o repositório privado: todos com o app 1.4, desligar o GitHub Pages (site antigo) e conferir os limites do plano gratuito para as automações.

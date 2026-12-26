@@ -1,0 +1,13 @@
+# Arquivos públicos do app Android: instalador e atualizações. Separado do Worker do Norbi: não tem banco, chave nem dado de ninguém.
+# O endereço https://baixar.appnorbi.com.br foi ligado uma vez com `wrangler deploy --domain`; publicar de novo não o desliga.
+name = "norbi-arquivos"
+main = "index.js"
+compatibility_date = "2026-12-19"
+workers_dev = false
+preview_urls = false
+
+# Pasta gerada por `node hevy-worker/scripts/arquivos-android.mjs`; não vai para o repositório.
+[assets]
+directory = "../../mobile/dist-arquivos"
+binding = "ASSETS"
+run_worker_first = ["/Norbi.apk"]
