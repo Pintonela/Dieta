@@ -50,15 +50,15 @@ type Place = 'exercise' | 'end';
 const LEFT = [{ value: 10, label: '0' }, { value: 9, label: '1' }, { value: 8, label: '2' }, { value: 7, label: '3' }, { value: 6, label: '4' }, { value: 5, label: '5+' }];
 type Change = (action: (live: LiveWorkout) => LiveWorkout) => void;
 
-/** Relógio da tela, só enquanto há o que contar. */
-function useNow(running: boolean) {
-  const [now, setNow] = useState(() => Date.now());
+/** Separado da tela: a cada segundo, só este número é redesenhado, e não o treino inteiro. */
+function Elapsed({ live }: { live: LiveWorkout }) {
+  const styles = useStyles();
+  const [seconds, setSeconds] = useState(() => elapsedSeconds(live, Date.now()));
   useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => setNow(Date.now()), 500);
+    const timer = setInterval(() => setSeconds(elapsedSeconds(live, Date.now())), 500);
     return () => clearInterval(timer);
-  }, [running]);
-  return now;
+  }, [live]);
+  return <Text style={styles.big}>{clock(seconds)}</Text>;
 }
 
 export default function LiveScreen() {
@@ -66,7 +66,6 @@ export default function LiveScreen() {
   const styles = useStyles();
   const local = useLocal();
   const { live, problem, update, discard } = useLive();
-  const now = useNow(Boolean(live && !live.finishedAt));
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<{ place: Place; text: string } | null>(null);
   const running = Boolean(live && !live.finishedAt);
@@ -122,7 +121,7 @@ export default function LiveScreen() {
       <Screen title={live.title} onBack={close}>
         <Card>
           <View style={styles.row}>
-            <View style={styles.rowLabel}><Text style={styles.big}>{clock(elapsedSeconds(live, now))}</Text><Muted>Tempo de treino</Muted></View>
+            <View style={styles.rowLabel}><Elapsed live={live} /><Muted>Tempo de treino</Muted></View>
             <View><Text style={[styles.big, local.right]}>{done}<Text style={styles.unit}> de {total}</Text></Text><Muted>séries feitas</Muted></View>
           </View>
           <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.progress, width: `${total ? (done / total) * 100 : 0}%` }]} /></View>

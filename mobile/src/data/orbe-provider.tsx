@@ -111,7 +111,7 @@ type OrbeData = {
 };
 type Handover = { count: number; live: boolean; accept: () => Promise<void>; back: () => Promise<void> };
 
-const OrbeContext = createContext<OrbeData | null>(null);
+export const OrbeContext = createContext<OrbeData | null>(null);
 
 /** Respostas de leitura guardadas por pouco tempo: voltar a uma tela não refaz a busca. */
 const READ_CACHE_MS = 60_000;
@@ -165,6 +165,19 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   const answers = useRef(new Map<number, (result: TrainingReadResult) => void>());
   const [leaving, setLeaving] = useState<((ended: boolean) => void) | null>(null);
 
+  /** Mostra na hora e grava no aparelho em ordem. */
+  function store(next: Saved | null) {
+    latest.current = next;
+    setSaved(next);
+    if (!next) setWipes((count) => count + 1);
+    const write = writes.current.then(() =>
+      next ? writeSnapshot(JSON.stringify({ ...(next.snapshot.account ? { account: next.snapshot.account } : {}), ...next.snapshot, pending: next.pending, training: next.training })) : deleteSnapshot(),
+    );
+    writes.current = write.catch(() => {});
+    return write;
+  }
+
+  // Depois de `store`: usar a função antes de ela existir tira este componente do React Compiler, e cada toque redesenha todas as abas.
   useEffect(() => {
     let active = true;
     const open = async () => {
@@ -226,24 +239,20 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  /** Mostra na hora e grava no aparelho em ordem. */
-  function store(next: Saved | null) {
-    latest.current = next;
-    setSaved(next);
-    if (!next) setWipes((count) => count + 1);
-    const write = writes.current.then(() =>
-      next ? writeSnapshot(JSON.stringify({ ...(next.snapshot.account ? { account: next.snapshot.account } : {}), ...next.snapshot, pending: next.pending, training: next.training })) : deleteSnapshot(),
-    );
-    writes.current = write.catch(() => {});
-    return write;
-  }
-
   function send() {
     setSyncMessage(null);
     setSyncStatus('sending');
     // O lote é fixado aqui: mudanças feitas durante o envio ficam para o próximo.
     const changes = latest.current?.pending ?? [];
     setBatch(({ id }) => ({ id: id + 1, changes }));
+  }
+
+  /** Quem esperava uma resposta recebe a falha: ninguém fica preso esperando. */
+  function dropReads() {
+    const open = [...answers.current.values()];
+    answers.current.clear();
+    setReads([]);
+    for (const resolve of open) resolve({ type: 'failed', status: 0, error: 'network' });
   }
 
   async function importBackup() {
@@ -493,14 +502,6 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  /** Quem esperava uma resposta recebe a falha: ninguém fica preso esperando. */
-  function dropReads() {
-    const open = [...answers.current.values()];
-    answers.current.clear();
-    setReads([]);
-    for (const resolve of open) resolve({ type: 'failed', status: 0, error: 'network' });
-  }
-
   function finishRead({ id, script, resolve }: TrainingRead, result: TrainingReadResult) {
     answers.current.delete(id);
     setReads((list) => list.filter((entry) => entry.id !== id));
@@ -595,6 +596,27 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [syncStatus, batch.id]);
 
+  async function clear(discardPending = false) {
+    setError(null);
+    const pending = latest.current?.pending ?? [];
+    try {
+      assertCanClear(pending, discardPending);
+      setSyncStatus('idle');
+      setSyncMessage(null);
+      setTrainingStatus('idle');
+      trainingAttempt.current = 0;
+      dropReads();
+      readCache.clear();
+      setCatalog(null);
+      setCatalogStatus('idle');
+      await store(null);
+      return true;
+    } catch (cause) {
+      setError(messageOf(cause));
+      return false;
+    }
+  }
+
   async function leave(discardPending = false) {
     setError(null);
     if ((latest.current?.pending.length ?? 0) > 0 && !discardPending) return false;
@@ -628,27 +650,6 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     if (!(await clear(discardPending))) return false;
     signOut?.();
     return true;
-  }
-
-  async function clear(discardPending = false) {
-    setError(null);
-    const pending = latest.current?.pending ?? [];
-    try {
-      assertCanClear(pending, discardPending);
-      setSyncStatus('idle');
-      setSyncMessage(null);
-      setTrainingStatus('idle');
-      trainingAttempt.current = 0;
-      dropReads();
-      readCache.clear();
-      setCatalog(null);
-      setCatalogStatus('idle');
-      await store(null);
-      return true;
-    } catch (cause) {
-      setError(messageOf(cause));
-      return false;
-    }
   }
 
   const pending = saved?.pending ?? [];
