@@ -134,6 +134,9 @@ async function unsentOf(pending: number): Promise<{ count: number; live: boolean
 const retryDelay = (failures: number) => Math.min(300_000, 15_000 * 2 ** failures);
 const REFRESH_MS = 60_000;
 
+/** Espera antes de enviar, para juntar toques seguidos. */
+const GATHER_MS = 1500;
+
 // Sem `throw` nem condição direto num `try`: com eles o React Compiler deixa este componente sem otimizar.
 export function OrbeProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
@@ -159,6 +162,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   /** A cópia do aparelho estragou: o aviso fica até a leitura seguinte. */
   const cut = useRef(false);
   const failures = useRef(0);
+  const soon = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshedAt = useRef(0);
   const [wipes, setWipes] = useState(0);
   const [stranger, setStranger] = useState<{ count: number; live: boolean; body: string } | null>(null);
@@ -459,7 +463,8 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     store({ ...current, pending: queueChanges(current.pending, changes) }).catch(() =>
       setError('Não foi possível guardar a alteração neste aparelho.'),
     );
-    if (syncStatus !== 'sending') send();
+    // Vários toques seguidos viram um envio só. A fila já está salva no aparelho.
+    if (!soon.current) soon.current = setTimeout(() => sendNow.current(), GATHER_MS);
   }
 
   function handleResult(sent: Change[], result: WriteResult) {
@@ -574,11 +579,21 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       }
     });
   }
+  function sendWaiting() {
+    if (soon.current) clearTimeout(soon.current);
+    soon.current = null;
+    // Durante um envio não precisa: ao terminar, ele já leva o que sobrou.
+    if (latest.current?.pending.length && syncStatus !== 'sending') send();
+  }
+  const sendNow = useRef(sendWaiting);
   const refreshNow = useRef(refresh);
-  useEffect(() => { refreshNow.current = refresh; });
+  useEffect(() => { refreshNow.current = refresh; sendNow.current = sendWaiting; });
   useEffect(() => {
     const back = () => refreshNow.current();
-    const listener = AppState.addEventListener('change', (state) => { if (state === 'active') back(); });
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') back();
+      else if (soon.current) sendNow.current();
+    });
     if (Platform.OS === 'web') window.addEventListener('online', back);
     return () => {
       listener.remove();

@@ -48,7 +48,7 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 - [x] Consistência de treinos, no Resumo da semana
 - [x] Meta, projeção e balanço calórico semanal
 - [x] Excluir avaliação
-- [ ] Exames em PDF: hoje ficam fora do celular por decisão de privacidade; confirmar com o usuário
+- [x] Exames de sangue no celular (decisão de 26/12/2026): só leitura, em um link discreto de Conta e dados. Falta incluir exames pelo app
 
 ## Bloco 4: ORBE Nutri (PRs 39 a 51, 58)
 

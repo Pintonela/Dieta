@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { Alert, Button, Card, ConfirmButton, formatNumber, LinkButton, MacroRow, MenuTile, More, Muted, Row, Screen, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
 import { useOrbe } from '@/data/orbe-provider';
+import { useNow } from '@/data/use-now';
 import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
 import { dayIdOf, DAYS, plannedForDay, sumMacros, type DayId } from '@/domain/orbe-state';
 import { lowDietWarning } from '@/domain/projection';
@@ -12,8 +13,10 @@ import { canEditQuantity } from '@/domain/quantity';
 
 export default function PlanScreen() {
   const styles = useStyles();
-  const today = dayIdOf(new Date());
-  const [selected, setSelected] = useState<DayId>(today);
+  const today = dayIdOf(useNow()[0]);
+  // Sem escolha, acompanha o dia: quem deixa o app aberto de um dia para o outro vê o dia certo.
+  const [picked, setSelected] = useState<DayId | null>(null);
+  const selected = picked ?? today;
   const { revertDay } = useOrbe();
   const [error, setError] = useState<string | null>(null);
   return (

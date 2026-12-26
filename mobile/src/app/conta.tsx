@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { LookChoice } from '@/components/look-choice';
 import { SignOutCard } from '@/components/sign-out';
-import { Button, Card, ErrorMessage, More, Muted, Row, Screen, SyncStatus, WithSnapshot } from '@/components/ui';
+import { Button, Card, ErrorMessage, LinkButton, More, Muted, Row, Screen, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { healthSupported } from '@/data/health';
 import { remindersNeedHome, remindersSupported } from '@/data/reminders';
@@ -66,6 +66,8 @@ export default function AccountScreen() {
                 )}
               </More>
             </Card>
+            {/* Discreto de propósito. Só quem tem exames no site antigo, por enquanto o dono, tem o que ver. */}
+            {snapshot.hevy ? <LinkButton label="Exames de sangue" onPress={() => router.push('/exames')} /> : null}
           </>
         )}
       </WithSnapshot>

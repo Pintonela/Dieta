@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
 
 import { AchievementNews } from '@/components/achievement-news';
 import { FirstSteps } from '@/components/first-steps';
@@ -21,6 +21,7 @@ import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isBlank, isConsume
 import { canEditQuantity } from '@/domain/quantity';
 import { nutritionScore } from '@/domain/score';
 import { canSwap } from '@/domain/swaps';
+import { useNow } from '@/data/use-now';
 import { useSaved } from '@/data/use-saved';
 import { todaySession } from '@/domain/today-session';
 import { waterGoal, waterOf } from '@/domain/water';
@@ -50,25 +51,19 @@ export default function TodayScreen() {
     }, () => {});
     return () => { active = false; };
   }, [welcome]));
-  const [now, setNow] = useState(() => new Date());
-  useFocusEffect(useCallback(() => setNow(new Date()), []));
-  // O app pode voltar do segundo plano em outro dia.
-  useEffect(() => {
-    const listener = AppState.addEventListener('change', (state) => { if (state === 'active') setNow(new Date()); });
-    return () => listener.remove();
-  }, []);
+  const [now, catchUp] = useNow();
 
   const day = dayIdOf(now);
   const dateKey = localDateKey(now);
   /** Depois da meia-noite, o toque era para a dieta de ontem: mostra a de hoje em vez de marcar o alimento errado. */
   const mark = (mealId: string, indexes: number[], done: boolean) => {
     if (localDateKey() === dateKey) setConsumed(mealId, indexes, done);
-    else setNow(new Date());
+    else catchUp();
   };
   const [repeated, setRepeated] = useState<{ title: string; mealId: string; eaten: number[]; ids: string[]; date: string } | null>(null);
   /** Soma o que foi comido ontem e registra que a refeição planejada para hoje não foi comida. */
   const repeat = (snapshot: OrbeSnapshot, meal: Meal) => {
-    if (localDateKey() !== dateKey) return setNow(new Date());
+    if (localDateKey() !== dateKey) return catchUp();
     const foods = yesterdayMeal(snapshot, meal, now).map((item) => planExtra(item));
     const eaten = meal.items.flatMap((_, index) => (isConsumed(snapshot, day, meal.id, index, dateKey) ? [index] : []));
     foods.forEach((food) => addExtra(dateKey, food));

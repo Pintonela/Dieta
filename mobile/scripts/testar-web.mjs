@@ -35,7 +35,8 @@ const row = { version: 1, state_json: JSON.stringify({
   diary: Object.fromEntries(Array.from({ length: 27 }, (_, index) => index + 1).map((ago) => [dateOf(ago), {
     ...(ago % 3 ? { weight: Math.round((79 + ago * 0.06 + 0.5 * Math.sin(ago * 2.4)) * 10) / 10 } : {}),
     total: { kcal: 2100 + (ago % 4) * 60, p: 150, c: 220, g: 65, n: ago % 7 ? 12 : 5, of: 12 },
-  }])), waterDates: {}, macroDietBaseByDay: {}, photos: [], exams: [],
+  }])), waterDates: {}, macroDietBaseByDay: {}, photos: [], exams: [{ id: 'exame-teste', fileName: 'Exame inventado.pdf', uploadedAt: dateOf(20) + 'T12:00:00Z', pageCount: 1, text: 'inventado', results: [
+    { category: 'Hemograma', label: 'Hemoglobina', value: '14,2', unit: 'g/dL', details: '13,0 a 17,0' }, { category: 'Vitaminas e minerais', label: 'Ferritina', value: '95', unit: 'ng/mL', details: '30 a 400' }, { category: 'Vitaminas e minerais', label: 'Vitamina B12', value: '', unit: '', details: 'Resultado não reconhecido; confira o texto original.' } ] }],
   measurements: [[13, 79.4, 17.2, 85], [48, 80.1, null, 86.5], [95, 81.6, 18.9, 88]].map(([days, weight, bf, waist], index) => ({ id: `teste-${index}`, date: dateOf(days), weight, bf, waist,
     sex: 'male', age: 35, metrics: { height: 178 }, energy: { status: 'calculated', tmb: 1700, get: 2400 },
     dietaryFocus: { primary: 'recomposição corporal', secondary: 'hipertrofia', tertiary: 'ganho de massa muscular', trainingDays: 'seg,ter,qui,sex', trainingLevel: 'intermediário', trainingType: 'musculação', mealCount: '4' } })),
