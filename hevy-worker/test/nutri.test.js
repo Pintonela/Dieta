@@ -85,7 +85,7 @@ test("só o dono, em página conhecida, usa o caderno e a IA", async () => {
   for (const path of ["/api/nutri/notes", "/api/nutri/evidence?topic=treino"]) {
     for (const site of [null, "none", "same-site", "cross-site"]) assert.equal((await call({}, path, { site })).status, 403, `${path} ${site}`);
   }
-  assert.equal((await call({}, "/api/nutri/notes", { origin: env.ALLOWED_ORIGIN, site: null })).status, 503, "o site conhecido passa da checagem");
+  assert.equal((await call({}, "/api/nutri/notes", { origin: env.ALLOWED_ORIGIN, site: null })).status, 403, "o site do GitHub Pages não alcança as rotas do app");
   assert.equal((await call({}, "/api/nutri/notes", { ctx: as("outra@example.com") })).status, 403);
   assert.equal((await call({ AI }, "/api/nutri/ai")).status, 405);
   assert.equal((await call({ AI }, "/api/nutri/ai", { body: { prompt: "oi" } })).status, 503, "sem banco não há limite, então não há IA");
@@ -119,6 +119,14 @@ test("a IA responde, para no limite do dia e não vaza o erro", async (t) => {
   for (let index = 0; index < 23; index += 1) await ask();
   assert.equal((await ask()).status, 429);
   assert.equal(runs, 24);
+  // Outra conta tem o próprio limite, até a soma de todas chegar ao teto do dia.
+  const today = new Date().toISOString().slice(0, 10);
+  await DB.prepare("DELETE FROM orbe_nutri_ai_usage").run();
+  const others = (calls) => DB.prepare("INSERT OR REPLACE INTO orbe_nutri_ai_usage (owner_id, day, calls) VALUES ('outras', ?1, ?2)").bind(today, calls).run();
+  await others(249);
+  assert.equal((await ask()).body.left, 24);
+  assert.equal((await ask()).status, 429);
+  assert.equal(runs, 25);
   assert.equal((await call({ DB, AI }, "/api/nutri/ai", { body: { prompt: "x".repeat(40001) } })).status, 400);
 });
 

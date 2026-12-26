@@ -165,3 +165,16 @@ test('o pedido de treino leva só o que foi dito, e trocar exercício não vira 
   assert.equal(describeRequest({ focus: 'pernas', minutes: 45 }), 'Pernas · 45 minutos');
   for (const text of ['trocar o supino', 'quero trocar um exercício']) assert.equal(ask(text).kind, 'swapExercise', text);
 });
+
+test('o horário do treino não vira duração', () => {
+  assert.equal(readWorkoutRequest('treino de peito às 7h').minutes, undefined);
+  assert.equal(readWorkoutRequest('treino de peito às 7h30 por 45 minutos').minutes, 45);
+  assert.equal(readWorkoutRequest('treino de peito de 1h30').minutes, 90);
+});
+
+test('outras formas de dizer a hora também não viram duração', () => {
+  for (const text of ['treino 7h da manhã', 'treino amanhã 7h', 'treino umas 7h', 'treino até 8h', 'treino 1h da tarde']) assert.equal(readWorkoutRequest(text).minutes, undefined, text);
+  assert.equal(readWorkoutRequest('chego 7h e tenho 45 min').minutes, 45);
+  assert.equal(readWorkoutRequest('treino de 1h').minutes, 60);
+  for (const said of ['amanhã 1h de treino', 'até 1 hora']) assert.equal(readWorkoutRequest(said).minutes, 60, said);
+});

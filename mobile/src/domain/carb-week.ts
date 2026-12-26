@@ -163,7 +163,8 @@ export function planCarbWeek(snapshot: OrbeSnapshot, loads: WeekLoads): CarbWeek
       const weight = latest?.weight ?? 0;
       const energy = after.p * 4 + after.c * 4 + after.g * 9;
       // Sem peso na avaliação, não se inventa meta por quilo.
-      const settings = !weight ? null : balance({ kcal: Math.round(energy), proteinPerKg: between(after.p / weight, LIMITS.protein), fatPercent: between(((after.g * 9) / energy) * 100, LIMITS.fat), carbsPercent: 0, assessmentWeight: weight, assessmentDate: latest.date });
+      const { restrictions } = plan.settings[id] ?? {};
+      const settings = !weight ? null : balance({ ...(restrictions ? { restrictions } : {}), kcal: Math.round(energy), proteinPerKg: between(after.p / weight, LIMITS.protein), fatPercent: between(((after.g * 9) / energy) * 100, LIMITS.fat), carbsPercent: 0, assessmentWeight: weight, assessmentDate: latest.date });
       const saved = plan.bases[id];
       // Se os alimentos mudaram depois do último ajuste, a base antiga traria de volta os que saíram.
       const base = saved && names(saved) === names(old) ? copyOf(saved) : old;

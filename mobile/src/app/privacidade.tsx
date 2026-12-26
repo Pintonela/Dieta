@@ -8,7 +8,6 @@ import { buildPhotoScript } from '@/data/cloud-photos';
 import { DELETE_ACCOUNT_SCRIPT, EXPORT_SCRIPT } from '@/data/cloud-privacy';
 import { useOrbe, type TrainingReadResult } from '@/data/orbe-provider';
 import { saveFile } from '@/data/save-file';
-import { signOut } from '@/data/session';
 import { readCare, readLight, readLive, readPlans, readShopping } from '@/data/snapshot-storage';
 import { forgetConsent, useConsent } from '@/data/use-consent';
 import { formatDate, localDateKey } from '@/domain/orbe-state';
@@ -83,7 +82,7 @@ function DownloadCard() {
 }
 
 function DeleteCard({ owner }: { owner: boolean }) {
-  const { clear, syncStatus } = useOrbe();
+  const { clear, leave, syncStatus } = useOrbe();
   const { ask } = useConsent();
   const [word, setWord] = useState('');
   const [busy, setBusy] = useState(false);
@@ -98,9 +97,9 @@ function DeleteCard({ owner }: { owner: boolean }) {
       return setError(explain(answer));
     }
     forgetConsent();
-    await clear(true);
-    if (signOut) signOut();
-    else router.replace('/');
+    // A conta já foi apagada: sem internet para sair, os dados do aparelho saem do mesmo jeito.
+    if (!(await leave(true))) await clear(true);
+    router.replace('/');
   };
   return (
     <Card title="Apagar a minha conta">

@@ -19,6 +19,13 @@ test('sugere treino só nos dias escolhidos; nos outros é descanso', () => {
   assert.equal(todaySession(assessed('seg,qua,sex'), new Date(2026, 11, 26, 12)), 'descanso');
 });
 
+test('a semana montada vale mais que a da avaliação', () => {
+  const plan = (day: string, title: string, createdAt: string) => ({ title, createdAt, week: { id: createdAt, title: 'S', place: 1, day } }) as never;
+  const plans = [plan('ter', 'Treino 1: Pernas', '2026-12-20'), plan('sex', 'Treino 1: Costas', '2026-12-24')];
+  assert.deepEqual(todaySession(assessed('seg,qua'), FRIDAY, plans), { name: 'Costas' });
+  assert.equal(todaySession(assessed('seg,sex'), new Date(2026, 11, 21, 12), plans), 'descanso');
+});
+
 test('repetir um alimento cria outro registro com a mesma quantidade', () => {
   const food = typedFood({ name: 'Pão de queijo', kcal: '150', p: '', c: '', g: '' });
   const again = repeatExtra(food);

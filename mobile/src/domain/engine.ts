@@ -1,7 +1,7 @@
 /** Liga o motor nutricional do site às tabelas e porções copiadas para o app. */
 import * as nutritionReferences from './food-tables.mjs';
 import { installNutritionEngine } from './nutrition-engine.mjs';
-import { SWAPS } from './swap-table.ts';
+import { SWAPS, swapGroup } from './swap-table.ts';
 
 /** Alimento e refeição como o site grava: o ajuste devolve tudo o que recebeu, sem perder campos. */
 export type RawFood = { name?: string; key?: string; qty?: string; grams?: number; nutritionProfile?: Record<string, unknown> } & Record<string, unknown>;
@@ -10,6 +10,8 @@ export type MacroTotals = { kcal: number; p: number; c: number; g: number };
 export type MacroSettings = {
   kcal: number; proteinPerKg: number; carbsPercent: number; fatPercent: number;
   assessmentWeight: number; assessmentDate: string | null; proteinPercent?: number; valid?: boolean;
+  /** O que a pessoa disse que não come quando montou esta dieta. As trocas respeitam. */
+  restrictions?: string;
 };
 
 /** Alimentos contados por unidade. Igual a UNIT_PORTIONS do site (conferido em teste). */
@@ -25,8 +27,8 @@ export const UNIT_PORTIONS: Record<string, { label: string; plural?: string; gra
 function swapOf(item: RawFood) {
   const { originalKey, originalName, name } = item;
   if (typeof originalKey !== 'string' || !originalKey || typeof originalName !== 'string' || !originalName || name === originalName) return null;
-  const [key, title] = [originalKey.toLowerCase(), originalName.toLowerCase()];
-  return SWAPS.find(({ matchKey }) => key.includes(matchKey) || title.includes(matchKey))?.options.find((option) => option.name === name) ?? null;
+  // Trocas antigas podem vir de outro grupo: o nome da opção basta, porque a composição por 100 g é a mesma.
+  return swapGroup(originalKey, originalName).find((option) => option.name === name) ?? SWAPS.flatMap(({ options }) => options).find((option) => option.name === name) ?? null;
 }
 
 function swapReference(item: RawFood) {
@@ -84,9 +86,10 @@ export function verifiedMeals(meals: RawMeal[]) {
   return next;
 }
 
-export function previewAdjustment(day: string, settings: MacroSettings, base: RawMeal[], priority: string[]) {
+export function previewAdjustment(day: string, settings: MacroSettings, base: RawMeal[], priority: string[], avoidBread = false) {
   priorities = { [day]: priority };
-  return engine.buildMacroAdjustmentPreview(day, settings, base);
+  const asked: MacroSettings & { avoidBread: boolean } = { ...settings, avoidBread };
+  return engine.buildMacroAdjustmentPreview(day, asked, base);
 }
 
 /** O mesmo alimento com outra quantidade, calculado pela tabela; null quando não há referência. */

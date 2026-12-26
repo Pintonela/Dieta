@@ -1,9 +1,11 @@
 /** Meta do dia e ajuste das quantidades. Mesmas contas do site; a gravação na nuvem está em cloud-write.ts. */
 import { composeInPlace, copyOf, formatRawQuantity, macroTargets, previewAdjustment, totalsOf, verifiedMeals, type MacroSettings, type MacroTotals, type RawMeal } from './engine.ts';
 import { hasUnknownMacros } from './free-meal.ts';
-import type { DayId, FoodItem, Measurement, OrbeSnapshot } from './orbe-state.ts';
+import type { DayId, FoodItem, OrbeSnapshot } from './orbe-state.ts';
+import { withRealSpend } from './projection.ts';
 import { unitOf } from './quantity.ts';
-import { goalProblem } from './safety.ts';
+import { goalProblem, underweight } from './safety.ts';
+import { restrictionsOf } from './swaps.ts';
 
 /** Troca as refeições do dia pelo resultado do ajuste. `before` identifica a dieta que a pessoa viu. */
 export type DietAdjust = {
@@ -22,13 +24,13 @@ export type DietChange = DietAdjust | DietCopy | DietRevert | TemplateSave | Tem
 /** Alimentos e quantidades do dia. A gravação recusa a mudança se a nuvem tiver outra dieta. */
 export const dietKey = (meals: RawMeal[]) => JSON.stringify(meals.map((meal) => [meal.id, meal.items.map((item) => [item.name, item.grams])]));
 
-export const LIMITS = { protein: [0.8, 2.2], fat: [15, 30], kcal: [1, 10000] } as const;
+export const LIMITS = { protein: [0.8, 2.3], fat: [15, 30], kcal: [1, 10000] } as const;
 export const MAX_TEMPLATES = 50;
 
 /** Só a avaliação mais recente vale: sem peso ou gasto nela, os campos ficam ausentes. */
-export function goalSource(measurements: Measurement[]) {
-  const [latest] = measurements;
-  return latest ? { date: latest.date, weight: latest.weight, get: latest.get ?? null, tmb: latest.tmb ?? null } : null;
+export function goalSource({ measurements, plan }: Pick<OrbeSnapshot, 'measurements' | 'plan'>) {
+  const latest = measurements[0] && withRealSpend({ plan }, measurements[0]);
+  return latest ? { date: latest.date, weight: latest.weight, get: latest.get ?? null, tmb: latest.tmb ?? null, thin: underweight(latest.weight, latest.body) } : null;
 }
 
 /** Metas salvas para o dia ou, sem elas, as que a dieta atual já segue. */
@@ -37,7 +39,7 @@ export function initialSettings(saved: Partial<MacroSettings> | undefined, total
   const kcal = Number.isFinite(number(saved?.kcal)) ? Math.max(0, Number(saved!.kcal)) : Math.round(total.p * 4 + total.c * 4 + total.g * 9 || total.kcal || 2000);
   const between = (value: number, [low, high]: readonly [number, number]) => value >= low && value <= high;
   let proteinPerKg = number(saved?.proteinPerKg);
-  if (!between(proteinPerKg, LIMITS.protein)) proteinPerKg = weight > 0 ? Math.max(0.8, Math.min(2.2, total.p / weight)) : 1.6;
+  if (!between(proteinPerKg, LIMITS.protein)) proteinPerKg = weight > 0 ? Math.max(0.8, Math.min(2.3, total.p / weight)) : 1.6;
   let carbsPercent = number(saved?.carbsPercent);
   if (!between(carbsPercent, [0, 100])) carbsPercent = 40;
   let fatPercent = number(saved?.fatPercent);
@@ -111,6 +113,8 @@ export function stepCalories(snapshot: OrbeSnapshot, day: DayId, settings: Macro
     const grams = Number(item.grams) * (1 + share);
     resize(item, grams >= 50 ? Math.round(grams / 5) * 5 : Math.max(1, Math.round(grams)));
   }
+  const { restrictions } = snapshot.plan?.settings[day] ?? {};
+  if (restrictions) settings = { ...settings, restrictions };
   return { change: { kind: 'diet', day, before: dietKey(before), meals, base: snapshot.plan?.bases[day] ? copyOf(snapshot.plan.bases[day]!) : current, settings, priorities: snapshot.plan?.priorities[day] ?? [] }, before: totalsOf(current), after: totalsOf(meals) };
 }
 
@@ -121,7 +125,11 @@ export function planAdjustment(snapshot: OrbeSnapshot, day: DayId, settings: Mac
   if (hasUnknownMacros(before)) throw new Error('Este dia tem uma refeição livre: sem saber proteína, carboidratos e gorduras dela, não dá para fechar a meta. Volte a refeição ao que era e tente de novo.');
   const current = verifiedMeals(before);
   const base = snapshot.plan?.bases[day] ? copyOf(snapshot.plan.bases[day]!) : current;
-  const preview = previewAdjustment(day, settings, base, priorities);
+  const { restrictions } = snapshot.plan?.settings[day] ?? {};
+  if (restrictions) settings = { ...settings, restrictions };
+  // O motor acrescenta pão ao café sem carboidrato: nunca para quem não pode, nem quando a restrição não foi entendida.
+  const { excluded, unknown } = restrictionsOf(snapshot);
+  const preview = previewAdjustment(day, settings, base, priorities, excluded.has('pao_frances') || unknown.length > 0);
   if (preview.error !== undefined) throw new Error(preview.error);
   const meals = copyOf(base);
   for (const change of preview.changes) {

@@ -5,6 +5,7 @@ import { BackHandler, View } from 'react-native';
 import { AssessmentResult } from '@/components/assessment-result';
 import { Choice, MultiChoice, NumberFields, RankedChoice, TextField } from '@/components/form';
 import { Alert, Button, Card, More, Muted, Screen, StateCard, WithSnapshot } from '@/components/ui';
+import { useFormDraft } from '@/data/use-form-draft';
 import { useOrbe } from '@/data/orbe-provider';
 import { ACTIVITIES, BASICS, CIRCUMFERENCES, FOCUS, LEVELS, MANUAL_SOURCES, methodFields, METHODS, parseDate, previewAssessment, SEXES } from '@/domain/assessment';
 import { TAPE_FIELDS, tapeGuide } from '@/domain/first-assessment';
@@ -44,6 +45,7 @@ function AssessmentForm() {
   const [form, setForm] = useState<Record<string, string>>(() => ({ date: formatDate(localDateKey()), manualSource: 'dxa' }));
   const [step, setStep] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  const draft = useFormDraft('avaliar', form, step, setForm, (at) => setStep(Math.min(LAST, Math.max(0, at))));
   const [error, setError] = useState<string | null>(null);
   const set = (id: string, value: string) => {
     setForm((current) => ({ ...current, [id]: value }));
@@ -86,6 +88,7 @@ function AssessmentForm() {
     try {
       addAssessment(form);
       saved.current = true;
+      draft.drop();
       if (withPhotos) router.replace({ pathname: '/fotos', params: { data: parseDate(form.date) } });
       else close();
     } catch (cause) {
@@ -97,7 +100,7 @@ function AssessmentForm() {
     <>
       <Alert>Se você sair agora, o que digitou será perdido.</Alert>
       <Button label="Continuar preenchendo" onPress={() => setLeaving(false)} />
-      <Button variant="danger" label="Sair sem salvar" onPress={close} />
+      <Button variant="danger" label="Sair sem salvar" onPress={() => { draft.drop(); close(); }} />
     </>
   ) : (
     <>
@@ -116,6 +119,7 @@ function AssessmentForm() {
       <View aria-hidden style={local.steps}>
         {STEPS.map((name, index) => <View key={name} style={[local.step, index <= step && local.stepOn]} />)}
       </View>
+      {draft.restored ? <Muted>Recuperei o que você já tinha preenchido. Confira antes de salvar.</Muted> : null}
       {step === 0 ? <You form={form} set={set} /> : null}
       {step === 1 ? <Measures form={form} set={set} onMissingSex={() => go(0)} /> : null}
       {step === 2 ? <Goals form={form} set={set} /> : null}

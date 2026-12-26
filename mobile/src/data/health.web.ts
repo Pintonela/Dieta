@@ -13,6 +13,7 @@ export async function askHealth(): Promise<HealthStatus> {
 export const openHealthSettings = () => {};
 
 const CYCLE: [Stage, number][] = [['light', 22], ['deep', 26], ['light', 18], ['rem', 17], ['awake', 4]];
+export const healthPartial = () => false;
 export async function readHealth(now = new Date()): Promise<HealthDay[]> {
   return healthWindows(now).map(({ date, day, night }, index) => {
     const tired = fake() === 'cansado' && index > 9;
@@ -27,10 +28,11 @@ export async function readHealth(now = new Date()): Promise<HealthDay[]> {
     }
     const slept = index % 9 === 4 ? null : nightOf([{ from, to: at, origin: 'teste', stages }], [night[0], new Date(night[0].getTime() + 86_400_000)]);
     return {
-      date, steps: index % 11 === 5 ? null : index === 29 ? 5240 : 7600 + wave * 70 + (index % 7) * 260, activeKcal: index % 11 === 5 ? null : 380 + wave * 4 + (day[0].getDay() === 0 ? 150 : 0),
-      night: slept && fake() === 'ready' ? { ...slept, heart: 56 + (index % 4), signals: { hrv: 44 + (index % 5) * 2, breath: 14 + (index % 3) * 0.3, oxygen: 96 - (index % 2), skin: index % 4 === 0 ? null : (index % 5) * 0.1 - 0.2 } } : slept,
+      date, vo2: index % 10 === 6 && fake() === 'ready' ? 41.5 + index / 10 : null, steps: index % 11 === 5 ? null : index === 29 ? 5240 : 7600 + wave * 70 + (index % 7) * 260, activeKcal: index % 11 === 5 ? null : 380 + wave * 4 + (day[0].getDay() === 0 ? 150 : 0),
+      totalKcal: index % 11 === 5 ? null : 2250 + wave * 6,
+      night: slept && fake() === 'ready' ? { ...slept, heart: 56 + (index % 4), rest: 50 + (index % 3), signals: { hrv: 44 + (index % 5) * 2, breath: 14 + (index % 3) * 0.3, oxygen: 96 - (index % 2), skin: index % 4 === 0 ? null : (index % 5) * 0.1 - 0.2 } } : slept,
     };
   });
 }
 
-export const readWorkout = async (from: number, to: number): Promise<WatchWorkout> => (!fake() || fake() === 'ask' ? 'off' : fake() === 'sem-sinais' ? { kcal: null, heart: null, peak: null } : { kcal: Math.round((to - from) / 60_000 * 5.5), heart: 118, peak: 152 });
+export const readWorkout = async (from: number, to: number): Promise<WatchWorkout> => (!fake() || fake() === 'ask' ? 'off' : fake() === 'sem-sinais' ? { kcal: null, heart: null, peak: null, beats: [] } : { kcal: Math.round((to - from) / 60_000 * 5.5), heart: 118, peak: 152, beats: Array.from({ length: Math.floor((to - from) / 10_000) }, (_, index) => ({ at: from + index * 10_000, bpm: Math.round(125 + 35 * Math.sin(index / 14)) })) });

@@ -95,6 +95,7 @@ function RoutineCard({ routine }: { routine: Routine }) {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         disabled={!count}
         onPress={() => setOpen(!open)}
         style={({ pressed }) => [styles.row, styles.checkRow, pressed && styles.pressed]}>

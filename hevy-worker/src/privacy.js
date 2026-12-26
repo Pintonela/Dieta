@@ -69,7 +69,10 @@ export async function handlePrivacy(request, env, origin, ctx, { corsHeaders, js
     if (pathname === "/api/privacy/delete") {
       if (body?.confirm !== DELETE_WORD) return reply({ error: "Confirmation required" }, 400);
       // Em um lote só: ou sai tudo, ou não sai nada.
-      await env.DB.batch(TABLES.map(([table]) => env.DB.prepare(`DELETE FROM ${table} WHERE owner_id = ?1`).bind(ownerId)));
+      // As chamadas de IA de hoje passam para uma linha sem dono: apagar a conta não reabre o teto geral do dia.
+      const today = new Date().toISOString().slice(0, 10);
+      const keepTotal = env.DB.prepare("INSERT INTO orbe_nutri_ai_usage (owner_id, day, calls) SELECT '', day, calls FROM orbe_nutri_ai_usage WHERE owner_id = ?1 AND day = ?2 ON CONFLICT(owner_id, day) DO UPDATE SET calls = calls + excluded.calls").bind(ownerId, today);
+      await env.DB.batch([keepTotal, ...TABLES.map(([table]) => env.DB.prepare(`DELETE FROM ${table} WHERE owner_id = ?1`).bind(ownerId))]);
       return reply({ deleted: true }, 200);
     }
     if (pathname === "/api/privacy/export") return reply(await exportAll(env.DB, ownerId), 200);

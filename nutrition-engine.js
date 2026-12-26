@@ -12,7 +12,7 @@ export function installNutritionEngine(deps) {
     'vitaminA','vitaminC','vitaminD','vitaminE','thiamin','riboflavin',
     'niacin','vitaminB6','folate','vitaminB12'
   ];
-  const PLANT_KEYS = new Set(['gergelim','pacoca','goiabada','pipoca','abacate','abacaxi','tomate','morango','mamao','arroz','feijao','aveia','amendoim','uva','maca','nozes','legumes','chia','lentilha','graoDeBico','batataDoce','macarrao','pastaAmendoim','paoIntegral','pao_frances','castanhaCaju','amendoas','castanhaPara','banana','laranja','pera','melancia','brocolis','cenoura','abobrinha','alface','couve','cuscuz']);
+  const PLANT_KEYS = new Set(['gergelim','pacoca','goiabada','pipoca','abacate','abacaxi','tomate','morango','mamao','arroz','feijao','aveia','amendoim','uva','maca','nozes','legumes','chia','lentilha','graoDeBico','batataDoce','macarrao','pastaAmendoim','paoIntegral','pao_frances','castanhaCaju','amendoas','castanhaPara','banana','laranja','pera','melancia','brocolis','cenoura','abobrinha','alface','couve','cuscuz','tofu','proteinaSoja','proteinaVegetal']);
   const ANIMAL_KEYS = new Set(['sardinha','frango','ovo','iogurte','whey','tilapia','atumAgua','patinhoMoido','leiteDesnatado','patinho','lomboPorco']);
 
   function sourceType(ref) {
@@ -246,7 +246,7 @@ export function installNutritionEngine(deps) {
     const meals=JSON.parse(JSON.stringify(sourceMeals||state.macroDietBaseByDay?.[dayId]||getDayMeals(dayId)));
     const breakfast=meals.find(meal=>meal.id==='cafe'||/café da manhã|cafe da manha/i.test(meal.title||''));
     const breakfastHasCarbSource=(breakfast?.items||[]).some(item=>{const key=String(item.key||'').toLowerCase();return ['aveia','pao_frances','paointegral','arroz','feijao','lentilha','graodebico','batatadoce','macarrao','banana','abacaxi','morango','mamao','uva','maca','laranja','pera','melancia','melao','goiaba','manga','ameixa','kiwi','tangerina'].includes(key)&&(Number(item.grams)>0||key==='aveia');});
-    if(breakfast&&!breakfastHasCarbSource)breakfast.items.push({name:'Pão francês',key:'pao_frances',qty:'1 pão francês',grams:50,kcal:0,p:0,c:0,g:0,f:0,cl:0,_macroAddedByOptimizer:true});
+    if(breakfast&&!breakfastHasCarbSource&&!settings?.avoidBread)breakfast.items.push({name:'Pão francês',key:'pao_frances',qty:'1 pão francês',grams:50,kcal:0,p:0,c:0,g:0,f:0,cl:0,_macroAddedByOptimizer:true});
     meals.forEach(meal=>(meal.items||[]).forEach(applyVerifiedFoodComposition));
     const missingFoods=meals.flatMap(meal=>(meal.items||[]).filter(item=>Number(item.grams)>0&&item.key!=='refeed'&&item.nutritionMissing).map(item=>item.name||item.key||'Alimento sem nome'));
     if(missingFoods.length)return {error:'Não é possível ajustar os macros com segurança: faltam referências nutricionais para '+missingFoods.join(', ')+'. Revise o alimento ou cadastre uma fonte antes de aplicar o ajuste.',unverifiedFoods:missingFoods};
@@ -294,7 +294,7 @@ export function installNutritionEngine(deps) {
     const portionGroups=new Map();
     const animalProteinMealGroups=new Map();
     const nutKeys=new Set(['amendoim','nozes','pastaAmendoim','castanhaCaju','amendoas','castanhaPara','chia','gergelim']);
-    const proteinKeys=new Set(['whey','ovo','sardinha','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado','patinho','lomboPorco']);
+    const proteinKeys=new Set(['whey','ovo','sardinha','frango','tilapia','atumAgua','patinhoMoido','leiteDesnatado','patinho','lomboPorco','tofu','proteinaSoja','proteinaVegetal']);
     const carbKeys=new Set(['arroz','feijao','aveia','lentilha','graoDeBico','batataDoce','macarrao','paoIntegral','pao_frances']);
     const fruitKeys=FRUIT_KEYS;
     selected.forEach(entry=>{

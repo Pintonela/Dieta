@@ -146,6 +146,8 @@ async function handleNotes(request, env, ownerId, reply, readJsonBody) {
 const AI_MODEL = "@cf/openai/gpt-oss-120b";
 /** Folga dentro da cota gratuita diária da Cloudflare. */
 const AI_CALLS_PER_DAY = 25;
+/** Soma de todas as contas: segura o custo se muita gente usar no mesmo dia. */
+const AI_CALLS_FOR_ALL = 250;
 const MAX_PROMPT = 40000;
 /** Enxerga fotos, não guarda os dados e custa pouco. */
 const VISION_MODEL = "@cf/google/gemma-4-26b-a4b-it";
@@ -218,8 +220,8 @@ async function handlePlate(request, env, ownerId, reply, readJsonBody) {
 async function askModel(env, ownerId, reply, model, input, shape) {
   let used;
   try {
-    used = await env.DB.prepare("INSERT INTO orbe_nutri_ai_usage (owner_id, day, calls) VALUES (?1, ?2, 1) ON CONFLICT(owner_id, day) DO UPDATE SET calls = calls + 1 WHERE calls < ?3 RETURNING calls")
-      .bind(ownerId, new Date().toISOString().slice(0, 10), AI_CALLS_PER_DAY).first();
+    used = await env.DB.prepare("INSERT INTO orbe_nutri_ai_usage (owner_id, day, calls) SELECT ?1, ?2, 1 WHERE (SELECT COALESCE(SUM(calls), 0) FROM orbe_nutri_ai_usage WHERE day = ?2) < ?4 ON CONFLICT(owner_id, day) DO UPDATE SET calls = calls + 1 WHERE calls < ?3 RETURNING calls")
+      .bind(ownerId, new Date().toISOString().slice(0, 10), AI_CALLS_PER_DAY, AI_CALLS_FOR_ALL).first();
   } catch {
     // Sem o contador não há como garantir o limite.
     return reply({ error: "Apply the Norbi D1 migration" }, 503);

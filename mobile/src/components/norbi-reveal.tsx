@@ -7,9 +7,9 @@ import { drawLogo } from '@/domain/norbi-art';
 
 const BACKGROUND: [string, string] = ['#5f3dae', '#472a88'];
 
-/** O "n" do ícone gira e vira o Norbi. Um toque repete. Quem reduz as animações no celular vê o Norbi direto. */
-export function NorbiReveal({ mood = 'oi', size }: { mood?: Mood; size: number }) {
-  const [turn] = useState(() => new Animated.Value(0));
+/** O "N" do ícone gira e vira o Norbi. Um toque repete; `ready` começa já no Norbi. Quem reduz as animações no celular vê o Norbi direto. */
+export function NorbiReveal({ mood = 'oi', size, ready = false }: { mood?: Mood; size: number; ready?: boolean }) {
+  const [turn] = useState(() => new Animated.Value(ready ? 1 : 0));
   const mark = useMemo(() => drawLogo({ background: BACKGROUND }), []);
   const play = useCallback((wait: number) => {
     void AccessibilityInfo.isReduceMotionEnabled().catch(() => true).then((still) => {
@@ -18,7 +18,7 @@ export function NorbiReveal({ mood = 'oi', size }: { mood?: Mood; size: number }
       Animated.timing(turn, { toValue: 1, delay: wait, duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
     });
   }, [turn]);
-  useEffect(() => { play(700); return () => turn.stopAnimation(); }, [play, turn]);
+  useEffect(() => { if (!ready) play(700); return () => turn.stopAnimation(); }, [play, ready, turn]);
   const box = { position: 'absolute', width: size, height: size, alignItems: 'center', justifyContent: 'center', backfaceVisibility: 'hidden' } as const;
   const spin = (from: string, to: string) => ({ rotateY: turn.interpolate({ inputRange: [0, 1], outputRange: [from, to] }) });
   const small = size * 0.62;

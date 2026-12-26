@@ -21,6 +21,7 @@ import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isBlank, isConsume
 import { canEditQuantity } from '@/domain/quantity';
 import { nutritionScore } from '@/domain/score';
 import { canSwap } from '@/domain/swaps';
+import { useSaved } from '@/data/use-saved';
 import { todaySession } from '@/domain/today-session';
 import { waterGoal, waterOf } from '@/domain/water';
 import { useColors, themed, spacing } from '@/theme';
@@ -259,9 +260,9 @@ function WaterCard({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
       </View>
       {goal ? <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.purpleBright, width: `${Math.min(100, (ml / goal) * 100)}%` }]} /></View> : null}
       <View style={local.pair}>
-        <View style={local.half}><Button variant="quiet" label="+250" onPress={() => drink(250)} /></View>
-        <View style={local.half}><Button variant="quiet" label="+500" onPress={() => drink(500)} /></View>
-        <View style={local.half}><Button variant="quiet" label="Outro" onPress={() => setOther(other === null ? '' : null)} /></View>
+        <View style={local.half}><Button variant="quiet" label="+250" spoken="Somar 250 ml de água" onPress={() => drink(250)} /></View>
+        <View style={local.half}><Button variant="quiet" label="+500" spoken="Somar 500 ml de água" onPress={() => drink(500)} /></View>
+        <View style={local.half}><Button variant="quiet" label="Outro" spoken="Somar outra quantidade de água" onPress={() => setOther(other === null ? '' : null)} /></View>
       </View>
       {other !== null ? (
         <>
@@ -287,12 +288,13 @@ function TrainingTile({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) 
   const today = localDateKey(now);
   const { training } = useOrbe();
   const { live } = useLive();
+  const { plans } = useSaved();
   const icon = { ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' } as const;
   if (live) return <MenuTile icon={icon} label="Continuar treino" detail={live.title} onPress={() => router.push('/treino')} />;
   const done = training?.workouts.filter((workout) => localDateKey(new Date(workout.startTime)) === today) ?? [];
   if (done.length) return <MenuTile icon={icon} label="Treino de hoje feito" detail={done.map(({ title }) => title).join(', ')} onPress={() => router.push('/treinos')} />;
-  const session = snapshot.source === 'cloud' ? todaySession(snapshot, now) : null;
-  return session && session !== 'descanso' ? <MenuTile icon={icon} label="Treino de hoje" detail={session.name} onPress={() => router.push('/semana')} /> : null;
+  const session = snapshot.source === 'cloud' && plans ? todaySession(snapshot, now, plans) : null;
+  return session && session !== 'descanso' ? <MenuTile icon={icon} label="Treino de hoje" detail={session.name} onPress={() => router.push(plans?.some(({ week }) => week?.day) ? '/rotinas' : '/semana')} /> : null;
 }
 
 /** O número que mais importa, grande e ao lado do anel. */

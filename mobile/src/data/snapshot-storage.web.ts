@@ -9,6 +9,7 @@ const CARE_KEY = 'orbe-cuidados';
 const LIGHT_KEY = 'orbe-semana-leve';
 const SEEN_KEY = 'orbe-conquistas';
 const GUIDE_KEY = 'orbe-primeira-avaliacao';
+const DRAFT_KEY = 'orbe-rascunho';
 const CONSENT_KEY = 'orbe-termo';
 
 export async function readSnapshot() {
@@ -31,6 +32,14 @@ export async function deleteSnapshot() {
   localStorage.removeItem(SEEN_KEY);
   localStorage.removeItem('orbe-lembretes');
   localStorage.removeItem(CONSENT_KEY);
+  localStorage.removeItem(DRAFT_KEY);
+}
+
+/** Avaliação que está sendo preenchida; `null` apaga. */
+export const readDraft = async () => localStorage.getItem(DRAFT_KEY);
+export async function writeDraft(content: string | null) {
+  if (content === null) localStorage.removeItem(DRAFT_KEY);
+  else localStorage.setItem(DRAFT_KEY, content);
 }
 
 export const sawWelcome = async () => localStorage.getItem('orbe-boas-vindas') !== null;

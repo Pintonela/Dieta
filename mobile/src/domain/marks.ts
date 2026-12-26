@@ -8,7 +8,7 @@ import { dayIdOf, localDateKey, parseFood, parseMeals, type DayId, type Measurem
 import type { DietDraft } from './nutri-draft.ts';
 import type { ProjectionEdit } from './projection.ts';
 import { withGrams, type QuantityEdit } from './quantity.ts';
-import type { WaterEdit } from './water.ts';
+import { waterAfter, type Drink, type WaterEdit } from './water.ts';
 import { applySwap, type FoodSwap } from './swaps.ts';
 
 /** Marcação de consumo feita no celular, ainda não confirmada pela nuvem. */
@@ -23,7 +23,7 @@ export type Mark = {
 };
 
 /** Tudo o que espera na fila. Marcações salvas por versões antigas não têm `kind`. */
-export type Change = Mark | QuantityEdit | FoodSwap | AssessmentAdd | AssessmentDelete | DietChange | DietDraft | ProjectionEdit | FreeMeal | FreeMealUndo | WaterEdit | DiaryEdit | FoodRemove;
+export type Change = Mark | QuantityEdit | FoodSwap | AssessmentAdd | AssessmentDelete | DietChange | DietDraft | ProjectionEdit | FreeMeal | FreeMealUndo | WaterEdit | Drink | DiaryEdit | FoodRemove;
 
 const isEdit = (change: Change): change is QuantityEdit => 'kind' in change && change.kind === 'quantity';
 /** Com o nome, uma troca no meio da fila não apaga o que veio antes dela para o outro alimento. */
@@ -103,6 +103,7 @@ export function withChanges(snapshot: OrbeSnapshot, pending: Change[]): OrbeSnap
     }
     else if ('kind' in change && change.kind === 'projection') plan = plan && { ...plan, projection: { ...plan.projection, ...change.values } };
     else if ('kind' in change && change.kind === 'water') water = { ...water, [change.day]: { ml: change.ml, date: change.date } };
+    else if ('kind' in change && change.kind === 'drink') water = { ...water, [change.day]: { ml: waterAfter(water?.[change.day]?.date === change.date ? water[change.day]!.ml : 0, change.ml), date: change.date } };
     else if ('kind' in change && (change.kind === 'extra' || change.kind === 'extraDelete' || change.kind === 'weigh' || change.kind === 'note')) diary = applyDiary(diary, change);
     // Cópia, modelos, reversão e volta da refeição livre são feitos pela nuvem: aparecem quando ela responder.
     else if ('kind' in change && change.kind === 'foodRemove') {

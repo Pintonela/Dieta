@@ -270,6 +270,7 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
               key={position}
               accessibilityRole={set.done ? 'checkbox' : 'button'}
               accessibilityState={set.done ? { checked: true } : undefined}
+              aria-checked={set.done ? true : undefined}
               accessibilityLabel={`${name}, ${textOfSet(exercise, set) ?? 'sem valores'}${set.done ? ', feita. Toque para corrigir' : ''}`}
               onPress={() => { if (set.done) change((live) => toggleSet(live, index, position)); setPicked(position); }}
               style={({ pressed }) => [styles.row, styles.checkRow, pressed && styles.pressed]}>

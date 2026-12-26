@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+# Nenhum pacote publicado depois desta data entra na versão. Ao atualizar dependências, avance a data.
+env:
+  npm_config_before: "2026-12-26T12:00:00Z"
+
 concurrency:
   group: cloudflare-worker-production
   cancel-in-progress: false
@@ -25,10 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.24.0
 
@@ -41,7 +45,7 @@ jobs:
         run: npm run web:publicar
 
       - name: Keep the build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: norbi-web
           path: mobile/dist-web
@@ -54,18 +58,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.24.0
 
       - name: Get the web build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: norbi-web
           path: mobile/dist-web
+
+      - name: Test Worker
+        run: npm test --prefix hevy-worker
 
       - name: Deploy Worker
         run: npx --yes wrangler@4.176.2 deploy --config hevy-worker/wrangler.toml
@@ -81,12 +88,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.24.0
 
@@ -101,7 +108,7 @@ jobs:
         run: npm run app:atualizacao
 
       - name: Keep the update
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: norbi-android
           path: mobile/dist-app
@@ -118,17 +125,17 @@ jobs:
       contents: write
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.24.0
 
       - name: Get the update
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: norbi-android
           path: mobile/dist-app

@@ -181,3 +181,16 @@ test('água vai com a data, não soma duas vezes e não passa por cima de um dia
   await page.write([drink('2026-12-17', 3000)]);
   assert.equal(page.state.water.qui, 500);
 });
+
+test('dois aparelhos somam a água, e reenviar o mesmo toque não soma de novo', async () => {
+  const page = cloud(sample());
+  const drink = (id: string, ml: number, date = '2026-12-24'): Change => ({ kind: 'drink', id, day: 'qui', date, ml });
+  await page.write([drink('a', 500)]);
+  await page.write([drink('b', 250)]);
+  await page.write([drink('a', 500), drink('c', -250)]);
+  assert.deepEqual([page.state.water.qui, page.state.waterDates.qui, page.state.diary['2026-12-24'].drinks], [500, '2026-12-24', ['a', 'b', 'c']]);
+  await page.write([drink('velho', 3000, '2026-12-17')]);
+  assert.equal(page.state.water.qui, 500);
+  await page.write([{ ...drink('d', 200, '2026-12-31') }]);
+  assert.deepEqual([page.state.water.qui, page.state.diary['2026-12-24'].drinks], [200, undefined]);
+});

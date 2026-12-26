@@ -175,7 +175,7 @@ await worker.fetch(new Request('https://orbe.example.workers.dev/api/drive/index
   document: { id: 'pdf-teste-0001', name: 'Guia de teste.pdf', mimeType: 'application/pdf', size: 1000 }, reset: true, startIndex: 0, expectedChunks: 1, chunks: ['[Página 3] Texto inventado: a proteína ajuda na recuperação muscular.'] }) }), env, ctx);
 
 createServer(async (request, response) => {
-  const cors = { 'Access-Control-Allow-Origin': `http://localhost:${WEB_PORT}`, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, PUT, POST' };
+  const cors = { 'Access-Control-Allow-Origin': `http://localhost:${WEB_PORT}`, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, X-Norbi-Account', 'Access-Control-Allow-Methods': 'GET, PUT, POST' };
   if (request.method === 'OPTIONS') return response.writeHead(204, cors).end();
   if (request.url === '/trocar-conta?sem-acesso') {
     email = 'fora@example.com';
@@ -191,6 +191,7 @@ createServer(async (request, response) => {
   const headers = new Headers({ 'Content-Type': request.headers['content-type'] ?? 'application/json' });
   if (request.method !== 'GET') headers.set('Origin', origin);
   headers.set('Sec-Fetch-Site', 'same-origin');
+  if (request.headers['x-norbi-account']) headers.set('X-Norbi-Account', request.headers['x-norbi-account']);
   const result = await worker.fetch(new Request(origin + request.url, { method: request.method, headers, body: chunks.length ? Buffer.concat(chunks) : undefined }), env, ctx);
   response.writeHead(result.status, { ...cors, 'Content-Type': 'application/json' }).end(await result.text());
 }).listen(CLOUD_PORT, '127.0.0.1');

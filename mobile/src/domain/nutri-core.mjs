@@ -283,11 +283,11 @@ export function validateDietDraft(draft, context) {
   // efetivamente revisados, nunca copiadas cegamente do texto gerado pelo modelo.
   const macroKcal = totals.p * 4 + totals.c * 4 + totals.g * 9;
   const fatPercent = macroKcal > 0 ? totals.g * 9 / macroKcal * 100 : 0;
-  const proteinPerKg = totals.p / Number(assessment.weight);
+  const proteinPerKg = totals.p / Number(assessment.proteinWeight || assessment.weight);
   if (!(macroKcal > 0) || macroKcal < Number(assessment.get) * energyRange.min || macroKcal > Number(assessment.get) * energyRange.max) {
     return { ok: false, error: "A energia calculada pelos alimentos está fora da faixa operacional de " + Math.round(energyRange.min * 100) + "% a " + Math.round(energyRange.max * 100) + "% do GET para " + energyRange.label + ". Ajuste as porções e gere novamente." };
   }
-  if (fatPercent < 15 || fatPercent > 30 || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
+  if (fatPercent < 15 || fatPercent > 30 || proteinPerKg < 0.8 || proteinPerKg > 2.3) {
     return { ok: false, error: "Os alimentos escolhidos resultam em gordura ou proteína por kg fora dos limites do planejamento. Ajuste as porções." };
   }
   return {

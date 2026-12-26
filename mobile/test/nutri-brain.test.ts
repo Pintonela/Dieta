@@ -102,7 +102,8 @@ test('a semana respeita os dias escolhidos e treina cada músculo duas vezes qua
     assert.ok(Object.values(times).every((count) => count >= 2), days);
   }
   assert.equal(plan({ trainingDays: 'seg,ter,qua,qui,sex,sab,dom' }).days.filter(({ session }) => session).length, 6);
-  assert.match(plan({ trainingDays: 'seg' }).notes.join(' '), /não informou a experiência/);
+  assert.match(plan({ trainingDays: 'seg,qui' }).notes.join(' '), /não informou a experiência/);
+  assert.match((planWeek(measurement({ trainingDays: 'seg' })) as { missing: string }).missing, /dois dias/);
   assert.equal(plan({ trainingFrequency: '3 a 4 dias por semana' }).guessedDays, true);
   for (const focus of [{}, { trainingFrequency: 'não treino atualmente' }, { trainingDays: 'seg', trainingType: 'cardio' }]) assert.ok('missing' in planWeek(measurement(focus as any)));
 });

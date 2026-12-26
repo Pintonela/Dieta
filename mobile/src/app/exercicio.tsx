@@ -11,6 +11,7 @@ import { useOrbe, useTrainingRead } from '@/data/orbe-provider';
 import { useCatalog } from '@/data/use-catalog';
 import { useSaved } from '@/data/use-saved';
 import { findInLibrary, getLibrary } from '@/data/use-library';
+import { ASSISTED } from '@/domain/live-workout';
 import { LIBRARY_PREFIX } from '@/domain/exercise-library';
 import { formatDate } from '@/domain/orbe-state';
 import { isOwnExercise } from '@/domain/own-exercises';
@@ -33,7 +34,7 @@ export default function ExerciseScreen() {
   const about = open ?? catalog?.exercises.find((entry) => entry.id === id);
   const guide = open ?? findInLibrary({ title: about?.title ?? history?.title ?? title ?? '', equipment: about?.equipment ?? null });
   const name = about?.title ?? history?.title ?? title ?? 'Exercício';
-  const assisted = about ? about.type === 'bodyweight_assisted_reps' : /assist/i.test(name);
+  const assisted = about ? about.type === 'bodyweight_assisted_reps' : ASSISTED.test(name);
   return (
     <Screen title={name} subtitle="Como fazer e a sua evolução" onBack={close}>
       <WithSnapshot>

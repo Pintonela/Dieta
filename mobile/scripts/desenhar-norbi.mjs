@@ -18,8 +18,8 @@ if (process.argv.includes('--icones')) {
   const face = drawLogo({ background: BACKGROUND });
   // [desenho, tamanho, pasta]. O foreground é o da abertura do app.
   const files = {
-    'norbi-icon': [face, 1024, 'assets/images'], 'norbi-rosto': [drawLogo({ span: 730 }), 1024, 'assets/images'], 'norbi-foreground': [drawLogo({ span: 730 }), 1024, 'assets/images'],
-    'norbi-cor-unica': [drawSilhouette(730), 1024, 'assets/images'], 'norbi-lembrete': [drawSilhouette(390), 192, 'assets/images'],
+    'norbi-icon': [face, 1024, 'assets/images'], 'norbi-rosto': [drawLogo({ span: 750 }), 1024, 'assets/images'], 'norbi-foreground': [drawLogo({ span: 750 }), 1024, 'assets/images'],
+    'norbi-cor-unica': [drawSilhouette(750), 1024, 'assets/images'], 'norbi-lembrete': [drawSilhouette(370), 192, 'assets/images'],
     'norbi-180': [face, 180, 'public'], 'norbi-192': [face, 192, 'public'], 'norbi-512': [face, 512, 'public'],
   };
   const drawings = JSON.stringify(Object.fromEntries(Object.entries(files).map(([name, [svg, size]]) => [name, { size, svg: svg.replace('<svg ', `<svg width="${size}" height="${size}" `) }])));

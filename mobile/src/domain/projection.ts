@@ -2,6 +2,7 @@
 import { hasUnknownFood } from './free-meal.ts';
 import { formatDate, DAYS, localDateKey, plannedForDay, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
 import type { Point } from './progress.ts';
+import { underweight } from './safety.ts';
 
 export type ProjectionEdit = { kind: 'projection'; values: { getDaily?: number; targetBf?: number } };
 
@@ -9,7 +10,17 @@ export type ProjectionEdit = { kind: 'projection'; values: { getDaily?: number; 
 export const TARGETS = [10, 10.5, 11, 11.5, 12];
 const DEFAULT_TARGET = 11;
 /** O site grava este gasto quando ninguém informou nenhum: não conta como escolha da pessoa. */
-const SITE_DEFAULT_GET = 2700;
+export const SITE_DEFAULT_GET = 2700;
+/**
+ * O gasto que a pessoa salvou na meta, medido pelo peso e pela comida, vale mais que a fórmula. Longe demais dela, é erro de digitação.
+ * Abaixo do peso, vale o maior dos dois: um gasto baixo ali costuma ser o corpo economizando por falta de comida.
+ */
+export function withRealSpend<T extends Pick<Measurement, 'weight' | 'body'> & { get?: number | null }>({ plan }: Pick<OrbeSnapshot, 'plan'>, assessment: T): T {
+  const saved = plan?.projection?.getDaily;
+  const { get } = assessment;
+  if (!saved || saved === SITE_DEFAULT_GET || !get || saved / get < 0.6 || saved / get > 1.5) return assessment;
+  return { ...assessment, get: underweight(assessment.weight, assessment.body) ? Math.max(saved, get) : saved };
+}
 const KCAL_PER_KG = 7700;
 /** Ritmo máximo usual para preservar massa magra: 1% do peso por semana. */
 const MAX_WEEKLY_LOSS = 0.01;

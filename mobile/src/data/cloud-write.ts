@@ -1,5 +1,6 @@
 import { FREE_ITEM } from '../domain/free-meal.ts';
 import type { Change } from '../domain/marks.ts';
+import { WATER_MAX } from '../domain/water.ts';
 
 export type WriteResult =
   | { type: 'saved'; body: string; skipped: number }
@@ -293,6 +294,23 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
           changed = true;
           continue;
         }
+        if (mark.kind === 'drink') {
+          for (const field of ['water', 'waterDates']) if (!isDict(state[field])) state[field] = {};
+          const last = state.waterDates[mark.day];
+          if (typeof last === 'string' && last > mark.date) { skipped++; continue; }
+          const entry = entryOf(state, mark.date);
+          const known = listOf(entry.drinks);
+          // A resposta anterior pode ter se perdido no caminho: este já foi somado.
+          if (known.includes(mark.id)) continue;
+          const before = last === mark.date && Number.isFinite(Number(state.water[mark.day])) ? Number(state.water[mark.day]) : 0;
+          state.water[mark.day] = Math.min(${WATER_MAX}, Math.max(0, before + mark.ml));
+          state.waterDates[mark.day] = mark.date;
+          entry.drinks = [...known, mark.id];
+          // Os de outros dias já não protegem nada.
+          for (const [date, other] of Object.entries(state.diary)) if (date < mark.date && isDict(other)) delete other.drinks;
+          changed = true;
+          continue;
+        }
         if (mark.kind === 'extra' || mark.kind === 'extraDelete') {
           const entry = entryOf(state, mark.date);
           const list = listOf(entry.extras);
@@ -357,8 +375,9 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
                 if (mark.to ? old.name === mark.to.name && isDict(old._original) : !isDict(old._original)) return;
                 const { name, key: oldKey, qty, grams, kcal, g, c, f, cl, p } = old;
                 const original = isDict(old._original) ? old._original : { name, key: oldKey, qty, grams, kcal, g, c, f, cl, p };
-                entry.items[index] = mark.to
-                  ? { ...mark.to, key: original.key, originalKey: original.key, originalName: original.name, originalQty: original.qty, _original: original }
+                const to = mark.to && ((mark.places || {})[day + ':' + entry.id + ':' + index] || mark.to);
+                entry.items[index] = to
+                  ? { ...to, key: original.key, originalKey: original.key, originalName: original.name, originalQty: original.qty, _original: original }
                   : { ...original };
                 touched = true;
               });

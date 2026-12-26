@@ -15,7 +15,7 @@ export default function RemindersScreen() {
   return (
     <Screen title="Lembretes" subtitle="Avisos neste aparelho, na hora certa" onBack={close}>
       {remindersSupported ? <WithSnapshot>{(snapshot) => <Settings snapshot={snapshot} />}</WithSnapshot>
-        : remindersNeedHome ? <StateCard text="No iPhone, os lembretes funcionam com o Norbi na Tela de Início. Adicione, abra pelo ícone do panda e volte aqui." action="Ver como adicionar" onPress={() => router.push('/como-usar')} />
+        : remindersNeedHome ? <StateCard text="No iPhone, os lembretes funcionam com o Norbi na Tela de Início. Adicione, abra pelo ícone do Norbi e volte aqui." action="Ver como adicionar" onPress={() => router.push('/como-usar')} />
         : <StateCard text="Este navegador não consegue mostrar avisos." />}
       <LinkButton label="Voltar" onPress={close} />
     </Screen>

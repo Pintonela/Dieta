@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { buildWriteScript } from '../src/data/cloud-write.ts';
-import { isBlank, isOtherAccount, parseCloudState } from '../src/domain/orbe-state.ts';
+import { isBlank, isOtherAccount, onArrival, openCopy, ownerMark, parseCloudState } from '../src/domain/orbe-state.ts';
 import { newExerciseId, readOwnExercise, saveExercise, withOwn } from '../src/domain/own-exercises.ts';
 import { changeExercises, exercisesIn, mergeSaved, parseSaved, syncRequest, waiting, writeSaved } from '../src/domain/saved-items.ts';
 
@@ -31,6 +31,34 @@ test('mudança de uma conta nunca é gravada na outra', async () => {
   assert.deepEqual([result.type, puts.length], ['login', 0]);
   const of = (account?: string) => parseCloudState(JSON.stringify({ state: { mealsByDay: {} }, version: 1, account }));
   assert.deepEqual([isOtherAccount(of('a'), of('b')), isOtherAccount(of('a'), of('a')), isOtherAccount(of(), of('b'))], [true, false, false]);
+});
+
+test('trocar de conta no mesmo aparelho: nada passa de uma para a outra nem se perde sem perguntar', () => {
+  assert.equal(onArrival('a', 'b', false), 'erase');
+  assert.equal(onArrival('a', 'b', true), 'ask');
+  assert.equal(onArrival('b', 'a', true), 'ask');
+  for (const unsent of [true, false]) {
+    assert.equal(onArrival('a', 'a', unsent), 'keep');
+    assert.equal(onArrival(undefined, 'a', unsent), 'keep');
+    assert.equal(onArrival('a', undefined, unsent), 'keep');
+  }
+});
+
+test('cópia estragada: fechar e abrir com a pergunta na tela não esquece de quem era', () => {
+  const whole = JSON.stringify({ account: 'a', schema: 1, pending: [] });
+  assert.deepEqual(openCopy(whole), { kept: whole, owner: null, cut: false });
+  const broken = openCopy('{"account":"a","schema":1,"mealsByD');
+  assert.deepEqual(broken, { kept: null, owner: 'a', cut: true });
+  // Quantas vezes a pessoa recarregar, a dona continua conhecida e a pergunta volta.
+  let stored = ownerMark(broken.owner!);
+  for (let times = 0; times < 3; times += 1) {
+    const again = openCopy(stored);
+    assert.deepEqual(again, { kept: null, owner: 'a', cut: false });
+    assert.equal(onArrival(again.owner!, 'b', true), 'ask');
+    assert.equal(onArrival(again.owner!, 'a', true), 'keep');
+    stored = ownerMark(again.owner!);
+  }
+  assert.deepEqual([openCopy('lixo').owner, openCopy(null).kept], [null, null]);
 });
 
 test('exercício criado no Norbi: confere, corrige, apaga e vai para a nuvem', () => {

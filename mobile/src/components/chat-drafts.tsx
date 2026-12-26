@@ -9,7 +9,7 @@ import { choiceUnit, extrasOn } from '@/domain/diary';
 import { DAYS, formatDate, localDateKey } from '@/domain/orbe-state';
 import { findFood } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
-import { swapOptionsOf } from '@/domain/swaps';
+import { redMeatAfter, swapOptionsOf } from '@/domain/swaps';
 
 /** Rascunhos do Norbi: nada é gravado antes de "Confirmar", e "Desfazer" vale enquanto a conversa está aberta. */
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível salvar.');
@@ -222,7 +222,7 @@ export function SwapDraft({ places, wanted }: { places: SwapPlace[]; wanted: str
           expect(option.name);
           const item = findFood(snapshot!, target)!;
           // Se já era uma troca, volta para ela, e não para o alimento de antes.
-          const before = item.original?.name === place.name ? null : swapOptionsOf(item).find(({ name }) => name === place.name);
+          const before = item.original?.name === place.name ? null : swapOptionsOf(item, target.mealId).find(({ name }) => name === place.name);
           if (before === undefined) throw new Error('Não consigo desfazer daqui. Troque pela aba Dieta.');
           swapFood(target, before, false);
         }} />
@@ -237,6 +237,7 @@ export function SwapDraft({ places, wanted }: { places: SwapPlace[]; wanted: str
       </Card>
     );
   }
+  const red = snapshot && findFood(snapshot, target)?.name === place.name ? redMeatAfter(snapshot, target, option, false) : null;
   const save = () => {
     const problem = attempt(() => { expect(place.name); swapFood(target, option, false); });
     setError(problem);
@@ -247,6 +248,7 @@ export function SwapDraft({ places, wanted }: { places: SwapPlace[]; wanted: str
       <Row label={`Sai: ${place.name}`} detail={`${place.title} · ${place.quantity}`} value={kcalOf(place.kcal)} />
       <Row label={`Entra: ${option.name}`} detail={option.qty} value={kcalOf(option.kcal)} />
       <Muted>Vale só para {place.title} de {day}, todas as semanas, até você trocar de volta.</Muted>
+      {red ? <Muted>A semana ficaria com {red} g de carne vermelha. A recomendação é não passar de 500 g.</Muted> : null}
       <Alert>{error}</Alert>
       <Button label="Confirmar" onPress={save} />
       <Button variant="quiet" label="Corrigir" onPress={() => { setOption(null); setError(null); }} />

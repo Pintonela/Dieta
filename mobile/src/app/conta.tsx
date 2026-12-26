@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { LookChoice } from '@/components/look-choice';
+import { SignOutCard } from '@/components/sign-out';
 import { Button, Card, ErrorMessage, More, Muted, Row, Screen, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { healthSupported } from '@/data/health';
 import { remindersNeedHome, remindersSupported } from '@/data/reminders';
-import { signOut } from '@/data/session';
+import { useSaved } from '@/data/use-saved';
 import { formatDate, localDateKey } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/mais'));
@@ -14,6 +15,7 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/mais'
 /** Conta, backup e remoção dos dados. Fica fora da aba Mais, a um toque dela. */
 export default function AccountScreen() {
   const { importBackup, clear, pendingCount, retrySync } = useOrbe();
+  const { waiting } = useSaved();
   const [confirming, setConfirming] = useState(false);
   return (
     <Screen title="Conta e dados" onBack={close}>
@@ -34,7 +36,7 @@ export default function AccountScreen() {
             {snapshot.source === 'cloud' ? <Card title="Versões anteriores"><Muted>Mudou algo sem querer? Volte a dieta, as avaliações e o diário a outro dia.</Muted><Button variant="quiet" label="Ver versões" onPress={() => router.push('/versoes')} /></Card> : null}
             <Card title="Aparência"><LookChoice /></Card>
             {snapshot.hevy ? <Card title="Hevy"><Muted>O Norbi não usa mais o Hevy. Traga uma última vez o que é seu.</Muted><Button variant="quiet" label="Trazer do Hevy" onPress={() => router.push('/trazer-hevy')} /></Card> : null}
-            {signOut ? <Card title="Sair"><Muted>{pendingCount ? 'Envie as alterações antes de sair, para não perdê-las.' : 'Seus dados saem deste aparelho e continuam na sua conta.'}</Muted><Button variant="quiet" label="Sair da conta" disabled={pendingCount > 0} onPress={() => { void clear().then(signOut); }} /></Card> : null}
+            <SignOutCard />
             <ErrorMessage />
             <Card>
               <More label="Avançado: backup e remover dados">
@@ -47,7 +49,7 @@ export default function AccountScreen() {
                         ? `${pendingCount} ${pendingCount === 1 ? 'alteração ainda não chegou' : 'alterações ainda não chegaram'} à nuvem. Se você remover os dados agora, ${pendingCount === 1 ? 'ela será perdida' : 'elas serão perdidas'}.`
                         : 'Os dados saem deste aparelho. A nuvem não muda.'}
                     </Muted>
-                    <Muted>Isto só existe aqui e será apagado de vez: treinos guardados no app, treino aberto, cuidados com o corpo, lembretes e marcações da lista de compras.</Muted>
+                    <Muted>Isto só existe aqui e será apagado de vez: {waiting ? 'rotinas ainda não enviadas, ' : ''}treino aberto, cuidados com o corpo, lembretes e marcações da lista de compras.</Muted>
                     <Button variant="quiet" label="Cancelar" onPress={() => setConfirming(false)} />
                     {pendingCount ? <Button variant="quiet" label="Enviar alterações agora" onPress={retrySync} /> : null}
                     <Button

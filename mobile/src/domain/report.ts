@@ -178,7 +178,7 @@ function dietSection(snapshot: OrbeSnapshot, training: Training | null, now: Dat
     note('A média usa só os dias registrados por inteiro, comparados com o plano atual. O Norbi não guarda com segurança o consumo mais antigo: este relatório não informa a adesão à dieta antes desses 7 dias.'));
 }
 
-const isAssisted = (title: string) => /assist/i.test(title);
+const isAssisted = (title: string) => /assist|gra?vi?tr?on/i.test(title);
 
 function trainingSection(training: Training | null, start: string, end: string) {
   if (!training) return section('Treinos', note('Treinos: não informados. O histórico não estava disponível neste aparelho.'));

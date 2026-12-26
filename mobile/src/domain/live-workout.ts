@@ -36,6 +36,8 @@ export type LiveExercise = {
   stretch?: boolean;
   /** Semana leve: menos séries, com a mesma carga. */
   light?: boolean;
+  /** O peso é a ajuda da máquina, pelo tipo do exercício. */
+  assisted?: boolean;
   /** Zona do cardio, de 1 a 5. Ausente: não informada. */
   zone?: number;
 };
@@ -62,6 +64,7 @@ const BY_TYPE: Record<string, LiveField[]> = {
   weight_reps: ['weight', 'reps'], bodyweight_reps: ['weight', 'reps'], bodyweight_assisted_reps: ['weight', 'reps'], reps_only: ['reps'],
   duration: ['duration'], weight_duration: ['weight', 'duration'], distance_duration: ['distance', 'duration'], short_distance_weight: ['weight', 'distance'],
 };
+const helpOf = (type: string | null | undefined) => (type === 'bodyweight_assisted_reps' ? { assisted: true } : {});
 type Numbers = Pick<SetDetail, 'weightKg' | 'reps' | 'distanceMeters' | 'durationSeconds'>;
 
 /** Pelo tipo do Hevy; sem ele, pelo que a rotina ou a última vez anotaram. */
@@ -117,7 +120,17 @@ export const LADDER: { share: number; reps: number }[] = [{ share: WARM_SHARE, r
 export const LADDER_REST = 45;
 
 /** Nele, o peso é a ajuda: menos quilos é mais difícil. */
-const isAssisted = (title: string) => /assist/i.test(title);
+/** Exercício em que o peso é a ajuda da máquina, pelo nome. */
+export const ASSISTED = /assist|gra?vi?tr?on/i;
+export const TO_FAILURE = 'Vá até não conseguir mais uma repetição com boa técnica (0 na reserva, esforço 10 de 10).';
+export const BEFORE_FAILURE = 'Aqui não vá até a falha: deixe 1 repetição na reserva. No limite, pare na última que sai com boa técnica.';
+/** Sem apoio ou com a barra sobre o corpo: ali a falha pode machucar. */
+const NO_FAILURE = /barbell|dumbbell.*press|press.*dumbbell|arnold|\bez.?bar|\bt.?bar|trap.?bar|\bclean\b|snatch|\bjerk|kettlebell|landmine|squat|deadlift|good morning|lunge|step.?up|hip thrust|pull.?up|chin.?up|push.?up|\bdips?\b/i;
+const GUIDED = /smith|machine|assist|leg press|hack/i;
+const isGuided = (title: string) => GUIDED.test(title) && !/barbell/i.test(title);
+/** Exercício livre em que ninguém deve ir até a falha: vale no treino montado, na troca e durante o treino. */
+export const stopsBefore = (title: string) => NO_FAILURE.test(title) && !isGuided(title);
+const isAssisted = ({ title, assisted }: Pick<LiveExercise, 'title' | 'assisted'>) => Boolean(assisted) || ASSISTED.test(title);
 const isWork = ({ type }: LiveSet) => type !== 'warmup';
 /** Arredonda para o que existe na academia, sempre abaixo da carga de trabalho. */
 function partOf(load: number, share: number, fineBelow = 10) {
@@ -139,7 +152,7 @@ function fillLadder(exercise: LiveExercise): LiveExercise {
 }
 const ladderSet = ({ share, reps }: (typeof LADDER)[number]): LiveSet => ({ ...emptySet(), type: 'warmup', share, reps: String(reps) });
 
-export const takesLadder = ({ title, fields, sets, care }: LiveExercise) => !care && !isAssisted(title) && fields.includes('weight') && fields.includes('reps') && sets.some(isWork) && sets.every(({ type, done }) => type !== 'warmup' && !done);
+export const takesLadder = ({ title, assisted, fields, sets, care }: LiveExercise) => !care && !isAssisted({ title, assisted }) && fields.includes('weight') && fields.includes('reps') && sets.some(isWork) && sets.every(({ type, done }) => type !== 'warmup' && !done);
 /** Para rotinas e exercícios avulsos. `full`: com o aquecimento; sem ele, só as preparatórias. */
 export const addLadder = (live: LiveWorkout, index: number, full: boolean) => changeExercise(live, index, (exercise) =>
   (takesLadder(exercise) ? fillLadder({ ...exercise, sets: [...LADDER.slice(full ? 0 : 1).map(ladderSet), ...exercise.sets] }) : exercise));
@@ -152,9 +165,13 @@ export const withShares = (exercise: LiveExercise, shares: (number | undefined)[
 /** Uma explicação curta para cada tipo de série. */
 export function hintOf(exercise: LiveExercise, set: LiveSet) {
   const { sets } = exercise;
-  if (set.type === 'backoff') return `${set.cut ? `${set.cut}% mais leve que as pesadas` : 'Mais leve que as pesadas'}: faça mais repetições, com boa técnica.`;
-  if (set.guess) return `${set.share ? '' : 'Carga válida estimada pelo seu esforço. '}Mude se parecer leve ou pesada demais.`;
-  if (!set.share) return set.hint;
+  const free = stopsBefore(exercise.title) ? BEFORE_FAILURE : '';
+  // Quem já tem uma reserva maior no treino (60+, dor) fica com ela.
+  const kept = /Pare quando ainda sairiam/.test(set.hint) || set.hint.includes(BEFORE_FAILURE) ? set.hint : '';
+  const said = (...parts: string[]) => parts.filter(Boolean).join(' ');
+  if (set.type === 'backoff') return said(`${set.cut ? `${set.cut}% mais leve que as pesadas` : 'Mais leve que as pesadas'}: faça mais repetições, com boa técnica.`, free && (kept || free));
+  if (set.guess) return said(`${set.share ? '' : 'Carga válida estimada pelo seu esforço. '}Mude se parecer leve ou pesada demais.`, set.share ? '' : set.hint || free);
+  if (!set.share) return set.type === 'failure' && free ? kept || free : set.hint;
   const what = set.share === WARM_SHARE ? 'Bem leve e tranquilo, só para esquentar.' : `${set.share > 90 ? '90 a 95' : set.share}% da carga da Série 1. Acostuma o corpo com o peso, sem cansar.`;
   if (!sets.find(isWork)?.weight.trim() && isNew(exercise)) return `${set.share > 90 ? '90 a 95' : set.share}% da carga da Série 1. Escreva a carga da Série 1 ou ponha aqui um peso leve e diga como foi: o app calcula o resto.`;
   return sets.find(isWork)?.weight.trim() ? what : `${what} Escreva a carga da Série 1 e o app calcula esta.`;
@@ -174,7 +191,7 @@ export function startRoutine(routine: Routine, catalog: Catalog, training: Pick<
     if (!templateId) return [];
     const { last, lastOn } = lastTime(training, templateId, title);
     return [{
-      templateId, title, last, ...(lastOn ? { lastOn } : {}), restSeconds: restSeconds ?? DEFAULT_REST,
+      templateId, title, last, ...(lastOn ? { lastOn } : {}), restSeconds: restSeconds ?? DEFAULT_REST, ...helpOf(catalog.find(({ id }) => id === templateId)?.type ?? type),
       fields: fieldsOf(catalog.find(({ id }) => id === templateId)?.type ?? type, sets?.length ? sets : last),
       sets: sets?.length ? sets.map((set, index) => prepareSet(set, sameKind(sets, index, last))) : [prepareSet(null, last[0])],
     }];
@@ -302,8 +319,8 @@ export const setKind = (live: LiveWorkout, index: number, set: number, type: Liv
 export const backoffCut = (level: string | null | undefined) => (level === 'avançado' ? 20 : level === 'intermediário' ? 25 : 30);
 /** Vira back-off com a carga já calculada pela série mais pesada de antes. */
 export function toBackoff(live: LiveWorkout, index: number, set: number, cut: number): LiveWorkout {
-  const { sets, title } = live.exercises[index];
-  if (isAssisted(title)) throw new Error('Neste exercício o peso é a ajuda da máquina. Para ficar mais leve, aumente a ajuda.');
+  const { sets, title, assisted } = live.exercises[index];
+  if (isAssisted({ title, assisted })) throw new Error('Neste exercício o peso é a ajuda da máquina. Para ficar mais leve, aumente a ajuda.');
   const loads = sets.flatMap((entry, position) => {
     if (position > set || !['normal', 'failure'].includes(entry.type)) return [];
     try { return [numberOf(entry.weight, 'weight') ?? 0]; } catch { return []; }
@@ -313,9 +330,9 @@ export function toBackoff(live: LiveWorkout, index: number, set: number, cut: nu
   return changeSet(live, index, set, (entry) => ({ ...entry, type: 'backoff', cut, weight: typed(cutOf(load, cut)), share: undefined, manual: undefined, guess: undefined }));
 }
 /** Da segunda para a terceira série pesada o rendimento costuma cair: é aí que o app oferece a back-off. */
-export function offersBackoff({ title, sets, fields, care, stretch, light }: LiveExercise, set: number) {
+export function offersBackoff({ title, assisted, sets, fields, care, stretch, light }: LiveExercise, set: number) {
   const heavy = sets.slice(0, set).filter(({ type, done }) => done && (type === 'normal' || type === 'failure'));
-  return !isAssisted(title) && !care && !stretch && !light && fields.includes('weight') && fields.includes('reps') && sets[set]?.type === 'normal' && heavy.length >= 2 && heavy.some(({ weight }) => weight.trim());
+  return !isAssisted({ title, assisted }) && !care && !stretch && !light && fields.includes('weight') && fields.includes('reps') && sets[set]?.type === 'normal' && heavy.length >= 2 && heavy.some(({ weight }) => weight.trim());
 }
 
 /** Sem carga de trabalho anotada antes: o app precisa descobrir pela preparatória. */
@@ -326,7 +343,7 @@ export function pendingEffort(exercise: LiveExercise) {
   if (care || stretch || !fields.includes('reps') || sets.every(({ done }) => done)) return -1;
   const at = sets.findLastIndex(({ done }) => done);
   if (at < 0 || sets[at].rpe !== undefined) return -1;
-  return isWork(sets[at]) || (isNew(exercise) && !isAssisted(exercise.title) && fields.includes('weight') && !sets.some((set) => isWork(set) && set.done) && Boolean(sets[at].weight.trim())) ? at : -1;
+  return isWork(sets[at]) || (isNew(exercise) && !isAssisted(exercise) && fields.includes('weight') && !sets.some((set) => isWork(set) && set.done) && Boolean(sets[at].weight.trim())) ? at : -1;
 }
 /** Deixa de sobra, na carga estimada, repetições para não errar para cima. */
 const SPARE = 2;
@@ -340,7 +357,7 @@ function guessLoads(exercise: LiveExercise, at: number): LiveExercise {
   const { sets } = exercise;
   const { weight: text, reps: count, rpe } = sets[at];
   const [weight, reps] = [numberOf(text, 'weight'), numberOf(count, 'reps')];
-  if (!weight || !reps || !rpe || isWork(sets[at]) || !isNew(exercise) || isAssisted(exercise.title) || sets.some((set) => isWork(set) && (set.done || (set.weight.trim() && !set.guess)))) return exercise;
+  if (!weight || !reps || !rpe || isWork(sets[at]) || !isNew(exercise) || isAssisted(exercise) || sets.some((set) => isWork(set) && (set.done || (set.weight.trim() && !set.guess)))) return exercise;
   const round = (value: number) => { const step = value >= 10 ? 2.5 : 1; return Math.max(step, Math.floor(value / step) * step); };
   const next = sets.findIndex((set, position) => position > at && !isWork(set) && !set.done);
   if (rpe <= 5 && next >= 0) return { ...exercise, sets: sets.map((set, position) => (position === next ? { ...set, weight: typed(round(weight * 1.2)), manual: true, guess: true } : set)) };
@@ -368,7 +385,7 @@ export function volumeOf({ exercises }: LiveWorkout, muscleOf: (exercise: { temp
       if (!muscle) unknown += 1;
       const key = muscle ?? '';
       const row = rows.get(key) ?? { muscle: key, sets: 0, load: 0 };
-      rows.set(key, { ...row, sets: row.sets + 1, load: row.load + (isAssisted(exercise.title) ? 0 : (weightKg ?? 0) * (reps ?? 0)) });
+      rows.set(key, { ...row, sets: row.sets + 1, load: row.load + (isAssisted(exercise) ? 0 : (weightKg ?? 0) * (reps ?? 0)) });
     }
   }
   const all = [...rows.values()].sort((a, b) => b.sets - a.sets || b.load - a.load);
@@ -380,7 +397,7 @@ export const removeExercise = (live: LiveWorkout, index: number): LiveWorkout =>
 type Picked = Pick<CatalogExercise, 'id' | 'title' | 'type'>;
 function pickedExercise({ id, title, type }: Picked, training: Pick<Training, 'workouts'> | null, count: number, restSeconds: number): LiveExercise {
   const { last, lastOn } = lastTime(training, id, title);
-  return { templateId: id, title, last, ...(lastOn ? { lastOn } : {}), restSeconds, fields: fieldsOf(type, last), sets: Array.from({ length: Math.max(1, count) }, (_, index) => prepareSet(null, last[index])) };
+  return { templateId: id, title, last, ...helpOf(type), ...(lastOn ? { lastOn } : {}), restSeconds, fields: fieldsOf(type, last), sets: Array.from({ length: Math.max(1, count) }, (_, index) => prepareSet(null, last[index])) };
 }
 
 export const addExercise = (live: LiveWorkout, picked: Picked, training: Pick<Training, 'workouts'> | null): LiveWorkout =>
@@ -395,8 +412,14 @@ export function swapExercise(live: LiveWorkout, index: number, picked: Picked, t
   const plain = pickedExercise(picked, training, left.filter(({ share }) => !share).length, old.restSeconds);
   // As séries de antes seguem com a carga do exercício novo.
   const ladder = LADDER.filter(({ share }) => left.some((set) => set.share === share));
-  const same = old.zone && plain.fields.includes('duration') ? { ...plain, zone: old.zone } : plain;
-  const next = ladder.length && takesLadder(plain) ? fillLadder({ ...plain, sets: [...ladder.map(ladderSet), ...plain.sets] }) : same;
+  // A meta e a semana leve valem para o lugar no treino, e não para o exercício.
+  const goals = left.filter(({ share }) => !share);
+  const free = stopsBefore(picked.title);
+  const hintOf = (hint: string) => (free ? hint.replace(TO_FAILURE, BEFORE_FAILURE) : hint);
+  const kept: LiveExercise = plain.fields.includes('reps') && old.fields.includes('reps') && !old.stretch
+    ? { ...plain, ...(old.light ? { light: true } : {}), sets: plain.sets.map((set, at) => (goals[at]?.goal ? { ...set, goal: goals[at].goal, hint: hintOf(goals[at].hint) } : set)) } : plain;
+  const same = old.zone && plain.fields.includes('duration') ? { ...plain, zone: old.zone } : kept;
+  const next = ladder.length && takesLadder(plain) ? fillLadder({ ...kept, sets: [...ladder.map(ladderSet), ...kept.sets] }) : same;
   return { ...live, exercises: live.exercises.flatMap((exercise, position) => (position !== index ? [exercise] : done.length ? [{ ...old, sets: done }, next] : [next])) };
 }
 

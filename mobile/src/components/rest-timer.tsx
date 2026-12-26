@@ -94,7 +94,7 @@ const useLocal = themed((colors) => ({
   bubble: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardElevated, boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)' },
   ring: { position: 'absolute' },
   count: { color: colors.text, fontSize: 23, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  word: { color: colors.muted, fontSize: 11 },
+  word: { color: colors.muted, fontSize: 13 },
   panel: { position: 'absolute', left: spacing.md, right: spacing.md, maxWidth: 560, alignSelf: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.cardElevated, boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)' },
   big: { color: colors.goldSoft, fontSize: 36, fontWeight: '800', fontVariant: ['tabular-nums'] },
   step: { width: 64, height: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.purple },

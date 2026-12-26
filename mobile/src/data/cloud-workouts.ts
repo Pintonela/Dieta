@@ -3,6 +3,13 @@ const HELPERS = `
   const call = (path, options) => fetch(path, { mode: 'same-origin', credentials: 'same-origin', redirect: 'manual', cache: 'no-store', ...options });
   const needsLogin = (response) => response.type === 'opaqueredirect' || response.status === 401;`;
 
+/** Cada pedido diz de que conta ele é: se outra entrou em outra aba, o servidor recusa em vez de gravar na conta errada. A leitura do estado fica livre, porque é ela que descobre a troca. */
+export const asAccount = (script: string, account: string | null | undefined) =>
+  !account || script === READ_STATE_SCRIPT ? script
+    : `(function (real) { const fetch = (path, options) => real(path, { ...options, headers: { ...(options || {}).headers, 'X-Norbi-Account': ${JSON.stringify(account)} } });
+${script}
+})(fetch); true;`;
+
 const build = (body: string, input: string | null = null) =>
   `(async function (input, send) {${HELPERS}
   try {${body}} catch (_) {
@@ -43,6 +50,14 @@ export const buildReadScript = (path: string) => build(`
   `, path);
 
 /** Todas as rotinas do Hevy, 10 por página, que é o limite do Hevy. */
+/** Os dados da conta, para o aparelho começar do que os outros já gravaram. */
+export const READ_STATE_SCRIPT = build(`
+    const response = await call('/api/state');
+    if (needsLogin(response)) return send({ type: 'login' });
+    if (!response.ok) return send({ type: 'failed', status: response.status, error: 'state' });
+    send({ type: 'loaded', body: await response.text() });
+  `);
+
 export const READ_ROUTINES_SCRIPT = build(`
     const routines = [];
     let more = true;

@@ -129,3 +129,14 @@ test('guarda e lê os treinos, ignorando o que não entende', () => {
 test('toda ideia de treinador tem origem e o que os estudos dizem', () => {
   for (const { url, check, pmid } of COACH_IDEAS) assert.ok(/^https:\/\/(www\.youtube\.com|duduhaluch\.com\.br)\//.test(url) && check && (pmid === null || /^\d{8}$/.test(pmid)));
 });
+
+test('no treino avulso, a IA não recebe barra livre para iniciante nem baixa das repetições do nível', () => {
+  for (const senior of [false, true]) {
+    const beginner: Answers = { ...base, kinds: ['musculacao'], level: 'iniciante', senior };
+    const prompt = buildPlanPrompt(beginner, tools, []);
+    assert.doesNotMatch(prompt, /Barbell Back Squat|Barbell Bench Press|Barbell Romanian/);
+    const codes = [...prompt.matchAll(/^(E\d+) \| musculacao/gm)].map(([, id]) => id);
+    const answer = readPlan(JSON.stringify({ exercicios: codes.slice(0, 1).map((id) => ({ id, series: 3, min: 2, max: 4, descanso: 90 })) }), beginner, tools, []);
+    assert.match(JSON.stringify(answer), /carga alta demais para o seu nível/);
+  }
+});

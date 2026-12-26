@@ -6,7 +6,7 @@ import { careExercises } from './body-care.ts';
 import { checkCardio, DEFAULT_CARDIO, HARD_ZONE, zoneOf, type Cardio } from './cardio.ts';
 import { checkCitations, type Source } from './nutri-brain.ts';
 import {
-  ACTIVITIES, addsUp, cardioPart, careParts, focusName, fullMinutes, goesLater, HARD, HEAVY, isFinisher, KINDS, minutesOf, muscleName, nextExercise, notesOf, options, ORDER, patternOf, purposeOf, put, repeats, rulesSources, shape, SMALL, total, withAge, withWarmup, zoneFor,
+  ACTIVITIES, addsUp, cardioPart, careParts, fitting, focusName, fullMinutes, goesLater, HARD, HEAVY, isFinisher, KINDS, minutesOf, muscleName, nextExercise, notesOf, options, ORDER, patternOf, purposeOf, put, repeats, rulesSources, shape, SMALL, total, withAge, withWarmup, zoneFor,
   type Answers, type Focus, type Kind, type PlanExercise, type Purpose, type Tools, type WorkoutPlan,
 } from './workout-plan.ts';
 import { DAYS, type DayId } from './orbe-state.ts';
@@ -167,8 +167,9 @@ function strengthDay(answers: Answers, tools: Tools, wanted: Map<string, number>
   const given = (muscle: string) => items.filter((item) => item.muscle === muscle).reduce((sum, item) => sum + work(item), 0);
   const place = (muscle: string) => priorityOf(muscle, answers.highlight);
   const progress = (muscle: string) => given(muscle) / wanted.get(muscle)! + (place(muscle) >= 0 ? -0.4 + 0.1 * Math.min(2, place(muscle)) : HELPED.has(muscle) && !onlyPull(muscle, answers) ? (answers.senior && muscle === 'calves' ? 0.2 : ['glutes', 'abdominals'].includes(muscle) ? 0.4 : 0.5) : 0);
-  // Treino curto: antes de tudo, uma série de trabalho para cada músculo que a semana ainda não treinou (decisão do profissional, 26/12/2026).
-  if (answers.minutes < SPLIT_MINUTES) for (const muscle of [...muscles].sort((a, b) => Number(HELPED.has(a)) - Number(HELPED.has(b)))) {
+  // Treino curto ou com prioridade: antes de tudo, uma série de trabalho para cada músculo que a semana ainda não treinou (decisão do profissional, 26/12/2026).
+  if (answers.minutes < SPLIT_MINUTES || answers.highlight?.length) for (const muscle of [...muscles].sort((a, b) => Number(HELPED.has(a)) - Number(HELPED.has(b)))) {
+    if (answers.minutes >= SPLIT_MINUTES && HELPED.has(muscle)) continue;
     const fresh = untrained.has(muscle) && items.length < MAX_EXERCISES && nextExercise(tools, answers, muscle, items, 0);
     if (!fresh) continue;
     const next = [...items, resize(put('musculacao', muscle, fresh, tools.links, shape('musculacao', muscle, fresh, answers)), 1)];
@@ -194,7 +195,11 @@ function strengthDay(answers: Answers, tools: Tools, wanted: Map<string, number>
   // No resto, os movimentos principais antes dos que completam e dos músculos pequenos.
   const rank = ({ muscle, libraryId }: PlanExercise) => (goesLater(libraryId) ? 1 : SMALL.has(muscle!) ? 2 : 0);
   const sorted = items.sort((a, b) => first(a) - first(b) || rank(a) - rank(b) || muscles.indexOf(a.muscle!) - muscles.indexOf(b.muscle!));
-  // Barra livre depois de a prioridade já ter cansado o corpo: no lugar dela, máquina ou halteres do mesmo músculo.
+  return calmer(sorted, answers, tools);
+}
+/** Barra livre depois de a prioridade já ter cansado o corpo: no lugar dela, máquina ou halteres do mesmo músculo. */
+function calmer(sorted: PlanExercise[], answers: Answers, tools: Tools): PlanExercise[] {
+  const place = (muscle: string) => priorityOf(muscle, answers.highlight);
   return sorted.map((item, index) => {
     if (!HEAVY.has(item.libraryId.slice(7)) || place(item.muscle!) >= 0 || !sorted.slice(0, index).some(({ muscle }) => place(muscle!) >= 0)) return item;
     const others = sorted.filter((other) => other !== item);
@@ -297,7 +302,8 @@ export function planProgram(asked: WeekAnswers, tools: Tools, sources: Source[] 
   const week = withAge(asked, age);
   checkWeek(week);
   const left = new Map<string, { sets: number; days: number }>();
-  const lists = musclesByDay(week);
+  // Sem exercício possível com o que a pessoa tem, o músculo sai da conta: ele não pode deixar um dia vazio.
+  const lists = musclesByDay(week).map((list, index) => list.filter((muscle) => options(tools, dayAnswers(week, week.days[index]), 'musculacao', muscle).length));
   // Frente e parte de trás do ombro somam até 16 séries: o que passa sai da parte com menos prioridade.
   const shoulders = ['shoulders', 'shoulders_back'].filter((muscle) => lists.some((list) => list.includes(muscle)));
   const over = shoulders.reduce((sum, muscle) => sum + targetOf(muscle, week), 0) - 16;
@@ -317,6 +323,8 @@ export function planProgram(asked: WeekAnswers, tools: Tools, sources: Source[] 
       const count = Math.min(MAX_PER_SESSION, Math.ceil(sets / days));
       return count > 0 ? [[muscle, count]] : [];
     }));
+    // Poucas séries para muitos dias: o treino não fica vazio, começa pelos músculos principais com o mínimo.
+    if (!wanted.size) for (const muscle of lists[index].slice(0, 4)) wanted.set(muscle, 1);
     const strength = strengthDay(answers, tools, wanted, turns, week.minutes * 60 - total([...extras.filter(({ kind }) => kind !== 'endurance'), ...care.before, ...care.after]), new Set(lists[index].filter((muscle) => !turns.has(muscle))));
     for (const muscle of lists[index]) {
       const done = strength.filter((item) => item.muscle === muscle).reduce((sum, item) => sum + work(item), 0);
@@ -334,7 +342,7 @@ const strengthOf = (plan: WorkoutPlan) => plan.exercises.filter(({ kind }) => ki
 /** Um código por exercício possível, separado por músculo. */
 function choices(plans: WorkoutPlan[], tools: Tools) {
   const muscles = [...new Set(plans.flatMap((plan) => strengthOf(plan).map(({ muscle }) => muscle!)))];
-  return muscles.flatMap((muscle) => options(tools, plans[0].answers, 'musculacao', muscle).map((entry) => ({ muscle, entry }))).map((item, index) => ({ ...item, code: `E${index + 1}` }));
+  return muscles.flatMap((muscle) => fitting(options(tools, plans[0].answers, 'musculacao', muscle), plans[0].answers).map((entry) => ({ muscle, entry }))).map((item, index) => ({ ...item, code: `E${index + 1}` }));
 }
 
 /** Dias em que a IA tem exercício para escolher. */
@@ -389,7 +397,7 @@ export function readWeek(text: string, plans: WorkoutPlan[], tools: Tools, sourc
       strength.push(resize(put('musculacao', slot.muscle, found.entry, tools.links, shape('musculacao', slot.muscle, found.entry, plan.answers)), work(slot)));
     }
     // Movimento repetido no dia: ficam os exercícios que as regras já tinham escolhido.
-    result.push({ ...plan, sources, rationale, exercises: repeats(strength, plan.answers) ? plan.exercises : withStrength(plan.exercises, strength, plan.answers.minutes) });
+    result.push({ ...plan, sources, rationale, exercises: repeats(strength, plan.answers) ? plan.exercises : withStrength(plan.exercises, calmer(strength, plan.answers, tools), plan.answers.minutes) });
   }
   if (result.some((plan) => minutesOf(plan.exercises) > fullMinutes(plan.answers) * 1.25)) return { error: 'Os treinos da IA não couberam no seu tempo.' };
   return { plans: result };

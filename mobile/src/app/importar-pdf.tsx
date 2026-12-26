@@ -194,7 +194,7 @@ export default function ImportPdfScreen() {
   const usable = snapshot?.source === 'cloud' && Platform.OS !== 'web';
   const content = () => {
     if (snapshot?.source !== 'cloud') return <StateCard text="Entre na nuvem para importar PDFs." action="Entrar" onPress={() => router.push('/conectar')} />;
-    if (!usable) return <StateCard text="A importação de PDF funciona só no celular. Use o Norbi instalado no Android." />;
+    if (!usable) return <StateCard text="A importação de PDF funciona só no Norbi instalado no Android." />;
     if (step.name === 'reading' || step.name === 'sending') {
       return (
         <>
