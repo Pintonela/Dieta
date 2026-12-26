@@ -8,6 +8,7 @@ import { dayTotal, parseHabits, readIntake, recordedHabits, shiftSplit, splitLim
 import { withChanges } from '../src/domain/marks.ts';
 import { dietSources } from '../src/domain/nutri-brain.ts';
 import { createDraft, draftChanges, keptFoods, prepareDraft, type NutriAnswers } from '../src/domain/nutri-draft.ts';
+import { shoppingList } from '../src/domain/shopping.ts';
 import { DAYS, parseCloudState } from '../src/domain/orbe-state.ts';
 import { isRedMeat, redDays, redMeatOf } from '../src/domain/red-meat.ts';
 
@@ -131,4 +132,16 @@ test('o print da dieta atual chega à IA por refeição e a dieta nova diz o que
   assert.match(prepared.prompt.focus.alimentosQueJaCome as string, /^Almoço: Arroz cozido; Jantar: Batata-doce, Lasanha\./);
   const kept = keptFoods(createDraft(snapshot, week, answers({ habits: habits({ foods }) })));
   assert.ok(kept.length >= 1 && kept.every((name) => !/lasanha/i.test(name)));
+});
+
+test('a lista de compras soma a semana que a pessoa vai comer, com os almoços de carne vermelha', () => {
+  const snapshot = read(state());
+  const draft = createDraft(snapshot, week, answers({}));
+  const mealsByDay = Object.fromEntries(draftChanges(draft, snapshot).map(({ day, meals }) => [day, meals])) as typeof snapshot.mealsByDay;
+  const eaten = new Map<string, number>();
+  for (const { items } of Object.values(mealsByDay).flat()) for (const { name, grams } of items) eaten.set(name, (eaten.get(name) ?? 0) + (grams ?? 0));
+  const bought = shoppingList({ mealsByDay }).sections.flatMap(({ items }) => items);
+  assert.equal(bought.reduce((sum, { grams }) => sum + (grams ?? 0), 0), [...eaten.values()].reduce((sum, grams) => sum + grams, 0));
+  assert.ok(draft.red.length);
+  for (const { name } of draft.red) assert.ok(bought.some((item) => name.toLowerCase().includes(item.name.toLowerCase())), name);
 });

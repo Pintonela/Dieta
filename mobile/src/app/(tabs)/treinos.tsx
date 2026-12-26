@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Alert, Button, Card, ConfirmButton, Heading, formatNumber, LinkButton, MenuTile, Muted, Row, Screen, StateCard, TileGrid, useStyles, WithSnapshot, UNDER_BAR } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, Heading, formatNumber, LinkButton, MenuTile, More, Muted, Row, Screen, StateCard, TileGrid, useStyles, WithSnapshot, UNDER_BAR } from '@/components/ui';
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
@@ -123,11 +123,11 @@ export default function TrainingScreen() {
           {cloud ? (
             <TileGrid tiles={[
               { icon: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }, label: 'Minha semana', onPress: () => router.push('/semana') },
-              { icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }, label: 'Volume da semana', onPress: () => router.push('/volume') },
               { icon: { ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }, label: 'Exercícios', onPress: () => router.push('/exercicios') },
               { icon: { ios: 'list.bullet', android: 'list_alt', web: 'list_alt' }, label: 'Rotinas', onPress: () => router.push('/rotinas') },
             ]} />
           ) : null}
+          {cloud ? <More label="Avançado"><MenuTile icon={{ ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }} label="Volume da semana" detail="Séries por músculo" onPress={() => router.push('/volume')} /></More> : null}
           {training && !training.workouts.length ? <StateCard text="Nenhum treino guardado ainda. Comece o primeiro!" /> : null}
         </View>
       }

@@ -4,27 +4,29 @@ import { DietPrint } from '@/components/diet-print';
 import { Choice, MultiChoice, TextField } from '@/components/form';
 import { Alert, Button, Card, formatNumber, LinkButton, Muted, Row } from '@/components/ui';
 import { choiceUnit, foodFrom, readGrams, searchFoods, type FoodChoice } from '@/domain/diary';
-import { ADHERENCE, BARRIERS, dayTotal, readIntake, recordedHabits, type Adherence, type HabitFood, type Habits } from '@/domain/habits';
+import { ADHERENCE, BARRIERS, dayTotal, readIntake, recordedHabits, suggestsTreat, TRAINING_TIMES, type Adherence, type HabitFood, type Habits, type TrainingTime } from '@/domain/habits';
+import { latestAssessment } from '@/domain/nutri-draft';
 import { formatDate, localDateKey, type OrbeSnapshot } from '@/domain/orbe-state';
 
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível somar.');
-type Form = { source: string; typed: string; foods: HabitFood[]; adherence: string; barriers: string[] };
+type Form = { source: string; typed: string; foods: HabitFood[]; adherence: string; barriers: string[]; training: string; treat: string };
 
 /** Respostas de "O que você come hoje". Começa pelo diário e pelas respostas da última vez. */
 export function useHabits(snapshot: OrbeSnapshot) {
   const [recorded] = useState(() => recordedHabits(snapshot));
   const saved = snapshot.habits;
+  const usual = suggestsTreat(latestAssessment(snapshot)?.body);
   const [form, setForm] = useState<Form>(() => ({
     source: recorded ? 'diary' : saved?.source && saved.source !== 'diary' ? saved.source : '',
     typed: saved?.source === 'typed' && saved.kcal ? String(saved.kcal) : '', foods: saved?.foods ?? [],
-    adherence: recorded?.adherence ?? saved?.adherence ?? '', barriers: saved?.barriers ?? [],
+    adherence: recorded?.adherence ?? saved?.adherence ?? '', barriers: saved?.barriers ?? [], training: saved?.training ?? '', treat: (saved?.treat ?? usual) ? 'sim' : 'nao',
   }));
   /** Lança a explicação quando algo escrito não serve; sem nenhuma resposta, devolve `undefined`. */
   const read = (): Habits | undefined => {
     if (form.source === 'print') throw new Error('Falta o print da dieta: envie, confira e toque em “Está certo, usar”. Ou escolha outra resposta.');
     const kcal = form.source === 'diary' ? recorded?.kcal ?? null : form.source === 'typed' ? readIntake(form.typed) : form.source === 'day' ? dayTotal(form.foods) : null;
-    if (!kcal && !form.adherence && !form.barriers.length && !form.foods.length) return undefined;
-    return { date: localDateKey(), kcal, source: kcal ? (form.source as Habits['source']) : null, foods: form.foods, adherence: (form.adherence || null) as Adherence | null, barriers: form.barriers };
+    if (!kcal && !form.adherence && !form.barriers.length && !form.foods.length && !form.training && (form.treat === 'sim') === usual) return undefined;
+    return { date: localDateKey(), kcal, source: kcal ? (form.source as Habits['source']) : null, foods: form.foods, adherence: (form.adherence || null) as Adherence | null, barriers: form.barriers, ...(form.training ? { training: form.training as TrainingTime } : {}), treat: form.treat === 'sim' };
   };
   return { form, change: (values: Partial<Form>) => setForm((current) => ({ ...current, ...values })), recorded, saved, read };
 }
@@ -48,6 +50,9 @@ export function HabitsStep({ snapshot, habits: { form, change, recorded, saved }
       <Card title="Seguir a dieta">
         <Choice paired label="Quando faz dieta, você consegue seguir?" value={form.adherence} onChange={(adherence) => change({ adherence })} options={ADHERENCE} />
         {recorded?.adherence ? <Muted>Pelo seu diário, você ficou perto da dieta em {recorded.followed} de {recorded.days} dias.</Muted> : null}
+        <Choice paired label="Quando você treina? (opcional)" value={form.training} onChange={(training) => change({ training })} options={TRAINING_TIMES} />
+        <Choice paired label="Quer um doce ou lanche gostoso por dia?" value={form.treat} onChange={(treat) => change({ treat })} options={[{ value: 'sim', label: 'Sim, pequeno' }, { value: 'nao', label: 'Não' }]} />
+        <Muted>Ele já entra na conta das calorias. Uma dieta com algo de que você gosta é mais fácil de manter por muito tempo.</Muted>
         <MultiChoice label="O que mais atrapalha? (opcional)" options={BARRIERS.map(({ value, label }) => ({ value, label }))} values={form.barriers} onChange={(barriers) => change({ barriers })} />
       </Card>
     </>

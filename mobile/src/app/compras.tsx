@@ -103,7 +103,7 @@ function Shopping({ snapshot }: { snapshot: OrbeSnapshot }) {
         </>
       ) : null}>
       {copy ? <Card title="Copie o texto"><Text selectable style={styles.body}>{copy}</Text></Card> : null}
-      {items.length ? <Muted>Pesos do alimento pronto (arroz cozido, frango grelhado). Cru, o peso é outro.</Muted>
+      {items.length ? <Muted>Os pesos são do alimento pronto. Ao lado, quanto comprar cru: é aproximado, porque muda com o preparo.</Muted>
         : <StateCard text={days.length ? 'Não há alimentos nos dias escolhidos.' : 'Escolha ao menos um dia.'} />}
       {list.sections.map((section) => (
         <Card key={section.id} title={section.title}>
@@ -127,14 +127,14 @@ function Item({ item, checked, onPress }: { item: ShoppingItem; checked: boolean
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityLabel={`${item.name}, ${item.amount}`}
+      accessibilityLabel={`${item.name}, ${item.amount}${item.raw ? `, comprar ${item.raw}` : ''}`}
       accessibilityState={{ checked }}
       onPress={onPress}
       style={({ pressed }) => [styles.row, styles.checkRow, pressed && styles.pressed]}>
       <View style={[styles.check, checked && styles.checkOn]}>{checked ? <Text style={styles.checkMark}>✓</Text> : null}</View>
       <View style={styles.rowLabel}>
         <Text style={[styles.body, checked && local.struck]}>{item.name}</Text>
-        <Text style={[styles.small, checked && local.struck]}>{item.amount}</Text>
+        <Text style={[styles.small, checked && local.struck]}>{item.amount}{item.raw ? ` pronto · compre ${item.raw}` : ''}</Text>
       </View>
     </Pressable>
   );

@@ -8,6 +8,7 @@ const plansFile = () => new File(Paths.document, 'orbe-meus-treinos.json');
 const careFile = () => new File(Paths.document, 'orbe-cuidados.json');
 const lightFile = () => new File(Paths.document, 'orbe-semana-leve.json');
 const remindersFile = () => new File(Paths.document, 'orbe-lembretes.json');
+const talkFile = () => new File(Paths.document, 'orbe-domingo.txt');
 const seenFile = () => new File(Paths.document, 'orbe-conquistas.json');
 const liveFile = () => new File(Paths.document, 'orbe-treino.json');
 
@@ -31,7 +32,7 @@ export async function writeSnapshot(content: string) {
 
 /** Apaga tudo o que o app guarda, inclusive as marcações de compra, o treino aberto e o último relatório em PDF. */
 export async function deleteSnapshot() {
-  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile(), consentFile(), remindersFile(), seenFile()]) if (target.exists) await target.delete();
+  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile(), consentFile(), remindersFile(), seenFile(), talkFile()]) if (target.exists) await target.delete();
 }
 
 /** Marcações da lista de compras: ficam só neste aparelho. */
@@ -44,6 +45,18 @@ export async function writeShopping(content: string) {
   const target = shoppingFile();
   if (!target.exists) target.create();
   await target.write(content);
+}
+
+/** Último dia em que a conversa de domingo foi vista. */
+export async function readTalk(): Promise<string | null> {
+  const target = talkFile();
+  return target.exists ? target.text() : null;
+}
+
+export async function keepTalk(date: string) {
+  const target = talkFile();
+  if (!target.exists) target.create();
+  await target.write(date);
 }
 
 /** Rotinas e treinos montados. Este arquivo é a cópia do aparelho; `use-saved.ts` cuida da nuvem. */

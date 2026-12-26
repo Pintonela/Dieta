@@ -75,6 +75,9 @@ Pedido do usuário em 23/12/2026: um aplicativo só, com identidade visual próp
 - [ ] Leitura pelo Health Connect: código, permissões e telas prontos em 25/12/2026; falta o teste em celular de verdade. Samsung Health Data SDK só se faltar algo
 - [ ] Passos, sono e gasto ativo: prontos no código, com a soma do próprio Health Connect, que não conta duas vezes. Energy Score não existe no Health Connect
 - [ ] (feito no código, falta o celular) **Passos na tela de cardio** (pedido em 25/12/2026): passos do dia e média da semana, lidos do relógio, no cartão de cardio de “Volume da semana”. Faixa de referência: 8 a 10 mil por dia até 59 anos e 6 a 8 mil a partir de 60 (Paluch 2022, PubMed 35247352); revisão de 2025 já vê boa parte do ganho perto de 7 mil (PubMed 40713949). Não atribuir à OMS: a recomendação dela é em minutos por semana. Sem relógio, mostrar ausente, e não zero.
+- [x] (falta o celular) Energia do dia no começo do treino, com a dica do app (26/12/2026)
+- [ ] **Começar o treino no relógio junto com o do app** (pedido em 26/12/2026): o Health Connect só lê e grava dados, não liga o relógio. Pede um app próprio do Norbi no relógio (Wear OS), com instalação à parte. Etapa própria, depois do teste de 14 dias. Outras marcas (Garmin, Xiaomi) não abrem isso da mesma forma.
+- [ ] **Gasto do relógio na meta calórica** (pedido em 26/12/2026): hoje a meta usa o gasto real, por peso e comida; o relógio aparece ao lado, sem mudar a dieta, porque costuma errar o gasto do exercício. Avaliar depois de semanas de dados reais.
 - [ ] Calorias do relógio durante o treino ao vivo
 - [ ] Validar no aparelho, comparando com o Samsung Health
 
@@ -143,7 +146,7 @@ WhatsApp fica para depois, só se as pessoas pedirem: seria outra porta para o m
 
 ## História do Norbi: o panda guerreiro (decisão de 24/12/2026)
 
-O mascote passa a ser um panda guerreiro original, com juba de mico-leão-dourado e casco de tatu. O panda é gosto pessoal do usuário; os outros dois são os animais da ideia de saúde e força. Desenho em `docs/icone/`. Não copiar nem lembrar personagens de filmes.
+**Desde 26/12/2026 (decisão do dono), o Norbi é um panda-laranja: a cabeça é a própria laranja, com duas folhas, faixa e capa. A juba de mico-leão saiu.** Antes: o mascote passou a ser um panda guerreiro original, com juba de mico-leão-dourado e, desde 25/12/2026, faixa e capa de guerreiro no lugar do casco de tatu. O panda é gosto pessoal do usuário; os outros dois são os animais da ideia de saúde e força. Desenho em `docs/icone/`. Não copiar nem lembrar personagens de filmes.
 
 - [x] Desenho aprovado pelo usuário, em quatro fases
 - [x] Ícone do app e mascote das telas trocados, com os humores refeitos (local)

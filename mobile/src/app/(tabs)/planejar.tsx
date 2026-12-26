@@ -59,7 +59,6 @@ export default function PlanScreen() {
                     {hasUnknownMacros(meals) ? <Muted>Proteína, carboidratos e gorduras da refeição livre não entram nesta conta.</Muted> : null}
                     {saved?.kcal ? <Muted>Meta salva para este dia: {formatNumber(saved.kcal)} kcal.</Muted> : null}
                     {totals.length ? <Muted>Média da semana: {formatNumber(totals.reduce((sum, value) => sum + value, 0) / totals.length)} kcal por dia, em {totals.length} {totals.length === 1 ? 'dia' : 'dias'}.</Muted> : null}
-                    <Row label="Todos os nutrientes" detail="Fibras, vitaminas e minerais" value="" onPress={() => router.push({ pathname: '/nutrientes', params: { day: selected } })} />
                   </More>
                 ) : null}
               </Card>
@@ -90,7 +89,6 @@ export default function PlanScreen() {
                 <>
                   <Text accessibilityRole="header" style={styles.cardTitle}>Mudar minha dieta</Text>
                   {meals.length ? <MenuTile highlight icon={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }} label="Ajustar para minha meta" detail="Muda as quantidades deste dia" onPress={() => router.push({ pathname: '/ajustar', params: { day: selected } })} /> : null}
-                  {plannedDays > 1 ? <MenuTile icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label="Dieta conforme o treino" detail="Mais carboidratos nos dias pesados" onPress={() => router.push('/carboidratos')} /> : null}
                   <MenuTile icon={{ ios: 'doc.on.doc', android: 'content_copy', web: 'content_copy' }} label="Copiar e modelos" detail="Repetir este dia ou usar uma dieta salva" onPress={() => router.push({ pathname: '/modelos', params: { day: selected } })} />
                   <MenuTile icon={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }} label="Norbi" detail="Dieta nova, perguntas e estudos" onPress={() => router.push('/nutri')} />
                   {snapshot.plan?.revertible.includes(selected) ? (
@@ -100,6 +98,12 @@ export default function PlanScreen() {
                 </>
               ) : null}
               {plannedDays ? <MenuTile icon={{ ios: 'cart', android: 'shopping_cart', web: 'shopping_cart' }} label="Lista de compras" detail="O que a semana pede, por seção" onPress={() => router.push('/compras')} /> : null}
+              {meals.length || (editable && plannedDays > 1) ? (
+                <More label="Avançado">
+                  {meals.length ? <MenuTile icon={{ ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }} label="Todos os nutrientes" detail="Fibras, vitaminas e minerais deste dia" onPress={() => router.push({ pathname: '/nutrientes', params: { day: selected } })} /> : null}
+                  {editable && plannedDays > 1 ? <MenuTile icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label="Dieta conforme o treino" detail="Mais carboidratos nos dias pesados" onPress={() => router.push('/carboidratos')} /> : null}
+                </More>
+              ) : null}
             </>
           );
         }}

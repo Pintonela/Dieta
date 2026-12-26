@@ -1,7 +1,7 @@
 import type { Topic } from '@/domain/goals';
 import type { Note } from '@/domain/nutri-brain';
 
-/** Conversa do ORBE Nutri com o Worker, usando a sessão do Access. */
+/** Conversa do Norbi com o Worker, usando a sessão do Access. */
 const run = (body: string, input: unknown) => `(async function (input, send) {
   const call = (path, options) => fetch(path, { mode: 'same-origin', credentials: 'same-origin', redirect: 'manual', cache: 'no-store', ...options });
   const post = (path, value) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });

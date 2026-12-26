@@ -1,4 +1,4 @@
-/** Junta o que o ORBE Nutri sabe: caderno da pessoa, base inicial, PubMed filtrado e PDFs. */
+/** Junta o que o Norbi sabe: caderno da pessoa, base inicial, PubMed filtrado e PDFs. */
 import { dietMethods, methodsFor, methodsForQuestion, plainNotes } from './coach-methods.ts';
 import { GOALS, type Topic } from './goals.ts';
 import { BASE } from './nutri-base.ts';

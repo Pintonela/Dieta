@@ -15,8 +15,8 @@ export const TABS: { name: string; title: string; icon: Icon }[] = [
   { name: 'mais', title: 'Mais', icon: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' } },
 ];
 const CAPSULE = 70;
-const GAP = 10;
-const INSET = 6;
+const GAP = 8;
+const INSET = 5;
 /** Quanto a barra flutuante cobre do fim da tela, sem contar a área do sistema. */
 export const BAR_HEIGHT = CAPSULE + GAP;
 const STEPS = TABS.map((_, index) => index);
@@ -57,7 +57,7 @@ export function TabBar({ state, navigateToTab, position }: MaterialTopTabBarProp
                 <SymbolView name={icon} tintColor={colors.muted} size={26} />
                 <Animated.View style={[StyleSheet.absoluteFill, local.center, glide('opacity'), { opacity: lit }]}><SymbolView name={icon} tintColor={colors.goldSoft} size={26} /></Animated.View>
               </View>
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={[local.label, selected && local.labelOn]}>{title}</Text>
+              <Text numberOfLines={1} maxFontSizeMultiplier={1} style={[local.label, selected && local.labelOn]}>{title}</Text>
             </Pressable>
           );
         })}
@@ -71,12 +71,12 @@ const glide = (property: string) => (Platform.OS === 'web' ? { transitionPropert
 
 const useLocal = themed((colors) => ({
   float: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 28, alignItems: 'center' },
-  capsule: { flexDirection: 'row', height: CAPSULE, padding: INSET, borderRadius: CAPSULE / 2, borderCurve: 'continuous', backgroundColor: colors.cardElevated, borderWidth: 1, borderColor: colors.border, boxShadow: '0 6px 20px rgba(0, 0, 0, 0.45)', userSelect: 'none' },
-  pill: { position: 'absolute', top: INSET, bottom: INSET, left: INSET, borderRadius: 24, borderCurve: 'continuous', backgroundColor: colors.highlight },
+  capsule: { flexDirection: 'row', height: CAPSULE, padding: INSET, borderRadius: 24, borderCurve: 'continuous', backgroundColor: colors.cardElevated, borderWidth: 1, borderColor: colors.border, boxShadow: '0 6px 20px rgba(0, 0, 0, 0.45)', userSelect: 'none' },
+  pill: { position: 'absolute', top: INSET, bottom: INSET, left: INSET, borderRadius: 18, borderCurve: 'continuous', backgroundColor: colors.highlight },
   press: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   pressed: { opacity: 0.7 },
   icon: { width: 30, height: 28, alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  label: { color: colors.muted, fontSize: 13, lineHeight: 17, fontWeight: '600' },
+  label: { color: colors.muted, fontSize: 13, lineHeight: 17, fontWeight: '600', letterSpacing: -0.2 },
   labelOn: { color: colors.goldSoft, fontWeight: '700' },
 }));

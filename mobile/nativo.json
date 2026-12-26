@@ -1,16 +1,16 @@
 {
-  "runtime": "1",
+  "runtime": "2",
   "config": {
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#f8f5fb",
+          "backgroundColor": "#53349a",
           "image": "./assets/images/norbi-foreground.png",
           "imageWidth": 200,
           "dark": {
-            "backgroundColor": "#17121f",
+            "backgroundColor": "#53349a",
             "image": "./assets/images/norbi-foreground.png"
           }
         }
@@ -58,6 +58,8 @@
       ]
     ],
     "permissions": [
+      "android.permission.SCHEDULE_EXACT_ALARM",
+      "android.permission.USE_EXACT_ALARM",
       "android.permission.health.READ_STEPS",
       "android.permission.health.READ_SLEEP",
       "android.permission.health.READ_ACTIVE_CALORIES_BURNED",

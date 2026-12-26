@@ -28,6 +28,11 @@ export const TACO_FOODS = {
   nozes:{kcal:620,p:14.0,g:59.4,c:18.4,f:7.2,source:'TACO 4a ed., noz crua'},
   ovo:{kcal:146,p:13.3,g:9.5,c:0.6,f:0.0,cholesterol:397,calcium:49,magnesium:11,manganese:0.02,phosphorus:184,iron:1.5,sodium:146,potassium:139,copper:0.04,zinc:1.2,retinol:32,thiamin:0.08,riboflavin:0.30,fatSaturated:2.9,fatMonounsaturated:3.8,fatPolyunsaturated:1.1,source:'TACO 4a ed., ovo inteiro cozido/10 min (proxy sem óleo para ovo grelhado)'},
   legumes:{kcal:27.5,p:1.45,g:0.35,c:5.55,f:3.0,source:'Referência composta: 50% brócolis cozido + 50% cenoura cozida, TACO 4a ed.'},
+  gergelim:{kcal:584,p:21.2,g:50.4,c:21.6,f:11.9,source:'TACO 4a ed., gergelim, semente'},
+  pacoca:{kcal:487,p:16.0,g:26.1,c:52.4,f:7.3,source:'TACO 4a ed., paçoca, amendoim'},
+  goiabada:{kcal:286,p:0.4,g:0.1,c:78.7,f:3.7,source:'TACO 4a ed., goiaba, doce, cascão'},
+  pipoca:{kcal:448,p:9.9,g:15.9,c:70.3,f:14.3,source:'TACO 4a ed., pipoca, com óleo de soja, sem sal'},
+  sardinha:{kcal:285,p:15.9,g:24.0,c:0,f:0,source:'TACO 4a ed., sardinha, conserva em óleo'},
   pao_frances:{kcal:300,p:8.0,g:3.1,c:58.6,f:2.3,source:'TACO 4a ed., pão francês'}
 };
 export const BRAND_FOODS = {

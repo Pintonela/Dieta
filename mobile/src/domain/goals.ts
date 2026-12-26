@@ -5,7 +5,7 @@ export type Topic = 'proteina' | 'emagrecimento' | 'recomposicao' | 'manutencao'
 /** Fração do gasto diário e a faixa que o validador do site aceita para cada objetivo. */
 export const GOALS: GoalOption[] = [
   { value: 'emagrecimento', label: 'Emagrecimento', factor: 0.85, range: [0.8, 0.9], topic: 'emagrecimento' },
-  { value: 'hipertrofia', label: 'Hipertrofia', factor: 1.04, range: [1, 1.08], topic: 'proteina' },
+  { value: 'hipertrofia', label: 'Hipertrofia', factor: 1.06, range: [1, 1.08], topic: 'proteina' },
   { value: 'ganho de massa muscular', label: 'Ganho de massa muscular', factor: 1.06, range: [1, 1.08], topic: 'proteina' },
   { value: 'recomposição corporal', label: 'Recomposição corporal', factor: 0.95, range: [0.9, 1], topic: 'recomposicao' },
   { value: 'manutenção', label: 'Manutenção', factor: 1, range: [0.95, 1.05], topic: 'manutencao' },

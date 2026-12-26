@@ -136,7 +136,7 @@ export function parseCloudState(body: string, now = new Date()): OrbeSnapshot {
   } catch {
     throw new Error('A nuvem não respondeu como esperado. Tente de novo.');
   }
-  if (isDict(raw) && raw.error === 'Forbidden') throw new Error('Esta conta não tem acesso aos dados do ORBE.');
+  if (isDict(raw) && raw.error === 'Forbidden') throw new Error('Esta conta não tem acesso aos dados do Norbi.');
   if (!isDict(raw) || raw.error || !('state' in raw)) throw new Error('A nuvem está indisponível agora. Tente de novo.');
   // Conta nova: começa vazia, e a primeira mudança cria o registro na nuvem.
   const state = raw.state === null && raw.version === 0 ? { mealsByDay: {} } : raw.state;
@@ -230,7 +230,7 @@ function parsePlan(raw: Dict): DietPlan {
 
 function parseState(raw: unknown, now: Date): OrbeSnapshot {
   if (!isDict(raw) || !isDict(raw.mealsByDay)) {
-    throw new Error('Este arquivo não é um backup do ORBE.');
+    throw new Error('Este arquivo não é um backup do Norbi.');
   }
 
   const mealsByDay: OrbeSnapshot['mealsByDay'] = {};

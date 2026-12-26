@@ -16,6 +16,13 @@ type AreaInfo = {
   noImpact: boolean;
   advice: string; study: { pmid: string; name: string; content: string } | null;
 };
+/**
+ * Preparação e alongamento para o que incomoda: desligado para as pessoas até o advogado dizer se a Anvisa trata isso como produto para a saúde.
+ * Só o dono continua com ele, para testar. Para ligar para todos, troque por true.
+ */
+export const CARE_FOR_ALL = false;
+export const careOn = ({ hevy }: { hevy?: boolean }) => CARE_FOR_ALL || hevy === true;
+
 const ids = (text: string) => text.split(' ').filter(Boolean);
 
 export const AREAS: AreaInfo[] = [

@@ -308,7 +308,7 @@ export function TeachBrain({ lesson, onChange, onBack }: { lesson: Lesson; onCha
         )) : <StateCard text="Ainda vazio. O que você salvar aparece aqui." />}
       {data ? (
         <>
-          <Card title={`PDFs na biblioteca: ${documents.length}`} help="Inclua livros e artigos em PDF por aqui ou pela Biblioteca no site do ORBE. Evite mandar o mesmo arquivo pelos dois, para não repetir.">
+          <Card title={`PDFs na biblioteca: ${documents.length}`} help="Inclua livros e artigos em PDF por aqui. Evite mandar o mesmo arquivo pelos dois, para não repetir.">
             {documents.length ? <More label="Ver a lista">{documents.map((document) => <Muted key={document.id}>{document.name}</Muted>)}</More> : <Muted>Livros e artigos em PDF também viram fonte das respostas.</Muted>}
           </Card>
           <MenuTile icon={{ ios: 'doc.badge.plus', android: 'upload_file', web: 'upload_file' }} label="Importar PDF" onPress={() => router.push('/importar-pdf')} />

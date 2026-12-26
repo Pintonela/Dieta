@@ -6,10 +6,17 @@ import { intakeOn } from './diary.ts';
 import { energyFactor, goalRange } from './goals.ts';
 import { dayIdOf, localDateKey, plannedForDay, type OrbeSnapshot } from './orbe-state.ts';
 
+export type TrainingTime = 'manha' | 'almoco' | 'tarde' | 'noite' | 'nao';
+export const TRAINING_TIMES: { value: TrainingTime; label: string }[] = [
+  { value: 'manha', label: 'De manhã' }, { value: 'almoco', label: 'Na hora do almoço' }, { value: 'tarde', label: 'À tarde' }, { value: 'noite', label: 'À noite' }, { value: 'nao', label: 'Não treino' },
+];
 export type Adherence = 'high' | 'some' | 'low' | 'new';
 export type HabitFood = { name: string; key: string; qty: string; kcal: number | null; /** Refeição escrita no print da dieta. */ meal?: string };
 /** `kcal: null` é "não sei". `source` diz de onde veio o número. */
-export type Habits = { date: string; kcal: number | null; source: 'diary' | 'day' | 'typed' | null; foods: HabitFood[]; adherence: Adherence | null; barriers: string[] };
+export type Habits = { date: string; kcal: number | null; source: 'diary' | 'day' | 'typed' | null; foods: HabitFood[]; adherence: Adherence | null; barriers: string[]; /** Quando treina. Ausente é "não respondeu". */ training?: TrainingTime; /** Quer um doce ou lanche gostoso pequeno. Ausente: vale `suggestsTreat`. */ treat?: boolean };
+
+/** Dieta para muito tempo tem lugar para algo gostoso. Vem marcado para mulheres e a partir dos 60 anos, e cada pessoa decide. Decisão de nutricionista em 25/12/2026. */
+export const suggestsTreat = (body: { sex?: string | null; age?: number | null } | null | undefined) => body?.sex === 'female' || (body?.age ?? 0) >= 60;
 
 export const ADHERENCE: { value: Adherence; label: string }[] = [
   { value: 'high', label: 'Quase sempre' }, { value: 'some', label: 'Às vezes' }, { value: 'low', label: 'Quase nunca' }, { value: 'new', label: 'Nunca fiz dieta' },
@@ -17,7 +24,7 @@ export const ADHERENCE: { value: Adherence; label: string }[] = [
 export const BARRIERS = [
   { value: 'fome', label: 'Fome', tip: 'Por causa da fome, a proteína começou um pouco mais alta: ela ajuda a saciar.' },
   { value: 'tempo', label: 'Falta de tempo', tip: 'Com pouco tempo, prepare de uma vez a comida de três ou quatro dias.' },
-  { value: 'doce', label: 'Vontade de doce', tip: 'Para a vontade de doce, escreva “chocolate” nas preferências: ele entra na conta, em porção pequena.' },
+  { value: 'doce', label: 'Vontade de doce', tip: 'Para a vontade de doce, deixe marcado o doce pequeno: ele entra na conta, sem culpa.' },
   { value: 'fora', label: 'Comer fora', tip: 'Se você come fora, combine uma refeição livre no dia em que isso acontece.' },
   { value: 'fim de semana', label: 'Fim de semana', tip: 'Se o fim de semana atrapalha, deixe a refeição livre para ele.' },
 ];
@@ -35,6 +42,8 @@ export function parseHabits(raw: unknown): Habits | undefined {
       .map((food) => ({ name: String(food.name), key: typeof food.key === 'string' ? food.key : '', qty: typeof food.qty === 'string' ? food.qty : '', kcal: typeof food.kcal === 'number' && food.kcal >= 0 ? food.kcal : null, ...(typeof food.meal === 'string' && food.meal ? { meal: food.meal.slice(0, 30) } : {}) })),
     adherence: ADHERENCE.find(({ value }) => value === raw.adherence)?.value ?? null,
     barriers: BARRIERS.map(({ value }) => value).filter((value) => Array.isArray(raw.barriers) && raw.barriers.includes(value)),
+    ...(TRAINING_TIMES.some(({ value }) => value === raw.training) ? { training: raw.training as TrainingTime } : {}),
+    ...(typeof raw.treat === 'boolean' ? { treat: raw.treat } : {}),
   };
 }
 

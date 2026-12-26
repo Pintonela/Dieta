@@ -8,9 +8,10 @@ import { useCare } from '@/data/use-care';
 import { areaOf, AREAS, blockText, buildCarePrompt, CARE_WARNING, readCare, SIGNS, STOP_SIGNS, understand, type Area, type Care, type Sign } from '@/domain/body-care';
 import { formatDate } from '@/domain/orbe-state';
 
-/** Estado do passo "algo incomoda?". Sem resposta nova, vale o que já estava guardado. */
-export function useCareStep() {
-  const { saved, change } = useCare();
+/** Estado do passo "algo incomoda?". Desligado, nada do que foi guardado antes muda o treino. Sem resposta nova, vale o que já estava guardado. */
+export function useCareStep(on: boolean) {
+  const { saved: kept, change } = useCare();
+  const saved = on ? kept : null;
   const [picked, setPicked] = useState<Area[] | null>(null);
   const [signs, setSigns] = useState<Sign[]>([]);
   // Texto escrito e ainda não interpretado: nunca pode passar despercebido.

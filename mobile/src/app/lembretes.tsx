@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Choice } from '@/components/form';
 import { Alert, Button, Card, LinkButton, Muted, Screen, StateCard, WithSnapshot } from '@/components/ui';
-import { askReminders, keepReminders, openReminderSettings, readReminders, remindersSupported, syncReminders } from '@/data/reminders';
+import { askReminders, keepReminders, openReminderSettings, readReminders, remindersNeedHome, remindersSupported, syncReminders } from '@/data/reminders';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
 import { NO_REMINDERS, remindersFor, trainingDays, type ReminderSettings } from '@/domain/reminders';
 
@@ -13,8 +13,10 @@ const hours = (...list: string[]) => [...list.map((value) => ({ value, label: va
 
 export default function RemindersScreen() {
   return (
-    <Screen title="Lembretes" subtitle="Avisos neste celular, na hora certa" onBack={close}>
-      {remindersSupported ? <WithSnapshot>{(snapshot) => <Settings snapshot={snapshot} />}</WithSnapshot> : <StateCard text="Os lembretes funcionam só no app do Norbi instalado em um celular Android." />}
+    <Screen title="Lembretes" subtitle="Avisos neste aparelho, na hora certa" onBack={close}>
+      {remindersSupported ? <WithSnapshot>{(snapshot) => <Settings snapshot={snapshot} />}</WithSnapshot>
+        : remindersNeedHome ? <StateCard text="No iPhone, os lembretes funcionam com o Norbi na Tela de Início. Adicione, abra pelo ícone do panda e volte aqui." action="Ver como adicionar" onPress={() => router.push('/como-usar')} />
+        : <StateCard text="Este navegador não consegue mostrar avisos." />}
       <LinkButton label="Voltar" onPress={close} />
     </Screen>
   );
@@ -44,8 +46,8 @@ function Settings({ snapshot }: { snapshot: OrbeSnapshot }) {
   const meals = remindersFor({ ...NO_REMINDERS, meals: true }, snapshot).length > 0;
   return (
     <>
-      <Alert>{issue === 'denied' ? 'O celular não deixou o Norbi avisar. Ative as notificações dele nas configurações.' : issue === 'failed' ? 'Não consegui mudar o lembrete. Tente de novo.' : null}</Alert>
-      {issue === 'denied' ? <Button label="Abrir configurações" onPress={openReminderSettings} /> : null}
+      <Alert>{issue === 'denied' ? 'Os avisos do Norbi estão bloqueados neste aparelho. Ative as notificações dele nas configurações.' : issue === 'failed' ? 'Não consegui mudar o lembrete. Tente de novo.' : null}</Alert>
+      {issue === 'denied' && openReminderSettings ? <Button label="Abrir configurações" onPress={openReminderSettings} /> : null}
       <Card title="Refeições">
         {meals ? <Muted>Nos horários da sua dieta. Se ela mudar, os avisos mudam junto.</Muted> : <Muted>A sua dieta ainda não tem horários.</Muted>}
         <Choice required paired label="Avisar?" options={ON_OFF} value={settings.meals ? 'sim' : ''} onChange={(value) => void change({ meals: value === 'sim' })} />
@@ -61,6 +63,10 @@ function Settings({ snapshot }: { snapshot: OrbeSnapshot }) {
       <Card title="Diário">
         <Muted>Para anotar café, álcool e estresse antes de dormir.</Muted>
         <Choice required paired label="Que horas?" options={hours('20:00', '21:00', '22:00')} value={settings.diary} onChange={(diary) => void change({ diary })} />
+      </Card>
+      <Card title="Conversa de domingo">
+        <Muted>Aos domingos, às 18 h: um resumo da semana e uma ideia para a próxima.</Muted>
+        <Choice required paired label="Avisar?" options={ON_OFF} value={settings.sunday ? 'sim' : ''} onChange={(value) => void change({ sunday: value === 'sim' })} />
       </Card>
       <Muted>O celular pode atrasar o aviso alguns minutos para poupar bateria.</Muted>
     </>

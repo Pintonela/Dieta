@@ -4,7 +4,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { useColors } from '@/theme';
 
-/** Anel de progresso do ORBE: a órbita é o total planejado e o planeta marca onde o dia está. */
+/** Anel de progresso do Norbi: a órbita é o total planejado e o planeta marca onde o dia está. */
 export function Orbit({ progress, size, stroke, color: chosen, plain, children }: {
   progress: number; size: number; stroke: number; color?: string; /** Só o anel, sem o planeta: para tamanhos pequenos. */ plain?: boolean; children?: ReactNode;
 }) {

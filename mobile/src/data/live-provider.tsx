@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useOrbe } from '@/data/orbe-provider';
+import { noticeRest, showRestOver } from '@/data/rest-notice';
 import { startRestAlarm, stopRestAlarm } from '@/data/rest-alert';
 import { readLight, readLive, writeLight, writeLive } from '@/data/snapshot-storage';
 import { activeWeek, lighten, NO_LIGHT, parseLight, type LightState } from '@/domain/light-week';
@@ -82,10 +83,15 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       // Um descanso que acabou há muito tempo, com o app fechado, só some.
       if (Date.now() - restUntil < 60_000) {
         setRestOver(true);
+        showRestOver();
       }
       if (latest.current?.restUntil === restUntil) store({ ...latest.current, restUntil: null });
     }, Math.max(0, restUntil - Date.now()));
-    return () => clearTimeout(timer);
+    const undo = noticeRest(restUntil);
+    return () => {
+      clearTimeout(timer);
+      undo();
+    };
   }, [restUntil]);
 
   // Toca até a pessoa parar ou voltar ao treino. Esquecido, cala sozinho para não gastar a bateria.

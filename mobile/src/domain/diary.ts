@@ -3,7 +3,7 @@ import { applyNote, parseNote, type DayNote, type NoteEdit } from './day-note.ts
 import { composedFood, type RawFood } from './engine.ts';
 import { FREE_ITEM, isUnknownFood } from './free-meal.ts';
 import { FOOD_LABELS, normalize } from './nutri-foods.ts';
-import { DAYS, dayIdOf, localDateKey, type FoodItem, type OrbeSnapshot } from './orbe-state.ts';
+import { DAYS, dayIdOf, localDateKey, type FoodItem, type Meal, type OrbeSnapshot } from './orbe-state.ts';
 import { formatQuantity, UNIT_PORTIONS, unitOf } from './quantity.ts';
 import { SWAPS } from './swap-table.ts';
 
@@ -151,6 +151,27 @@ export function recentExtras({ diary }: Pick<OrbeSnapshot, 'diary'>): DiaryFood[
 const newId = (now: Date) => `x${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 /** O mesmo alimento e a mesma quantidade, somados de novo. */
 export const repeatExtra = (food: DiaryFood, now = new Date()): DiaryFood => ({ ...food, id: newId(now) });
+
+const dayBefore = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+/** O que foi comido ontem na refeição de mesmo nome. Vazio quando nada foi marcado ou quando já é o que o plano pede hoje. */
+export function yesterdayMeal(snapshot: OrbeSnapshot, meal: Pick<Meal, 'title' | 'items'>, now = new Date()): FoodItem[] {
+  const before = dayBefore(now);
+  const [day, date] = [dayIdOf(before), localDateKey(before)];
+  const same = (snapshot.mealsByDay[day] ?? []).find(({ title }) => normalize(title) === normalize(meal.title));
+  const eaten = same?.items.filter((_, index) => snapshot.consumedOn[`${day}:${same.id}:${index}`] === date) ?? [];
+  const list = (items: FoodItem[]) => JSON.stringify(items.map(({ name, quantity }) => [name, quantity]).sort());
+  return list(eaten) === list(meal.items) ? [] : eaten;
+}
+/** Alimento do plano como comida de fora dele. A refeição livre não tem macros: seguem desconhecidos, e não zero. */
+export function planExtra(item: FoodItem, now = new Date()): DiaryFood {
+  const free = item.key === FREE_ITEM.key;
+  const macro = (value: number) => (free && !(value > 0) ? null : value);
+  return { id: newId(now), name: item.name, key: item.key ?? '', qty: item.quantity, grams: free ? null : item.grams ?? null, kcal: isUnknownFood(item) ? null : item.kcal,
+    p: macro(item.protein), c: macro(item.carbs), g: macro(item.fat), f: typeof item.fiber === 'number' ? item.fiber : null };
+}
+/** O que veio de fora do plano ontem, para somar de novo de uma vez. */
+export const yesterdayExtras = (snapshot: Pick<OrbeSnapshot, 'diary'>, now = new Date()) => extrasOn(snapshot, localDateKey(dayBefore(now)));
+
 const round = (value: number) => Math.round(value * 10) / 10;
 
 export const choiceUnit = ({ key }: FoodChoice) => unitOf({ key } as FoodItem);

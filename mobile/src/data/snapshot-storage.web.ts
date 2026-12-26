@@ -26,6 +26,7 @@ export async function deleteSnapshot() {
   localStorage.removeItem(PLANS_KEY);
   localStorage.removeItem(CARE_KEY);
   localStorage.removeItem(LIGHT_KEY);
+  localStorage.removeItem('orbe-domingo');
   localStorage.removeItem(GUIDE_KEY);
   localStorage.removeItem(SEEN_KEY);
   localStorage.removeItem('orbe-lembretes');
@@ -41,6 +42,12 @@ export async function keepWelcome() {
 export const sawGuide = async () => localStorage.getItem(GUIDE_KEY) !== null;
 export async function keepGuide() {
   localStorage.setItem(GUIDE_KEY, '1');
+}
+
+/** Último dia em que a conversa de domingo foi vista. */
+export const readTalk = async () => localStorage.getItem('orbe-domingo');
+export async function keepTalk(date: string) {
+  localStorage.setItem('orbe-domingo', date);
 }
 
 export async function readLight() {

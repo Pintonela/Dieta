@@ -5,7 +5,7 @@ import { LookChoice } from '@/components/look-choice';
 import { Button, Card, ErrorMessage, More, Muted, Row, Screen, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { healthSupported } from '@/data/health';
-import { remindersSupported } from '@/data/reminders';
+import { remindersNeedHome, remindersSupported } from '@/data/reminders';
 import { signOut } from '@/data/session';
 import { formatDate, localDateKey } from '@/domain/orbe-state';
 
@@ -29,7 +29,7 @@ export default function AccountScreen() {
               <Button label={snapshot.source === 'cloud' ? 'Atualizar da nuvem' : 'Entrar e buscar da nuvem'} onPress={() => router.push('/conectar')} />
             </Card>
             {healthSupported ? <Card title="Relógio"><Muted>Energia, sono e passos, de qualquer relógio que grave no Health Connect.</Muted><Button variant="quiet" label="Abrir relógio" onPress={() => router.push('/relogio')} /></Card> : null}
-            {remindersSupported ? <Card title="Lembretes"><Muted>Avisos de refeição, água, treino e diário.</Muted><Button variant="quiet" label="Abrir lembretes" onPress={() => router.push('/lembretes')} /></Card> : null}
+            {remindersSupported || remindersNeedHome ? <Card title="Lembretes"><Muted>Avisos de refeição, água, treino, diário e da conversa de domingo.</Muted><Button variant="quiet" label="Abrir lembretes" onPress={() => router.push('/lembretes')} /></Card> : null}
             <Card title="Privacidade"><Muted>Veja como os seus dados são usados, baixe uma cópia ou apague a conta.</Muted><Button variant="quiet" label="Abrir privacidade" onPress={() => router.push('/privacidade')} /></Card>
             {snapshot.source === 'cloud' ? <Card title="Versões anteriores"><Muted>Mudou algo sem querer? Volte a dieta, as avaliações e o diário a outro dia.</Muted><Button variant="quiet" label="Ver versões" onPress={() => router.push('/versoes')} /></Card> : null}
             <Card title="Aparência"><LookChoice /></Card>

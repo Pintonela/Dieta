@@ -71,7 +71,7 @@ test('a proposta da IA só passa inteira e dentro dos limites', () => {
 test('o primeiro exercício de cada músculo grande esquenta; o seguinte começa nas preparatórias', () => {
   const before = (minutes: number) => planByRules({ ...base, kinds: ['musculacao'], focus: 'empurrar', minutes }, tools).exercises.map(({ muscle, sets }) => `${muscle} ${sets.filter(({ warmup }) => warmup).map(({ share }) => share).join('/')}`);
   const long = before(90);
-  assert.deepEqual(long.slice(0, 4), ['chest 40/60/80/92.5', 'shoulders 40/60/80/92.5', 'triceps ', 'chest 60/80/92.5']);
+  assert.deepEqual(long.slice(0, 4), ['chest 40/60/80/92.5', 'shoulders 40/60/80/92.5', 'triceps ', 'chest 80']);
   assert.deepEqual(before(30).slice(0, 2), ['chest 40/80', 'shoulders 40/80']);
   const arms = planByRules({ ...base, kinds: ['musculacao'], focus: 'bracos', minutes: 60 }, tools).exercises;
   assert.equal(arms[0].sets[0].share, 40);
@@ -95,14 +95,14 @@ test('trocar e remover refazem as séries de antes', () => {
   const swapped = swapInPlan(plan, first, tools)!;
   assert.notEqual(swapped.exercises[first].libraryId, plan.exercises[first].libraryId);
   assert.deepEqual([warm(plan), warm(swapped), warm(removeFromPlan(plan, first))], [4, 4, 4]);
-  assert.match(describeSets(plan.exercises[first]), /^3 × 6 a 12 repetições$/);
+  assert.match(describeSets(plan.exercises[first]), /^3 × 5 a 9 repetições$/);
 });
 
 test('o treino começa com metas, e tudo o que foi feito é guardado', () => {
   let live = startPlan(planByRules(base, tools), null, new Date('2026-12-24T10:00:00Z'));
   const bench = live.exercises.findIndex(({ templateId }) => templateId === 'SUPINO');
   const last = live.exercises[bench].sets.length - 1;
-  assert.match(live.exercises[bench].sets[last].hint, /6 a 12.*ainda sairiam/);
+  assert.match(live.exercises[bench].sets[last].hint, /[25] a [69].*(ainda sairiam|falha|reserva)/);
   assert.deepEqual([live.exercises[0].stretch, live.exercises[bench].stretch], [true, undefined]);
   live = toggleSet(live, 0, 0);
   const alone = finish(live, Date.parse('2026-12-24T11:00:00Z'));

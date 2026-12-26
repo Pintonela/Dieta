@@ -51,7 +51,7 @@ export function buildAssessmentDietQuestion(payload = {}) {
   const assessment = payload.assessment || {};
   const focus = payload.focus || {};
   const lines = [
-    "Com base na minha avaliação física e nos documentos da biblioteca ORBE Nutri, analise meus dados e comece a estruturar meu planejamento dietético.",
+    "Com base na minha avaliação física e nos documentos da biblioteca Norbi, analise meus dados e comece a estruturar meu planejamento dietético.",
     "Objetivo principal: " + (focus.primary || "não informado; pergunte antes de propor uma estratégia específica."),
     "Objetivo secundário: " + (focus.secondary && focus.secondary !== focus.primary ? focus.secondary : "não definido"),
     "Horizonte: " + (focus.horizon || "não definido"),
@@ -84,10 +84,10 @@ export function buildGroundedPrompt(question, sources, history = []) {
     String(source.content).slice(0, 1500)
   ).join("\n\n").slice(0, MAX_CONTEXT_CHARS);
   const recent = history.slice(-MAX_HISTORY_MESSAGES)
-    .map((message) => (message.role === "assistant" ? "ORBE Nutri: " : "Usuário: ") + message.content)
+    .map((message) => (message.role === "assistant" ? "Norbi: " : "Usuário: ") + message.content)
     .join("\n");
   return [
-    "Você é ORBE Nutri, um assistente de nutrição esportiva e saúde. Você não é nem representa autores dos documentos.",
+    "Você é Norbi, um assistente de nutrição esportiva e saúde. Você não é nem representa autores dos documentos.",
     "Responda em português brasileiro com frases completas, curtas e diretas. Use apenas os trechos recuperados para afirmações específicas sobre a biblioteca.",
     "Antes de responder, identifique quais trechos realmente tratam da pergunta. Não associe documentos só porque compartilham uma palavra.",
     "Se não houver evidência diretamente relacionada, diga que não encontrou informação suficiente. Não preencha lacunas com suposições.",
@@ -101,7 +101,7 @@ export function buildGroundedPrompt(question, sources, history = []) {
     recent ? "CONTEXTO RECENTE:\n" + recent : "",
     "PERGUNTA ATUAL: " + question,
     "Responda de forma útil e objetiva. Quando usar a biblioteca, inclua uma seção curta 'Fontes consultadas' com os nomes dos documentos e as referências [Fonte N].",
-    "ORBE Nutri:",
+    "Norbi:",
   ].filter(Boolean).join("\n\n");
 }
 
@@ -109,7 +109,7 @@ export function buildGroundedPrompt(question, sources, history = []) {
 
 const FRUIT_KEYS = new Set(["abacaxi","morango","mamao","uva","maca","banana","laranja","pera","melancia","melao","goiaba","manga","ameixa","kiwi","tangerina"]);
 const VEGETABLE_KEYS = new Set(["tomate","legumes","brocolis","cenoura","abobrinha","alface","couve"]);
-const ANIMAL_PORTION_KEYS = new Set(["frango","ovo","tilapia","atumAgua","patinhoMoido","patinho","lomboPorco"]);
+const ANIMAL_PORTION_KEYS = new Set(["frango","ovo","tilapia","sardinha","atumAgua","patinhoMoido","patinho","lomboPorco"]);
 const numberOrNull = (value) => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null;
 
 export function getLatestSavedAssessment(measurements) {
@@ -204,7 +204,7 @@ export function validateDietDraft(draft, context) {
         { pattern: /gluten|celiaca|celiaco/, keys: ["pao_frances","paointegral","macarrao","aveia"] },
         { pattern: /amendoim/, keys: ["amendoim","pastaamendoim"] },
         { pattern: /ovo/, keys: ["ovo"] },
-        { pattern: /peixe|frutos do mar/, keys: ["tilapia","atumagua"] },
+        { pattern: /peixe|frutos do mar/, keys: ["tilapia","atumagua","sardinha"] },
         { pattern: /frango/, keys: ["frango"] },
         { pattern: /carne vermelha|carne bovina/, keys: ["patinhomoido","patinho","lomboporco"] },
       ];
@@ -254,7 +254,13 @@ export function validateDietDraft(draft, context) {
   }));
   const dinnerCalories = mealCalories.find(meal => meal.id === "jantar")?.kcal || 0;
   const breakfastLunchCalories = mealCalories.filter(meal => meal.id === "cafe" || meal.id === "almoco").reduce((sum, meal) => sum + meal.kcal, 0);
-  if (totals.kcal > 0) {
+  const mainShare = (id) => (mealCalories.find(meal => meal.id === id)?.kcal || 0) / totals.kcal;
+  if (totals.kcal > 0 && context.aroundTraining) {
+    // Quem treina e gasta muito concentra energia antes e depois do treino: a divisão fixa não vale, só os extremos.
+    if (mainShare("jantar") > 0.4 || ["cafe", "almoco"].some(id => mainShare(id) < 0.15 || mainShare(id) > 0.57)) {
+      return { ok: false, error: "Uma das refeições ficou grande ou pequena demais para o dia." };
+    }
+  } else if (totals.kcal > 0) {
     const share = (id) => (mealCalories.find(meal => meal.id === id)?.kcal || 0) / totals.kcal;
     const breakfastShare = share("cafe");
     const lunchShare = share("almoco");
@@ -282,13 +288,13 @@ export function validateDietDraft(draft, context) {
     return { ok: false, error: "A energia calculada pelos alimentos está fora da faixa operacional de " + Math.round(energyRange.min * 100) + "% a " + Math.round(energyRange.max * 100) + "% do GET para " + energyRange.label + ". Ajuste as porções e gere novamente." };
   }
   if (fatPercent < 15 || fatPercent > 30 || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
-    return { ok: false, error: "Os alimentos escolhidos resultam em gordura ou proteína por kg fora dos limites do planejamento ORBE. Ajuste as porções." };
+    return { ok: false, error: "Os alimentos escolhidos resultam em gordura ou proteína por kg fora dos limites do planejamento. Ajuste as porções." };
   }
   return {
     ok: true,
     draft: {
       status: "draft",
-      title: String(draft.title || "Rascunho ORBE Nutri").slice(0, 100),
+      title: String(draft.title || "Rascunho Norbi").slice(0, 100),
       rationale: String(draft.rationale || "").slice(0, 1800),
       targets: { kcal: Math.round(macroKcal), protein: Number(totals.p.toFixed(1)), carbs: Number(totals.c.toFixed(1)), fat: Number(totals.g.toFixed(1)) },
       meals: normalizedMeals

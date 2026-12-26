@@ -7,7 +7,7 @@ import { Choice, MultiChoice, NumberFields, RankedChoice, TextField } from '@/co
 import { Alert, Button, Card, More, Muted, Screen, StateCard, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { ACTIVITIES, BASICS, CIRCUMFERENCES, FOCUS, LEVELS, MANUAL_SOURCES, methodFields, METHODS, parseDate, previewAssessment, SEXES } from '@/domain/assessment';
-import { TAPE_FIELDS } from '@/domain/first-assessment';
+import { TAPE_FIELDS, tapeGuide } from '@/domain/first-assessment';
 import { GOALS, goalsOf } from '@/domain/goals';
 import { DAYS, formatDate, localDateKey } from '@/domain/orbe-state';
 import { HEALTH, pickHealth, readHealth } from '@/domain/safety';
@@ -149,6 +149,7 @@ function Measures({ form, set, onMissingSex }: StepProps & { onMissingSex: () =>
         <Choice label="Não mediu? Deixe em branco e continue." options={METHOD_OPTIONS} value={form.method ?? ''} onChange={(value) => set('method', value)} />
         {form.method ? <Muted>{PLAIN[form.method]?.how}</Muted> : null}
         {form.method === 'manual' ? <Choice required label="De onde veio o resultado" options={MANUAL_SOURCES} value={form.manualSource} onChange={(value) => set('manualSource', value)} /> : null}
+        {form.method === 'navy' ? tapeGuide(form.sex).map((line) => <Muted key={line}>• {line}</Muted>) : null}
         {fields.length ? <NumberFields fields={fields} form={form} onChange={set} /> : null}
         {form.method && !fields.length ? (
           <>

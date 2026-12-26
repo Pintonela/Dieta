@@ -255,3 +255,12 @@ test("returns only allowlisted workout fields from the fixed Hevy endpoint", asy
   assert.equal(calls[0].options.headers["api-key"], env.HEVY_API_KEY);
   assert.equal(calls[0].options.redirect, "manual");
 });
+
+test("/android leva ao instalador e não aceita outro destino nem gravação", async () => {
+  const open = (path, init) => worker.fetch(new Request("https://appnorbi.com.br" + path, init), {}, {});
+  const reply = await open("/android?url=https://exemplo.com");
+  assert.equal(reply.status, 302);
+  assert.equal(reply.headers.get("Location"), "https://github.com/Pintonela/Dieta/releases/download/norbi-app/Norbi.apk");
+  assert.equal((await open("/android", { method: "POST" })).status, 404);
+  assert.equal((await open("/android/x")).status, 404);
+});

@@ -2,7 +2,7 @@
 import { localDateKey } from './orbe-state.ts';
 
 export type SetDetail = {
-  type: 'normal' | 'warmup' | 'dropset' | 'failure' | null;
+  type: 'normal' | 'warmup' | 'dropset' | 'failure' | 'backoff' | null;
   weightKg: number | null;
   reps: number | null;
   distanceMeters: number | null;
@@ -41,7 +41,7 @@ export const count = (value: unknown) => (typeof value === 'number' && Number.is
 
 export const isZone = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5;
 
-export const SET_NAMES = { warmup: 'Aquecimento', dropset: 'Drop set', failure: 'Até a falha' };
+export const SET_NAMES = { warmup: 'Aquecimento', backoff: 'Back-off', dropset: 'Drop set', failure: 'Até a falha' };
 
 /** Só as séries válidas levam número. `share`: parte da carga de trabalho, nas séries que o app acrescenta antes. */
 export function setNames(sets: { type: SetDetail['type']; share?: number }[]) {
@@ -50,13 +50,13 @@ export function setNames(sets: { type: SetDetail['type']; share?: number }[]) {
     const kind = kindOf(set);
     const place = sets.slice(0, index + 1).filter((other) => kindOf(other) === kind).length;
     if (kind !== 'Série') return sets.filter((other) => kindOf(other) === kind).length > 1 ? `${kind} ${place}` : kind;
-    return set.type === 'dropset' || set.type === 'failure' ? `Série ${place} · ${SET_NAMES[set.type]}` : `Série ${place}`;
+    return set.type && set.type !== 'normal' && set.type !== 'warmup' ? `Série ${place} · ${SET_NAMES[set.type]}` : `Série ${place}`;
   });
 }
 /** Aquecimento bem leve, em % da carga de trabalho. */
 export const WARM_SHARE = 40;
 
-const SET_TYPES = ['normal', 'warmup', 'dropset', 'failure'] as const;
+const SET_TYPES = ['normal', 'warmup', 'dropset', 'failure', 'backoff'] as const;
 export const parseSet = (value: unknown): SetDetail => {
   const set = isDict(value) ? value : {};
   return {

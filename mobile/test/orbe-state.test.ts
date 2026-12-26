@@ -52,9 +52,9 @@ test('não guarda fotos nem exames', () => {
   assert.doesNotMatch(stored, /SEGREDO/);
 });
 
-test('recusa arquivos que não são backup do ORBE', () => {
+test('recusa arquivos que não são backup do Norbi', () => {
   assert.throws(() => parseBackup('x'), /JSON válido/);
-  assert.throws(() => parseBackup('{}'), /backup do ORBE/);
+  assert.throws(() => parseBackup('{}'), /backup do Norbi/);
 });
 
 test('lê a resposta da nuvem com os mesmos totais do backup', () => {
@@ -74,7 +74,7 @@ test('explica as falhas da nuvem sem devolver dados', () => {
 test('só aceita dados vindos do servidor do ORBE', () => {
   assert.equal(isCloudStateUrl(CLOUD_STATE_URL), true);
   assert.equal(isCloudStateUrl('https://dash.cloudflare.com/login'), false);
-  assert.equal(isCloudStateUrl('https://dieta-hevy-proxy.lukaobr45.workers.dev.exemplo.com/api/state'), false);
+  assert.equal(isCloudStateUrl('https://appnorbi.com.br.exemplo.com/api/state'), false);
   assert.equal(isCloudStateUrl('https://exemplo.com/?u=' + CLOUD_STATE_URL), false);
 });
 

@@ -269,7 +269,7 @@ const post = async (env, route, body, { origin = app, ctx = owner } = {}) => {
   return { status: response.status, body: await response.json() };
 };
 const own = (extra = {}) => ({ title: "Treino livre", startTime: "2026-02-01T10:00:00.250Z", endTime: "2026-02-01T11:00:00.250Z", exercises: [
-  { templateId: "ABC", title: "Supino", sets: [{ type: "normal", weightKg: 99.5, reps: 8, rpe: 5 }] },
+  { templateId: "ABC", title: "Supino", sets: [{ type: "normal", weightKg: 99.5, reps: 8, rpe: 5 }, { type: "backoff", weightKg: 70, reps: 12 }] },
   { templateId: "aberta:cat-cow", title: "Cat Cow", sets: [{ type: "normal", durationSeconds: 40 }], zone: 2 },
   { templateId: "Seated Row (Cable)", title: "Seated Row (Cable)", sets: [{ type: "warmup", weightKg: 20, reps: 12 }] }], ...extra });
 

@@ -3,6 +3,8 @@ import { hevyGet, HevyError, hevySend, isRecord, OWN_SOURCE } from "./training.j
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KINDS = new Set(["normal", "warmup", "dropset", "failure"]);
+/** No banco do Norbi, também a série back-off, mais leve depois das pesadas. */
+const OWN_KINDS = new Set([...KINDS, "backoff"]);
 /** Valores de esforço (RPE) que o Hevy aceita. */
 const EFFORTS = new Set([6, 7, 7.5, 8, 8.5, 9, 9.5, 10]);
 const isId = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value);
@@ -71,7 +73,7 @@ function parseOwnWorkout(body, now) {
     if (zone !== null && !(Number.isInteger(zone) && zone >= 1 && zone <= 5)) return null;
     const setDetails = [];
     for (const set of exercise.sets) {
-      if (!isRecord(set) || !KINDS.has(set.type)) return null;
+      if (!isRecord(set) || !OWN_KINDS.has(set.type)) return null;
       const { type, weightKg = null, reps = null, distanceMeters = null, durationSeconds = null, rpe = null } = set;
       if (!within(weightKg, 2000) || !whole(reps, 10000) || !whole(distanceMeters, 1000000) || !whole(durationSeconds, 86400) || !within(rpe, 10)) return null;
       if (reps === null && distanceMeters === null && durationSeconds === null) return null;

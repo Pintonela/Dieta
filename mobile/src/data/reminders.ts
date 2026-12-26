@@ -2,9 +2,12 @@ import type * as ExpoNotifications from 'expo-notifications';
 import { File, Paths } from 'expo-file-system';
 import { Linking, Platform } from 'react-native';
 
+import { REST_NOTICE } from '@/data/rest-notice';
 import { parseReminders, REMINDER_URLS, type Reminder, type ReminderSettings } from '@/domain/reminders';
 
 export const remindersSupported = Platform.OS === 'android';
+/** Só na versão do navegador: no iPhone, os avisos pedem o Norbi na Tela de Início. */
+export const remindersNeedHome = false;
 const CHANNEL = 'lembretes';
 const file = () => new File(Paths.document, 'orbe-lembretes.json');
 // Só carrega quando é usada: no Expo Go, a biblioteca avisa que faltam as mensagens pela internet, que o Norbi não usa.
@@ -26,7 +29,7 @@ export async function askReminders(): Promise<boolean> {
   await library().setNotificationChannelAsync(CHANNEL, { name: 'Lembretes', importance: library().AndroidImportance.DEFAULT });
   return (await library().requestPermissionsAsync()).granted;
 }
-export const openReminderSettings = () => { void Linking.openSettings(); };
+export const openReminderSettings: (() => void) | null = () => { void Linking.openSettings(); };
 
 let last: string | null = null;
 let queue: Promise<void> = Promise.resolve();
@@ -35,9 +38,10 @@ export function syncReminders(list: Reminder[]): Promise<void> {
   const run = queue.then(async () => {
     const key = JSON.stringify(list);
     if (key === last) return;
-    const { cancelAllScheduledNotificationsAsync, scheduleNotificationAsync, setNotificationChannelAsync, AndroidImportance, SchedulableTriggerInputTypes: Types } = library();
+    const { cancelScheduledNotificationAsync, getAllScheduledNotificationsAsync, scheduleNotificationAsync, setNotificationChannelAsync, AndroidImportance, SchedulableTriggerInputTypes: Types } = library();
     last = null;
-    await cancelAllScheduledNotificationsAsync();
+    // O aviso do descanso não é um lembrete: continua marcado.
+    for (const { identifier } of await getAllScheduledNotificationsAsync()) if (!identifier.startsWith(REST_NOTICE)) await cancelScheduledNotificationAsync(identifier);
     if (list.length) await setNotificationChannelAsync(CHANNEL, { name: 'Lembretes', importance: AndroidImportance.DEFAULT });
     for (const { hour, minute, weekday, title, body, url } of list) {
       await scheduleNotificationAsync({
@@ -54,7 +58,11 @@ export function syncReminders(list: Reminder[]): Promise<void> {
 /** Leva à tela do aviso tocado, também quando o toque abriu o app. */
 export function onReminderTap(open: (url: string) => void): () => void {
   const { addNotificationResponseReceivedListener, clearLastNotificationResponse, getLastNotificationResponse, setNotificationHandler } = library();
-  setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) });
+  setNotificationHandler({ handleNotification: async ({ request: { identifier } }) => {
+    // Com o app aberto, o fim do descanso já toca na própria tela.
+    const rest = identifier.startsWith(REST_NOTICE);
+    return { shouldShowBanner: !rest, shouldShowList: identifier !== `${REST_NOTICE}fim`, shouldPlaySound: false, shouldSetBadge: false };
+  } });
   const handle = (response: ExpoNotifications.NotificationResponse | null) => {
     const url = response?.notification.request.content.data?.url;
     if (typeof url !== 'string' || !REMINDER_URLS.includes(url)) return;

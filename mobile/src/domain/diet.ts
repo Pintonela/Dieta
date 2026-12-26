@@ -1,7 +1,8 @@
 /** Meta do dia e ajuste das quantidades. Mesmas contas do site; a gravação na nuvem está em cloud-write.ts. */
 import { composeInPlace, copyOf, formatRawQuantity, macroTargets, previewAdjustment, totalsOf, verifiedMeals, type MacroSettings, type MacroTotals, type RawMeal } from './engine.ts';
 import { hasUnknownMacros } from './free-meal.ts';
-import type { DayId, Measurement, OrbeSnapshot } from './orbe-state.ts';
+import type { DayId, FoodItem, Measurement, OrbeSnapshot } from './orbe-state.ts';
+import { unitOf } from './quantity.ts';
 import { goalProblem } from './safety.ts';
 
 /** Troca as refeições do dia pelo resultado do ajuste. `before` identifica a dieta que a pessoa viu. */
@@ -80,6 +81,39 @@ export function readGoal(form: { kcal: string; protein: string; fat: string }, w
 
 export type Adjustment = { change: DietAdjust; before: MacroTotals; after: MacroTotals; targets: MacroTotals; foods: { name: string; meal: string; from: string; to: string }[] };
 
+/** Nova quantidade, com tudo o que o alimento tem na mesma proporção. */
+function resize(item: RawMeal['items'][number], grams: number) {
+  const factor = grams / Number(item.grams);
+  for (const field of ['kcal', 'p', 'c', 'f', 'cl', 'g']) item[field] = (Number(item[field]) || 0) * factor;
+  if (item.nutritionProfile) {
+    for (const [field, value] of Object.entries(item.nutritionProfile)) if (typeof value === 'number' && Number.isFinite(value)) item.nutritionProfile[field] = value * factor;
+  }
+  item.grams = grams;
+  item.qty = formatRawQuantity(item, grams);
+}
+
+/**
+ * Passo pequeno nas calorias, sem trocar o jeito da dieta. Mexe só em porções de carboidrato e gordura:
+ * proteína, frutas, verduras e o que se conta por unidade ficam iguais. Lança um erro quando o passo pede mais de 30% de mudança.
+ */
+export function stepCalories(snapshot: OrbeSnapshot, day: DayId, settings: MacroSettings, step: number): { change: DietAdjust; before: MacroTotals; after: MacroTotals } {
+  const before = snapshot.plan?.meals[day];
+  if (!before?.length || hasUnknownMacros(before)) throw new Error('Este dia não pode ser ajustado.');
+  const current = verifiedMeals(before);
+  const meals = copyOf(current);
+  const items = meals.flatMap((meal) => meal.items).filter((item) => {
+    const [grams, kcal] = [Number(item.grams), Number(item.kcal)];
+    return grams > 0 && kcal / grams >= 0.8 && Number(item.p) * 4 < kcal * 0.35 && !unitOf({ key: item.key } as FoodItem);
+  });
+  const share = step / items.reduce((sum, item) => sum + Number(item.kcal), 0);
+  if (!(Math.abs(share) <= 0.3)) throw new Error('As porções deste dia não têm espaço para a mudança.');
+  for (const item of items) {
+    const grams = Number(item.grams) * (1 + share);
+    resize(item, grams >= 50 ? Math.round(grams / 5) * 5 : Math.max(1, Math.round(grams)));
+  }
+  return { change: { kind: 'diet', day, before: dietKey(before), meals, base: snapshot.plan?.bases[day] ? copyOf(snapshot.plan.bases[day]!) : current, settings, priorities: snapshot.plan?.priorities[day] ?? [] }, before: totalsOf(current), after: totalsOf(meals) };
+}
+
 /** Calcula a dieta ajustada sem gravar nada. Parte sempre da mesma base, para ajustes seguidos não se acumularem. */
 export function planAdjustment(snapshot: OrbeSnapshot, day: DayId, settings: MacroSettings, priorities: string[]): Adjustment {
   const before = snapshot.plan?.meals[day];
@@ -105,13 +139,7 @@ export function planAdjustment(snapshot: OrbeSnapshot, day: DayId, settings: Mac
       item.qty = formatRawQuantity(item, change.to);
       continue;
     }
-    const factor = change.to / Number(item.grams);
-    for (const field of ['kcal', 'p', 'c', 'f', 'cl', 'g']) item[field] = (Number(item[field]) || 0) * factor;
-    if (item.nutritionProfile) {
-      for (const [field, value] of Object.entries(item.nutritionProfile)) if (typeof value === 'number' && Number.isFinite(value)) item.nutritionProfile[field] = value * factor;
-    }
-    item.grams = change.to;
-    item.qty = formatRawQuantity(item, change.to);
+    resize(item, change.to);
   }
   const foods = meals.flatMap((meal) => meal.items.flatMap((item, index) => {
     const old = current.find((entry) => entry.id === meal.id)?.items[index];

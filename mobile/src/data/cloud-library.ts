@@ -1,5 +1,5 @@
 /**
- * Importa um PDF do aparelho para a biblioteca do ORBE Nutri, no mesmo formato que o site grava.
+ * Importa um PDF do aparelho para a biblioteca do Norbi, no mesmo formato que o site grava.
  * O PDF é lido em uma página isolada (READER_HTML), que não tem a sessão da pessoa.
  * Só o texto pronto segue para a página autenticada, como dado.
  */
@@ -214,7 +214,7 @@ const PDFJS_INTEGRITY = 'sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34n
 const WORKER_INTEGRITY = 'sha512-BbrZ76UNZq5BhH7LL7pn9A4TKQpQeNCHOo65/akfelcIBbcVvYWOFQKPXIrykE3qZxYjmDX573oa4Ywsc7rpTw==';
 
 /**
- * Página sem endereço: não pertence ao ORBE e não lê a sessão. A regra de segurança só deixa carregar
+ * Página sem endereço: não pertence ao Norbi e não lê a sessão. A regra de segurança só deixa carregar
  * o leitor e proíbe qualquer outra conexão, então nem um PDF malicioso consegue mandar dados para fora.
  * `pdf.worker` entra como script comum porque o código `integrity` não vale para arquivos de Web Worker.
  */

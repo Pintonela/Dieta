@@ -1,7 +1,7 @@
 import type { Topic } from './goals.ts';
 
 /**
- * Conhecimento com que o ORBE Nutri já nasce. Resumos próprios, conferidos no resumo de cada estudo no PubMed em 23/12/2026; os de treino, em 24/12/2026.
+ * Conhecimento com que o Norbi já nasce. Resumos próprios, conferidos no resumo de cada estudo no PubMed em 23/12/2026; os de treino, em 24/12/2026.
  * Só entra aqui o que a fonte afirma; o limite de cada estudo vai junto.
  */
 export type Principle = { id: string; topic: Topic; title: string; content: string; pmid: string; source: string };

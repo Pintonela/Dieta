@@ -4,7 +4,7 @@
  */
 import { buildDietDraftPrompt, parseDietDraftResponse, type CoreSource } from './nutri-core.mjs';
 import { shortOf } from './food-groups.ts';
-import { finishDraft, mealsByRules, type NutriDraft, type Prepared } from './nutri-draft.ts';
+import { draftByRules, finishDraft, mealsByRules, type NutriDraft, type Prepared } from './nutri-draft.ts';
 import type { OrbeSnapshot } from './orbe-state.ts';
 
 export type NutriModel = {
@@ -36,5 +36,5 @@ export async function draftWithModel(model: NutriModel, snapshot: OrbeSnapshot, 
   }
   return proposed?.ok
     ? { draft: { ...finishDraft(snapshot, prepared, proposed), rationale: proposed.draft.rationale ?? '' }, from: 'model', problem }
-    : { draft: finishDraft(snapshot, prepared, mealsByRules(prepared)), from: 'rules', problem };
+    : { draft: draftByRules(snapshot, prepared), from: 'rules', problem };
 }

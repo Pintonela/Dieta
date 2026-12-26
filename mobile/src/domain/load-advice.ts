@@ -2,6 +2,7 @@
 import { numbersOf, type LiveExercise } from './live-workout.ts';
 import { localDateKey } from './orbe-state.ts';
 import type { ExerciseHistory } from './training.ts';
+import { TO_FAILURE } from './workout-plan.ts';
 import { describeSet, topSet, type SetDetail } from './workouts.ts';
 
 export type Advice = { move: 'up' | 'keep' | 'down'; weight: number; text: string; why: string };
@@ -27,6 +28,8 @@ export function adviseLoad(exercise: LiveExercise, now = new Date()): Advice | n
   const weight = Math.max(...last.map(({ weightKg }) => weightKg!));
   const reps = last.filter(({ weightKg }) => weightKg === weight).map((set) => set.reps!);
   const effort = last.at(-1)!.rpe;
+  // Fechou com back-off e não deu nota às pesadas: a queda da carga pode ter sido por cansaço.
+  const unsure = effort === null && exercise.last.some(({ type }) => type === 'backoff');
   const goal = work[0].goal;
   const [from, to] = goal ? [goal[0] ?? goal[1]!, goal[1] ?? goal[0]!] : [null, null];
   const step = stepOf(exercise.title, weight);
@@ -48,8 +51,10 @@ export function adviseLoad(exercise: LiveExercise, now = new Date()): Advice | n
   // Sem todas as séries nesta carga, ainda não dá para dizer que ela ficou fácil.
   const complete = reps.length >= Math.min(work.length, last.length);
   if (complete && reps.every((value) => value >= to)) {
-    return effort !== null && effort > 9 ? keep(`Repita ${kilos(weight)}`, 'Você chegou à meta, mas no limite. Firme esta carga antes de subir.')
-      : raise(`Você fez ${from === to ? `as ${to} repetições` : `${to} repetições`} em todas as séries com ${kilos(weight)}.`);
+    // Quem treina até a falha de propósito sempre termina no limite: isso não segura a carga.
+    return effort !== null && effort > 9 && !work[0].hint.includes(TO_FAILURE) ? keep(`Repita ${kilos(weight)}`, 'Você chegou à meta, mas no limite. Firme esta carga antes de subir.')
+      : unsure ? keep(`Repita ${kilos(weight)}`, 'Você chegou à meta, mas fechou com back-off e não disse o esforço das séries pesadas. Diga hoje, e eu sugiro a próxima carga.')
+        : raise(`Você fez ${from === to ? `as ${to} repetições` : `${to} repetições`} em todas as séries com ${kilos(weight)}.`);
   }
   if (reps[0] < from && (effort === null || effort > 8) && weight - step > 0) {
     return { move: 'down', weight: weight - step, text: `Baixe para ${kilos(weight - step)}`, why: `Com ${kilos(weight)}, a primeira série ficou em ${reps[0]}, abaixo da meta de ${from}. Mais leve, você completa e volta a subir.` };
