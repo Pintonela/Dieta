@@ -2,6 +2,8 @@
 export type News = { date: string; items: string[] };
 export const NEWS: News[] = [
   { date: '2026-12-26', items: [
+    'Quando sair uma versão nova, o aviso aparece em Hoje. É só tocar para atualizar.',
+    'Norbi mais leve ao tocar, trocar de aba e abrir.',
     'Endereço novo: appnorbi.com.br. Na primeira vez, entre de novo com o seu e-mail.',
     'Ícone novo: um “N” que vira o Norbi quando você abre a apresentação.',
     'Visual novo, com cores mais claras.',

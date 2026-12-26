@@ -237,6 +237,7 @@ Testado por testes automáticos e no navegador com nuvem simulada. **Falta celul
 ## Correções depois da 1.4 (26/12/2026)
 
 - **Publicado (PR 100):** abas escondidas atualizam depois (`tab-data.tsx`), cronômetro do treino isolado e relógio lido em partes. Teste de 14 dias aberto.
-- **Só local:** relógio recém-ligado não espera mais 2 minutos; Dieta acompanha a virada do dia (`use-now.ts`); toques seguidos viram um envio só (1,5 s); abas escondidas montam depois da principal; os 30 dias do relógio são relidos a cada 6 h; erros do servidor guardados sem os endereços pedidos (`[observability]`).
+- **Publicado (PR 101):** relógio recém-ligado não espera mais 2 minutos; Dieta acompanha a virada do dia (`use-now.ts`); toques seguidos viram um envio só (1,5 s); abas escondidas montam depois da principal; os 30 dias do relógio são relidos a cada 6 h; erros do servidor guardados sem os endereços pedidos (`[observability]`).
 - **Exames de sangue** (`exames.tsx`, `exams.ts`): só leitura, link discreto no fim de Conta e dados, por enquanto só na conta do dono. Lidos na hora, sem cópia no aparelho e sem interpretação. Incluir exames pelo app ainda não existe.
 - Visto no navegador com nuvem simulada: cinco toques na água geraram um envio. Falta o celular.
+- **Atualização do Android corrigida:** o app instalado recusava toda atualização, porque a resposta saía sem `expo-protocol-version`. O cabeçalho vem de `_headers`, gerado por `arquivos-android.mjs`. Quando a procura falha, a tela diz que não conseguiu conferir, e não mais "Tudo em dia". Aviso novo no alto de Hoje (`UpdateTile`). Falta ver no celular.

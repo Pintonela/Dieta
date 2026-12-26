@@ -4,19 +4,20 @@ import * as Updates from 'expo-updates';
 export type UpdateState = 'latest' | 'ready' | 'install';
 const VERSION_URL = 'https://baixar.appnorbi.com.br/versao.json';
 
+/** Quando foi feita a versão em uso: o número só muda com um instalador novo. */
+export const builtAt = () => Updates.createdAt;
+
 /** Sem internet, ou aberto pelo Expo Go, não diz nada. */
 export async function checkUpdate(): Promise<UpdateState | null> {
   if (!Updates.isEnabled) return null;
-  try {
-    if ((await Updates.checkForUpdateAsync()).isAvailable) return 'ready';
-  } catch {
-    // Pode ser só a área desta versão: a conferência abaixo decide.
-  }
+  // A procura pode falhar só porque a área desta versão saiu do ar: a conferência abaixo ainda acha um instalador novo.
+  const found = await Updates.checkForUpdateAsync().then(({ isAvailable }) => isAvailable, () => null);
+  if (found) return 'ready';
   try {
     const response = await fetch(VERSION_URL, { cache: 'no-store' });
     if (!response.ok) return null;
     const { runtime } = (await response.json()) as { runtime?: unknown };
-    return Number(runtime) > Number(Updates.runtimeVersion) ? 'install' : 'latest';
+    return Number(runtime) > Number(Updates.runtimeVersion) ? 'install' : found === null ? null : 'latest';
   } catch {
     return null;
   }

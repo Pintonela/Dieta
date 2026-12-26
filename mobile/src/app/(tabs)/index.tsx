@@ -10,6 +10,7 @@ import { TextField } from '@/components/form';
 import { SundayTile } from '@/components/sunday-tile';
 import { BodyToday } from '@/components/steps-card';
 import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
+import { UpdateTile } from '@/components/update-notice';
 import { WeekStrip } from '@/components/week-strip';
 import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
@@ -82,6 +83,7 @@ export default function TodayScreen() {
 
   return (
     <Screen title="Hoje" subtitle={`${dayName}, ${formatDate(dateKey)}`}>
+      <UpdateTile />
       <WithSnapshot>
         {(snapshot) => {
           const meals = snapshot.mealsByDay[day] ?? [];

@@ -9,6 +9,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const PART = 20 * 1024 * 1024;
 
+/** Sem o `expo-protocol-version`, o app instalado recusa a atualização inteira ("Legacy manifests are no longer supported"). */
+export const HEADERS = "/android-*\n  expo-protocol-version: 1\n  expo-sfv-version: 0\n  Cache-Control: no-cache\n";
+
 /** O nome leva a marca do conteúdo: durante a troca, ninguém recebe metade de cada versão. */
 export function splitApk(bytes, size = PART) {
   const mark = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
@@ -22,6 +25,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out);
   cpSync(join(mobile, "dist-app"), out, { recursive: true });
+  writeFileSync(join(out, "_headers"), HEADERS);
   const [apk] = process.argv.slice(2);
   if (apk) {
     const { list, parts } = splitApk(readFileSync(apk));
