@@ -48,9 +48,11 @@ function Floating({ drag }: { drag: ReturnType<typeof createDrag> }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 500);
+    if (!live) return;
+    // Só redesenha quando o número muda, e não a cada conferida.
+    const timer = setInterval(() => setNow((before) => (restLeft(live, before) === restLeft(live, Date.now()) ? before : Date.now())), 500);
     return () => clearInterval(timer);
-  }, []);
+  }, [live]);
   if (!live) return null;
   const left = restLeft(live, now);
   const share = Math.min(1, left / Math.max(1, live.restTotal ?? left));

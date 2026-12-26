@@ -108,6 +108,7 @@ async function withSignals(night: Night, readings: Record<keyof Signals, Reading
   return { ...night, heart: beats.length ? Math.round(mean(beats)) : null, rest: restIn(beats), signals: { hrv: pick('hrv'), breath: pick('breath'), oxygen: pick('oxygen'), skin: pick('skin') } };
 }
 
+const DAYS_AT_ONCE = 3;
 /** A soma do Health Connect já junta celular e relógio sem contar duas vezes. */
 async function readDays(now: Date, count: number, access: Access): Promise<HealthDay[]> {
   const { aggregateRecord } = library();
@@ -116,7 +117,7 @@ async function readDays(now: Date, count: number, access: Access): Promise<Healt
   const range = [new Date(windows[0].night[0].getTime() - 86_400_000), now] as const;
   const [sessions, readings, breaths] = await Promise.all([access.may('SleepSession') ? readSessions(range) : [], readSignals(range, access), extra(access, 'Vo2Max', () => readAll('Vo2Max', range, access), [])]);
   const vo2 = new Map(breaths.flatMap(({ time, vo2MillilitersPerMinuteKilogram: value }) => (value >= 10 && value <= 95 ? [[localDateKey(new Date(time)), value] as const] : [])).reverse());
-  return Promise.all(windows.map(async ({ date, day, night }) => {
+  const readDay = async ({ date, day, night }: (typeof windows)[number]): Promise<HealthDay> => {
     const slept = nightOf(sessions, night);
     const [steps, active, total, full] = await Promise.all([
       access.may('Steps') ? aggregateRecord({ recordType: 'Steps', timeRangeFilter: filter(day) }) : null,
@@ -125,12 +126,18 @@ async function readDays(now: Date, count: number, access: Access): Promise<Healt
       slept && withSignals(slept, readings, access),
     ]);
     return { date, vo2: vo2.get(date) ?? null, steps: measuredTotal(steps?.COUNT_TOTAL, steps?.dataOrigins, 200_000), activeKcal: measuredTotal(active?.ACTIVE_CALORIES_TOTAL?.inKilocalories, active?.dataOrigins, 20_000), totalKcal: measuredTotal(total?.ENERGY_TOTAL?.inKilocalories, total?.dataOrigins, 20_000), night: full };
-  }));
+  };
+  // Poucos dias por vez: os 30 juntos eram mais de 100 consultas ao mesmo tempo, e o celular engasgava.
+  const days: HealthDay[] = [];
+  for (let at = 0; at < windows.length; at += DAYS_AT_ONCE) days.push(...(await Promise.all(windows.slice(at, at + DAYS_AT_ONCE).map(readDay))));
+  return days;
 }
 
 /** Só na memória. O Android limita quantas leituras o app faz: a cada volta, relê apenas os 2 últimos dias. */
 let partial = false;
-let kept: { at: number; days: HealthDay[]; partial: boolean } | null = null;
+/** Trocar de aba ou voltar ao app logo em seguida não relê o relógio. */
+const QUIET_MS = 120_000;
+let kept: { at: number; read: number; days: HealthDay[]; partial: boolean } | null = null;
 let reading: Promise<HealthDay[]> | null = null;
 /** Duas telas pedindo juntas usam a mesma leitura. */
 export function readHealth(now = new Date()): Promise<HealthDay[]> {
@@ -139,13 +146,14 @@ export function readHealth(now = new Date()): Promise<HealthDay[]> {
 }
 async function readOnce(now: Date): Promise<HealthDay[]> {
   const fresh = kept && now.getTime() - kept.at < 3_600_000 && kept.days.at(-1)?.date === localDateKey(now) ? kept : null;
+  if (fresh && now.getTime() - fresh.read < QUIET_MS) return fresh.days;
   const granted = await library().getGrantedPermissions();
   const access: Access = { may: (type) => has(granted, [{ recordType: type }]), partial: false };
   const days = fresh ? [...fresh.days.slice(0, -2), ...(await readDays(now, 2, access))] : await readDays(now, HEALTH_DAYS, access);
   // Reler só dois dias não completa as noites que faltaram antes: o aviso fica até a leitura inteira.
   partial = access.partial || Boolean(fresh?.partial);
   // Leitura incompleta vale só 5 minutos: tempo para o Android liberar mais consultas.
-  kept = { at: access.partial ? now.getTime() - 3_300_000 : fresh?.at ?? now.getTime(), days, partial };
+  kept = { at: access.partial ? now.getTime() - 3_300_000 : fresh?.at ?? now.getTime(), read: now.getTime(), days, partial };
   return days;
 }
 /** Algum sinal liberado não pôde ser lido agora: o que falta na tela é falha da leitura, e não do relógio. */
