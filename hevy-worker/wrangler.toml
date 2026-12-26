@@ -5,6 +5,14 @@ compatibility_date = "2026-12-19"
 # O workers.dev continua ligado: quem ainda não atualizou o app usa o endereço antigo.
 workers_dev = true
 
+# Guarda os erros do servidor por alguns dias, para descobrir por que algo falhou. O código escreve só o tipo do erro.
+# Os endereços pedidos ficam de fora: eles podem dizer o que cada pessoa abriu.
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
+
 # O app Norbi no navegador. A pasta é gerada por `npm run web:publicar --prefix mobile` e não vai para o repositório.
 # /api e /app sempre passam pelo código: sem isso, abrir /api/state no login do celular mostraria o app, e não os dados.
 [assets]

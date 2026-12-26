@@ -135,8 +135,10 @@ async function readDays(now: Date, count: number, access: Access): Promise<Healt
 
 /** Só na memória. O Android limita quantas leituras o app faz: a cada volta, relê apenas os 2 últimos dias. */
 let partial = false;
-/** Trocar de aba ou voltar ao app logo em seguida não relê o relógio. */
+/** Trocar de aba ou voltar ao app logo em seguida não relê o relógio, se o dia já tiver passos e noite. */
 const QUIET_MS = 120_000;
+/** O relógio quase nunca muda os dias antigos: os 30 são relidos poucas vezes por dia. */
+const FULL_MS = 6 * 3_600_000;
 let kept: { at: number; read: number; days: HealthDay[]; partial: boolean } | null = null;
 let reading: Promise<HealthDay[]> | null = null;
 /** Duas telas pedindo juntas usam a mesma leitura. */
@@ -145,15 +147,16 @@ export function readHealth(now = new Date()): Promise<HealthDay[]> {
   return reading;
 }
 async function readOnce(now: Date): Promise<HealthDay[]> {
-  const fresh = kept && now.getTime() - kept.at < 3_600_000 && kept.days.at(-1)?.date === localDateKey(now) ? kept : null;
-  if (fresh && now.getTime() - fresh.read < QUIET_MS) return fresh.days;
+  const fresh = kept && now.getTime() - kept.at < FULL_MS && kept.days.at(-1)?.date === localDateKey(now) ? kept : null;
+  const last = fresh?.days.at(-1);
+  if (fresh && last?.steps && last.night && now.getTime() - fresh.read < QUIET_MS) return fresh.days;
   const granted = await library().getGrantedPermissions();
   const access: Access = { may: (type) => has(granted, [{ recordType: type }]), partial: false };
   const days = fresh ? [...fresh.days.slice(0, -2), ...(await readDays(now, 2, access))] : await readDays(now, HEALTH_DAYS, access);
   // Reler só dois dias não completa as noites que faltaram antes: o aviso fica até a leitura inteira.
   partial = access.partial || Boolean(fresh?.partial);
   // Leitura incompleta vale só 5 minutos: tempo para o Android liberar mais consultas.
-  kept = { at: access.partial ? now.getTime() - 3_300_000 : fresh?.at ?? now.getTime(), read: now.getTime(), days, partial };
+  kept = { at: access.partial ? now.getTime() - FULL_MS + 300_000 : fresh?.at ?? now.getTime(), read: now.getTime(), days, partial };
   return days;
 }
 /** Algum sinal liberado não pôde ser lido agora: o que falta na tela é falha da leitura, e não do relógio. */

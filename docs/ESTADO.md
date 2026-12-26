@@ -233,3 +233,10 @@ Testado por testes automáticos e no navegador com nuvem simulada. **Falta celul
 - Entraram tofu (TACO), proteína de soja texturizada e proteína vegetal em pó (USDA). Só aparecem para quem não come carne nem peixe, ou para quem pede.
 - O pó só entra em objetivo de músculo ou emagrecimento, quando a comida não chega a 1,5 g de proteína por kg, e a pessoa é avisada.
 - Nos 896 perfis simulados, a mediana para ganhar músculo foi de 1,12–1,39 para 1,51–1,55 g por kg. Parte dos perfis ainda fica abaixo e recebe aviso. Falta conferência do nutricionista.
+
+## Correções depois da 1.4 (26/12/2026)
+
+- **Publicado (PR 100):** abas escondidas atualizam depois (`tab-data.tsx`), cronômetro do treino isolado e relógio lido em partes. Teste de 14 dias aberto.
+- **Só local:** relógio recém-ligado não espera mais 2 minutos; Dieta acompanha a virada do dia (`use-now.ts`); toques seguidos viram um envio só (1,5 s); abas escondidas montam depois da principal; os 30 dias do relógio são relidos a cada 6 h; erros do servidor guardados sem os endereços pedidos (`[observability]`).
+- **Exames de sangue** (`exames.tsx`, `exams.ts`): só leitura, link discreto no fim de Conta e dados, por enquanto só na conta do dono. Lidos na hora, sem cópia no aparelho e sem interpretação. Incluir exames pelo app ainda não existe.
+- Visto no navegador com nuvem simulada: cinco toques na água geraram um envio. Falta o celular.
