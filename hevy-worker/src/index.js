@@ -689,8 +689,8 @@ async function handleDriveSearch(request, env, origin, ctx) {
   }
 }
 
-// O instalador do Android fica na release pública do GitHub; o endereço curto não muda quando sai uma versão nova.
-const ANDROID_APP_URL = "https://github.com/Pintonela/Dieta/releases/download/norbi-app/Norbi.apk";
+// O instalador do Android fica no Worker norbi-arquivos; o endereço curto não muda quando sai uma versão nova.
+const ANDROID_APP_URL = "https://baixar.appnorbi.com.br/Norbi.apk";
 
 export default {
   /** A cada cinco minutos: manda os lembretes de quem os ligou no iPhone ou no navegador. */

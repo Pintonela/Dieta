@@ -2,7 +2,7 @@ import * as Updates from 'expo-updates';
 
 /** `install`: a novidade mexe em peças do celular e só vem com um arquivo novo. */
 export type UpdateState = 'latest' | 'ready' | 'install';
-const VERSION_URL = 'https://github.com/Pintonela/Dieta/releases/download/norbi-app/versao.json';
+const VERSION_URL = 'https://baixar.appnorbi.com.br/versao.json';
 
 /** Sem internet, ou aberto pelo Expo Go, não diz nada. */
 export async function checkUpdate(): Promise<UpdateState | null> {

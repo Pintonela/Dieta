@@ -5,7 +5,7 @@
     "version": "1.4.0",
     "runtimeVersion": "2",
     "updates": {
-      "url": "https://github.com/Pintonela/Dieta/releases/download/norbi-app/android-2.json",
+      "url": "https://baixar.appnorbi.com.br/android-2.json",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },

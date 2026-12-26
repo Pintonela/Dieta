@@ -1,8 +1,8 @@
 /** Descrição da atualização no formato do expo-updates. Sem acesso a arquivos, para poder ser testada. */
 import { createHash } from 'node:crypto';
 
-/** Área de downloads do projeto no GitHub: pública, sem custo e fora do login da Cloudflare. */
-export const DOWNLOADS = 'https://github.com/Pintonela/Dieta/releases/download/norbi-app';
+/** Arquivos públicos do Android na Cloudflare (hevy-worker/downloads), fora do login do Norbi. */
+export const DOWNLOADS = 'https://baixar.appnorbi.com.br';
 export const manifestName = (runtime) => `android-${runtime}.json`;
 
 const sha256 = (bytes) => createHash('sha256').update(bytes);
