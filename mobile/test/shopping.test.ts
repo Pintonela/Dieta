@@ -55,8 +55,14 @@ test('o texto compartilhado leva só o que falta, e a marcação vale para a qua
   const list = shoppingList(snapshot, ['seg']);
   const bought = new Set([markOf(list.sections[0].items[0])]);
   const text = shoppingText(list, ['seg'], bought);
-  assert.match(text, /\(Seg\)\nPesos do alimento pronto\./);
+  assert.match(text, /\(Seg\)\nPesos do alimento pronto\. O peso cru é aproximado\./);
   assert.match(text, /- Aveia: 40 g/);
   assert.doesNotMatch(text, /Tomates|Hortifr/);
   assert.match(shoppingText(shoppingList(snapshot, ['seg', 'ter']), ['seg', 'ter'], bought), /- Tomates: 200 g/);
+});
+
+test('diz quanto comprar cru do que muda de peso no fogo', () => {
+  const meal = (items: object[]) => ({ mealsByDay: { seg: [{ id: 'a', title: 'Almoço', items }] } }) as unknown as Parameters<typeof shoppingList>[0];
+  const items = shoppingList(meal([{ key: 'arroz', name: 'Arroz cozido', grams: 660 }, { key: 'frango', name: 'Peito de frango grelhado', grams: 730 }, { key: 'azeite', name: 'Azeite de oliva', grams: 20 }]), ['seg']).sections.flatMap((section) => section.items);
+  assert.deepEqual(Object.fromEntries(items.map(({ name, raw }) => [name, raw])), { 'Arroz cozido': 'cerca de 300 g cru', 'Peito de frango grelhado': 'cerca de 1 kg cru', 'Azeite de oliva': null });
 });

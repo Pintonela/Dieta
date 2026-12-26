@@ -6,6 +6,8 @@ import { AchievementNews } from '@/components/achievement-news';
 import { FirstSteps } from '@/components/first-steps';
 import { Gauge } from '@/components/health-charts';
 import { Orbit } from '@/components/orbit';
+import { TextField } from '@/components/form';
+import { SundayTile } from '@/components/sunday-tile';
 import { BodyToday } from '@/components/steps-card';
 import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';
@@ -13,7 +15,7 @@ import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { sawGuide, sawWelcome } from '@/data/snapshot-storage';
 import { NOTE_FIELDS } from '@/domain/day-note';
-import { extrasOn, isPartial } from '@/domain/diary';
+import { extrasOn, isPartial, planExtra, yesterdayMeal } from '@/domain/diary';
 import { hasUnknownFood, hasUnknownMacros, isFreeMeal, isUnknownFood } from '@/domain/free-meal';
 import { consumedForDate, dayIdOf, DAYS, eatenOn, formatDate, isBlank, isConsumed, localDateKey, plannedForDay, sumMacros, type Meal, type OrbeSnapshot } from '@/domain/orbe-state';
 import { canEditQuantity } from '@/domain/quantity';
@@ -23,11 +25,14 @@ import { todaySession } from '@/domain/today-session';
 import { waterGoal, waterOf } from '@/domain/water';
 import { useColors, themed, spacing } from '@/theme';
 
+/** O máximo de uma vez só, para um dedo a mais não virar 25 litros. */
+const WATER_ONCE = 2000;
+
 export default function TodayScreen() {
   const colors = useColors();
   const styles = useStyles();
   const local = useLocal();
-  const { setConsumed, loading, sessionIssue, snapshot: current } = useOrbe();
+  const { setConsumed, addExtra, deleteExtra, loading, sessionIssue, snapshot: current } = useOrbe();
   // Sem conta, o Norbi se apresenta uma vez. Conta vazia: apresentação e, em seguida, a primeira avaliação, até ela ser salva.
   const welcome = loading ? null : !current && !sessionIssue ? 'visitor' : current?.source === 'cloud' && isBlank(current) ? 'new' : null;
   const greeted = useRef(false);
@@ -59,6 +64,24 @@ export default function TodayScreen() {
     if (localDateKey() === dateKey) setConsumed(mealId, indexes, done);
     else setNow(new Date());
   };
+  const [repeated, setRepeated] = useState<{ title: string; mealId: string; eaten: number[]; ids: string[]; date: string } | null>(null);
+  /** Soma o que foi comido ontem e registra que a refeição planejada para hoje não foi comida. */
+  const repeat = (snapshot: OrbeSnapshot, meal: Meal) => {
+    if (localDateKey() !== dateKey) return setNow(new Date());
+    const foods = yesterdayMeal(snapshot, meal, now).map((item) => planExtra(item));
+    const eaten = meal.items.flatMap((_, index) => (isConsumed(snapshot, day, meal.id, index, dateKey) ? [index] : []));
+    foods.forEach((food) => addExtra(dateKey, food));
+    setConsumed(meal.id, meal.items.map((_, index) => index), false);
+    setRepeated({ title: meal.title, mealId: meal.id, eaten, ids: foods.map(({ id }) => id), date: dateKey });
+  };
+  const undoRepeat = () => {
+    if (repeated) {
+      repeated.ids.forEach((id) => deleteExtra(repeated.date, id));
+      // O que já estava marcado antes volta a ficar marcado.
+      if (repeated.eaten.length && localDateKey() === repeated.date) setConsumed(repeated.mealId, repeated.eaten, true);
+    }
+    setRepeated(null);
+  };
   const dayName = DAYS.find((entry) => entry.id === day)?.name;
 
   return (
@@ -71,6 +94,7 @@ export default function TodayScreen() {
               <>
                 <FirstSteps snapshot={snapshot} />
                 {isBlank(snapshot) ? null : <StateCard text="Não há dieta planejada para hoje." />}
+                <SundayTile snapshot={snapshot} now={now} />
                 <AchievementNews />
                 <BodyToday />
                 <TrainingTile snapshot={snapshot} now={now} />
@@ -91,9 +115,16 @@ export default function TodayScreen() {
           // Refeição já respondida, mesmo que como "não comi". Uma pulada antes da última respondida não volta a ser a próxima.
           const answered = meals.map((meal) => meal.items.length > 0 && meal.items.every((_, index) => isConsumed(snapshot, day, meal.id, index, dateKey) || snapshot.loggedOn?.[`${day}:${meal.id}:${index}`] === dateKey));
           const nextIndex = editable ? meals.findIndex((meal, index) => index > answered.lastIndexOf(true) && meal.items.length > 0) : -1;
-          const card = (meal: Meal, next: boolean) => <MealCard key={meal.id} snapshot={snapshot} now={now} meal={meal} next={next} mark={mark} />;
+          const card = (meal: Meal, next: boolean) => <MealCard key={meal.id} snapshot={snapshot} now={now} meal={meal} next={next} mark={mark} onRepeat={next && yesterdayMeal(snapshot, meal, now).length ? () => repeat(snapshot, meal) : undefined} />;
           return (
             <>
+              {repeated?.date === dateKey ? (
+                <Card title={`${repeated.title}: igual a ontem`}>
+                  <Muted>Somei o que você comeu ontem. A refeição do plano de hoje ficou como não comida. Se desfazer, marque depois o que você comer.</Muted>
+                  <LinkButton label="Desfazer" onPress={undoRepeat} />
+                </Card>
+              ) : null}
+              <SundayTile snapshot={snapshot} now={now} />
               {nextIndex >= 0 ? card(meals[nextIndex], true) : null}
               <Card>
                 <View
@@ -117,13 +148,13 @@ export default function TodayScreen() {
                 {hasUnknownFood(meals) ? <Muted>A refeição livre fica fora desta conta: as calorias e os macros dela não são conhecidos.</Muted> : null}
                 {editable ? <SyncStatus /> : <Muted>Dados do backup de {formatDate(localDateKey(new Date(snapshot.importedAt)))}. Para marcar o que comeu, busque os dados da nuvem em Mais.</Muted>}
               </Card>
+              {editable ? <WaterCard snapshot={snapshot} now={now} /> : null}
               <TrainingTile snapshot={snapshot} now={now} />
               <AchievementNews />
               <BodyToday />
               {editable ? <WeekStrip snapshot={snapshot} now={now} /> : null}
               {meals.map((meal, index) => (index === nextIndex ? null : card(meal, false)))}
               {editable ? <ExtrasCard snapshot={snapshot} date={dateKey} /> : null}
-              {editable ? <WaterCard snapshot={snapshot} now={now} /> : null}
               {editable ? <DiaryTile snapshot={snapshot} date={dateKey} /> : null}
               {editable ? <More label="Ver a nota do dia"><DayScore snapshot={snapshot} now={now} /></More> : null}
               <Shortcuts week={!editable} />
@@ -136,7 +167,9 @@ export default function TodayScreen() {
 }
 
 /** A próxima refeição mostra os alimentos; as outras abrem quando a pessoa pede. */
-function MealCard({ snapshot, now, meal, next, mark }: {
+function MealCard({ snapshot, now, meal, next, mark, onRepeat }: {
+  /** Existe quando ontem, nesta refeição, a pessoa comeu outra coisa. */
+  onRepeat?: () => void;
   snapshot: OrbeSnapshot; now: Date; meal: Meal; next: boolean; mark: (mealId: string, indexes: number[], done: boolean) => void;
 }) {
   const styles = useStyles();
@@ -183,7 +216,8 @@ function MealCard({ snapshot, now, meal, next, mark }: {
           onPress={() => mark(meal.id, meal.items.map((_, index) => index), !allDone)}
         />
       ) : null}
-      {meal.items.length && !hasUnknownMacros([meal]) ? <MacroStrip items={meal.items} /> : null}
+      {onRepeat ? <Button variant="quiet" label="Comi o mesmo de ontem" onPress={onRepeat} /> : null}
+      {meal.items.length && !hasUnknownMacros([meal]) ? <MacroStrip items={meal.items} eaten={editable ? meal.items.filter((_, index) => isDone(index)) : undefined} /> : null}
       {next ? foods : meal.items.length ? <More label="Ver alimentos">{foods}</More> : <Muted>Sem alimentos nesta refeição.</Muted>}
     </Card>
   );
@@ -205,7 +239,7 @@ function ExtrasCard({ snapshot, date }: { snapshot: OrbeSnapshot; date: string }
   );
 }
 
-/** Fica depois das refeições, que são o principal. */
+/** Pequeno de propósito: o principal são as refeições e o que falta no dia. */
 function WaterCard({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
   const colors = useColors();
   const styles = useStyles();
@@ -213,15 +247,32 @@ function WaterCard({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
   const { drink } = useOrbe();
   const ml = waterOf(snapshot, now);
   const goal = waterGoal(snapshot);
+  const [other, setOther] = useState<string | null>(null);
+  const amount = Number(other);
+  const valid = Number.isInteger(amount) && amount > 0 && amount <= WATER_ONCE;
+  const save = (sign: 1 | -1) => { drink(sign * amount); setOther(null); };
   return (
-    <Card title="Água de hoje">
-      <Text style={styles.body}><Text style={styles.value}>{formatNumber(ml)} ml</Text>{goal ? ` de ${formatNumber(goal)} ml` : ''}</Text>
+    <Card>
+      <View style={styles.row}>
+        <Text accessibilityRole="header" style={[styles.cardTitle, styles.rowLabel]}>Água</Text>
+        <Text style={styles.body}><Text style={styles.value}>{formatNumber(ml)}</Text>{goal ? ` de ${formatNumber(goal)} ml` : ' ml'}</Text>
+      </View>
       {goal ? <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.purpleBright, width: `${Math.min(100, (ml / goal) * 100)}%` }]} /></View> : null}
       <View style={local.pair}>
-        <View style={local.half}><Button variant="quiet" label="+ 250 ml" onPress={() => drink(250)} /></View>
-        <View style={local.half}><Button variant="quiet" label="+ 500 ml" onPress={() => drink(500)} /></View>
+        <View style={local.half}><Button variant="quiet" label="+250" onPress={() => drink(250)} /></View>
+        <View style={local.half}><Button variant="quiet" label="+500" onPress={() => drink(500)} /></View>
+        <View style={local.half}><Button variant="quiet" label="Outro" onPress={() => setOther(other === null ? '' : null)} /></View>
       </View>
-      {ml > 0 ? <LinkButton label="Tirar 250 ml" onPress={() => drink(-250)} /> : null}
+      {other !== null ? (
+        <>
+          <TextField label="Quantos ml?" value={other} onChange={(value) => setOther(value.replace(/\D/g, ''))} numeric maxLength={4} />
+          {other && !valid ? <Muted>Digite de 1 a {formatNumber(WATER_ONCE)} ml.</Muted> : null}
+          <View style={local.pair}>
+            <View style={local.half}><Button label="Somar" disabled={!valid} onPress={() => save(1)} /></View>
+            {ml > 0 ? <View style={local.half}><Button variant="quiet" label="Tirar" disabled={!valid} onPress={() => save(-1)} /></View> : null}
+          </View>
+        </>
+      ) : null}
     </Card>
   );
 }

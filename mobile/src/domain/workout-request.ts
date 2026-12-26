@@ -14,7 +14,7 @@ const PURPOSE: [RegExp, Purpose][] = [
   [/hipertrofia|(ganhar|crescer|aumentar)\b.*\b(musculos?|massa)|ganho de massa/, 'hipertrofia'], [/emagrecer|emagrecimento|perder (peso|gordura|barriga)|secar/, 'emagrecimento'], [/\bforca\b/, 'forca'],
   [/cardio|corrida|correr|folego|resistencia|endurance|caminhada/, 'endurance'], [/alongamento|alongar|mobilidade|flexibilidade/, 'flexibilidade'], [/performance|explosao|potencia/, 'performance'], [/manutencao|manter/, 'manutencao'], [/saude|disposicao/, 'saude'],
 ];
-const PLACE: [RegExp, Place][] = [[/sem (equipamento|aparelho|peso)|peso do corpo|parque|\bpraca\b/, 'nada'], [/halter/, 'halteres'], [/academia/, 'academia']];
+const PLACE: [RegExp, Place][] = [[/sem (equipamento|aparelho|peso)|peso do corpo|parque|\bpraca\b/, 'nada'], [/halter/, 'halteres'], [/elastico|faixa elastica|mini ?band/, 'elastico'], [/academia/, 'academia']];
 
 /** O tempo mais próximo que cabe no que ela disse; menos de 20 minutos fica no menor. */
 function minutesIn(text: string) {

@@ -5,7 +5,7 @@ import { BarcodeReader, PlatePhoto } from '@/components/food-capture';
 import { Choice, TextField } from '@/components/form';
 import { Alert, Button, Card, formatNumber, LinkButton, More, Muted, Row, Screen, StateCard, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { choiceUnit, extrasOn, foodFrom, readGrams, recentExtras, repeatExtra, searchFoods, typedFood, type DiaryFood, type FoodChoice } from '@/domain/diary';
+import { choiceUnit, extrasOn, foodFrom, readGrams, recentExtras, repeatExtra, searchFoods, typedFood, yesterdayExtras, type DiaryFood, type FoodChoice } from '@/domain/diary';
 import { localDateKey } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -84,9 +84,10 @@ export default function ExtraScreen() {
                 <Card>
                   <Choice required paired label="Quando?" options={[{ value: 'hoje', label: 'Hoje' }, { value: 'ontem', label: 'Ontem' }]} value={when} onChange={setWhen} />
                   <Button icon={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} label="Tirar foto do prato" onPress={() => setCapture('foto')} />
-                  <Button variant="quiet" icon={{ ios: 'mic', android: 'mic', web: 'mic' }} label="Falar o que comi" onPress={() => router.push({ pathname: '/conversa', params: { modo: 'comida', falar: when } })} />
+                  <Button variant="quiet" icon={{ ios: 'mic', android: 'mic', web: 'mic' }} label="Contar o que comi" onPress={() => router.push({ pathname: '/conversa', params: { modo: 'comida', falar: when } })} />
                   <Button variant="quiet" icon={{ ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' }} label="Ler código de barras" onPress={() => setCapture('barras')} />
                   <TextField label="Ou busque pelo nome" maxLength={60} value={search} onChange={setSearch} />
+                  {!search.trim() && when === 'hoje' && yesterdayExtras(snapshot).length > 1 ? <Button variant="quiet" label={`Repetir tudo de ontem (${yesterdayExtras(snapshot).length} itens)`} onPress={() => { try { yesterdayExtras(snapshot).forEach((food) => addExtra(date, repeatExtra(food))); } catch (cause) { setError(messageOf(cause)); } }} /> : null}
                   {again.length ? <Muted>Comeu de novo? Um toque soma a mesma quantidade:</Muted> : null}
                   {again.map((food) => <Row key={food.id} label={food.name} detail={food.qty || undefined} value={`+ ${kcalOf(food.kcal)}`} hint="Soma ao dia a mesma quantidade" onPress={() => add(() => repeatExtra(food))} />)}
                   {found.map((choice) => <Row key={choice.name} label={choice.name} detail="Por 100 g" value={kcalOf(choice.per100.kcal)} hint="Escolhe este alimento" onPress={() => choose(choice)} />)}

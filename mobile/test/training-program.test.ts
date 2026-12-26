@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { beatsOf, cardioForm, CARDIO_MAX, CARDIO_MIN, ZONES } from '../src/domain/cardio.ts';
 import { readLibrary } from '../src/domain/exercise-library.ts';
-import { backToBack, buildWeekPrompt, DAY_COUNTS, planProgram, prefill, readWeek, ROTATIONS, spreadWeek, suggestDays, suggestRotation, weekNotes, weeklySets, type WeekAnswers } from '../src/domain/training-program.ts';
+import { backToBack, buildWeekPrompt, DAY_COUNTS, highlightMuscles, planProgram, prefill, readWeek, ROTATIONS, splitCardio, spreadWeek, suggestDays, suggestRotation, weekNotes, weeklySets, type WeekAnswers } from '../src/domain/training-program.ts';
 import { FOCUSES, groupPlans, keepPlan, keepWeek, minutesOf, patternOf, PLACES, swapInPlan } from '../src/domain/workout-plan.ts';
 
 const tools = { library: readLibrary(JSON.parse(readFileSync(new URL('../src/data/exercise-library.json', import.meta.url), 'utf8'))), links: new Map() };
@@ -35,16 +35,36 @@ test('com tempo, os músculos grandes ficam com 10 a 12 séries na semana', () =
 
 test('com pouco tempo, os músculos grandes vêm antes dos pequenos', () => {
   const sets = setsOf({ ...base, days: prefill('corpo', 3), minutes: 45 });
-  for (const muscle of ['chest', 'lats', 'quadriceps', 'hamstrings', 'shoulders']) assert.ok(sets[muscle] >= 9, `${muscle} ${sets[muscle]}`);
+  // Glúteos e abdômen também precisam caber: os grandes ficam com pelo menos 80% das 10 séries, contando meia por remada nos dorsais.
+  for (const muscle of ['chest', 'quadriceps', 'hamstrings']) assert.ok(sets[muscle] >= 8, `${muscle} ${sets[muscle]}`);
+  assert.ok(sets.lats + (sets.upper_back ?? 0) / 2 >= 8, String(sets.lats));
+  assert.ok(sets.glutes >= 4 && sets.abdominals >= 4, `${sets.glutes} ${sets.abdominals}`);
+  // Os empurrões já trabalham os ombros: a conta direta deles é três quartos da dos outros.
+  assert.ok(sets.shoulders >= 6, String(sets.shoulders));
 });
 
 test('avisa o que não coube, o que falta e o que só aparece uma vez', () => {
   const short = { ...base, days: prefill('corpo', 2), minutes: 30 };
-  assert.match(weekNotes(planProgram(short, tools)).join(' '), /Não coube tudo/);
+  assert.match(weekNotes(planProgram(short, tools)).join(' '), /A semana ficou menor que a ideal/);
   const upper: WeekAnswers = { ...base, days: ['cima', 'cima'] };
   assert.match(weekNotes(planProgram(upper, tools)).join(' '), /não treina .*quadríceps/i);
   const once: WeekAnswers = { ...base, days: prefill('abcde', 5) };
   assert.match(weekNotes(planProgram(once, tools)).join(' '), /Só uma vez/);
+});
+
+test('a partir dos 60 anos: nada sem apoio numa perna só, e um minuto de equilíbrio com apoio', () => {
+  const week: WeekAnswers = { ...base, purpose: 'saude', days: prefill('corpo', 2), minutes: 30, level: 'iniciante', place: 'nada' };
+  const exercises = planProgram(week, tools, undefined, 68).flatMap((plan) => plan.exercises);
+  const strength = exercises.filter(({ kind }) => kind === 'musculacao').map(({ libraryId }) => libraryId);
+  assert.ok(strength.length > 0 && !strength.some((id) => /single-leg|split-squat|lunge|pike/.test(id)), strength.join());
+  assert.match(exercises.find(({ libraryId }) => libraryId === 'aberta:single-leg-balance')!.effort, /cadeira ou parede/);
+  assert.ok(!planProgram(week, tools, undefined, 40).some((plan) => plan.exercises.some(({ libraryId }) => libraryId === 'aberta:single-leg-balance')));
+  // Sem peso em casa, não manda subir a carga.
+  assert.doesNotMatch(planProgram(week, tools).flatMap(({ notes }) => notes).join(' '), /suba (um pouco a carga|o peso)/i);
+});
+
+test('nenhum exercício livre ou numa perna só vai até o limite', () => {
+  for (const plan of planProgram({ ...base, days: prefill('corpo', 3) }, tools)) for (const { kind, effort } of plan.exercises) if (kind === 'musculacao') assert.doesNotMatch(effort, /sairiam 0/);
 });
 
 test('respeita a escolha de cada dia, o descanso e os extras', () => {
@@ -62,7 +82,8 @@ test('respeita a escolha de cada dia, o descanso e os extras', () => {
 test('quem não sabe montar recebe uma divisão simples; toda opção de dia tem treino', () => {
   assert.equal(suggestRotation(3, 'avançado'), 'corpo');
   assert.equal(suggestRotation(6, 'iniciante'), 'cima_baixo');
-  for (const { value } of FOCUSES) assert.ok(planProgram({ ...base, days: [value] }, tools)[0].exercises.length >= 2, value);
+  for (const { value } of FOCUSES) assert.ok(planProgram({ ...base, days: [value, value] }, tools)[0].exercises.length >= 2, value);
+  assert.throws(() => planProgram({ ...base, days: ['corpo'] }, tools), /de 2 a 6/);
 });
 
 test('a IA só escolhe dentro da vaga: séries e músculos não mudam', () => {
@@ -123,6 +144,38 @@ test('o que está em destaque ganha mais séries e aparece em pelo menos dois di
   assert.ok(starred.sets > (plain?.sets ?? 0) && starred.days >= 2 && starred.sets <= 16, JSON.stringify([plain, starred]));
 });
 
+test('a prioridade segue a ordem escolhida: mais séries para a primeira, e ela abre o treino', () => {
+  assert.deepEqual(highlightMuscles(['ombros', 'costas', 'bracos']), ['shoulders', 'lats', 'upper_back', 'biceps', 'triceps']);
+  for (const level of ['iniciante', 'intermediário']) for (const order of [['ombros', 'costas', 'bracos'], ['bracos', 'peito', 'ombros'], ['gluteos', 'posterior', 'quadriceps']]) {
+    const plans = planProgram({ ...base, level, days: ['cima', 'pernas', 'cima', 'pernas'], minutes: 90, highlight: highlightMuscles(order) }, tools);
+    const places = order.map((value) => highlightMuscles([value]));
+    for (const plan of plans) {
+      const seen = plan.exercises.filter(({ kind }) => kind === 'musculacao').map(({ muscle }) => { const at = places.findIndex((muscles) => muscles.includes(muscle!)); return at < 0 ? 9 : at; });
+      assert.deepEqual(seen, [...seen].sort((a, b) => a - b), `${level} ${order} ${plan.title}: ${seen}`);
+    }
+  }
+  const sets = (order: string[]) => Object.fromEntries(weeklySets(planProgram({ ...base, days: ['cima', 'pernas', 'cima', 'pernas'], minutes: 90, highlight: highlightMuscles(order) }, tools)).map(({ muscle, sets }) => [muscle, sets]));
+  assert.ok(sets(['ombros', 'peito']).shoulders >= sets(['peito', 'ombros']).shoulders);
+});
+
+test('abdômen em prioridade ganha séries, mas não abre o treino', () => {
+  for (const plan of planProgram({ ...base, highlight: highlightMuscles(['abdomen']) }, tools)) assert.notEqual(plan.exercises.find(({ kind }) => kind === 'musculacao')?.muscle, 'abdominals');
+});
+
+test('cardio em outro horário vira um treino próprio no mesmo dia', () => {
+  const week: WeekAnswers = { ...base, extras: ['endurance'], activity: 'treadmill-incline-walk', cardio: { zone: 2, minutes: 30 }, days: ['cima', 'cardio', 'pernas'], when: ['seg', 'ter', 'qua'], cardios: [null, { zone: 3, minutes: 40 }, null] };
+  const before = splitCardio(week, 'antes');
+  assert.deepEqual([before.days, before.when, before.extras], [['cardio', 'cima', 'cardio', 'cardio', 'pernas'], ['seg', 'seg', 'ter', 'qua', 'qua'], []]);
+  assert.deepEqual(splitCardio(week, 'depois').days, ['cima', 'cardio', 'cardio', 'pernas', 'cardio']);
+  assert.equal(splitCardio(week, 'junto'), week);
+  const plans = planProgram(before, tools);
+  assert.deepEqual(plans.map(({ week }) => week?.day), ['seg', 'seg', 'ter', 'qua', 'qua']);
+  assert.ok(plans[1].exercises.every(({ kind }) => kind !== 'endurance'));
+  assert.match(weekNotes(plans).join(' '), /3 horas/);
+  // Seis dias de musculação com cardio separado também cabem.
+  assert.equal(planProgram(splitCardio({ ...week, days: prefill('ppl', 6), when: ['seg', 'ter', 'qua', 'qui', 'sex', 'sab'], cardios: undefined }, 'depois'), tools).length, 12);
+});
+
 test('dias de descanso separam os treinos, e o cardio fica entre os de musculação', () => {
   assert.deepEqual(spreadWeek(['corpo', 'corpo', 'corpo'], 2, true), ['corpo', 'cardio', 'corpo', null, 'corpo', 'cardio', null]);
   for (const strength of [1, 2, 3, 4, 5, 6]) for (let cardio = 0; cardio <= 7 - strength; cardio += 1) for (const spread of [true, false]) {
@@ -156,4 +209,64 @@ test('dia de cardio usa a zona e o tempo escolhidos, de 20 a 60 minutos', () => 
   assert.equal(planProgram({ ...week, days: ['cardio'], cardios: [{ zone: 2, minutes: 60 }] }, tools).length, 1);
   assert.equal(beatsOf(2, null), null);
   assert.deepEqual(beatsOf(2, 40), [108, 126]);
+});
+
+test('iniciante vai até a falha onde é seguro; com 60 anos ou mais, ou com dor, guarda repetições', () => {
+  const efforts = (week: Partial<WeekAnswers>, age: number | null = null) => planProgram({ ...base, days: prefill('corpo', 3), level: 'iniciante', ...week }, tools, undefined, age).flatMap(({ exercises }) => exercises).filter(({ kind, type }) => kind === 'musculacao' && type !== 'duration');
+  const young = efforts({});
+  assert.ok(young.some(({ effort }) => /0 na reserva/.test(effort)));
+  for (const { libraryId, effort } of young) if (/barbell|lunge|split-squat|deadlift/.test(libraryId) && !/dumbbell-(bench|row|curl)/.test(libraryId)) assert.match(effort, /não vá até a falha/, libraryId);
+  for (const list of [efforts({}, 68), efforts({ care: { areas: ['ombro'], paused: [] } }), efforts({ level: 'intermediário' })]) assert.ok(list.every(({ effort }) => !/0 na reserva/.test(effort)));
+});
+
+test('60 anos ou mais: de 2 a 5 dias de 30 minutos cabem, e mais dias não tiram séries', () => {
+  const week = (count: number) => planProgram({ ...base, purpose: 'saude', level: 'iniciante', minutes: 30, place: 'nada', days: suggestDays(count, 'iniciante', true) }, tools, undefined, 68);
+  const legs = [2, 3, 4, 5].map((count) => weeklySets(week(count)).find(({ muscle }) => muscle === 'quadriceps')!.sets);
+  assert.ok(legs.every((sets, index) => sets >= 4 && (!index || sets >= legs[index - 1])), legs.join());
+});
+
+test('faixas de repetições: barra livre 2 a 6, máquinas e halteres 5 a 9, isolados 8 a 12', () => {
+  const reps = new Map(planProgram({ ...base, days: ['empurrar', 'puxar', 'pernas', 'cima', 'pernas'], level: 'avançado', minutes: 90 }, tools).flatMap(({ exercises }) => exercises).map(({ libraryId, sets }) => [libraryId.slice(7), sets.at(-1)!.reps?.join('-')]));
+  assert.deepEqual(['barbell-romanian-deadlift', 'leg-press', 'lat-pulldown', 'leg-extension', 'cable-curl'].map((id) => reps.get(id)), ['2-6', '5-9', '5-9', '8-12', '8-12']);
+  for (const plan of planProgram({ ...base, days: prefill('corpo', 3), level: 'iniciante' }, tools)) for (const { kind, sets } of plan.exercises) if (kind === 'musculacao' && sets.at(-1)!.reps) assert.ok(sets.at(-1)!.reps![0] >= 5);
+});
+
+test('corpo inteiro tem cadeira extensora, e as costas alternam pegada aberta e fechada', () => {
+  for (const level of ['iniciante', 'intermediário']) {
+    const plans = planProgram({ ...base, days: prefill('corpo', 3), level, minutes: 60 }, tools);
+    assert.ok(plans.every(({ exercises }) => exercises.some(({ libraryId }) => libraryId === 'aberta:leg-extension')), level);
+    const used = plans.flatMap(({ exercises }) => exercises.map(({ libraryId }) => patternOf(libraryId)));
+    for (const grip of ['puxada', 'puxada_fechada', 'remada', 'remada_fechada']) assert.ok(used.includes(grip), `${level} ${grip}`);
+  }
+  const back = planProgram({ ...base, days: ['costas', 'pernas'], minutes: 60 }, tools)[0].exercises.map(({ libraryId }) => patternOf(libraryId));
+  for (const grip of ['puxada', 'puxada_fechada', 'remada', 'remada_fechada']) assert.ok(back.includes(grip), grip);
+});
+
+test('avisa quando a semana fica cheia demais', () => {
+  const six = { ...base, days: prefill('ppl', 6), when: ['seg', 'ter', 'qua', 'qui', 'sex', 'sab'] as WeekAnswers['when'] };
+  const plans = planProgram(splitCardio({ ...six, extras: ['endurance'], activity: 'treadmill-incline-walk', cardios: undefined }, 'depois'), tools);
+  assert.match(weekNotes(plans).join(' '), /12 treinos na semana/);
+  const full = plans.map((plan, index) => (index === plans.length - 1 ? { ...plan, week: { ...plan.week!, day: 'dom' as const } } : plan));
+  assert.match(weekNotes(full).join(' '), /nenhum dia livre/);
+  assert.doesNotMatch(weekNotes(planProgram(base, tools)).join(' '), /treinos na semana|dia livre/);
+});
+
+test('barra livre não vem depois de a prioridade já ter cansado o corpo', () => {
+  const free = new Set(['aberta:barbell-back-squat', 'aberta:barbell-bench-press', 'aberta:barbell-romanian-deadlift', 'aberta:barbell-hip-thrust']);
+  for (const highlight of [['posterior'], ['ombro_atras'], ['bracos'], ['ombros', 'costas', 'bracos']]) for (const age of [30, 68]) {
+    const chosen = highlightMuscles(highlight);
+    for (const { exercises } of planProgram({ ...base, days: prefill('corpo', 3), highlight: chosen, senior: age >= 60 } as WeekAnswers, tools, undefined, age)) {
+      const start = exercises.findIndex(({ muscle }) => chosen.includes(muscle ?? ''));
+      const late = exercises.filter(({ libraryId, muscle }, index) => start >= 0 && index > start && free.has(libraryId) && !chosen.includes(muscle ?? ''));
+      assert.deepEqual(late.map(({ libraryId }) => libraryId), [], `${highlight} ${age}`);
+    }
+  }
+});
+
+test('treino de 30 minutos dá pelo menos uma série a cada músculo grande, e os ombros somam até 16', () => {
+  for (const level of ['iniciante', 'avançado']) for (const order of [[], ['ombros', 'costas', 'bracos'], ['ombros', 'ombro_atras'], ['bracos', 'ombro_atras', 'panturrilhas']]) for (const minutes of [30, 60, 90]) for (const count of [2, 3, 5]) {
+    const sets = setsOf({ ...base, days: prefill('corpo', count), level, minutes, volume: 'mais', highlight: highlightMuscles(order) });
+    assert.ok((sets.shoulders ?? 0) + (sets.shoulders_back ?? 0) <= 16, `${level} ${order} ${minutes} ${count}`);
+    if (minutes === 30) for (const muscle of ['chest', 'lats', 'quadriceps', 'hamstrings']) assert.ok(sets[muscle] >= 1, `${muscle}: ${level} ${order} ${count}`);
+  }
 });

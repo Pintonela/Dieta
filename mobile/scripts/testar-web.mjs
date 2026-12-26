@@ -26,9 +26,11 @@ const meals = (extra) => [
     food('Feijão carioca cozido', 'feijao', 100, '100 g', 76, 4.8, 13.6, 0.5, 8.5) ] },
   { id: 'jantar', title: 'Jantar', time: '20:00', items: [food('Peito de frango grelhado', 'frango', 120, '120 g', 190.8, 38.4, 0, 3), food('Legumes cozidos', 'legumes', 150, '150 g', 41, 2.2, 8.3, 0.5, 4.5)] },
 ];
+const yesterday = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'][ago(1).getDay()];
 const row = { version: 1, state_json: JSON.stringify({
   mealsByDay: Object.fromEntries(['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'].map((day, index) => [day, meals(index * 5)])),
-  checks: {}, checkDates: {}, water: {},
+  // Ontem, só a aveia e os ovos do café: mostra o botão “Comi o mesmo de ontem”.
+  checks: Object.fromEntries([0, 1].map((index) => [yesterday + ':cafe:' + index, true])), checkDates: Object.fromEntries([0, 1].map((index) => [yesterday + ':cafe:' + index, dateOf(1)])), water: {},
   // Quatro semanas inventadas de peso e comida, para ver a tendência e o gasto real. Um dia em cada sete fica incompleto.
   diary: Object.fromEntries(Array.from({ length: 27 }, (_, index) => index + 1).map((ago) => [dateOf(ago), {
     ...(ago % 3 ? { weight: Math.round((79 + ago * 0.06 + 0.5 * Math.sin(ago * 2.4)) * 10) / 10 } : {}),
@@ -44,7 +46,9 @@ const DB = await createTrainingDatabase();
 if (!DB) throw new Error('Este teste precisa do Node 24.');
 DB.sqlite.exec('CREATE TABLE app_state (owner_id TEXT PRIMARY KEY, state_json TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT)');
 DB.sqlite.prepare('INSERT INTO app_state VALUES (?, ?, ?, CURRENT_TIMESTAMP)').run(createHash('sha256').update('teste@example.com').digest('hex'), row.state_json, row.version);
-const env = { ALLOWED_ORIGIN: 'https://pintonela.github.io', ALLOWED_EMAIL: 'teste@example.com', ALLOWED_TESTERS: 'nova@example.com', HEVY_API_KEY: 'teste', DB };
+// Chave de avisos inventada a cada vez que a nuvem de teste sobe.
+const pushKey = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const env = { ALLOWED_ORIGIN: 'https://pintonela.github.io', ALLOWED_EMAIL: 'teste@example.com', ALLOWED_TESTERS: 'nova@example.com', HEVY_API_KEY: 'teste', VAPID_PRIVATE_KEY: JSON.stringify(await crypto.subtle.exportKey('jwk', pushKey.privateKey)), DB };
 // IA inventada: responde com um texto fixo que cita a primeira fonte e, no pedido de dieta, falha de propósito para mostrar o caminho das regras.
 /** Semana inventada: em cada vaga, o último exercício livre do músculo pedido. */
 const fakeWeek = (prompt) => {
@@ -88,6 +92,8 @@ const workouts = Array.from({ length: 90 }, (_, index) => ({
   exercises: [
     { title: 'Bench Press (Barbell)', exercise_template_id: 'SUPINO', sets: [set('warmup', 20, 15), set('normal', kg(index), 10), set('normal', kg(index), 8, 8.5), set('failure', kg(index), 6, 10)] },
     { title: 'Pull Up', exercise_template_id: 'BARRA', sets: [set('normal', null, 12), set('normal', null, 1)] },
+    // Chegou ao topo da meta em todas as séries: o app sugere subir a carga.
+    { title: 'Lat Pulldown (Cable)', exercise_template_id: 'LATS0', sets: [set('normal', 40, 9), set('normal', 40, 9, 8)] },
     { title: 'Plank', exercise_template_id: 'PRANCHA', sets: [{ type: 'normal', duration_seconds: 45 }, { type: 'normal', duration_seconds: 90 }] },
     { title: 'Treadmill', sets: [{ type: 'normal', distance_meters: 5250, duration_seconds: 1830 }] },
     { title: 'Stretching', sets: [{ type: 'normal' }] },
@@ -119,7 +125,8 @@ const target = (weight_kg, start, end) => ({ type: 'normal', weight_kg, reps: nu
 const routines = [
   { id: 'rotina-a', title: 'PUSH', folder_id: null, updated_at: ago(20).toISOString(), created_at: ago(40).toISOString(), exercises: [
     { index: 0, title: 'Bench Press (Barbell)', exercise_template_id: 'SUPINO', superset_id: null, rest_seconds: 90, pinned_notes: [], sets: [{ ...target(20, null, null), type: 'warmup', reps: 15, rep_range: null }, target(60, 8, 12), target(60, 8, 12)] },
-    { index: 1, title: 'Plank', exercise_template_id: 'PRANCHA', superset_id: null, rest_seconds: null, pinned_notes: [], sets: [{ type: 'normal', duration_seconds: 60 }] }] },
+    { index: 1, title: 'Lat Pulldown (Cable)', exercise_template_id: 'LATS0', superset_id: null, rest_seconds: 90, pinned_notes: [], sets: [target(40, 5, 9), target(40, 5, 9)] },
+    { index: 2, title: 'Plank', exercise_template_id: 'PRANCHA', superset_id: null, rest_seconds: null, pinned_notes: [], sets: [{ type: 'normal', duration_seconds: 60 }] }] },
   // Campo que o PUT não aceita: serve para ver o aviso de perda.
   { id: 'rotina-b', title: 'PULL', folder_id: 3, updated_at: ago(10).toISOString(), created_at: ago(40).toISOString(), exercises: [
     { index: 0, title: 'Pull Up', exercise_template_id: 'BARRA', superset_id: null, rest_seconds: 120, pinned_notes: [{ id: 'n1', content: 'Sem balanço' }], campo_inventado: 'x', sets: [target(null, 6, 10)] }] },

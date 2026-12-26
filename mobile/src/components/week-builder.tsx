@@ -4,8 +4,8 @@ import { router } from 'expo-router';
 
 import { CareStep, CareWarning, useCareStep } from '@/components/body-care';
 import { CardioFields } from '@/components/cardio-fields';
-import { Choice, MultiChoice } from '@/components/form';
-import { cares } from '@/domain/body-care';
+import { Choice, MultiChoice, RankedChoice } from '@/components/form';
+import { careOn, cares } from '@/domain/body-care';
 import { Page, SourceList, useBrain } from '@/components/nutri-brain';
 import { Alert, Button, Card, ConfirmButton, MenuTile, More, Muted, Row, StateCard, useStyles } from '@/components/ui';
 import { Option, PlanView, Progress, useTools } from '@/components/workout-plan-view';
@@ -16,10 +16,10 @@ import { goalsOf } from '@/domain/goals';
 import { latestAssessment } from '@/domain/nutri-draft';
 import { DAYS, type OrbeSnapshot } from '@/domain/orbe-state';
 import {
-  backToBack, buildWeekPrompt, checkWeek, DAY_COUNTS, HIGHLIGHTS, highlightMuscles, MAX_HIGHLIGHTS, planProgram, prefill, readWeek, ROTATIONS, spreadWeek, suggestDays, VOLUMES, WEEK_PURPOSES, weekAsAnswers, weeklySets, weeklyTarget, weekNotes, withSlots,
-  type Rotation, type Slot, type Volume, type WeekAnswers,
+  AESTHETIC, backToBack, buildWeekPrompt, CARDIO_TIMES, checkWeek, DAY_COUNTS, HIGHLIGHTS, highlightMuscles, MAX_HIGHLIGHTS, planProgram, prefill, readWeek, ROTATIONS, splitCardio, spreadWeek, suggestDays, VOLUMES, WEEK_PURPOSES, weekAsAnswers, weeklySets, weeklyTarget, weekNotes, withSlots,
+  type CardioTime, type Rotation, type Slot, type Volume, type WeekAnswers,
 } from '@/domain/training-program';
-import { ACTIVITIES, allowedKinds, FOCUSES, focusName, KINDS, LEVELS, minutesOf, PLACES, planSources, purposeFromDiet, PURPOSES, questionOf, RESTS, topicsOfPlan, withCare, type Kind, type Place, type Purpose, type WorkoutPlan } from '@/domain/workout-plan';
+import { ACTIVITIES, allowedKinds, FOCUSES, focusName, KINDS, LEVELS, minutesOf, PLACES, planSources, purposeFromDiet, PURPOSES, questionOf, RESTS, SENIOR_AGE, topicsOfPlan, withCare, type Kind, type Place, type Purpose, type WorkoutPlan } from '@/domain/workout-plan';
 
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível concluir.');
 const GOALS = PURPOSES.filter(({ value }) => WEEK_PURPOSES.includes(value));
@@ -37,7 +37,8 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   const tools = useTools(catalog, training);
   const brain = useBrain();
   const female = assessment?.body?.sex === 'female';
-  const ids: string[] = knows ? ['objetivo', 'corpo', 'divisao', 'rotina', 'semana', 'cuidado', 'fim'] : ['objetivo', 'corpo', 'rotina', 'semana', 'cuidado', 'fim'];
+  const caring = careOn(snapshot);
+  const ids: string[] = ['objetivo', 'corpo', ...(knows ? ['divisao'] : []), 'rotina', 'semana', ...(caring ? ['cuidado'] : []), 'fim'];
   const titles: Record<string, string> = { objetivo: 'O que você quer?', corpo: 'O que você quer mudar no seu corpo agora?', divisao: 'Qual divisão?', rotina: 'Tempo e lugar', semana: 'Sua semana', cuidado: 'Algo incomoda no seu corpo?', fim: 'Tudo certo?' };
   const steps = ids.map((id) => titles[id]);
   const suggested = purposeFromDiet(goalsOf(assessment?.focus)[0]);
@@ -58,8 +59,9 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   const [rest, setRest] = useState('');
   const [volume, setVolume] = useState<Volume>('certo');
   const [extras, setExtras] = useState<string[]>([]);
+  const [cardioTime, setCardioTime] = useState<CardioTime>('junto');
   const [activity, setActivity] = useState('');
-  const care = useCareStep();
+  const care = useCareStep(caring);
   // Voltar durante a espera desiste do pedido: a resposta que chegar depois é ignorada.
   const turn = useRef(0);
   const [step, setStep] = useState<string | null>(null);
@@ -69,9 +71,10 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   const cloud = snapshot.source === 'cloud';
   const age = assessment?.body?.age ?? null;
   const last = steps.length - 1;
-  const careStep = last - 1;
-  const weekStep = last - 2;
-  const timeStep = last - 3;
+  /** -1 com o cuidado desligado. */
+  const careStep = ids.indexOf('cuidado');
+  const weekStep = ids.indexOf('semana');
+  const timeStep = ids.indexOf('rotina');
   const step1 = ids[at];
   const focusesFor = (total: number, by = rotation) => (knows && by ? prefill(by, total) : suggestDays(total, level, female));
   /** Refaz a semana quando muda a quantidade, o descanso ou a divisão. O que foi mudado à mão é trocado. */
@@ -103,9 +106,9 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
     if (until >= timeStep && !minutes) throw new Error('Escolha quanto tempo você tem por treino.');
     if (until >= timeStep && extras.includes('endurance') && !activity) throw new Error('Escolha qual cardio você vai fazer.');
     if (until >= weekStep && !active.length) throw new Error('Escolha quantos dias você vai treinar.');
-    const answers: WeekAnswers = { purpose, days: active.map(({ slot }) => slot!), when: active.map(({ index }) => DAYS[index].id), cardios: active.map(({ slot, index }) => (slot === 'cardio' ? cardios[index] ?? DEFAULT_CARDIO : null)), cardio, female, highlight: highlightMuscles(highlight), level, place: place || 'nada', minutes: Number(minutes), rest: rest ? Number(rest) : null, volume, extras: extras as Kind[], activity: extras.includes('endurance') || runs ? activity : '' };
+    const answers: WeekAnswers = splitCardio({ purpose, days: active.map(({ slot }) => slot!), when: active.map(({ index }) => DAYS[index].id), cardios: active.map(({ slot, index }) => (slot === 'cardio' ? cardios[index] ?? DEFAULT_CARDIO : null)), cardio, female, highlight: highlightMuscles(highlight), level, place: place || 'nada', minutes: Number(minutes), rest: rest ? Number(rest) : null, volume, extras: extras as Kind[], activity: extras.includes('endurance') || runs ? activity : '' }, cardioTime);
     if (until === weekStep) checkWeek(answers);
-    if (until < careStep) return answers;
+    if (until < (caring ? careStep : last)) return answers;
     care.check();
     const careful = withCare({ ...answers, extras: allowedKinds(answers.extras, care.care), care: care.care });
     checkWeek(careful);
@@ -187,8 +190,9 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
         </>
       ) : step1 === 'corpo' ? (
         <>
-          <Muted>Escolha até {MAX_HIGHLIGHTS}. O que você marcar vem primeiro no treino, com mais séries e pelo menos duas vezes na semana. Se quiser o corpo todo por igual, toque em Continuar.</Muted>
-          <Card><MultiChoice label="Quero dar mais atenção a:" options={HIGHLIGHTS.map(({ value, label }) => ({ value, label }))} values={highlight} onChange={(values) => { if (values.length > MAX_HIGHLIGHTS) return setError(`Escolha até ${MAX_HIGHLIGHTS}. Tire um para trocar.`); setError(null); setHighlight(values); }} /></Card>
+          <Muted>Toque em ordem, até {MAX_HIGHLIGHTS}: o primeiro toque é o que mais importa. Ele abre o treino, quando você está descansado, e ganha mais séries na semana. Para o corpo todo por igual, toque em Continuar.</Muted>
+          <Option label="Estética" detail="Ombros largos, costas em V e braços definidos, nesta ordem" on={highlight.join() === AESTHETIC.join()} onPress={() => setHighlight(highlight.join() === AESTHETIC.join() ? [] : AESTHETIC)} />
+          <Card><RankedChoice label="Minha prioridade, em ordem:" options={HIGHLIGHTS.map(({ value, label }) => ({ value, label }))} values={highlight} max={MAX_HIGHLIGHTS} onChange={setHighlight} /></Card>
         </>
       ) : step1 === 'divisao' ? (
         <>
@@ -199,6 +203,7 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
         <>
           <Card>
             <Choice required label="Quantos dias de musculação?" options={COUNTS} value={count} onChange={(value) => fill({ count: value })} />
+            {(age ?? 0) >= SENIOR_AGE ? <Muted>A partir dos 60 anos: de 2 a 5 dias, com cerca de 30 minutos cada.</Muted> : null}
             {count ? <Choice required label="Quantos dias só de cardio?" options={Array.from({ length: 8 - Number(count) }, (_, index) => ({ value: String(index), label: index ? String(index) : 'Nenhum' }))} value={cardioCount} onChange={(value) => fill({ cardio: value })} /> : null}
             {count ? <Choice required label="Quer descanso entre os dias?" options={SPREADS} value={spread} onChange={(value) => fill({ spread: value })} /> : null}
           </Card>
@@ -232,16 +237,16 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
             <Choice required label="Descanso entre as séries" options={RESTS} value={rest} onChange={setRest} />
             {knows ? <Choice required label="Séries por músculo na semana" options={VOLUMES} value={volume} onChange={(value) => setVolume(value as Volume)} /> : null}
             <MultiChoice label="Quer incluir algo mais nos dias de musculação?" options={EXTRAS} values={extras} onChange={setExtras} />
-            {extras.includes('endurance') && place ? <Choice required label="Qual cardio, no fim do treino?" options={ACTIVITIES.filter(({ places }) => places.includes(place))} value={activity} onChange={setActivity} /> : null}
-            {extras.includes('endurance') ? <><CardioFields value={cardio} age={age} onChange={setCardio} /><Muted>O cardio é somado ao tempo da musculação.</Muted></> : null}
+            {extras.includes('endurance') && place ? <Choice required label="Qual cardio?" options={ACTIVITIES.filter(({ places }) => places.includes(place))} value={activity} onChange={setActivity} /> : null}
+            {extras.includes('endurance') ? <><Choice required label="Quando fazer o cardio?" options={CARDIO_TIMES} value={cardioTime} onChange={(value) => setCardioTime(value as CardioTime)} /><CardioFields value={cardio} age={age} onChange={setCardio} /><Muted>{cardioTime === 'junto' ? 'O cardio é somado ao tempo da musculação.' : 'O cardio vira um treino separado no mesmo dia. Deixe pelo menos 3 horas entre os dois.'}</Muted></> : null}
             <Muted>Os dias só de cardio você escolhe no próximo passo.</Muted>
           </Card>
         </>
       ) : at === careStep ? <CareStep step={care} cloud={cloud} /> : step ? <StateCard busy text={step} /> : (
         <Card title={PURPOSES.find(({ value }) => value === purpose)?.label} help="O app calcula as séries, o descanso e o tempo. A IA só escolhe os exercícios de cada dia, com base em estudos do PubMed, no seu caderno e nos seus PDFs. Só com regras, tudo é feito na hora, no aparelho.">
           {active.map(({ slot, index }) => <Row key={index} label={DAYS[index].name} detail={slot === 'cardio' ? `Zona ${(cardios[index] ?? DEFAULT_CARDIO).zone}, ${(cardios[index] ?? DEFAULT_CARDIO).minutes} minutos` : undefined} value={slotName(slot)} />)}
-          {highlight.length ? <Row label="Em destaque" value={HIGHLIGHTS.filter(({ value }) => highlight.includes(value)).map(({ label }) => label).join(', ')} /> : null}
-          {strengthDays ? <Row label="Musculação" detail={extras.includes('endurance') ? `Mais ${cardio.minutes} minutos de cardio na zona ${cardio.zone}` : undefined} value={`${minutes} min`} /> : null}
+          {highlight.length ? <Row label="Prioridade" value={highlight.map((value, index) => `${index + 1}. ${HIGHLIGHTS.find((entry) => entry.value === value)!.label}`).join(', ')} /> : null}
+          {strengthDays ? <Row label="Musculação" detail={extras.includes('endurance') ? `Mais ${cardio.minutes} minutos de cardio na zona ${cardio.zone}${cardioTime === 'junto' ? '' : ', em outro horário'}` : undefined} value={`${minutes} min`} /> : null}
           {target && strengthDays ? <Row label="Séries por músculo grande" detail="Meta da semana" value={String(target)} /> : null}
           <Muted>{cloud ? 'Com a IA, estas respostas vão para a IA da Cloudflare, onde seus dados já ficam. ' : ''}Com dor ou doença, fale antes com um profissional de saúde.</Muted>
         </Card>

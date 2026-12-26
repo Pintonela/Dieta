@@ -145,6 +145,16 @@ test("allows only the configured origin for state preflight", async () => {
   assert.equal(rejected.status, 403);
 });
 
+test("accepts the own domain as its own origin, never the old address from it", async () => {
+  const env = environment();
+  const put = (originHeader) => worker.fetch(new Request("https://appnorbi.com.br/api/state", {
+    method: "PUT", headers: { "Content-Type": "application/json", Origin: originHeader }, body: JSON.stringify({ state: initialState, version: 0 }),
+  }), env, context());
+  assert.equal((await put("https://dieta-hevy-proxy.example.workers.dev")).status, 403);
+  assert.equal((await put("https://www.appnorbi.com.br")).status, 403);
+  assert.equal((await put("https://appnorbi.com.br")).status, 200);
+});
+
 test("accepts same-origin state writes from the mobile app and still rejects other origins", async () => {
   const env = environment();
   const self = "https://dieta-hevy-proxy.example.workers.dev";

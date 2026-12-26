@@ -4,7 +4,8 @@ import { Text, View } from 'react-native';
 
 import { mine, ThisVersion, Tips } from '@/components/how-to';
 import { LookChoice } from '@/components/look-choice';
-import { Norbi, type Mood, type Stage } from '@/components/norbi';
+import { Norbi, type Mood } from '@/components/norbi';
+import { NorbiReveal } from '@/components/norbi-reveal';
 import { Page } from '@/components/nutri-brain';
 import { Button, Card, Muted } from '@/components/ui';
 import { Progress } from '@/components/workout-plan-view';
@@ -16,21 +17,21 @@ import { isBlank } from '@/domain/orbe-state';
 import { spacing, themed } from '@/theme';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
-type Step = { title: string; mood: Mood; stage: Stage; text: string[]; items?: Tip[]; page?: 'stages' | 'version' | 'look' };
+type Step = { title: string; mood: Mood; text: string[]; items?: Tip[]; page?: 'moods' | 'version' | 'look' };
 const STEPS: Step[] = [
-  { title: 'Oi, eu sou o Norbi!', mood: 'oi', stage: 4, text: ['Sou o seu assistente de saúde. Cuido da sua dieta e do seu treino no mesmo lugar.', 'Você ajusta tudo do seu jeito: troca alimentos, muda exercícios e conversa comigo quando quiser.'] },
-  { title: 'Por que eu existo', mood: 'forte', stage: 4, text: ['Muito do que ajuda a cuidar do corpo fica em estudos difíceis de achar e de entender. Meu fundador me criou para trazer isso até você.', 'Sou um megacérebro: junto estudos científicos, prática de treinadores e o que você me ensina, para montar a sua dieta e o seu treino.'] },
-  { title: 'Por que um panda diferente?', mood: 'oi', stage: 3, text: ['Tenho um pouco de três bichos:'], items: [
+  { title: 'Oi, eu sou o Norbi!', mood: 'oi', text: ['Sou o seu assistente de saúde. Cuido da sua dieta e do seu treino no mesmo lugar.', 'Você ajusta tudo do seu jeito: troca alimentos, muda exercícios e conversa comigo quando quiser.'] },
+  { title: 'Por que eu existo', mood: 'forte', text: ['Muito do que ajuda a cuidar do corpo fica em estudos difíceis de achar e de entender. Meu fundador me criou para trazer isso até você.', 'Eu junto estudos científicos, prática de treinadores e o que você me ensina, para montar a sua dieta e o seu treino.'] },
+  { title: 'Por que um panda diferente?', mood: 'oi', text: ['Tenho um pouco de cada um:'], items: [
     { label: 'Panda: gente boa que quer mudar', text: 'Tranquilo e de bem com a vida, mas decidido a evoluir.' },
-    { label: 'Tatu: força', text: 'O casco me protege e mostra que dá para ficar forte.' },
-    { label: 'Mico-leão-dourado: agilidade', text: 'A juba lembra um corpo leve e pronto para se mexer.' },
+    { label: 'Faixa de guerreiro: força', text: 'Mostra que dá para ficar forte, um treino de cada vez.' },
+    { label: 'Laranja: comida de verdade', text: 'A cor e as folhas lembram que comer bem faz parte do treino.' },
   ] },
-  { title: 'A gente evolui junto', mood: 'fogo', stage: 4, page: 'stages', text: ['Começo magrinho e viro guerreiro conforme as suas semanas com treino. O que conta é a constância, nunca o seu peso.', 'Dias seguidos viram uma ofensiva e eu pego fogo. Se você sumir, fico bravo de saudade e até congelo!'] },
-  { title: 'Como usar no dia a dia', mood: 'oi', stage: 4, text: [], items: DAILY },
-  { title: 'Para aproveitar melhor', mood: 'forte', stage: 4, text: [], items: BEST },
-  { title: mine.title, mood: 'festa', stage: 4, text: [], page: 'version' },
+  { title: 'Eu sinto junto com você', mood: 'fogo', page: 'moods', text: ['O meu corpo é sempre o mesmo: o que muda é a minha emoção. O que conta é a constância, nunca o seu peso.', 'Dias seguidos de registro me fazem pegar fogo. Se você sumir, fico bravo de saudade e até congelo!'] },
+  { title: 'Como usar no dia a dia', mood: 'oi', text: [], items: DAILY },
+  { title: 'Para aproveitar melhor', mood: 'forte', text: [], items: BEST },
+  { title: mine.title, mood: 'festa', text: [], page: 'version' },
 ];
-const LOOK: Step = { title: 'Claro ou escuro?', mood: 'festa', stage: 4, page: 'look', text: ['Escolha como você prefere me ver. Dá para mudar depois em Mais, em Conta e dados.'] };
+const LOOK: Step = { title: 'Claro ou escuro?', mood: 'festa', page: 'look', text: ['Escolha como você prefere me ver. Dá para mudar depois em Mais, em Conta e dados.'] };
 
 /** Primeiro acesso, e depois em Mais: quem é o Norbi, por que ele existe e como usar. Conta vazia segue daqui para a primeira avaliação. */
 export default function WelcomeScreen() {
@@ -41,7 +42,7 @@ export default function WelcomeScreen() {
   const isNew = snapshot?.source === 'cloud' && isBlank(snapshot);
   // Quem está começando escolhe a aparência antes da avaliação. Depois ela fica em Conta e dados.
   const steps = isNew ? [...STEPS, LOOK] : STEPS;
-  const { title, mood, stage, text, items, page } = steps[at];
+  const { title, mood, text, items, page } = steps[at];
   const last = at === steps.length - 1;
   const finish = () => {
     if (!isNew) return close();
@@ -59,9 +60,9 @@ export default function WelcomeScreen() {
         </>
       }>
       <Progress at={at} count={steps.length} />
-      {page === 'stages' ? (
-        <View style={local.stages}>{([1, 2, 3, 4] as const).map((value) => <Norbi key={value} mood={value === 4 ? 'fogo' : 'oi'} stage={value} size={value === 4 ? 128 : 96} />)}</View>
-      ) : <View style={local.hero}><Norbi mood={mood} stage={stage} size={items || page === 'version' ? 130 : 230} /></View>}
+      {page === 'moods' ? (
+        <View style={local.moods}>{(['oi', 'fogo', 'bravo', 'gelado'] as const).map((value) => <Norbi key={value} mood={value} size={128} />)}</View>
+      ) : <View style={local.hero}>{at === 0 ? <NorbiReveal mood={mood} size={230} /> : <Norbi mood={mood} size={items || page === 'version' ? 130 : 230} />}</View>}
       {text.map((line) => <Text key={line} style={local.text}>{line}</Text>)}
       {items ? <Card><Tips items={items} /></Card> : null}
       {page === 'version' ? <><ThisVersion /><Muted>Este guia fica sempre em Mais, em “Como usar o Norbi”.</Muted></> : null}
@@ -74,6 +75,6 @@ export default function WelcomeScreen() {
 
 const useLocal = themed((colors) => ({
   hero: { alignItems: 'center' },
-  stages: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'center', gap: spacing.xs },
+  moods: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'center', gap: spacing.xs },
   text: { color: colors.text, fontSize: 19, lineHeight: 28 },
 }));

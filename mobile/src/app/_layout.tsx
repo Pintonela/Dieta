@@ -7,6 +7,7 @@ import { ConsentGate } from '@/components/consent-gate';
 import { Crash, ScreenGuard } from '@/components/crash';
 import { ReminderSync } from '@/components/reminder-sync';
 import { RestAlarm } from '@/components/rest-alarm';
+import { RestTimer } from '@/components/rest-timer';
 import { LiveProvider } from '@/data/live-provider';
 import { paintBrowser } from '@/data/look-storage';
 import { OrbeProvider } from '@/data/orbe-provider';
@@ -37,6 +38,7 @@ export default function RootLayout() {
         <LiveProvider>
           <Stack screenOptions={{ headerShown: false }} screenLayout={({ children }) => <ScreenGuard>{children}</ScreenGuard>} />
           <ConsentGate />
+          <RestTimer />
           <RestAlarm />
           <ReminderSync />
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />

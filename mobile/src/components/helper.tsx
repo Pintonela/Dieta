@@ -10,12 +10,11 @@ import { useLive } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { trainedWeeks } from '@/domain/consistency';
 import { humorOf, type Humor } from '@/domain/humor';
-import { stageOf } from '@/domain/norbi-art';
 import { themed, radius, spacing, useColors } from '@/theme';
 
 const SIZE = 72;
 const MOODS: Record<Humor, Mood> = { fogo: 'fogo', feliz: 'festa', bem: 'oi', bravo: 'bravo', gelado: 'gelado' };
-const SEEN: Record<Humor, string> = { fogo: 'está em chamas com a sua ofensiva', feliz: 'está feliz', bem: 'está bem', bravo: 'está bravo de saudade', gelado: 'está congelado' };
+const SEEN: Record<Humor, string> = { fogo: 'está em chamas com os seus dias seguidos', feliz: 'está feliz', bem: 'está bem', bravo: 'está bravo de saudade', gelado: 'está congelado' };
 const TIPS: Record<string, string> = {
   '/': 'Terminou de comer? Toque em “Comi tudo” que eu faço as contas.',
   '/planejar': 'Quer mudar uma comida? Toque nela. Se preferir, monto a dieta com você.',
@@ -72,7 +71,6 @@ export function Helper() {
   if (!snapshot) return null;
 
   const { trained, total } = trainedWeeks(training, snapshot.measurements[0]);
-  const stage = stageOf(trained);
   const { humor, title, text, score, diet, training: sessions, streak } = humorOf(snapshot, training, now, Boolean(live));
   // Bravo ou gelado aparece em todas as abas; bem-humorado, ele entra no clima de cada uma.
   const face = humor === 'bem' && path === '/treinos' ? 'forte' : MOODS[humor];
@@ -96,7 +94,7 @@ export function Helper() {
         onLayout={() => drag.limit(width - SIZE / 2, height - insets.top - insets.bottom - BAR_HEIGHT - SIZE - spacing.xl * 2)}
         style={[local.float, { bottom: BAR_HEIGHT + insets.bottom + spacing.lg, transform: drag.move.getTranslateTransform() }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Norbi, ajudante. Ele ${SEEN[humor]}`} accessibilityHint="Abre a ajuda e as perguntas" onPress={() => { setNow(new Date()); setOpen(true); }} style={({ pressed }) => [local.face, pressed && local.pressed]}>
-          <Norbi mood={face} size={64} stage={stage} />
+          <Norbi mood={face} size={64} />
         </Pressable>
       </Animated.View>
       </View>
@@ -106,7 +104,7 @@ export function Helper() {
         {/* Com letra grande, o conteúdo rola em vez de sair da tela. */}
         <ScrollView accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={[local.sheet, { maxHeight: height - insets.top - spacing.xl }]} contentContainerStyle={[local.sheetContent, { paddingBottom: insets.bottom + spacing.md }]}>
           <View style={styles.row}>
-            <Norbi mood={MOODS[humor]} size={120} stage={stage} />
+            <Norbi mood={MOODS[humor]} size={120} />
             <View style={[styles.rowLabel, local.bubble]}>
               <Text accessibilityRole="header" style={styles.cardTitle}>{title}</Text>
               <Text style={styles.body}>{live ? 'Seu treino está aberto. Vamos continuar?' : sulking || humor === 'feliz' || humor === 'fogo' ? text : TIPS[path] ?? TIPS['/']}</Text>
@@ -129,7 +127,7 @@ export function Helper() {
               detail={[diet ? `Dieta registrada: ${diet.done} de ${diet.days} ${diet.days === 1 ? 'dia' : 'dias'}` : null, sessions ? `Treino: ${sessions.done} de ${sessions.goal} dias` : null].filter(Boolean).join('\n')} />
           ) : null}
           <LinkButton label="Montar minha dieta" onPress={() => go({ pathname: '/nutri', params: { aba: 'diet' } })} />
-          {total ? <Muted>{stage === 4 ? 'Virei guerreiro com você' : 'Eu evoluo com você'}: {trained} das últimas {total} semanas com treino.</Muted> : null}
+          {total ? <Muted>Estou com você: {trained} das últimas {total} semanas com treino.</Muted> : null}
           <LinkButton label="Fechar" onPress={() => setOpen(false)} />
         </ScrollView>
         </KeyboardAvoidingView>

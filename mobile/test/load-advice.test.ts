@@ -4,6 +4,7 @@ import test from 'node:test';
 import { applyLoad, startRoutine, toggleSet, withShares, type LiveWorkout } from '../src/domain/live-workout.ts';
 import { adviseLoad, bestOf, recordOf } from '../src/domain/load-advice.ts';
 import type { Routine } from '../src/domain/training.ts';
+import { TO_FAILURE } from '../src/domain/workout-plan.ts';
 import type { SetDetail } from '../src/domain/workouts.ts';
 
 const now = new Date('2026-12-24T10:00:00.000Z');
@@ -63,4 +64,14 @@ test('recorde só com histórico e só quando passa a marca', () => {
   assert.equal(recordOf({ ...lift('65', '3'), best: null }), null);
   assert.equal(recordOf({ ...lift('65', '3'), best: undefined }), null);
   assert.equal(bestOf({ sessions: [{ workoutId: 'a', workoutTitle: '', startTime: '2026-12-01T12:00:00.000Z', details: [set(null, 12)] }] })?.set.reps, 12);
+});
+
+test('quem treina até a falha de propósito sobe a carga ao chegar ao topo', () => {
+  const { exercises: [exercise] } = begin([8, 12], [set(60, 12), set(60, 12), set(60, 12, 10)]);
+  const failing = { ...exercise, sets: exercise.sets.map((entry) => ({ ...entry, hint: TO_FAILURE })) };
+  assert.deepEqual([adviseLoad(exercise, now)?.move, adviseLoad(failing, now)?.move], ['keep', 'up']);
+});
+test('com back-off e sem nota nas séries pesadas, não manda subir', () => {
+  assert.deepEqual(advise([8, 12], [set(60, 12), set(60, 12), set(45, 15, 10, 'backoff')]), ['keep', 60]);
+  assert.deepEqual(advise([8, 12], [set(60, 12), set(60, 12, 8), set(45, 15, 10, 'backoff')]), ['up', 62.5]);
 });

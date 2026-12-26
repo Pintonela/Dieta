@@ -13,11 +13,12 @@ import { useOrbe } from '@/data/orbe-provider';
 import { useCatalog } from '@/data/use-catalog';
 import { useSaved } from '@/data/use-saved';
 import { DEFAULT_CARDIO, type Cardio } from '@/domain/cardio';
+import { careOn } from '@/domain/body-care';
 import { goalsOf } from '@/domain/goals';
 import { latestAssessment } from '@/domain/nutri-draft';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
 import {
-  ACTIVITIES, allowedKinds, buildPlanPrompt, checkAnswers, FOCUSES, groupPlans, keepPlan, keepWeek, KINDS, LEVELS, PLACES, planByRules, planSources, purposeFromDiet, PURPOSES, questionOf, readPlan, RESTS, topicsOfPlan, withCare,
+  ACTIVITIES, allowedKinds, buildPlanPrompt, checkAnswers, FOCUSES, groupPlans, keepPlan, keepWeek, KINDS, LEVELS, PLACES, planByRules, planSources, purposeFromDiet, PURPOSES, questionOf, readPlan, RESTS, topicsOfPlan, withAge, withCare,
   type Answers, type Focus, type Kind, type Place, type Purpose, type WorkoutPlan,
 } from '@/domain/workout-plan';
 import { MINUTES, parseRequest, type WorkoutRequest } from '@/domain/workout-request';
@@ -56,12 +57,12 @@ export default function NewWorkoutScreen() {
   );
 }
 
-/** Primeiro passo que ainda tem algo a perguntar. O cuidado com o corpo nunca é pulado. */
-function firstStep(asked: WorkoutRequest, purpose: Purpose | '', level: string) {
+/** Primeiro passo que ainda tem algo a perguntar. Quando ligado, o cuidado com o corpo nunca é pulado. */
+function firstStep(asked: WorkoutRequest, purpose: Purpose | '', level: string, caring: boolean) {
   if (!purpose || !(asked.purpose || asked.focus)) return 0;
   const kinds = PURPOSES.find(({ value }) => value === purpose)!.kinds;
   if (!asked.focus && kinds.some((kind) => kind !== 'endurance')) return 1;
-  return level && asked.place && asked.minutes && !kinds.includes('endurance') ? 3 : 2;
+  return level && asked.place && asked.minutes && !kinds.includes('endurance') ? (caring ? 3 : 4) : 2;
 }
 
 function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot; asked: WorkoutRequest; onLeave: () => void; onKeep: (plan: WorkoutPlan) => Promise<void> }) {
@@ -72,7 +73,7 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
   const tools = useTools(catalog, training);
   const brain = useBrain();
   const suggested = purposeFromDiet(goalsOf(assessment?.focus)[0]);
-  const [at, setAt] = useState(() => firstStep(asked, asked.purpose ?? suggested, assessment?.focus?.trainingLevel ?? ''));
+  const [at, setAt] = useState(() => firstStep(asked, asked.purpose ?? suggested, assessment?.focus?.trainingLevel ?? '', careOn(snapshot)));
   const [purpose, setPurpose] = useState<Purpose | ''>(asked.purpose ?? suggested);
   const [kinds, setKinds] = useState<Kind[]>(() => PURPOSES.find(({ value }) => value === (asked.purpose ?? suggested))?.kinds ?? []);
   const [focus, setFocus] = useState<Focus | ''>(asked.focus ?? '');
@@ -82,7 +83,8 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
   const [level, setLevel] = useState(assessment?.focus?.trainingLevel ?? '');
   const [minutes, setMinutes] = useState(asked.minutes ? String(asked.minutes) : '');
   const [rest, setRest] = useState('');
-  const care = useCareStep();
+  const caring = careOn(snapshot);
+  const care = useCareStep(caring);
   // Voltar durante a espera desiste do pedido: a resposta que chegar depois é ignorada.
   const turn = useRef(0);
   const [step, setStep] = useState<string | null>(null);
@@ -106,7 +108,7 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
     const ordered = KINDS.map(({ value }) => value).filter((kind) => kinds.includes(kind));
     if (last >= 3) care.check();
     if (last >= 3 && !allowedKinds(ordered, care.care).length) throw new Error('Saltos não combinam com o que você marcou. Volte e escolha outra parte.');
-    const raw: Answers = { purpose, kinds: last >= 3 ? allowedKinds(ordered, care.care) : ordered, focus: focus || 'corpo', place: place || 'nada', level, minutes: onlyCardio ? cardio.minutes : Number(minutes), activity: run ? activity : '', ...(run ? { cardio } : {}), female: assessment?.body?.sex === 'female', rest: rest ? Number(rest) : null };
+    const raw = withAge<Answers>({ purpose, kinds: last >= 3 ? allowedKinds(ordered, care.care) : ordered, focus: focus || 'corpo', place: place || 'nada', level, minutes: onlyCardio ? cardio.minutes : Number(minutes), activity: run ? activity : '', ...(run ? { cardio } : {}), female: assessment?.body?.sex === 'female', rest: rest ? Number(rest) : null }, age);
     if (last >= 2) checkAnswers(raw);
     return last >= 3 ? withCare({ ...raw, care: care.care }) : raw;
   };
@@ -154,14 +156,14 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
   };
 
   if (made) return <PlanView initial={made.plan} notice={made.notice} onKeep={onKeep} onBack={() => setMade(null)} />;
-  const previous = () => { setError(null); setAt(at - 1); };
+  const previous = () => { setError(null); setAt(at === 4 && !caring ? 2 : at - 1); };
   const giveUp = () => { turn.current += 1; setStep(null); };
   return (
     <Page key={at} title={STEPS[at]} onBack={step ? giveUp : at ? previous : onLeave}
       footer={
         <>
           <Alert>{error}</Alert>
-          {at < 4 ? <Button label="Continuar" onPress={() => move(at + 1)} /> : (
+          {at < 4 ? <Button label="Continuar" onPress={() => move(at === 2 && !caring ? 4 : at + 1)} /> : (
             <>
               {cloud ? <Button label="Montar com a IA e os estudos" busy={Boolean(step)} onPress={byModel} /> : null}
               {step ? null : <Button variant={cloud ? 'quiet' : 'primary'} label="Montar só com regras" onPress={byRules} />}
@@ -169,7 +171,7 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
           )}
         </>
       }>
-      <Progress at={at} count={STEPS.length} />
+      <Progress at={at === 4 && !caring ? 3 : at} count={STEPS.length - (caring ? 0 : 1)} />
       {at === 0 ? (
         <>
           {suggested && purpose === suggested ? <Muted>Já marquei o objetivo da sua avaliação. Pode mudar.</Muted> : null}

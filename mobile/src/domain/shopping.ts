@@ -13,6 +13,8 @@ export type ShoppingItem = {
   unknown: boolean;
   /** Texto pronto: unidades, gramas ou quilos. */
   amount: string;
+  /** Quanto comprar antes de cozinhar, arredondado para cima; null quando não há rendimento conhecido. */
+  raw: string | null;
 };
 export type ShoppingList = {
   sections: { id: SectionId; title: string; items: ShoppingItem[] }[];
@@ -21,6 +23,10 @@ export type ShoppingList = {
   /** Dias escolhidos que não têm nenhuma refeição. */
   emptyDays: DayId[];
 };
+
+/** Peso pronto dividido pelo peso cru. São médias: muda com o preparo, por isso a tela diz "cerca de". */
+const YIELD: Record<string, number> = { arroz: 2.4, feijao: 2.2, lentilha: 2.2, graoDeBico: 2, macarrao: 2.2, frango: 0.73, patinho: 0.75, patinhoMoido: 0.75, tilapia: 0.75, lomboPorco: 0.65 };
+const rawOf = (key: string, grams: number | null) => (grams && YIELD[key] ? `cerca de ${weight(Math.ceil(grams / YIELD[key] / 50) * 50)} cru` : null);
 
 export const NO_AMOUNT = 'quantidade não informada';
 const SECTIONS: { id: SectionId; title: string }[] = [
@@ -36,7 +42,7 @@ const FREE = /\b(refeed|refeicao livre)\b/;
 
 /** A ordem importa: "pasta de amendoim" não é massa, "pão de queijo" não é queijo. */
 const RULES: [SectionId, RegExp][] = [
-  ['other', /\+|\b(azeite|oleo|whey|pasta de|suco|geleia|chocolate|passas?|molho|doce de|doces)\b/],
+  ['other', /\+|\b(azeite|oleo|whey|pasta de|suco|geleia|chocolate|pacoca|goiabada|pipoca|passas?|molho|doce de|doces)\b/],
   ['grains', /^(pao|paes)\b/],
   ['dairy', /\b(iogurte|queijo|leite|coalhada|requeijao|ricota|cottage)\b/],
   ['meat', /\b(frango|patinho|carne|lombo|suino|peixe|tilapia|pescada|atum|sardinha|salmao|ovos?|claras?|peru|file|alcatra|bife|camarao)\b/],
@@ -59,7 +65,7 @@ const weight = (grams: number) =>
   grams >= 1000 ? `${String(Math.round(grams / 10) / 100).replace('.', ',')} kg` : `${Math.max(1, Math.round(grams))} g`;
 
 export function shoppingList(snapshot: Pick<OrbeSnapshot, 'mealsByDay'>, days: DayId[] = DAYS.map(({ id }) => id)): ShoppingList {
-  const found = new Map<string, { name: string; key: string; grams: number | null; unknown: boolean; unit: ReturnType<typeof unitOf> | null }>();
+  const found = new Map<string, { name: string; key: string; grams: number | null; unknown: boolean; unit: ReturnType<typeof unitOf> | null; shown: number }>();
   const emptyDays: DayId[] = [];
   let freeMeals = 0;
   for (const { id: day } of DAYS.filter(({ id }) => days.includes(id))) {
@@ -76,9 +82,11 @@ export function shoppingList(snapshot: Pick<OrbeSnapshot, 'mealsByDay'>, days: D
         const name = cleanName(item.name);
         const id = idOf(name);
         const unit = unitOf(item) ?? null;
-        const entry = found.get(id) ?? { name, key: item.key ?? '', grams: null, unknown: false, unit };
+        const entry = found.get(id) ?? { name, key: item.key ?? '', grams: null, unknown: false, unit, shown: 0 };
         if (item.grams == null) entry.unknown = true;
         else entry.grams = (entry.grams ?? 0) + item.grams;
+        // A dieta mostra "1 laranja" mesmo quando ela é menor que a média: a compra segue o que está escrito.
+        if (unit) entry.shown += Math.round((item.grams ?? 0) / unit.grams);
         // Só conta em unidades quando todas as ocorrências são por unidade.
         if (!unit) entry.unit = null;
         found.set(id, entry);
@@ -86,12 +94,12 @@ export function shoppingList(snapshot: Pick<OrbeSnapshot, 'mealsByDay'>, days: D
       if (free) freeMeals += 1;
     }
   }
-  const items = [...found].map(([id, { name, key, grams, unknown, unit }]) => {
+  const items = [...found].map(([id, { name, key, grams, unknown, unit, shown }]) => {
     // Para comprar, a unidade arredonda para cima.
     const known = grams === null ? null
-      : unit ? formatUnits(unit, Math.max(1, Math.ceil(grams / unit.grams - 0.01)) * unit.grams) : weight(grams);
+      : unit ? formatUnits(unit, Math.max(1, shown, Math.ceil(grams / unit.grams - 0.01)) * unit.grams) : weight(grams);
     const amount = known === null ? NO_AMOUNT : unknown ? `${known} + ${NO_AMOUNT}` : known;
-    return { section: sectionOf(name, key), item: { id, name, grams, unknown, amount } };
+    return { section: sectionOf(name, key), item: { id, name, grams, unknown, amount, raw: unknown ? null : rawOf(key, grams) } };
   });
   return {
     sections: SECTIONS.map((section) => ({
@@ -112,10 +120,10 @@ export const freeMealsNotice = (count: number) =>
 /** Texto para compartilhar. O que já foi comprado fica de fora. */
 export function shoppingText({ sections, freeMeals }: ShoppingList, days: DayId[], bought: ReadonlySet<string> = new Set()) {
   const chosen = DAYS.filter(({ id }) => days.includes(id));
-  const lines = [`Lista de compras (${chosen.length === DAYS.length ? 'semana inteira' : chosen.map(({ short }) => short).join(', ')})`, 'Pesos do alimento pronto.'];
+  const lines = [`Lista de compras (${chosen.length === DAYS.length ? 'semana inteira' : chosen.map(({ short }) => short).join(', ')})`, 'Pesos do alimento pronto. O peso cru é aproximado.'];
   for (const section of sections) {
     const open = section.items.filter((item) => !bought.has(markOf(item)));
-    if (open.length) lines.push('', section.title, ...open.map((item) => `- ${item.name}: ${item.amount}`));
+    if (open.length) lines.push('', section.title, ...open.map((item) => `- ${item.name}: ${item.amount}${item.raw ? ` pronto (compre ${item.raw})` : ''}`));
   }
   if (freeMeals) lines.push('', freeMealsNotice(freeMeals));
   return lines.join('\n');

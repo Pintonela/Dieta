@@ -3,33 +3,32 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Norbi } from '@/components/norbi';
+import { NorbiReveal } from '@/components/norbi-reveal';
 import { UpdateNotice } from '@/components/update-notice';
 import { Button, Card, LinkButton, Muted, Row, Screen, useStyles } from '@/components/ui';
 import { READ_HELP_SCRIPT } from '@/data/cloud-help';
 import { useOrbe } from '@/data/orbe-provider';
 import { trainedWeeks } from '@/domain/consistency';
 import { parseHelp } from '@/domain/help';
-import { STAGE_NAMES, stageOf } from '@/domain/norbi-art';
 
-/** A história do Norbi e em que fase ele está. A conta fica a um toque, em uma tela própria. */
+/** A história do Norbi e a constância da pessoa. A conta fica a um toque, em uma tela própria. */
 export default function MoreScreen() {
   const styles = useStyles();
   const { snapshot, training, pendingCount } = useOrbe();
-  const stage = stageOf(trainedWeeks(training, snapshot?.measurements[0]).trained);
+  const { trained, total } = trainedWeeks(training, snapshot?.measurements[0]);
   const waiting = useHelpCount(Boolean(snapshot?.hevy));
   return (
     <Screen title="Mais" subtitle="Conheça o Norbi">
       <Card>
-        <View style={{ alignItems: 'center' }}><Norbi stage={stage} size={210} /></View>
+        <View style={{ alignItems: 'center' }}><NorbiReveal size={210} /></View>
         <Text accessibilityRole="header" style={styles.cardTitle}>Um panda que quis mudar</Text>
-        <Text style={styles.body}>O Norbi nasceu para ser o seu assistente de saúde, com dieta e treino no mesmo lugar. Tem a força do tatu e a agilidade do mico-leão-dourado.</Text>
+        <Text style={styles.body}>O Norbi nasceu para ser o seu assistente de saúde, com dieta e treino no mesmo lugar. É um panda que é a própria laranja: come bem, usa faixa de guerreiro e não foge do treino.</Text>
         <Button label="Como usar o Norbi" onPress={() => router.push('/como-usar')} />
         <Button variant="quiet" label="Ver a história do Norbi" onPress={() => router.push('/bem-vindo')} />
         <Button variant="quiet" label={waiting ? `Pedidos de ajuda (${waiting})` : 'Preciso de ajuda'} onPress={() => router.push('/ajuda')} />
       </Card>
       <Card>
-        <Row label="Fase do seu Norbi" detail={`${STAGE_NAMES[stage]}. Ele evolui com as suas semanas de treino`} value={`${stage} de 4`} />
+        {total ? <Row label="Semanas com treino" detail={`Nas últimas ${total} semanas`} value={`${trained} de ${total}`} /> : null}
         <Row label="Versão do app" value={Constants.expoConfig?.version ?? '—'} />
         <UpdateNotice />
       </Card>

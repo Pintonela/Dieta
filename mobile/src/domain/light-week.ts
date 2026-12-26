@@ -187,7 +187,7 @@ export function decide(reasons: Reason[], since: Since): Verdict {
   const has = (reason: Reason) => reasons.includes(reason);
   const tips = reasons.flatMap((reason) => TIPS[reason] ?? []);
   if (has('doente')) return { kind: 'parar', title: 'Descanse primeiro', text: 'Doente ou com febre, não treine. Volte com calma quando melhorar. Se piorar ou não passar, procure atendimento.', tips };
-  if (has('dor')) return { kind: 'cuidar', title: 'Cuide da dor primeiro', text: 'Tirar séries não resolve uma dor no mesmo lugar. O Norbi pode montar um treino que evita o que irrita. Dor forte ou que não passa pede um profissional.', tips };
+  if (has('dor')) return { kind: 'cuidar', title: 'Cuide da dor primeiro', text: 'Tirar séries não resolve uma dor no mesmo lugar. Pare o que dói. Se for forte ou não passar, procure um médico ou fisioterapeuta.', tips };
   if (since === 'dias') return { kind: 'manter', title: 'Mantenha o seu treino', text: 'Alguns dias ruins são normais e não querem dizer que o corpo deixou de se recuperar. Se continuar por mais de uma semana, volte aqui.', tips };
   if (has('corpo') || has('sono') || has('comida')) return { kind: 'leve', title: 'Uma semana leve pode ajudar', text: 'O corpo parece não estar conseguindo se recuperar. Por 7 dias, faça menos séries com a mesma carga.', tips };
   if (has('cabeca')) return { kind: 'manter', title: 'Pode ser a cabeça, e não o músculo', text: 'A pressão do dia a dia derruba o rendimento mesmo com o corpo descansado. Mantenha o treino, sem buscar recorde. Se preferir treinos mais curtos agora, a semana leve também serve.', tips };

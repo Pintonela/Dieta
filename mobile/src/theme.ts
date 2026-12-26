@@ -6,33 +6,33 @@ import { keepLook, readLook } from '@/data/look-storage';
 /** Nome mostrado no alto das telas. Trocar de marca começa aqui. */
 export const BRAND = 'NORBI';
 
-/** Paleta do app: dourado é ação e progresso; roxo é apoio. O escuro é o principal. */
+/** Paleta do app: laranja queimado, do Norbi, é ação e progresso; roxo é apoio. Os nomes `gold` ficaram da paleta antiga. */
 const dark = {
-  background: '#0f0b16',
-  surface: '#15101e',
-  card: '#1b1526',
-  cardElevated: '#2a2038',
+  background: '#1c162b',
+  surface: '#231c35',
+  card: '#2b2340',
+  cardElevated: '#3a3055',
   /** Fundo da aba aberta na barra de baixo. */
-  highlight: '#4a3770',
+  highlight: '#54428a',
   border: 'rgba(169, 139, 214, 0.2)',
   /** Contorno dos botões de apoio. */
   outline: 'rgba(169, 139, 214, 0.6)',
   /** Luz de cima e sombra embaixo: dá relevo aos cartões sem peso para o celular. */
   lift: 'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px rgba(0, 0, 0, 0.28)',
   /** Botão principal e item escolhido; `onAction` é o que se escreve em cima. */
-  action: '#e0c78f',
-  onAction: '#0f0b16',
+  action: '#efae72',
+  onAction: '#1c162b',
   purple: '#7654a8',
   onPurple: '#f4eff8',
   purpleBright: '#a98bd6',
-  gold: '#c5a15b',
-  /** Texto, ícone e linha em dourado. */
-  goldSoft: '#e0c78f',
-  /** Barra, anel e linha preenchidos em dourado. */
-  progress: '#e0c78f',
-  mascot: '#e0c78f',
+  gold: '#efae72',
+  /** Texto, ícone e linha de destaque. */
+  goldSoft: '#f3be8d',
+  /** Barra, anel e linha preenchidos. */
+  progress: '#efae72',
+  mascot: '#efae72',
   /** Trilho dos anéis e barras. */
-  track: '#30263f',
+  track: '#40365a',
   /** Cores dos macros em gráficos, conferidas para daltonismo sobre `card`. */
   protein: '#2fa87c',
   carbs: '#a07de0',
@@ -44,26 +44,26 @@ const dark = {
 };
 export type Colors = typeof dark;
 
-/** No claro, o dourado de texto e de linha escurece para dar leitura; o dos botões continua igual. */
+/** No claro, o laranja de texto e de linha escurece mais que o dos botões, para dar leitura. */
 const light: Colors = {
-  background: '#f8f5fb',
-  surface: '#f3eef8',
+  background: '#fbf7f2',
+  surface: '#f5eee6',
   card: '#ffffff',
-  cardElevated: '#efe7f8',
-  highlight: '#e6dbf5',
-  border: 'rgba(106, 69, 163, 0.18)',
+  cardElevated: '#f6f1fb',
+  highlight: '#e9def7',
+  border: 'rgba(106, 69, 163, 0.16)',
   outline: 'rgba(106, 69, 163, 0.65)',
   lift: '0 6px 18px rgba(74, 48, 120, 0.1)',
-  action: '#e0c78f',
-  onAction: '#0f0b16',
+  action: '#d27f3c',
+  onAction: '#1d1529',
   purple: '#7654a8',
   onPurple: '#ffffff',
   purpleBright: '#6a45a3',
-  gold: '#76540d',
-  goldSoft: '#76540d',
-  progress: '#a17313',
-  mascot: '#d0a24a',
-  track: '#e2d9ec',
+  gold: '#8a4a18',
+  goldSoft: '#8a4a18',
+  progress: '#b8652a',
+  mascot: '#d27f3c',
+  track: '#ebe2dc',
   protein: '#1f8a63',
   carbs: '#7c55c7',
   fat: '#a06d0e',

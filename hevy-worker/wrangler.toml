@@ -1,6 +1,8 @@
 name = "dieta-hevy-proxy"
 main = "src/index.js"
 compatibility_date = "2026-12-19"
+# O endereço das pessoas é https://appnorbi.com.br, ligado pelo painel da Cloudflare (Worker, Domínios).
+# O workers.dev continua ligado: quem ainda não atualizou o app usa o endereço antigo.
 workers_dev = true
 
 # O app Norbi no navegador. A pasta é gerada por `npm run web:publicar --prefix mobile` e não vai para o repositório.
@@ -8,7 +10,11 @@ workers_dev = true
 [assets]
 directory = "../mobile/dist-web"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*", "/app"]
+run_worker_first = ["/api/*", "/app", "/android"]
+
+# Lembretes do iPhone e do navegador. Sem o secret VAPID_PRIVATE_KEY, nada é enviado.
+[triggers]
+crons = ["*/5 * * * *"]
 
 [vars]
 ALLOWED_ORIGIN = "https://pintonela.github.io"

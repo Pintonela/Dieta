@@ -182,7 +182,7 @@ export function Row({ label, detail, value, strong, onPress, hint }: {
     return (
       <Pressable accessibilityRole="button" accessibilityHint={hint} onPress={onPress} style={({ pressed }) => [styles.checkRow, styles.pressRow, pressed && styles.pressed]}>
         <View style={styles.rowLabel}><Row label={label} detail={detail} value={value} strong={strong} /></View>
-        <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={colors.purpleBright} size={20} />
+        <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={colors.purpleBright} size={26} />
       </Pressable>
     );
   }
@@ -211,15 +211,15 @@ export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
       accessibilityState={{ checked }}
       onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => [styles.row, styles.rowLabel, styles.checkRow, pressed && styles.pressed]}>
-      <View style={[styles.check, checked && styles.checkOn]}>{checked ? <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={colors.onAction} size={22} /> : null}</View>
+      <View style={[styles.check, checked && styles.checkOn]}>{checked ? <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={colors.onAction} size={26} /> : null}</View>
       <View style={styles.rowLabel}>
         <Text style={styles.body}>{label}</Text>
         <Text style={styles.small}>{detail ? `${detail} · ` : ''}{value}</Text>
       </View>
     </Pressable>
     {onEdit ? (
-      <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${label}`} onPress={onEdit} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
-        <SymbolView name={{ ios: 'pencil', android: 'edit', web: 'edit' }} tintColor={colors.purpleBright} size={20} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${label}`} onPress={onEdit} style={({ pressed }) => [styles.edit, styles.pencil, pressed && styles.pressed]}>
+        <SymbolView name={{ ios: 'pencil', android: 'edit', web: 'edit' }} tintColor={colors.purpleBright} size={26} />
       </Pressable>
     ) : null}
     </View>
@@ -316,7 +316,7 @@ export function LinkButton({ label, onPress }: { label: string; onPress: () => v
   const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-      <Text style={styles.linkLabel}>{label}</Text>
+      <Text style={[styles.linkLabel, styles.linkLine]}>{label}</Text>
     </Pressable>
   );
 }
@@ -397,17 +397,19 @@ export const useStyles = themed((colors) => ({
   mealKcal: { color: colors.goldSoft, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
   body: { color: colors.text, fontSize: 17, lineHeight: 24 },
   muted: { color: colors.muted, fontSize: 16, lineHeight: 23 },
-  small: { color: colors.muted, fontSize: 15, marginTop: 2 },
+  small: { color: colors.muted, fontSize: 16, marginTop: 2 },
   value: { color: colors.text, fontSize: 17, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowLabel: { flex: 1 },
   checkRow: { minHeight: 56 },
   pressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   edit: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
+  /** Fundo do lápis: mostra que é um botão. */
+  pencil: { borderRadius: 24, backgroundColor: colors.cardElevated },
   input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.purpleBright, backgroundColor: colors.surface, color: colors.text, fontSize: 24, fontWeight: '700', paddingHorizontal: spacing.md },
-  check: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 38, height: 38, borderRadius: 19, borderWidth: 2.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.action, borderColor: colors.goldSoft },
-  checkMark: { color: colors.onAction, fontSize: 19, fontWeight: '800', lineHeight: 22 },
+  checkMark: { color: colors.onAction, fontSize: 21, fontWeight: '800', lineHeight: 24 },
   macroMark: { width: 24, height: 4, borderRadius: 2 },
   big: { color: colors.text, fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
   unit: { color: colors.muted, fontSize: 16, fontWeight: '400' },
@@ -438,7 +440,9 @@ export const useStyles = themed((colors) => ({
   centered: { textAlign: 'center' },
   wide: { alignSelf: 'stretch' },
   link: { minHeight: 48, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
-  linkLabel: { color: colors.purpleBright, fontSize: 16, fontWeight: '700' },
+  linkLabel: { color: colors.purpleBright, fontSize: 17, fontWeight: '700' },
+  /** O sublinhado mostra que o texto pode ser tocado. */
+  linkLine: { textDecorationLine: 'underline' },
   buttonLabel: { flexShrink: 1, textAlign: 'center', color: colors.onAction, fontSize: 18, fontWeight: '700' },
   pressed: { opacity: 0.7 },
   error: { color: colors.danger, fontSize: 16, lineHeight: 23 },

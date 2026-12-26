@@ -3,14 +3,16 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FeelingCard, StopCard } from '@/components/body-care';
+import { EnergyToday } from '@/components/energy-today';
+import { ExerciseGuide } from '@/components/exercise-guide-live';
 import { Choice } from '@/components/form';
 import { AdviceBox, RecordBox } from '@/components/load-advice';
 import { NorbiScene } from '@/components/norbi-scene';
 import { Stepper } from '@/components/stepper';
 import { Alert, Button, Card, ConfirmButton, LinkButton, More, Muted, Row, Screen, StateCard, useStyles } from '@/components/ui';
+import { restNoticeSupported, useRestNotice } from '@/data/rest-notice';
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
 import { WatchWorkout } from '@/components/watch-workout';
 import { tap } from '@/data/touch-feedback';
@@ -20,13 +22,14 @@ import { useCare } from '@/data/use-care';
 import { useMuscles } from '@/data/use-muscles';
 import { ZONES, zoneOf } from '@/domain/cardio';
 import {
-  addLadder, addSet, applyLoad, asksEffort, asksFeeling, changeDuration, changeRest, clock, currentExercise, doneCount, EFFORTS, effortText, elapsedSeconds, feltFine, feltWorse, FIELD_LABELS, finish, hintOf, lastOf, payloadOf, readAlert, removeExercise, removeSet, reopen, restLeft,
-  setBest, setEffort, setField, setKind, setRest, setZone, stepField, takesLadder, toggleSet, type LiveExercise, type LiveSet, type LiveWorkout,
+  addLadder, addSet, applyLoad, asksEffort, asksFeeling, backoffCut, changeDuration, clock, currentExercise, doneCount, EFFORTS, effortText, elapsedSeconds, feltFine, feltWorse, FIELD_LABELS, finish, hintOf, lastOf, offersBackoff, payloadOf, pendingEffort, rateSet, readAlert, removeExercise, removeSet, reopen,
+  setBest, setEffort, setField, setKind, setRest, setZone, stepField, takesLadder, toBackoff, toggleSet, volumeOf, type LiveExercise, type LiveSet, type LiveWorkout,
 } from '@/domain/live-workout';
 import { bestOf, recordOf } from '@/domain/load-advice';
+import { latestAssessment } from '@/domain/nutri-draft';
 import { localDateKey } from '@/domain/orbe-state';
 import { parseHistory } from '@/domain/training';
-import { outcomeOf, type SendOutcome } from '@/domain/training-catalog';
+import { MUSCLES, outcomeOf, type SendOutcome } from '@/domain/training-catalog';
 import { describeSet, SET_NAMES, setNames } from '@/domain/workouts';
 import { useColors, themed, radius, spacing } from '@/theme';
 
@@ -43,6 +46,8 @@ const MESSAGES: Partial<Record<SendOutcome, string>> = {
 
 /** O erro aparece uma vez só, perto do que foi tocado: no exercício aberto ou no fim da tela. */
 type Place = 'exercise' | 'end';
+/** Repetições que ainda sairiam, em botões pequenos: a nota completa fica para a última série. */
+const LEFT = [{ value: 10, label: '0' }, { value: 9, label: '1' }, { value: 8, label: '2' }, { value: 7, label: '3' }, { value: 6, label: '4' }, { value: 5, label: '5+' }];
 type Change = (action: (live: LiveWorkout) => LiveWorkout) => void;
 
 /** Relógio da tela, só enquanto há o que contar. */
@@ -123,14 +128,27 @@ export default function LiveScreen() {
           <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.progress, width: `${total ? (done / total) * 100 : 0}%` }]} /></View>
         </Card>
         <Alert>{problem}</Alert>
+        {done ? null : <EnergyToday />}
+        {restNoticeSupported ? <RestNotice /> : null}
         <Exercises live={live} error={errorAt('exercise')} change={changeAt('exercise')} />
         <Button variant="quiet" label="Adicionar exercício" onPress={() => router.push({ pathname: '/exercicios', params: { live: 'novo' } })} />
         <Alert>{errorAt('end')}</Alert>
         <Button variant={total && done === total ? 'primary' : 'quiet'} label="Concluir treino" onPress={() => change((current) => finish(current))} />
         <ConfirmButton label="Descartar treino" confirm="Descartar" explanation="Tudo o que você anotou neste treino será apagado e não entra no histórico." onConfirm={() => { discard(); close(); }} />
       </Screen>
-      {live.restUntil !== null ? <RestBar left={restLeft(live, now)} onChange={(seconds) => change((current) => changeRest(current, seconds))} onSkip={() => change((current) => ({ ...current, restUntil: null }))} /> : null}
     </View>
+  );
+}
+
+/** Pede uma vez a permissão para avisar o fim do descanso com outro app na frente. */
+function RestNotice() {
+  const { state, ask } = useRestNotice();
+  if (state !== 'ask') return null;
+  return (
+    <Card title="Avisar fora do app?">
+      <Muted>Assim, com outro app aberto ou a tela apagada, o celular avisa quando o descanso acabar.</Muted>
+      <Button variant="quiet" label="Ligar o aviso" onPress={ask} />
+    </Card>
   );
 }
 
@@ -211,6 +229,9 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
   const styles = useStyles();
   const local = useLocal();
   useBest(exercise);
+  const { snapshot } = useOrbe();
+  const cut = backoffCut(snapshot && latestAssessment(snapshot)?.focus?.trainingLevel);
+  const pending = pendingEffort(exercise);
   const cardio = useMuscles()(exercise) === 'cardio';
   const [picked, setPicked] = useState<number | null>(null);
   const next = exercise.sets.findIndex(({ done }) => !done);
@@ -231,7 +252,8 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
   return (
     <View style={[styles.card, local.open]}>
       <Text accessibilityRole="header" style={styles.mealTitle}>{exercise.title}</Text>
-      <AdviceBox exercise={exercise} onUse={(weight) => change((live) => applyLoad(live, index, weight))} />
+      <ExerciseGuide exercise={exercise} />
+      <AdviceBox key={index} exercise={exercise} onUse={(weight) => change((live) => applyLoad(live, index, weight))} />
       <RecordBox exercise={exercise} />
       {cardio ? (
         <>
@@ -259,6 +281,16 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
         }
         return (
           <View key={position} style={local.active}>
+            {pending >= 0 ? (
+              <View style={local.field}>
+                <Muted>{names[pending]}: quantas repetições ainda sairiam? (opcional)</Muted>
+                <View style={local.lefts}>
+                  {LEFT.map(({ value, label }) => (
+                    <Pressable key={value} accessibilityRole="button" accessibilityLabel={`${label === '5+' ? '5 ou mais' : label}. ${effortText(value)}`} onPress={() => change((live) => rateSet(live, index, pending, value))} style={({ pressed }) => [local.left, pressed && styles.pressed]}><Text style={styles.cardTitle}>{label}</Text></Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
             <Text style={styles.cardTitle}>{name}</Text>
             {hint ? <Muted>{hint}</Muted> : null}
             {before && describeSet(before) ? <Muted>Última vez: {describeSet(before)}{before.rpe ? `, ${effortText(before.rpe)}` : ''}</Muted> : null}
@@ -280,10 +312,15 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
                 </View>
               </View>
             ))}
+            {offersBackoff(exercise, position) ? <Button variant="quiet" label={`Fazer back-off (−${cut}%)`} onPress={() => change((live) => toBackoff(live, index, position, cut))} /> : null}
             <Alert>{error}</Alert>
             <Pressable accessibilityRole="button" onPress={() => tick(position)} style={({ pressed }) => [local.done, pressed && styles.pressed]}>
               <Text style={local.doneLabel}>✓  Série feita</Text>
             </Pressable>
+            <More key={`tipo-${position}`} label="Editar esta série">
+              <Choice required label="Tipo da série" options={KINDS} value={set.type} onChange={(kind) => change((live) => (kind === 'backoff' ? toBackoff(live, index, position, cut) : setKind(live, index, position, kind as LiveSet['type'])))} />
+              <Muted>Back-off: depois das séries pesadas, a carga cai {cut}% para você fazer mais repetições. Drop set: baixa a carga e continua sem descansar.</Muted>
+            </More>
           </View>
         );
       })}
@@ -296,7 +333,6 @@ function OpenExercise({ exercise, index, error, change, onWorse }: { onWorse: ()
           <Text style={styles.muted}>Descanso entre as séries</Text>
           <Stepper label="descanso" value={exercise.restSeconds ? clock(exercise.restSeconds) : 'Sem descanso'} canLess={exercise.restSeconds > 0} onLess={() => change((live) => setRest(live, index, exercise.restSeconds - 15))} onMore={() => change((live) => setRest(live, index, exercise.restSeconds + 15))} />
         </View>
-        {target ? <Choice required label={`Tipo: ${names[active]}`} options={KINDS} value={target.type} onChange={(kind) => change((live) => setKind(live, index, active, kind as LiveSet['type']))} /> : null}
         {takesLadder(exercise) ? (
           <>
             <Muted>Se for o primeiro exercício deste músculo hoje, comece pelo aquecimento.</Muted>
@@ -332,23 +368,6 @@ function Round({ icon, label, onPress }: { icon: 'less' | 'more'; label: string;
   );
 }
 
-/** Fica preso embaixo para ser visto de longe. */
-function RestBar({ left, onChange, onSkip }: { left: number; onChange: (seconds: number) => void; onSkip: () => void }) {
-  const styles = useStyles();
-  const local = useLocal();
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={[local.rest, { paddingBottom: insets.bottom + spacing.md }]}>
-      <View style={styles.row}>
-        <View style={styles.rowLabel}><Text style={styles.muted}>Descanse</Text><Text accessibilityRole="timer" style={local.count}>{clock(left)}</Text></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Tirar 15 segundos" onPress={() => onChange(-15)} style={({ pressed }) => [local.round, pressed && styles.pressed]}><Text style={[styles.value, local.onRound]}>−15</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Somar 15 segundos" onPress={() => onChange(15)} style={({ pressed }) => [local.round, pressed && styles.pressed]}><Text style={[styles.value, local.onRound]}>+15</Text></Pressable>
-        <LinkButton label="Pular" onPress={onSkip} />
-      </View>
-    </View>
-  );
-}
-
 function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number; left: number; onSaved: () => void }) {
   const styles = useStyles();
   const local = useLocal();
@@ -359,6 +378,7 @@ function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
   const seconds = elapsedSeconds(live, 0);
+  const volume = volumeOf(live, useMuscles());
   const save = async () => {
     if (sending.current) return;
     sending.current = true;
@@ -401,6 +421,13 @@ function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number
           <Stepper label="5 minutos" value={`${Math.round(seconds / 60)} min`} canLess={!busy && seconds > 60} onLess={() => update((current) => changeDuration(current, -5))} onMore={() => { if (!busy) update((current) => changeDuration(current, 5)); }} />
         </View>
       </Card>
+      {volume.sets ? (
+        <Card title="Volume do treino" help="Séries válidas, sem aquecimento. A carga total soma os quilos vezes as repetições; peso do corpo e exercícios assistidos entram só nas séries.">
+          {volume.load ? <Text style={styles.big}>{volume.load.toLocaleString('pt-BR')} <Text style={styles.unit}>kg no total</Text></Text> : null}
+          {volume.rows.map(({ muscle, sets, load }) => <Row key={muscle} label={MUSCLES[muscle] ?? muscle} detail={load ? `${Math.round(load).toLocaleString('pt-BR')} kg` : undefined} value={`${sets} ${sets === 1 ? 'série' : 'séries'}`} />)}
+          {volume.unknown ? <Muted>{volume.unknown} {volume.unknown === 1 ? 'série entra' : 'séries entram'} só no total: o músculo do exercício não é conhecido.</Muted> : null}
+        </Card>
+      ) : null}
       {live.finishedAt ? <WatchWorkout fresh from={Date.parse(live.startedAt)} to={Date.parse(live.finishedAt)} /> : null}
       {records.length ? (
         <Card title={records.length === 1 ? 'Um recorde hoje' : `${records.length} recordes hoje`}>
@@ -416,15 +443,14 @@ const useLocal = themed((colors) => ({
   efforts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   effort: { flexGrow: 1, flexBasis: '30%', minHeight: 64, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.sm },
   right: { textAlign: 'right' },
+  lefts: { flexDirection: 'row', gap: 6 },
+  left: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
   open: { borderColor: colors.goldSoft },
   active: { gap: spacing.md, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface },
   field: { gap: spacing.sm },
   controls: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   input: { flex: 1, minWidth: 0, textAlign: 'center' },
   round: { width: 56, height: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.purple },
-  onRound: { color: colors.onPurple },
   done: { minHeight: 60, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.action },
   doneLabel: { color: colors.onAction, fontSize: 18, fontWeight: '800' },
-  rest: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: spacing.md, backgroundColor: colors.cardElevated, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
-  count: { color: colors.goldSoft, fontSize: 36, fontWeight: '800', fontVariant: ['tabular-nums'] },
 }));

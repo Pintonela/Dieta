@@ -1,23 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { drawNorbi, SCENES, stageOf, type Mood, type Stage } from '../src/domain/norbi-art.ts';
+import { drawFace, drawLogo, drawNorbi, SCENES, type Mood } from '../src/domain/norbi-art.ts';
 
-test('todas as fases e humores do Norbi viram um desenho completo', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 8].map(stageOf), [1, 1, 2, 2, 3, 3, 4, 4]);
-  const seen = new Set<string>();
-  for (const stage of [1, 2, 3, 4] as Stage[]) {
-    for (const mood of ['oi', 'forte', 'festa', 'fogo', 'duvida', 'dorme', 'bravo', 'gelado'] as Mood[]) {
-      const svg = drawNorbi({ mood, stage, id: 'x' });
-      assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
-      for (const [, id] of svg.matchAll(/url\(#(\w+)\)/g)) assert.ok(svg.includes(`id="${id}"`), id);
-      seen.add(svg);
-    }
-  }
-  for (const scene of SCENES) for (const stage of [1, 2, 3, 4] as Stage[]) {
-    const svg = drawNorbi({ scene, stage, id: 'x' });
+const MOODS: Mood[] = ['oi', 'forte', 'festa', 'fogo', 'duvida', 'dorme', 'bravo', 'gelado'];
+
+test('todas as emoções e cenas do Norbi viram um desenho completo, de corpo inteiro e só de rosto', () => {
+  const drawings = [...MOODS.map((mood) => drawNorbi({ mood, id: 'x' })), ...SCENES.map((scene) => drawNorbi({ scene, id: 'x' })), ...MOODS.map((mood) => drawFace({ mood, id: 'x' })), drawLogo({ id: 'x', background: ['#000', '#fff'] })];
+  for (const svg of drawings) {
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
-    seen.add(svg);
+    for (const [, id] of svg.matchAll(/url\(#(\w+)\)/g)) assert.ok(svg.includes(`id="${id}"`), id);
   }
-  assert.equal(seen.size, 52);
+  assert.equal(new Set(drawings).size, 22);
+});
+
+test('o corpo do Norbi é o mesmo em todas as emoções', () => {
+  const shell = (mood: Mood) => /<path d="([^"]*)" fill="url\(#xcapa\)"/.exec(drawNorbi({ mood, id: 'x' }))?.[1];
+  assert.ok(shell('oi'));
+  assert.equal(new Set(MOODS.map(shell)).size, 1);
 });

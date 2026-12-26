@@ -38,6 +38,7 @@ export default function SummaryScreen() {
                 {summary.highlights.slice(0, 2).map((note, index) => <Text key={note} style={index ? styles.muted : styles.body}>{note}</Text>)}
                 {summary.highlights.length > 2 ? <More label="Ver mais observações">{summary.highlights.slice(2).map((note) => <Muted key={note}>{note}</Muted>)}</More> : null}
               </Card>
+              {snapshot.source === 'cloud' ? <Button variant="quiet" label="Conversar sobre a semana" onPress={() => router.push('/domingo')} /> : null}
               <Diet diet={summary.diet} />
               <Training summary={summary} status={trainingStatus} cloud={snapshot.source === 'cloud'} consistency={training ? consistencyOf(training, snapshot.measurements[0], now) : null} />
               <Body age={snapshot.measurements[0]?.body?.age ?? null} />
@@ -74,7 +75,7 @@ function Diet({ diet: { days, full, average } }: { diet: WeekSummary['diet'] }) 
           );
         })}
       </View>
-      <Muted>Dourado: dia completo. Roxo: falta registrar. Vazio: sem registro.</Muted>
+      <Muted>Laranja: dia completo. Roxo: falta registrar. Vazio: sem registro.</Muted>
       {average ? (
         <>
           <Muted>{full === 1 ? 'Conta de 1 dia registrado' : `Média de ${full} dias registrados`} por inteiro.</Muted>
@@ -164,7 +165,7 @@ function Weeks({ consistency }: { consistency: Consistency }) {
           </View>
         ))}
       </View>
-      <Muted>Dias de treino em cada uma das últimas {weeks.length} semanas. Dourado: meta cumprida. A última coluna é a semana atual.</Muted>
+      <Muted>Dias de treino em cada uma das últimas {weeks.length} semanas. Laranja: meta cumprida. A última coluna é a semana atual.</Muted>
       <Muted>
         Meta de {goal} dias por semana, {chosen ? 'pelos dias que você marcou na avaliação' : 'a referência do app, porque a avaliação não diz seus dias'}.{knownWeeks ? ` Cumprida em ${metWeeks} de ${knownWeeks} ${knownWeeks === 1 ? 'semana' : 'semanas'}.` : ''}
       </Muted>

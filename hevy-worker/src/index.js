@@ -1,5 +1,6 @@
 import { withAccess } from "./access.js";
 import { handleHelp, HELP_ROUTES } from "./help.js";
+import { handlePush, PUSH_ROUTES, sendDue } from "./push.js";
 import { handleHistory, HISTORY_ROUTES, keepPrevious } from "./history.js";
 import { handleNutri, NUTRI_ROUTES } from "./nutri.js";
 import { handlePhotos, PHOTO_ROUTES } from "./photos.js";
@@ -98,6 +99,13 @@ function hasSingleOrNoParameter(searchParams, name) {
 
 const normalizeEmail = (value) => (typeof value === "string" ? value.trim().toLowerCase() : "");
 const MAX_TESTERS = 20;
+const testersOf = (env) => (typeof env.ALLOWED_TESTERS === "string" ? env.ALLOWED_TESTERS.split(/[\s,;]+/).map(normalizeEmail).filter(Boolean) : []);
+const accountId = async (email) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email))), (byte) => byte.toString(16).padStart(2, "0")).join("");
+/** Contas que ainda têm acesso: quem saiu da lista para de receber avisos. */
+async function allowedIds(env) {
+  const testers = testersOf(env);
+  return new Set(await Promise.all([normalizeEmail(env.ALLOWED_EMAIL), ...(testers.length > MAX_TESTERS ? [] : testers)].filter(Boolean).map(accountId)));
+}
 
 /**
  * Quem está na sessão do Access. `owner` é o dono do app (ALLOWED_EMAIL), o único que alcança a chave do Hevy e o Google Drive.
@@ -109,11 +117,10 @@ async function getAccount(ctx, env) {
     const email = normalizeEmail((await ctx.access.getIdentity())?.email);
     if (!email.includes("@")) return null;
     const owner = email === normalizeEmail(env.ALLOWED_EMAIL);
-    const testers = typeof env.ALLOWED_TESTERS === "string" ? env.ALLOWED_TESTERS.split(/[\s,;]+/).map(normalizeEmail).filter(Boolean) : [];
+    const testers = testersOf(env);
     // Lista maior que o combinado é engano de configuração: ninguém além do dono entra.
     if (!owner && (testers.length > MAX_TESTERS || !testers.includes(email))) return null;
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email));
-    return { id: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""), owner };
+    return { id: await accountId(email), owner };
   } catch {
     return null;
   }
@@ -682,9 +689,19 @@ async function handleDriveSearch(request, env, origin, ctx) {
   }
 }
 
+// O instalador do Android fica na release pública do GitHub; o endereço curto não muda quando sai uma versão nova.
+const ANDROID_APP_URL = "https://github.com/Pintonela/Dieta/releases/download/norbi-app/Norbi.apk";
+
 export default {
+  /** A cada cinco minutos: manda os lembretes de quem os ligou no iPhone ou no navegador. */
+  async scheduled(event, env) {
+    await sendDue(env, event.scheduledTime, await allowedIds(env));
+  },
   async fetch(request, env, context) {
     const url = new URL(request.url);
+    if (url.pathname === "/android" && (request.method === "GET" || request.method === "HEAD")) {
+      return new Response(null, { status: 302, headers: { Location: ANDROID_APP_URL, "Cache-Control": "no-store" } });
+    }
     const driveRoute = url.pathname === "/api/drive/config" ||
       url.pathname === "/api/drive/oauth/exchange" ||
       url.pathname === "/api/drive/files" || url.pathname === "/api/drive/indexed" ||
@@ -696,14 +713,15 @@ export default {
     const privacyRoute = PRIVACY_ROUTES.has(url.pathname);
     const historyRoute = HISTORY_ROUTES.has(url.pathname);
     const helpRoute = HELP_ROUTES.has(url.pathname);
-    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute && !nutriRoute && !photoRoute && !privacyRoute && !historyRoute && !helpRoute) {
+    const pushRoute = PUSH_ROUTES.has(url.pathname);
+    if (url.pathname !== "/api/workouts" && url.pathname !== "/api/state" && !driveRoute && !trainingRoute && !nutriRoute && !photoRoute && !privacyRoute && !historyRoute && !helpRoute && !pushRoute) {
       return jsonResponse({ error: "Not found" }, 404);
     }
 
     const allowedOrigin = getAllowedOrigin(env);
     const requestOrigin = request.headers.get("Origin");
     // O app do celular grava a partir de uma página deste próprio Worker, já autenticada no Access.
-    const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute || photoRoute || privacyRoute || historyRoute || helpRoute) && requestOrigin === url.origin;
+    const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute || photoRoute || privacyRoute || historyRoute || helpRoute || pushRoute) && requestOrigin === url.origin;
     if (!allowedOrigin ||
         (requestOrigin !== null && requestOrigin !== allowedOrigin && !sameOriginApp)) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
@@ -713,6 +731,7 @@ export default {
     }
     const ctx = await withAccess(request, env, context);
     if (historyRoute) return handleHistory(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
+    if (pushRoute) return handlePush(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getAccount, readJsonBody });
     if (helpRoute) return handleHelp(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getAccount, readJsonBody });
     if (privacyRoute) return handlePrivacy(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (photoRoute) return handlePhotos(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });

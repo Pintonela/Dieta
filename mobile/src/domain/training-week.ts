@@ -1,5 +1,5 @@
 /**
- * Semana de treinos sugerida pela avaliação. Regras fixas, apoiadas na base do ORBE Nutri:
+ * Semana de treinos sugerida pela avaliação. Regras fixas, apoiadas na base do Norbi:
  * cada músculo 2 vezes por semana quando os dias permitem, e volume conforme a experiência.
  */
 import { goalsOf } from './goals.ts';

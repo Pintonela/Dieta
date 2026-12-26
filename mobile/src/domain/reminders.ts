@@ -4,12 +4,12 @@ import { DAYS, type OrbeSnapshot } from './orbe-state.ts';
 import { planWeek } from './training-week.ts';
 
 /** Vazio é desligado. Treino e diário guardam a hora escolhida. */
-export type ReminderSettings = { meals: boolean; water: boolean; training: string; diary: string };
-export const NO_REMINDERS: ReminderSettings = { meals: false, water: false, training: '', diary: '' };
+export type ReminderSettings = { meals: boolean; water: boolean; training: string; diary: string; sunday: boolean };
+export const NO_REMINDERS: ReminderSettings = { meals: false, water: false, training: '', diary: '', sunday: false };
 /** `weekday` como o Android conta: 1 é domingo. Sem ele, todos os dias. */
 export type Reminder = { hour: number; minute: number; weekday?: number; title: string; body: string; url: string };
 /** Só estas telas abrem pelo toque num aviso. */
-export const REMINDER_URLS = ['/', '/semana', '/diario'];
+export const REMINDER_URLS = ['/', '/semana', '/diario', '/domingo'];
 const WATER_TIMES = ['10:00', '13:00', '16:00', '19:00'];
 
 const timeOf = (text: string) => {
@@ -20,7 +20,7 @@ export function parseReminders(text: string | null): ReminderSettings {
   try {
     const raw = JSON.parse(text ?? 'null') as Partial<ReminderSettings> | null;
     const hour = (value: unknown) => (typeof value === 'string' && timeOf(value) ? value : '');
-    return { meals: raw?.meals === true, water: raw?.water === true, training: hour(raw?.training), diary: hour(raw?.diary) };
+    return { meals: raw?.meals === true, water: raw?.water === true, training: hour(raw?.training), diary: hour(raw?.diary), sunday: raw?.sunday === true };
   } catch {
     return NO_REMINDERS;
   }
@@ -52,6 +52,7 @@ export function remindersFor(settings: ReminderSettings, snapshot: OrbeSnapshot 
   if (training) for (const weekday of trainingDays(snapshot)) list.push({ ...training, weekday, title: 'Hoje tem treino', body: 'Toque para ver o treino do dia.', url: '/semana' });
   const diary = timeOf(settings.diary);
   if (diary) list.push({ ...diary, title: 'Como foi o dia?', body: 'São três toques no diário.', url: '/diario' });
+  if (settings.sunday) list.push({ hour: 18, minute: 0, weekday: 1, title: 'Vamos olhar a sua semana?', body: 'O resumo leva um minuto.', url: '/domingo' });
   return list;
 }
 /** Dias de treino sugeridos pela avaliação mais recente. Vazio quando não dá para saber. */
@@ -61,3 +62,8 @@ export function trainingDays(snapshot: OrbeSnapshot): number[] {
   if (!result || 'missing' in result) return [];
   return result.plan.days.flatMap(({ day, session }) => (session ? [((DAYS.findIndex(({ id }) => id === day) + 1) % 7) + 1] : []));
 }
+
+/** Aviso com o minuto da semana, no horário do aparelho: domingo 0:00 é zero. É o que o navegador guarda. */
+export type Slot = { at: number; title: string; body: string; url: string };
+export const slotsOf = (list: Reminder[]): Slot[] => list.flatMap(({ hour, minute, weekday, title, body, url }) =>
+  (weekday ? [weekday] : [1, 2, 3, 4, 5, 6, 7]).map((day) => ({ at: (day - 1) * 1440 + hour * 60 + minute, title, body, url }))).sort((a, b) => a.at - b.at);

@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
 
-import { Norbi } from '@/components/norbi';
+import { NorbiReveal } from '@/components/norbi-reveal';
 import { Page } from '@/components/nutri-brain';
 import { Button, Card, Muted, Row } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
@@ -19,7 +19,7 @@ export default function NoAccessScreen() {
   return (
     <Page title="Este e-mail não tem mais acesso"
       footer={<><Button label="Sair e usar outro e-mail" busy={busy} onPress={leave} />{signIn ? <Button variant="quiet" label="Tentar de novo" onPress={signIn} /> : null}</>}>
-      <Norbi mood="oi" stage={4} size={180} />
+      <NorbiReveal size={180} />
       <Card>
         <Muted>Ele saiu da lista do teste. Entre com outro e-mail convidado, ou peça o convite de novo a quem cuida do Norbi.</Muted>
         <Muted>Os dados da conta não foram apagados do servidor. Ao sair, a cópia deste aparelho é removida.</Muted>

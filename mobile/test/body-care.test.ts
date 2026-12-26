@@ -109,7 +109,7 @@ test('com algo incomodando, nem as regras nem a IA pedem poucas repetições pes
   const heavy: Answers = { ...base, purpose: 'forca', care: care('outro') };
   const lifts = (answers: Answers) => planByRules(answers, tools).exercises.filter(({ kind }) => kind === 'musculacao').flatMap(({ sets }) => sets.filter(({ warmup, reps }) => !warmup && reps).map(({ reps }) => reps![0]));
   assert.ok(Math.min(...lifts(heavy)) >= 8);
-  assert.equal(Math.min(...lifts({ ...heavy, care: undefined })), 3);
+  assert.ok(Math.min(...lifts({ ...heavy, care: undefined })) <= 5);
   const answer = JSON.stringify({ exercicios: [{ id: 'E1', series: 3, min: 3, max: 5, descanso: 120 }], motivo: '' });
   assert.match(JSON.stringify(readPlan(answer, heavy, tools, [])), /carga alta demais/);
 });

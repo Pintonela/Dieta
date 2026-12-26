@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { MethodsBrain } from '@/components/coach-methods';
@@ -11,9 +11,10 @@ import { Stepper } from '@/components/stepper';
 import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { GOALS, goalLabels, goalsOf, MAX_GOALS, topicsOf } from '@/domain/goals';
+import { kitchenMeasure } from '@/domain/measures';
 import { checkCitations, dietSources, type Source } from '@/domain/nutri-brain';
 import { readFreeKcal } from '@/domain/free-meal';
-import { createDraft, draftChanges, finishDraft, freeDayKcal, keptFoods, mealsByRules, mealSlots, prepareDraft, latestAssessment, type AssessmentWithFocus, type FreePlan, type NutriAnswers, type NutriDraft } from '@/domain/nutri-draft';
+import { createDraft, draftByRules, draftChanges, freeDayKcal, keptFoods, mealSlots, prepareDraft, latestAssessment, type AssessmentWithFocus, type FreePlan, type NutriAnswers, type NutriDraft } from '@/domain/nutri-draft';
 import { FOOD_LABELS } from '@/domain/nutri-foods';
 import { MIN_FRUIT, qualityRows } from '@/domain/food-groups';
 import { ADHERENCE, shiftSplit, splitLimits, splitOf, type Split } from '@/domain/habits';
@@ -57,7 +58,7 @@ export default function NutriScreen() {
           <MenuTile icon={{ ios: 'questionmark.bubble', android: 'forum', web: 'forum' }} label="Perguntar" detail="Respostas com as fontes" onPress={() => setMode('ask')} />
           <MenuTile icon={{ ios: 'books.vertical', android: 'science', web: 'science' }} label="Ver estudos" detail="O que a ciência diz" onPress={() => setMode('studies')} />
           <MenuTile icon={{ ios: 'person.2', android: 'school', web: 'school' }} label="Métodos de treinadores" detail="Ensine um método ao Norbi" onPress={() => setMode('methods')} />
-          <MenuTile icon={{ ios: 'book', android: 'menu_book', web: 'menu_book' }} label="Meu caderno" detail="O que você ensina e seus PDFs" onPress={() => setMode('teach')} />
+          <More label="Avançado"><MenuTile icon={{ ios: 'book', android: 'menu_book', web: 'menu_book' }} label="Meu caderno" detail="O que você ensina e seus PDFs" onPress={() => setMode('teach')} /></More>
         </Screen>
       );
     }
@@ -175,7 +176,7 @@ function DietBuilder({ snapshot, assessment, hidden, onBack }: { snapshot: OrbeS
       // Sem resposta agora, valem a base conferida e os treinadores que vêm com o app.
       const sources = dietSources(question, topics, await brain.gather(topics, question).catch(() => nothing));
       if (!useModel) {
-        setDraft(finishDraft(snapshot, prepared, mealsByRules(prepared)));
+        setDraft(draftByRules(snapshot, prepared));
         setBasis({ sources, rationale: '' });
         return;
       }
@@ -323,7 +324,7 @@ function FreeCard({ draft, free }: { draft: NutriDraft; free: FreePlan }) {
       <Muted>No lugar de {title}: {namesOf(free.days)}.</Muted>
       {day ? (
         <>
-          <Text style={styles.body}>{free.days.length > 1 ? 'Cada um desses dias fica' : 'Esse dia fica'} com {formatNumber(day.total)} kcal, contra {formatNumber(draft.total.kcal)} nos outros.</Text>
+          <Text style={styles.body}>{free.days.length > 1 ? 'Cada um desses dias fica' : 'Esse dia fica'} com cerca de {formatNumber(day.total)} kcal, contra {formatNumber(draft.total.kcal)} nos outros.</Text>
           {day.total > draft.assessment.get ? <Muted>Nesse dia você passa {formatNumber(day.total - draft.assessment.get)} kcal do seu gasto. As outras refeições não mudam para compensar.</Muted> : null}
         </>
       ) : <Muted>Sem calorias informadas, ela fica fora das somas.</Muted>}
@@ -460,7 +461,10 @@ function Review({ snapshot, draft, free, basis, notice, removed, error, onRemove
       <Muted>Não quer algum alimento? Toque em “Tirar”, e a conta é refeita{basis?.rationale ? ' pelas regras do app, sem a IA' : ''}.</Muted>
       <Alert>{error}</Alert>
       {removed.length ? <Button variant="quiet" label={`Devolver ${removed.map((key) => FOOD_LABELS[key] ?? key).join(', ')}`} onPress={() => onRemoved([])} /> : null}
-      {draft.meals.map((meal) => (
+      {(draft.second ? [{ days: draft.days.filter((day) => !draft.second!.days.includes(day)), meals: draft.meals }, draft.second] : [{ days: draft.days, meals: draft.meals }]).map((menu, index) => (
+        <Fragment key={index}>
+      {draft.second ? <Card title={`Cardápio ${index + 1}`}><Muted>{namesOf(menu.days)}. Quase as mesmas calorias, com alimentos diferentes para variar.</Muted></Card> : null}
+      {menu.meals.map((meal) => (
         <Card key={meal.id}>
           <View style={styles.row}>
             <Text accessibilityRole="header" style={[styles.mealTitle, styles.rowLabel]}>{meal.title}</Text>
@@ -470,7 +474,7 @@ function Review({ snapshot, draft, free, basis, notice, removed, error, onRemove
             <View key={item.key} style={styles.row}>
               <View style={styles.rowLabel}>
                 <Text style={styles.body}>{item.name}</Text>
-                <Text style={styles.small}>{item.qty} · {formatNumber(Number(item.kcal) || 0)} kcal</Text>
+                <Text style={styles.small}>{[item.qty, kitchenMeasure(item.key, item.grams), `${formatNumber(Number(item.kcal) || 0)} kcal`].filter(Boolean).join(' · ')}</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${item.name}`} accessibilityHint="Tira este alimento e refaz a conta" onPress={() => onRemoved([...removed, item.key ?? ''])} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
                 <Text style={styles.linkLabel}>Tirar</Text>
@@ -478,6 +482,8 @@ function Review({ snapshot, draft, free, basis, notice, removed, error, onRemove
             </View>
           ))}
         </Card>
+      ))}
+        </Fragment>
       ))}
       {basis ? <BasisCard basis={basis} /> : null}
       <SyncStatus />

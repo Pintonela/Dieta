@@ -11,7 +11,7 @@ import { Progress } from '@/components/workout-plan-view';
 import { useOrbe } from '@/data/orbe-provider';
 import { signOut } from '@/data/session';
 import { ACTIVITIES, BASICS, CIRCUMFERENCES, LEVELS, previewAssessment, SEXES } from '@/domain/assessment';
-import { ASKS, finalForm, isAnswered, TAPE_FIELDS, type Ask } from '@/domain/first-assessment';
+import { ASKS, finalForm, isAnswered, TAPE_FIELDS, tapeGuide, type Ask } from '@/domain/first-assessment';
 import { GOALS, goalsOf } from '@/domain/goals';
 import { DAYS, formatDate, isBlank, localDateKey } from '@/domain/orbe-state';
 import { HEALTH, pickHealth, readHealth } from '@/domain/safety';
@@ -126,7 +126,7 @@ function Answer({ ask, form, set }: { ask: Ask; form: Record<string, string>; se
       );
     case 'food': return <TextField multiline label="Restrições e alergias" value={form.foodRestrictions ?? ''} onChange={(value) => set('foodRestrictions', value)} />;
     case 'tape':
-      return form.sex ? <NumberFields fields={CIRCUMFERENCES.filter(({ id }) => TAPE_FIELDS[form.sex]?.includes(id))} form={form} onChange={set} />
+      return form.sex ? <>{tapeGuide(form.sex).map((line) => <Muted key={line}>• {line}</Muted>)}<NumberFields fields={CIRCUMFERENCES.filter(({ id }) => TAPE_FIELDS[form.sex]?.includes(id))} form={form} onChange={set} /></>
         : <><Muted>As medidas mudam com a categoria.</Muted>{sex}</>;
   }
 }
@@ -136,7 +136,7 @@ function Says({ mood, size = 112, children }: { mood: Mood; size?: number; child
   const local = useLocal();
   return (
     <View style={[local.says, size > 150 && local.tall]}>
-      <Norbi mood={mood} stage={4} size={size} />
+      <Norbi mood={mood} size={size} />
       <View style={[local.bubble, size <= 150 && local.beside]}><Text style={local.text}>{children}</Text></View>
     </View>
   );

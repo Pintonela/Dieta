@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { buildWriteScript } from '../src/data/cloud-write.ts';
 import { parseCloudState } from '../src/domain/orbe-state.ts';
-import { createDraft, draftChanges, freeDayKcal, mealSlots, mealsByRules, prepareDraft, type NutriAnswers } from '../src/domain/nutri-draft.ts';
+import { createDraft, draftChanges, freeDayKcal, mealSlots, mealsByRules, prepareDraft, proteinWeight, type NutriAnswers } from '../src/domain/nutri-draft.ts';
 import { GOALS } from '../src/domain/goals.ts';
 import { FOOD_LABELS, foodCatalog, readFoodRules } from '../src/domain/nutri-foods.ts';
 import { parseLibrary, sourceLabel } from '../src/domain/nutri-library.ts';
@@ -98,7 +98,7 @@ test('restrições entendidas tiram o alimento; as outras impedem o rascunho', (
 });
 
 test('restrição escrita nas preferências também conta', () => {
-  assert.deepEqual([...readFoodRules('', 'não gosto de peixe, tomate. Gosto de frango').excluded].sort(), ['atumAgua', 'tilapia', 'tomate']);
+  assert.deepEqual([...readFoodRules('', 'não gosto de peixe, tomate. Gosto de frango').excluded].sort(), ['atumAgua', 'sardinha', 'tilapia', 'tomate']);
   assert.deepEqual(readFoodRules('', 'não gosto de peixe, gosto de frango').preferred, [{ text: 'frango', keys: ['frango'] }]);
   for (const text of ['vegetariana', 'sou vegetariano', 'gosto de comida, vegana']) assert.ok(readFoodRules('', text).excluded.has('frango'), text);
   assert.ok(readFoodRules('', 'alergia a camarão').excluded.has('tilapia'));
@@ -121,10 +121,10 @@ test('restrição registrada na avaliação não some em silêncio', () => {
 });
 
 test('preferências entram, e o que não coube é avisado', () => {
-  const draft = createDraft(read(sample()), ['ter'], answers({ mealCount: 3, preferences: 'macarrão, lentilha, ovo, whey', goal: 'manutenção' }));
+  const draft = createDraft(read(sample()), ['ter'], answers({ mealCount: 3, preferences: 'macarrão, lentilha, ovo, pão integral, whey', goal: 'manutenção' }));
   const keys = keysOf(draft);
-  for (const key of ['macarrao', 'lentilha', 'whey']) assert.ok(keys.includes(key), key);
-  assert.match(draft.warnings.join(' '), /não entraram: ovo\./);
+  for (const key of ['macarrao', 'lentilha', 'ovo', 'whey']) assert.ok(keys.includes(key), key);
+  assert.match(draft.warnings.join(' '), /não entraram: pao integral\./);
   assert.ok(!keysOf(createDraft(read(sample()), ['ter'], answers())).includes('whey'), 'suplemento só com pedido ou uso atual');
   assert.ok(!keysOf(createDraft(read(sample()), ['ter'], answers({ removed: ['frango'] }))).includes('frango'));
 });
@@ -171,6 +171,22 @@ test('a gravação troca o dia, limpa as marcações dele e guarda a versão ant
   for (const field of ['mealsByDay', 'checks', 'checkDates', 'macroDietBaseByDay', 'priorityFoodsByDay']) assert.deepEqual(state[field], before[field], field);
 });
 
+test('dois cardápios na semana, proteína pelo peso de referência e aviso de cálcio', () => {
+  const week = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'] as const;
+  const draft = createDraft(read(sample()), [...week], answers());
+  assert.ok(draft.second);
+  assert.deepEqual(draft.second.days, ['ter', 'qui', 'sab']);
+  assert.ok(Math.abs(draft.second.settings.kcal - draft.total.kcal) < draft.total.kcal * 0.05);
+  assert.equal(createDraft(read(sample()), ['seg', 'ter'], answers()).second, null);
+  assert.match(createDraft(read(sample()), ['seg'], answers({ restrictions: 'leite' })).warnings.join(' '), /cálcio/);
+  assert.doesNotMatch(draft.warnings.join(' '), /cálcio/);
+  assert.deepEqual([proteinWeight(118, 175), proteinWeight(70, 178), proteinWeight(118, null)], [92, 70, 118]);
+  // Pessoa de 118 kg, 3 refeições e começo suave: antes a dieta era recusada.
+  const heavy = assessment('m-1', '2026-12-10', { weight: 118, energy: { status: 'calculated', tmb: 2090, get: 2600 } });
+  const habits = { date: '2026-12-23', kcal: 3300, source: 'typed', foods: [], adherence: 'low', barriers: ['fome'] } as unknown as NutriAnswers['habits'];
+  assert.ok(createDraft(read(sample([heavy])), ['seg'], answers({ goal: 'emagrecimento', mealCount: 3, habits })).total.kcal <= 2340);
+});
+
 test('o modelo nunca passa por cima do validador', async () => {
   const snapshot = read(sample());
   const prepared = prepareDraft(snapshot, ['seg'], answers({ restrictions: 'amendoim' }));
@@ -215,4 +231,29 @@ test('os trechos trazem título e página certos, ou dizem que a página não é
 test('sem resposta de saúde ou com cuidado especial, não monta sozinho', () => {
   assert.throws(() => createDraft(read(sample()), ['seg'], answers({ health: [] })), /pergunta de saúde/);
   assert.throws(() => createDraft(read(sample()), ['seg'], answers({ health: ['pregnancy'] })), /médico ou nutricionista/);
+});
+
+const person = (weight: number, tmb: number, get: number, age: number, sex: 'male' | 'female') => read({ ...sample([{ ...assessment('m-1', '2026-12-10'), weight, age, sex, metrics: { height: 165 }, energy: { status: 'calculated', tmb, get } }]), mealsByDay: { seg: [], ter: [] } });
+const habit = (extra: object) => ({ date: '2026-12-23', kcal: null, source: null, foods: [], adherence: null, barriers: [], ...extra });
+const SWEET = ['chocolate', 'pacoca', 'goiabada', 'pipoca'];
+
+test('60 anos ou mais, para manter: proteína perto de 1 g por kg e um doce pequeno', () => {
+  const draft = createDraft(person(62, 1094, 1650, 68, 'female'), ['seg', 'ter'], answers({ goal: 'manutenção', mealCount: 3 }));
+  assert.ok(draft.settings.proteinPerKg >= 0.8 && draft.settings.proteinPerKg <= 1.25, String(draft.settings.proteinPerKg));
+  assert.ok(keysOf(draft).some((key) => SWEET.includes(key)));
+  const none = createDraft(person(62, 1094, 1650, 68, 'female'), ['seg', 'ter'], answers({ goal: 'manutenção', mealCount: 3, habits: habit({ treat: false }) }));
+  assert.ok(!keysOf(none).some((key) => SWEET.includes(key)));
+  // Alergia vale mais que o doce: nem paçoca, nem chocolate.
+  const allergic = createDraft(person(62, 1094, 1650, 68, 'female'), ['seg', 'ter'], answers({ goal: 'manutenção', mealCount: 3, restrictions: 'amendoim, leite' }));
+  for (const menu of [allergic, ...(allergic.second ? [allergic.second] : [])]) assert.ok(!keysOf(menu).some((key) => ['pacoca', 'chocolate', 'amendoim'].includes(key)));
+});
+
+test('quem gasta muito e treina à tarde come mais antes e depois do treino, com menos arroz no almoço', () => {
+  const make = (training?: string) => createDraft(person(70, 1683, 2700, 27, 'male'), ['seg', 'ter'], answers({ goal: 'hipertrofia', mealCount: 5, habits: habit(training ? { training } : {}) }));
+  const [usual, late] = [make(), make('tarde')];
+  const part = (draft: ReturnType<typeof make>, ...ids: string[]) => draft.meals.filter(({ id }) => ids.includes(id)).flatMap(({ items }) => items).reduce((sum, item) => sum + item.kcal!, 0) / draft.total.kcal;
+  const snack = late.meals[late.meals.findIndex(({ id }) => id === 'jantar') - 1].id;
+  assert.ok(part(late, snack, 'jantar') > part(usual, snack, 'jantar') + 0.05);
+  const rice = (draft: ReturnType<typeof make>) => draft.meals.find(({ id }) => id === 'almoco')!.items.find(({ key }) => key === 'arroz')!.grams!;
+  assert.ok(rice(late) < rice(usual), `${rice(late)} ${rice(usual)}`);
 });

@@ -89,7 +89,7 @@ type OrbeData = {
   trainingStatus: TrainingStatus;
   /** Sem `force`, só busca quando a última tentativa já passou do intervalo. */
   refreshTraining: (force?: boolean) => void;
-  /** Pedidos ao Worker, um por vez, com a sessão do Access: treinos e ORBE Nutri. */
+  /** Pedidos ao Worker, um por vez, com a sessão do Access: treinos e Norbi. */
   readTraining: (script: string, timeout?: number) => Promise<TrainingReadResult>;
   /** Exercícios do Hevy, em memória enquanto o app está aberto. A cópia duradoura fica no servidor. */
   catalog: Catalog | null;

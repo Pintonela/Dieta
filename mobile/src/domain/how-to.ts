@@ -42,7 +42,7 @@ export const TOPICS: Topic[] = [
   { title: 'Evolução', open: { label: 'Abrir Evolução', path: '/evolucao' }, items: [
     { label: 'Peso, medidas e fotos', text: 'As fotos ficam só na sua conta.' },
     { label: 'Conquistas', text: 'Marcos por constância: treinos, dias seguidos e diário. Nunca por peso.' },
-    { label: 'Resumo da semana', text: 'Dieta, treino e corpo em uma tela.' },
+    { label: 'Resumo da semana', text: 'Dieta, treino e corpo em uma tela. Aos domingos, eu sugiro uma ideia para a próxima.' },
   ] },
   { title: 'Diário do dia', open: { label: 'Abrir o diário', path: '/diario' }, items: [
     { label: 'Café, álcool e estresse', text: 'Três toques por dia. Com o relógio ligado, eu mostro se mexem no seu sono.' },
@@ -67,14 +67,14 @@ export const VERSIONS: Record<Version, { title: string; has: string; steps?: { t
       'Escolha “Adicionar à Tela de Início”.',
       'Abra pelo ícone do panda. Ele pode pedir o seu e-mail mais uma vez.',
     ] },
-    extra: [SAME, { label: 'O que ainda não tem no iPhone', text: 'Relógio (sono, passos e energia) e lembretes. Por enquanto, só no app Android.' }],
+    extra: [SAME, { label: 'Lembretes', text: 'Refeição, água, treino e diário. Abra o Norbi pelo ícone do panda e ligue em Mais, Conta e dados, Lembretes.' }, { label: 'O que ainda não tem no iPhone', text: 'Relógio: sono, passos e energia. Por enquanto, só no app Android.' }],
   },
   navegador: {
     title: 'No navegador', has: ALL, install: true,
-    extra: [SAME, { label: 'Tem celular Android?', text: 'No app instalado, eu também leio o relógio e mando lembretes. O arquivo chega pelo e-mail do Norbi.' }],
+    extra: [SAME, { label: 'Tem celular Android?', text: 'No app instalado, eu também leio o relógio. O arquivo chega pelo e-mail do Norbi.' }],
   },
   android: {
-    title: 'No app Android', has: `${ALL} E tem mais duas coisas só aqui:`,
+    title: 'No app Android', has: `${ALL} E o relógio, só aqui:`,
     extra: [
       { label: 'Relógio', text: 'Sono, energia e passos do dia, e o gasto de cada treino, de relógios que gravam no Health Connect. Ligue em Mais, Conta e dados, Relógio.' },
       { label: 'Lembretes', text: 'Refeição, água, treino e diário. Ligue em Mais, Conta e dados, Lembretes.' },

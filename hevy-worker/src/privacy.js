@@ -23,6 +23,7 @@ export const TABLES = [
   ["training_items", "*"],
   // A lista vai aqui; o app busca cada imagem em /api/photos/item, para não estourar a memória.
   ["evolution_photos", "photo_id, taken_on, saved_at"],
+  ["push_devices", "times_json, zone, saved_at"], // O endereço de aviso é só do aparelho.
   ["privacy_consents", "*"],
 ];
 

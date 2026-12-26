@@ -175,7 +175,7 @@ function dietSection(snapshot: OrbeSnapshot, training: Training | null, now: Dat
       ['Calorias por dia registradas', registered ? `${plain(registered.eaten.kcal, 0)} kcal (plano desses dias: ${plain(registered.planned.kcal, 0)} kcal)` : MISSING],
       ['Proteína por dia registrada', registered ? `${plain(registered.eaten.protein, 0)} g (plano desses dias: ${plain(registered.planned.protein, 0)} g)` : MISSING],
     ]),
-    note('A média usa só os dias registrados por inteiro, comparados com o plano atual. O ORBE não guarda com segurança o consumo mais antigo: este relatório não informa a adesão à dieta antes desses 7 dias.'));
+    note('A média usa só os dias registrados por inteiro, comparados com o plano atual. O Norbi não guarda com segurança o consumo mais antigo: este relatório não informa a adesão à dieta antes desses 7 dias.'));
 }
 
 const isAssisted = (title: string) => /assist/i.test(title);
@@ -256,7 +256,7 @@ export function buildReport(snapshot: OrbeSnapshot, training: Training | null, {
   const [latest] = real.measurements;
   const chosen = new Set(sections);
   const origin = [
-    `Dieta e avaliações: ${snapshot.source === 'cloud' ? 'nuvem do ORBE' : 'backup importado do ORBE'}, atualizados em ${date(localDateKey(new Date(snapshot.importedAt)))}.`,
+    `Dieta e avaliações: ${snapshot.source === 'cloud' ? 'nuvem do Norbi' : 'backup importado'}, atualizados em ${date(localDateKey(new Date(snapshot.importedAt)))}.`,
     'Treinos: Norbi e Hevy, como registrados pela pessoa.',
     'Os dados são informados pela própria pessoa e não foram conferidos por um profissional.',
     'Composição corporal, metabolismo basal e gasto diário são estimativas. Métodos diferentes podem dar resultados diferentes.',

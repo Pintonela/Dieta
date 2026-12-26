@@ -57,7 +57,6 @@ export default function LightWeekScreen() {
         <Card title={title}>
           <Muted>{text}</Muted>
           {tips.map((tip) => <Muted key={tip}>{tip}</Muted>)}
-          {kind === 'cuidar' ? <Button label="Montar treino com cuidado" onPress={() => router.push('/novo-treino')} /> : null}
           {reasons.includes('comida') ? <Button variant="quiet" label="Ver minha dieta" onPress={() => router.push('/planejar')} /> : null}
         </Card>
         {watch}

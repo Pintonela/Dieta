@@ -16,6 +16,23 @@ export const ASKS: Ask[] = [
 /** O método com fita usa estas medidas. */
 export const TAPE_FIELDS: Record<string, string[]> = { male: ['abdomen', 'neck'], female: ['waist', 'hip', 'neck'] };
 
+/** Onde passar a fita: o ponto errado muda o resultado mais do que a conta. */
+const TAPE_HOW: Record<string, string> = {
+  abdomen: 'Abdômen: na altura do umbigo, com a fita reta em volta do corpo. Não meça na parte mais fina da cintura.',
+  waist: 'Cintura: na parte mais fina, entre as costelas e o umbigo.',
+  hip: 'Quadril: na parte mais larga do bumbum, com os pés juntos.',
+  neck: 'Pescoço: logo abaixo do pomo de adão, olhando para a frente e com os ombros soltos.',
+};
+export const tapeGuide = (sex?: string) => TAPE_FIELDS[sex ?? '']?.length ? [
+  ...TAPE_FIELDS[sex!].map((id) => TAPE_HOW[id]),
+  'Solte o ar normalmente e não encolha a barriga. A fita encosta na pele, sem apertar.',
+  'Meça duas vezes e use a média. Um centímetro a mais ou a menos já muda o resultado.',
+] : [];
+
+/** Erro padrão da equação da Navy, em pontos de gordura (Hodgdon e Beckett, 1984). Cerca de 2 em cada 3 pessoas ficam dentro dele. */
+export const TAPE_ERROR = 3.5;
+export const tapeRange = (bodyFat: number): [number, number] => [Math.max(1, Math.round(bodyFat - TAPE_ERROR)), Math.round(bodyFat + TAPE_ERROR)];
+
 export const isAnswered = ({ fields }: Ask, form: Form) => fields.some((id) => form[id]?.trim());
 
 /** Só diz que mediu com fita quem preencheu alguma medida dela. */

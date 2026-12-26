@@ -30,7 +30,7 @@ export default function InstallScreen() {
         <More label="Não acho o Bloqueador automático"><Muted>Nas Configurações, toque na lupa e escreva “bloqueador”. Se não aparecer, o seu celular não tem essa função: siga só o passo a passo.</Muted></More>
         <More label="O Play Protect mostrou um aviso"><Muted>Ele estranha apps que ainda não conhece. Confira se o arquivo veio do e-mail do Norbi. Se ele disser que o app é perigoso, não instale e responda ao e-mail.</Muted></More>
         <More label="Já tenho o Norbi instalado"><Muted>Instale por cima, sem apagar o antigo. Os seus dados ficam na conta.</Muted></More>
-        <More label="Prefiro não mudar nada no celular"><Muted>Tudo bem. Use o Norbi pelo navegador: só o relógio e os lembretes ficam de fora.</Muted></More>
+        <More label="Prefiro não mudar nada no celular"><Muted>Tudo bem. Use o Norbi pelo navegador: só o relógio fica de fora.</Muted></More>
       </Card>
       <LinkButton label="Voltar" onPress={close} />
     </Screen>

@@ -1,7 +1,8 @@
 /** Termo de privacidade do teste. Mudou o sentido do texto? Suba TERMS_VERSION: todos leem e aceitam de novo. */
-export const TERMS_VERSION = 3;
+export const TERMS_VERSION = 4;
 /** Para quem já aceitou a versão anterior. */
 export const TERMS_NEWS = [
+  'Se você ligar os lembretes no iPhone ou no navegador, guardo os horários e o endereço de aviso do aparelho.',
   'Pergunto sobre a sua saúde (gravidez, transtorno alimentar, doença ou remédio) para saber quando a dieta precisa de um profissional.',
   'Guardo até 10 versões anteriores da sua dieta, das avaliações e do diário, para você poder desfazer um engano.',
   'No botão “Preciso de ajuda”, a sua mensagem chega a quem cuida do Norbi com o seu e-mail.',
@@ -15,6 +16,7 @@ export const TERMS: { title: string; text: string[] }[] = [
     'Os dados ficam na Cloudflare, uma empresa que guarda dados em servidores de vários países.',
     'A inteligência artificial também roda lá. Ela recebe só o que o pedido precisa. Para montar a dieta, por exemplo, vão peso, altura, idade, medidas e restrições. A foto do prato vai para ser lida, e eu não a guardo.',
     'Para buscar estudos, o PubMed recebe só o tema. No código de barras, o Open Food Facts recebe só o número. As animações dos exercícios e as atualizações do app Android vêm do GitHub.',
+    'Se você ligar os lembretes no iPhone ou no navegador, guardo os dias e os horários, o fuso e o endereço de aviso do aparelho. O sinal passa pela empresa do aparelho ou do navegador (Apple, Google, Mozilla ou Microsoft), sem dizer do que é o aviso. Desligar os lembretes apaga tudo isso.',
     'Se você ligar o relógio, no app Android, eu leio passos, sono, gasto, batimentos, respiração, oxigênio e temperatura da pele. Leio só no aparelho: nada disso vai para a nuvem.',
   ] },
   { title: 'O que você pode fazer', text: ['Baixar uma cópia ou apagar a conta quando quiser, em Mais, Conta e dados, Privacidade.', 'Para retirar a sua autorização, apague a conta: sem esses dados, o Norbi não funciona.', 'Dúvidas? Toque em “Preciso de ajuda”, em Mais, ou responda ao e-mail do convite.'] },
