@@ -270,3 +270,58 @@ test('treino de 30 minutos dá pelo menos uma série a cada músculo grande, e o
     if (minutes === 30) for (const muscle of ['chest', 'lats', 'quadriceps', 'hamstrings']) assert.ok(sets[muscle] >= 1, `${muscle}: ${level} ${order} ${count}`);
   }
 });
+
+test('com prioridade, em 45 e 60 minutos, nenhum músculo grande fica sem série na semana', () => {
+  const missing: string[] = [];
+  for (const [rotation, count] of [['corpo', 2], ['corpo', 3], ['cima_baixo', 4]] as const) for (const minutes of [45, 60]) for (const level of ['iniciante', 'avançado']) for (const purpose of ['forca', 'hipertrofia'] as const) for (const order of [['ombros', 'costas', 'bracos'], ['peito'], ['gluteos'], ['posterior', 'abdomen']]) {
+    const sets = setsOf({ ...base, purpose, level, minutes, days: prefill(rotation, count), highlight: highlightMuscles(order) });
+    for (const muscle of ['chest', 'lats', 'quadriceps', 'hamstrings', 'shoulders']) if (!sets[muscle]) missing.push(`${rotation} ${count}x${minutes} ${level} ${purpose} ${order}: ${muscle}`);
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('a IA não recebe barra livre para montar o treino de iniciante, e trocar também não a oferece', () => {
+  const plans = planProgram({ ...base, level: 'iniciante', days: prefill('corpo', 3) }, tools);
+  assert.doesNotMatch(buildWeekPrompt(plans, tools, []), /Barbell (Back Squat|Bench Press|Romanian)|Back Squat \(Barbell\)|Bench Press \(Barbell\)/);
+  const [plan] = plans;
+  plan.exercises.forEach((exercise, index) => {
+    if (exercise.kind !== 'musculacao') return;
+    let now: typeof plan | null = plan;
+    for (let step = 0; step < 6 && now; step += 1) {
+      now = swapInPlan(now, index, tools);
+      assert.doesNotMatch(now?.exercises[index].libraryId ?? '', /barbell-(back-squat|bench-press|romanian)/);
+    }
+  });
+});
+
+test('toda semana de 5 ou 6 dias tem musculação em todos os dias, e o ombro não passa de 16 séries', () => {
+  const problems: string[] = [];
+  for (const { value } of ROTATIONS) for (const count of [5, 6]) for (const purpose of ['saude', 'manutencao', 'hipertrofia'] as const) for (const volume of ['menos', 'certo'] as const) for (const level of ['iniciante', 'avançado']) for (const minutes of [30, 60]) {
+    const plans = planProgram({ ...base, purpose, volume, level, minutes, days: prefill(value, count) }, tools);
+    const name = [value, count, purpose, volume, level, minutes].join(' ');
+    if (plans.some((plan) => !plan.exercises.some(({ kind }) => kind === 'musculacao'))) problems.push(`${name}: dia vazio`);
+    const sets = Object.fromEntries(weeklySets(plans).map((entry) => [entry.muscle, entry.sets]));
+    if ((sets.shoulders ?? 0) + (sets.shoulders_back ?? 0) > 16) problems.push(`${name}: ombro`);
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('quatro dias iguais sem equipamento, aos 68 anos, não deixam um dia só com equilíbrio', () => {
+  for (const focus of ['corpo', 'cima'] as const) for (const minutes of [45, 60]) {
+    const plans = planProgram({ ...base, purpose: 'manutencao', place: 'nada', level: 'iniciante', minutes, days: Array(4).fill(focus) }, tools, undefined, 68);
+    for (const plan of plans) assert.ok(plan.exercises.some(({ kind }) => kind === 'musculacao'), `${focus} ${minutes}: ${plan.title}`);
+  }
+});
+test('a IA não devolve a barra livre que as regras tiraram depois da prioridade', () => {
+  const plans = planProgram({ ...base, days: ['corpo', 'corpo', 'corpo'], minutes: 60, highlight: highlightMuscles(['ombros', 'costas']) }, tools);
+  const codes = [...buildWeekPrompt(plans, tools, []).matchAll(/^(E\d+) \| (.+?) \| (.+?) \| movimento/gm)].map(([, code, muscle, title]) => ({ code, muscle, title }));
+  const strength = plans.map((plan) => plan.exercises.filter(({ kind }) => kind === 'musculacao'));
+  const code = (title: string) => codes.find((entry) => entry.title === title)!.code;
+  const answer = strength.map((list) => list.map(({ title }) => code(title)));
+  const heavy = codes.find(({ title }) => title === 'Barbell Back Squat')!;
+  const at = strength[0].findIndex(({ muscle }) => muscle === 'quadriceps');
+  answer[0][at] = heavy.code;
+  const read = readWeek(JSON.stringify({ treinos: answer }), plans, tools, []);
+  assert.ok('plans' in read, JSON.stringify(read).slice(0, 200));
+  assert.ok(!read.plans[0].exercises.some(({ libraryId }) => libraryId === 'aberta:barbell-back-squat'));
+});

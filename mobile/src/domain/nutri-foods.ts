@@ -16,6 +16,7 @@ export const FOOD_LABELS: Record<string, string> = {
   whey: 'Dark Lab 100% Whey Chocolate', iogurte: 'Fazenda Bela Vista Iogurte Natural Desnatado', chocolate: 'Lindt Excellence 70% cacau',
   banana: 'Banana prata', laranja: 'Laranja-pera', pera: 'Pera', melancia: 'Melancia',
   brocolis: 'Brócolis cozido', cenoura: 'Cenoura cozida', abobrinha: 'Abobrinha cozida', alface: 'Alface', couve: 'Couve',
+  tofu: 'Tofu', proteinaSoja: 'Proteína de soja texturizada (seca)', proteinaVegetal: 'Proteína vegetal em pó',
   cuscuz: 'Cuscuz de milho', patinho: 'Patinho grelhado', lomboPorco: 'Lombo de porco assado',
 };
 
@@ -40,17 +41,20 @@ export const normalize = (text: string) => text.toLowerCase().normalize('NFD').r
 const BEEF = ['patinhoMoido', 'patinho'];
 const MEAT = ['frango', ...BEEF, 'lomboPorco'];
 const FISH = ['tilapia', 'atumAgua', 'sardinha'];
-const DAIRY = ['iogurte', 'whey', 'leiteDesnatado', 'chocolate', 'chocolateAoLeite', 'biscoitoChocolate', 'crackerQueijo'];
+const DAIRY = ['iogurte', 'whey', 'leiteDesnatado', 'chocolate', 'chocolateAoLeite', 'biscoitoChocolate', 'crackerQueijo', 'queijo', 'coalhada'];
 const WHEAT = ['pao_frances', 'paoIntegral', 'macarrao', 'aveia', 'biscoitoChocolate', 'crackerQueijo'];
 const PEANUT = ['amendoim', 'pastaAmendoim', 'pacoca'];
 const NUTS = ['nozes', 'castanhaCaju', 'amendoas', 'castanhaPara'];
 const CHOCOLATES = ['chocolate', 'chocolateAoLeite', 'biscoitoChocolate'];
 const SWEETS = [...CHOCOLATES, 'pacoca', 'goiabada'];
-const SOY = ['whey', 'pao_frances', 'paoIntegral', 'pipoca', ...CHOCOLATES, 'crackerQueijo'];
-const FRUITS = ['banana', 'laranja', 'pera', 'melancia', 'abacaxi', 'morango', 'mamao', 'uva', 'maca', 'abacate'];
+const SOY_FOODS = ['tofu', 'proteinaSoja'];
+const SOY = [...SOY_FOODS, 'proteinaVegetal', 'whey', 'pao_frances', 'paoIntegral', 'pipoca', ...CHOCOLATES, 'crackerQueijo'];
+/** Só aparecem nas trocas prontas, e não na dieta montada. */
+const MORE_FRUITS = ['melao', 'kiwi', 'tangerina', 'manga', 'ameixa'];
+const FRUITS = ['banana', 'laranja', 'pera', 'melancia', 'abacaxi', 'morango', 'mamao', 'uva', 'maca', 'abacate', 'goiabada', ...MORE_FRUITS];
 const LEAVES = ['alface', 'couve'];
 const VEGETABLES = ['tomate', 'brocolis', 'cenoura', 'abobrinha', ...LEAVES, 'legumes'];
-const BEANS = ['feijao', 'lentilha', 'graoDeBico'];
+const BEANS = ['feijao', 'lentilha', 'graoDeBico', 'ervilha'];
 
 /**
  * Expressões que o código entende por inteiro e os alimentos que cada uma alcança.
@@ -62,23 +66,25 @@ const VOCABULARY: [phrases: string, keys: string[], wanted?: string[]][] = [
   ['iogurte|iogurtes', ['iogurte']], ['whey|whey protein|proteina do soro', ['whey']],
   ['gluten|doenca celiaca|celiaca|celiaco|trigo|cevada|centeio', WHEAT], ['aveia', ['aveia']],
   ['pao|paes', ['pao_frances', 'paoIntegral']], ['pao frances', ['pao_frances']], ['pao integral', ['paoIntegral']], ['macarrao|massa|massas', ['macarrao']],
-  ['ovo|ovos|clara de ovo|gema', ['ovo', 'macarrao', 'biscoitoChocolate'], ['ovo']], ['soja|lecitina de soja', SOY, []],
+  ['ovo|ovos|clara de ovo|gema', ['ovo', 'macarrao', 'biscoitoChocolate'], ['ovo']], ['soja|lecitina de soja', SOY, SOY_FOODS], ['tofu', ['tofu']],
+  ['proteina de soja|proteina de soja texturizada|proteina texturizada|carne de soja|pts', ['proteinaSoja']], ['proteina vegetal|proteina vegetal em po|proteina vegana|proteina de ervilha|whey vegano|whey vegetal', ['proteinaVegetal']],
   ['amendoim|amendoins|pasta de amendoim', PEANUT, ['amendoim', 'pastaAmendoim']],
   ['nozes|noz|castanha|castanhas|oleaginosa|oleaginosas|frutos secos', [...NUTS, ...PEANUT, 'chocolate', 'chocolateAoLeite'], NUTS],
   ['castanha de caju', ['castanhaCaju']], ['castanha do para', ['castanhaPara']], ['amendoa|amendoas', ['amendoas']],
-  ['gergelim|tahine', ['gergelim', 'pao_frances', 'paoIntegral'], ['gergelim']], ['sementes', ['chia', 'gergelim', 'pao_frances', 'paoIntegral'], ['chia', 'gergelim']], ['sardinha|sardinhas', ['sardinha']], ['chia', ['chia']],
+  ['gergelim|tahine', ['gergelim', 'pao_frances', 'paoIntegral'], ['gergelim']], ['sementes', ['chia', 'gergelim', 'linhaca', 'pao_frances', 'paoIntegral'], ['chia', 'gergelim']], ['linhaca', ['linhaca'], []], ['sardinha|sardinhas', ['sardinha']], ['chia', ['chia']],
   ['peixe|peixes', FISH], ['frutos do mar|crustaceo|crustaceos|camarao|camaroes|marisco|mariscos', FISH, []], ['tilapia', ['tilapia']], ['atum', ['atumAgua']],
   ['frango|peito de frango|ave|aves', ['frango']], ['carne vermelha', [...BEEF, 'lomboPorco'], ['patinho', 'lomboPorco']], ['carne bovina|carne de boi|patinho|patinho moido|carne moida', BEEF, ['patinho']],
   ['milho', ['cuscuz', 'pipoca']], ['cuscuz', ['cuscuz']], ['pipoca', ['pipoca']], ['pacoca|pacocas|pacoquinha', ['pacoca']], ['goiabada|goiaba', ['goiabada']],
   ['carne|carnes', [...MEAT, ...FISH], ['frango', 'patinho', 'lomboPorco']], ['carne de porco|porco|carne suina|lombo|lombo de porco', ['lomboPorco']],
   ['vegetariano|vegetariana|ovolactovegetariano|ovolactovegetariana', [...MEAT, ...FISH]], ['vegano|vegana|vegetariano estrito|vegetariana estrita', [...MEAT, ...FISH, ...DAIRY, 'ovo', 'macarrao', 'paoIntegral']],
   ['chocolate|chocolates|cacau', [...CHOCOLATES, 'whey'], ['chocolate']], ['doce|doces', SWEETS],
-  ['fruta|frutas', FRUITS], ['abacaxi', ['abacaxi']], ['morango|morangos', ['morango']], ['mamao', ['mamao']], ['uva|uvas', ['uva']], ['maca|macas', ['maca']], ['abacate|abacates', ['abacate']],
+  ['fruta|frutas', FRUITS, FRUITS.filter((key) => key !== 'goiabada' && !MORE_FRUITS.includes(key))], ['abacaxi', ['abacaxi']], ['morango|morangos', ['morango']], ['mamao', ['mamao']], ['uva|uvas', ['uva']], ['maca|macas', ['maca']], ['abacate|abacates', ['abacate']],
   ['tomate|tomates', ['tomate']], ['legumes', ['tomate', 'brocolis', 'cenoura', 'abobrinha', 'legumes'], ['brocolis', 'cenoura', 'abobrinha']], ['verdura|verduras|folhas|salada|saladas', VEGETABLES, LEAVES], ['vegetal|vegetais|hortalica|hortalicas', VEGETABLES],
   ['brocolis|brocoli', ['brocolis', 'legumes'], ['brocolis']], ['cenoura|cenouras', ['cenoura', 'legumes'], ['cenoura']], ['abobrinha|abobrinhas', ['abobrinha']], ['alface', ['alface']], ['couve|couve manteiga', ['couve']],
   ['banana|bananas', ['banana']], ['laranja|laranjas', ['laranja']], ['pera|peras', ['pera']], ['melancia|melancias', ['melancia']], ['azeite|azeite de oliva', ['azeite']],
-  ['arroz', ['arroz']], ['feijao|feijoes', ['feijao']], ['lentilha|lentilhas', ['lentilha']], ['grao de bico', ['graoDeBico']], ['leguminosa|leguminosas', [...BEANS, ...PEANUT], BEANS],
-  ['batata doce', ['batataDoce']],
+  ['arroz', ['arroz']], ['feijao|feijoes', ['feijao']], ['lentilha|lentilhas', ['lentilha']], ['grao de bico', ['graoDeBico']], ['leguminosa|leguminosas', [...BEANS, ...PEANUT, ...SOY_FOODS, 'proteinaVegetal'], BEANS.filter((key) => key !== 'ervilha')],
+  ['batata doce', ['batataDoce']], ['batata|batatas|batata inglesa', ['batata', 'batataDoce'], []], ['tapioca|mandioca|aipim|macaxeira', ['tapioca'], []], ['ervilha|ervilhas', ['ervilha'], []],
+  ['melao', ['melao'], []], ['kiwi|kiwis', ['kiwi'], []], ['tangerina|tangerinas|mexerica|bergamota', ['tangerina'], []], ['manga|mangas', ['manga'], []], ['ameixa|ameixas', ['ameixa'], []],
 ];
 const KNOWN = new Map(VOCABULARY.flatMap(([phrases, keys, wanted = keys]) => phrases.split('|').map((phrase) => [phrase, { keys, wanted }] as const)));
 

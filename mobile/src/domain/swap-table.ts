@@ -78,3 +78,31 @@ export const SWAPS: { matchKey: string; options: SwapOption[] }[] = [
     { name: 'Aveia (10 g) + azeite (3 g)', qty: '13 g', grams: 13, kcal: 63, g: 3.6, c: 5.67, f: 0.9, cl: 4.77, p: 1.4 },
   ] },
 ];
+
+/** Ingredientes de cada opção, com as chaves do catálogo: é o que permite respeitar alergias e restrições. Opção sem ingrediente aqui nunca é oferecida a quem tem restrição (conferido em teste). */
+export const SWAP_FOODS: Record<string, string[]> = {
+  Melancia: ['melancia'], 'Melão': ['melao'], Kiwi: ['kiwi'], Pera: ['pera'], Laranja: ['laranja'], Tangerina: ['tangerina'], 'Banana prata': ['banana'], Manga: ['manga'], Goiaba: ['goiabada'], Ameixa: ['ameixa'],
+  'Pão integral (2 fatias)': ['paoIntegral'], 'Pão francês (1 unid.)': ['pao_frances'], 'Tapioca (goma hidratada)': ['tapioca'],
+  'Batata inglesa cozida': ['batata'], 'Batata-doce cozida': ['batataDoce'], 'Macarrão cozido': ['macarrao'],
+  'Lentilha cozida': ['lentilha'], 'Grão-de-bico cozido': ['graoDeBico'], 'Ervilha cozida': ['ervilha'],
+  'Patinho moído magro': ['patinhoMoido'], 'Tilápia / Pescada grelhada': ['tilapia'], 'Lombo suíno magro': ['lomboPorco'],
+  'Claras de ovo (4 unid.)': ['ovo'], 'Frango desfiado': ['frango'], 'Atum em água': ['atumAgua'],
+  'Queijo minas frescal': ['queijo'], 'Frango (45 g) + azeite (5 g)': ['frango', 'azeite'], 'Leite desnatado': ['leiteDesnatado'], 'Coalhada desnatada': ['coalhada'],
+  'Azeite extra-virgem': ['azeite'], 'Pasta de amendoim': ['pastaAmendoim'], 'Castanha-do-pará (2 unid.)': ['castanhaPara'], 'Amêndoas torradas': ['amendoas'], 'Nozes sem casca': ['nozes'], 'Castanha de caju': ['castanhaCaju'],
+  'Linhaça dourada/marrom': ['linhaca'], 'Aveia (10 g) + azeite (3 g)': ['aveia', 'azeite'],
+};
+
+/** Alimentos do catálogo que usam as opções de um parecido. */
+const LIKE: Record<string, string> = {
+  macarrao: 'arroz', batatadoce: 'arroz', lentilha: 'feijao', graodebico: 'feijao', tilapia: 'frango', atumagua: 'frango', patinhomoido: 'frango', patinho: 'frango', lomboporco: 'frango',
+  pastaamendoim: 'amendoim', castanhacaju: 'nozes', castanhapara: 'nozes', amendoas: 'nozes', leitedesnatado: 'iogurte',
+};
+const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Opções de um alimento: pela chave inteira ou, sem chave conhecida, pela palavra inteira do nome. "Macarrão" não é "maçã". */
+export function swapGroup(key: string, name: string): SwapOption[] {
+  const id = plain(key);
+  const byKey = SWAPS.find(({ matchKey }) => matchKey === (LIKE[id] ?? id));
+  const words = plain(name).split(/[^a-z]+/);
+  const found = byKey ?? SWAPS.find(({ matchKey }) => words.includes(matchKey));
+  return found?.options.filter((option) => !(SWAP_FOODS[option.name] ?? []).some((food) => plain(food) === id)) ?? [];
+}

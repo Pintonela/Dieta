@@ -1,4 +1,5 @@
 /** Resumo dos últimos sete dias: dieta registrada, cargas e medidas. Ausente nunca vira zero. */
+import { ASSISTED } from './live-workout.ts';
 import { extraItem, extrasOn, isPartial } from './diary.ts';
 import { hasUnknownFood, hasUnknownMacros } from './free-meal.ts';
 import { dayIdOf, DAYS, localDateKey, sumMacros, type DayId, type Macros, type OrbeSnapshot } from './orbe-state.ts';
@@ -59,7 +60,7 @@ function loadsOf({ workouts }: Training, start: string): LoadChange[] {
     const date = dayOf(workout.startTime);
     for (const exercise of workout.exercises) {
       const set = topSet(exercise);
-      if (!set || /assist/i.test(exercise.title)) continue;
+      if (!set || ASSISTED.test(exercise.title)) continue;
       const id = exerciseKey(exercise);
       const known = tops.get(id) ?? { title: exercise.title, now: null, before: null };
       if (date >= start) known.now = best([known.now, set]);

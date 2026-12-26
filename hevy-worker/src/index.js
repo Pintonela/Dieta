@@ -722,14 +722,22 @@ export default {
     const requestOrigin = request.headers.get("Origin");
     // O app do celular grava a partir de uma página deste próprio Worker, já autenticada no Access.
     const sameOriginApp = (url.pathname === "/api/state" || url.pathname === "/api/drive/index" || trainingRoute || nutriRoute || photoRoute || privacyRoute || historyRoute || helpRoute || pushRoute) && requestOrigin === url.origin;
+    // O site no GitHub Pages só usa estas rotas; as do app aceitam apenas a própria página.
+    const siteRoute = url.pathname === "/api/state" || url.pathname === "/api/workouts" || driveRoute;
     if (!allowedOrigin ||
-        (requestOrigin !== null && requestOrigin !== allowedOrigin && !sameOriginApp)) {
+        (requestOrigin !== null && !(siteRoute && requestOrigin === allowedOrigin) && !sameOriginApp)) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
-    if (request.method === "OPTIONS" && requestOrigin !== allowedOrigin) {
+    if (request.method === "OPTIONS" && !(siteRoute && requestOrigin === allowedOrigin)) {
       return jsonResponse({ error: "Origin not allowed" }, 403);
     }
     const ctx = await withAccess(request, env, context);
+    // O app diz de que conta é o pedido: uma aba antiga não grava na conta que entrou depois.
+    const claimed = request.headers.get("X-Norbi-Account");
+    if (claimed) {
+      const account = await getAccount(ctx, env);
+      if (account && account.id.slice(0, 16) !== claimed) return jsonResponse({ error: "Another account is signed in" }, 401);
+    }
     if (historyRoute) return handleHistory(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (pushRoute) return handlePush(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getAccount, readJsonBody });
     if (helpRoute) return handleHelp(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getAccount, readJsonBody });

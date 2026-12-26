@@ -6,15 +6,27 @@ const shoppingFile = () => new File(Paths.document, 'orbe-compras.json');
 
 const plansFile = () => new File(Paths.document, 'orbe-meus-treinos.json');
 const careFile = () => new File(Paths.document, 'orbe-cuidados.json');
+const draftFile = () => new File(Paths.document, 'orbe-rascunho.json');
 const lightFile = () => new File(Paths.document, 'orbe-semana-leve.json');
 const remindersFile = () => new File(Paths.document, 'orbe-lembretes.json');
 const talkFile = () => new File(Paths.document, 'orbe-domingo.txt');
 const seenFile = () => new File(Paths.document, 'orbe-conquistas.json');
 const liveFile = () => new File(Paths.document, 'orbe-treino.json');
 
+const sideOf = (target: File) => new File(`${target.uri}.novo`);
+/** O Android apaga o antigo e depois renomeia o novo. Se o app morrer entre os dois, o que vale está ao lado. */
+async function textOf(target: File): Promise<string | null> {
+  if (target.exists) return target.text();
+  const side = sideOf(target);
+  return side.exists ? side.text() : null;
+}
+async function remove(target: File) {
+  for (const entry of [sideOf(target), target]) if (entry.exists) await entry.delete();
+}
+
 export async function readSnapshot(): Promise<string | null> {
   const target = file();
-  return target.exists ? target.text() : null;
+  return textOf(target);
 }
 
 /** Cópias temporárias de fotos: só apaga o que está na pasta temporária do próprio app. */
@@ -24,21 +36,33 @@ export async function discardCached(uri: string) {
   if (target.exists) await target.delete();
 }
 
-export async function writeSnapshot(content: string) {
-  const target = file();
-  if (!target.exists) target.create();
-  await target.write(content);
+/** Grava ao lado e só então troca: faltar bateria ou espaço no meio não estraga a cópia que já existia. */
+async function replaceFile(target: File, content: string) {
+  const next = sideOf(target);
+  if (next.exists) {
+    if (target.exists) await next.delete();
+    else await next.move(target);
+  }
+  // O `move` muda o endereço do próprio objeto: a partir daqui, um novo.
+  return writeAside(sideOf(target), target, content);
 }
+async function writeAside(next: File, target: File, content: string) {
+  next.create();
+  await next.write(content);
+  await next.move(target, { overwrite: true });
+}
+
+export const writeSnapshot = (content: string) => replaceFile(file(), content);
 
 /** Apaga tudo o que o app guarda, inclusive as marcações de compra, o treino aberto e o último relatório em PDF. */
 export async function deleteSnapshot() {
-  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile(), consentFile(), remindersFile(), seenFile(), talkFile()]) if (target.exists) await target.delete();
+  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile(), consentFile(), remindersFile(), seenFile(), talkFile(), draftFile()]) await remove(target);
 }
 
 /** Marcações da lista de compras: ficam só neste aparelho. */
 export async function readShopping(): Promise<string | null> {
   const target = shoppingFile();
-  return target.exists ? target.text() : null;
+  return textOf(target);
 }
 
 export async function writeShopping(content: string) {
@@ -50,7 +74,7 @@ export async function writeShopping(content: string) {
 /** Último dia em que a conversa de domingo foi vista. */
 export async function readTalk(): Promise<string | null> {
   const target = talkFile();
-  return target.exists ? target.text() : null;
+  return textOf(target);
 }
 
 export async function keepTalk(date: string) {
@@ -62,19 +86,19 @@ export async function keepTalk(date: string) {
 /** Rotinas e treinos montados. Este arquivo é a cópia do aparelho; `use-saved.ts` cuida da nuvem. */
 export async function readPlans(): Promise<string | null> {
   const target = plansFile();
-  return target.exists ? target.text() : null;
+  return textOf(target);
 }
 
-export async function writePlans(content: string) {
-  const target = plansFile();
-  if (!target.exists) target.create();
-  await target.write(content);
-}
+export const writePlans = (content: string) => replaceFile(plansFile(), content);
+
+/** Avaliação que está sendo preenchida; `null` apaga. */
+export const readDraft = () => textOf(draftFile());
+export const writeDraft = (content: string | null) => (content === null ? remove(draftFile()) : replaceFile(draftFile(), content));
 
 /** O que a pessoa contou do próprio corpo: fica só neste aparelho. */
 export async function readLight(): Promise<string | null> {
   const target = lightFile();
-  return target.exists ? target.text() : null;
+  return textOf(target);
 }
 
 export async function writeLight(content: string) {
@@ -85,14 +109,10 @@ export async function writeLight(content: string) {
 
 export async function readCare(): Promise<string | null> {
   const target = careFile();
-  return target.exists ? target.text() : null;
+  return textOf(target);
 }
 
-export async function writeCare(content: string) {
-  const target = careFile();
-  if (!target.exists) target.create();
-  await target.write(content);
-}
+export const writeCare = (content: string) => replaceFile(careFile(), content);
 
 /** Se a pessoa já viu as boas-vindas. Não é dado dela: continua depois de remover os dados. */
 export const sawWelcome = async () => new File(Paths.document, 'orbe-boas-vindas').exists;
@@ -112,17 +132,16 @@ export async function keepGuide() {
 /** Treino em andamento: fica só neste aparelho até ser concluído. */
 export async function readLive(): Promise<string | null> {
   const target = liveFile();
-  return target.exists ? target.text() : null;
+  return textOf(target);
 }
 
 export async function writeLive(content: string | null) {
   const target = liveFile();
   if (content === null) {
-    if (target.exists) await target.delete();
+    await remove(target);
     return;
   }
-  if (!target.exists) target.create();
-  await target.write(content);
+  await replaceFile(target, content);
 }
 
 /**
@@ -139,7 +158,7 @@ export async function pickBackupText(): Promise<string | null> {
 const consentFile = () => new File(Paths.document, 'orbe-termo.json');
 export async function readConsent(): Promise<string | null> {
   const target = consentFile();
-  return target.exists ? target.text() : null;
+  return textOf(target);
 }
 export async function keepConsent(content: string) {
   const target = consentFile();
@@ -150,7 +169,7 @@ export async function keepConsent(content: string) {
 /** Conquistas já vistas, para comemorar cada uma só uma vez. */
 export async function readSeen(): Promise<string | null> {
   const target = seenFile();
-  return target.exists ? target.text() : null;
+  return textOf(target);
 }
 export async function keepSeen(content: string) {
   const target = seenFile();

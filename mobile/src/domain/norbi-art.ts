@@ -196,17 +196,25 @@ export function drawFace({ span = 142, background, mood = 'oi', id = 'rosto' }: 
 }
 
 /**
- * Símbolo da marca (26/12/2026): um "n" que é um bicho, com orelhas, olhos e a cauda listrada. Ícone B da segunda rodada em docs/conselho/icones.
- * Ocupa 352 por 273, com o centro em (268, 253).
+ * Símbolo da marca (26/12/2026): um "N" que é um panda-laranja, com orelhas, manchas claras e focinho. Opção 2 de docs/conselho/icones/rodada-8, escolhida pelo dono, com a orelha alisada.
+ * Ocupa 328 por 334, com o centro em (256, 259).
  */
-const LOGO = 'M92 366V146A36 36 0 0 1 158 128Q198 117 238 128A36 36 0 0 1 304 146V296A19 19 0 0 0 342 296C342 226 358 176 398 150C418 138 438 148 440 172C443 214 444 254 444 294C444 350 398 390 336 390C274 390 230 350 230 294V270A32 32 0 0 0 166 270V366A20 20 0 0 1 146 386H112A20 20 0 0 1 92 366Z';
-const logoEyes = (color: string) => [146, 250].map((x) => `<ellipse cx="${x}" cy="190" rx="23" ry="27" fill="${color}"/>`).join('');
-const logo = (id: string) => `<clipPath id="${id}letra"><path d="${LOGO}"/></clipPath><path d="${LOGO}" fill="#f2943f"/><g clip-path="url(#${id}letra)"><path d="M320 260Q386 276 456 254" fill="none" stroke="#f8f5fb" stroke-width="54"/></g>${logoEyes('#3a2173')}<circle cx="153" cy="181" r="8" fill="#f8f5fb"/><circle cx="257" cy="181" r="8" fill="#f8f5fb"/>`;
-/** `span` é o tamanho do quadro: 550 no ícone comum; 730 onde o Android corta as bordas em círculo. */
-export function drawLogo({ span = 550, background, id = 'marca' }: { span?: number; background?: [string, string]; id?: string } = {}) {
-  const [x, y] = [268 - span / 2, 253 - span / 2];
+const LOGO = 'M92 408V138C92 96 120 84 148 98C164 106 178 124 194 140L322 268V148C322 124 344 108 364 98C392 84 420 96 420 138V408A18 18 0 0 1 402 426H336Q324 426 315 417L190 294V408A18 18 0 0 1 172 426H110A18 18 0 0 1 92 408Z';
+const [ORANGE, CREAM, DARK, RUST] = ['#f2943f', '#fdf3e6', '#2b1a57', '#b4531f'];
+const both = (draw: (side: number) => string) => draw(-1) + draw(1);
+const spot = (side: number, x: number, y: number, rx: number, ry: number, color: string, turn = 0) => `<ellipse cx="${256 + side * x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${color}"${turn ? ` transform="rotate(${side * turn} ${256 + side * x} ${y})"` : ''}/>`;
+const logoBody = (color: string) => `<path d="${LOGO}" fill="${color}"/>`;
+const logoEars = (color: string) => both((side) => spot(side, 133, 126, 19, 16, color));
+const logoEyes = (color: string) => both((side) => spot(side, 109, 232, 31, 36, color));
+const logoPatches = both((side) => spot(side, 104, 177, 27, 15, CREAM, 16) + spot(side, 134, 286, 24, 15, CREAM, -16));
+const logoSnout = (color: string, nose: string) => `<ellipse cx="256" cy="282" rx="46" ry="34" fill="${color}"/><ellipse cx="256" cy="270" rx="18" ry="13" fill="${nose}"/><path d="M240 291Q256 306 272 291" fill="none" stroke="${nose}" stroke-width="9" stroke-linecap="round"/>`;
+const LOGO_CENTER = [256, 259];
+const logo = `${logoBody(ORANGE)}${logoEars(RUST)}${logoPatches}${logoEyes(DARK)}<circle cx="156" cy="219" r="14" fill="#fff"/><circle cx="374" cy="219" r="14" fill="#fff"/>${logoSnout(CREAM, DARK)}`;
+/** `span` é o tamanho do quadro: 460 no ícone comum; 750 onde o Android corta as bordas em círculo. */
+export function drawLogo({ span = 460, background, id = 'marca' }: { span?: number; background?: [string, string]; id?: string } = {}) {
+  const [x, y] = LOGO_CENTER.map((center) => center - span / 2);
   const back = background ? `${gradient(`${id}fundo`, ...background)}<rect x="${x}" y="${y}" width="${span}" height="${span}" fill="url(#${id}fundo)"/>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${span} ${span}">${back}${logo(id)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${span} ${span}">${back}${logo}</svg>`;
 }
-/** Uma cor só: o Android pinta assim o ícone dos lembretes e os ícones na cor do celular. Olhos e listra são furos, sem cortar a cauda. */
-export const drawSilhouette = (span: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${268 - span / 2} ${253 - span / 2} ${span} ${span}"><mask id="furos"><rect width="600" height="600" fill="#fff"/>${logoEyes('#000')}<path d="M366 262Q396 270 422 262" fill="none" stroke="#000" stroke-width="50"/></mask><path mask="url(#furos)" d="${LOGO}" fill="#fff"/></svg>`;
+/** Uma cor só: o Android pinta assim o ícone dos lembretes e os ícones na cor do celular. Olhos, orelhas e focinho são furos. */
+export const drawSilhouette = (span: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${LOGO_CENTER[0] - span / 2} ${LOGO_CENTER[1] - span / 2} ${span} ${span}"><mask id="furos"><rect width="600" height="600" fill="#fff"/>${logoEars('#000')}${logoEyes('#000')}${logoSnout('#000', '#fff')}</mask><g mask="url(#furos)">${logoBody('#fff')}</g></svg>`;

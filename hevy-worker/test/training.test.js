@@ -84,8 +84,8 @@ test("as rotas de treino exigem Access, e-mail permitido, método e origem certo
   assert.equal((await call(baseEnv, "/api/training/sync", { origin: null, method: "POST" })).status, 403);
   assert.equal((await call(baseEnv, "/api/training/outra")).status, 404);
   const preflight = await call(baseEnv, "/api/training/sync", { method: "OPTIONS", origin: site });
-  assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), site);
+  assert.equal(preflight.status, 403, "o site do GitHub Pages não alcança as rotas do app");
+  assert.equal((await call(baseEnv, "/api/state", { method: "OPTIONS", origin: site })).status, 204);
   assert.equal(hevy.calls.length, 0);
 });
 

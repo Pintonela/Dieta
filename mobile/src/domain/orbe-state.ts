@@ -146,6 +146,30 @@ export function parseCloudState(body: string, now = new Date()): OrbeSnapshot {
 /** Só responde quando as duas contas são conhecidas: dados salvos por versões antigas não trazem o código. */
 export const isOtherAccount = (before: OrbeSnapshot, next: OrbeSnapshot) => Boolean(before.account && next.account && before.account !== next.account);
 
+/**
+ * O que fazer com o que está no aparelho quando chega uma conta. `ask`: é de outra pessoa e ela ainda tem algo só aqui.
+ * `before` é a conta guardada; sem saber de quem era, segue como a mesma.
+ */
+export function onArrival(before: string | undefined, next: string | undefined, unsent: boolean): 'keep' | 'ask' | 'erase' {
+  if (!before || !next || before === next) return 'keep';
+  return unsent ? 'ask' : 'erase';
+}
+
+/**
+ * A cópia do aparelho pode ter sido cortada no meio, por falta de espaço ou de bateria.
+ * `owner`: de quem era a cópia estragada; a conta é a primeira coisa gravada. `cut`: a fila de envio pode ter se perdido.
+ */
+export function openCopy(content: string | null): { kept: string | null; owner: string | null; cut: boolean } {
+  if (content === null) return { kept: null, owner: null, cut: false };
+  try {
+    const raw: unknown = JSON.parse(content);
+    if (typeof raw === 'object' && raw !== null && 'schema' in raw) return { kept: content, owner: null, cut: false };
+  } catch { /* Cortada no meio. */ }
+  return { kept: null, owner: content.match(/^\{"account":"([^"]+)"/)?.[1] ?? null, cut: !content.includes('"pending":[]') };
+}
+/** Fica no lugar da cópia estragada até alguém entrar e responder: sem isso, fechar o app esqueceria de quem era o resto. */
+export const ownerMark = (account: string) => JSON.stringify({ account, pending: [] });
+
 /** Conta sem dieta nem avaliação: o app mostra por onde começar. */
 export const isBlank = ({ mealsByDay, measurements }: OrbeSnapshot) => !measurements.length && !DAYS.some(({ id }) => mealsByDay[id]?.length);
 

@@ -62,7 +62,7 @@ export default function WelcomeScreen() {
       <Progress at={at} count={steps.length} />
       {page === 'moods' ? (
         <View style={local.moods}>{(['oi', 'fogo', 'bravo', 'gelado'] as const).map((value) => <Norbi key={value} mood={value} size={128} />)}</View>
-      ) : <View style={local.hero}>{at === 0 ? <NorbiReveal mood={mood} size={230} /> : <Norbi mood={mood} size={items || page === 'version' ? 130 : 230} />}</View>}
+      ) : <View style={local.hero}>{at === 0 ? <NorbiReveal ready mood={mood} size={230} /> : <Norbi mood={mood} size={items || page === 'version' ? 130 : 230} />}</View>}
       {text.map((line) => <Text key={line} style={local.text}>{line}</Text>)}
       {items ? <Card><Tips items={items} /></Card> : null}
       {page === 'version' ? <><ThisVersion /><Muted>Este guia fica sempre em Mais, em “Como usar o Norbi”.</Muted></> : null}

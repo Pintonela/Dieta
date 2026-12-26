@@ -1,10 +1,13 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
 
 import { ConsentGate } from '@/components/consent-gate';
 import { Crash, ScreenGuard } from '@/components/crash';
+import { Handover } from '@/components/handover';
+import { Opening } from '@/components/opening';
 import { ReminderSync } from '@/components/reminder-sync';
 import { RestAlarm } from '@/components/rest-alarm';
 import { RestTimer } from '@/components/rest-timer';
@@ -22,6 +25,8 @@ export const ErrorBoundary = Crash;
 
 export default function RootLayout() {
   const scheme = useScheme();
+  const [opening, setOpening] = useState(true);
+  const opened = useCallback(() => setOpening(false), []);
   // O fundo atrás das telas aparece ao abrir o teclado e ao trocar de tela.
   useEffect(() => {
     paintBrowser(palettes[scheme].background);
@@ -36,11 +41,16 @@ export default function RootLayout() {
     <ThemeProvider value={themes[scheme]}>
       <OrbeProvider>
         <LiveProvider>
+          {/* Com a abertura na frente, o leitor de tela não lê o que está atrás. */}
+          <View style={{ flex: 1 }} aria-hidden={opening} accessibilityElementsHidden={opening} importantForAccessibility={opening ? 'no-hide-descendants' : 'auto'}>
           <Stack screenOptions={{ headerShown: false }} screenLayout={({ children }) => <ScreenGuard>{children}</ScreenGuard>} />
           <ConsentGate />
           <RestTimer />
+          </View>
+          <Handover />
           <RestAlarm />
           <ReminderSync />
+          <Opening onClose={opened} />
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         </LiveProvider>
       </OrbeProvider>

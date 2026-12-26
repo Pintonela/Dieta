@@ -156,6 +156,14 @@ Lista completa e ordem em `docs/ROTEIRO.md`. Pendências desta etapa:
 - **Aceito:** colunas dos dias em Dieta têm 34 px de largura em tela de 320 px (altura de 150 px).
 - **Falta:** aparelho real, IA e PubMed reais com os prompts novos. Depois de publicar: liberar e convidar os dois próximos testadores.
 
+## Notas do relógio refeitas (26/12/2026, só local)
+
+- **Sono** (`sleepScore`): tempo 50, regularidade 30, interrupções 20, a divisão publicada pela Apple. A régua do tempo zera 2 h abaixo da referência da idade.
+- **Energia ao acordar** (`energyScore`): noite 40, sono da semana 15, variação do coração 15, batimentos dormindo 15, esforço de ontem 10, outros sinais 5. Normal da pessoa em 28 dias; coração e variação pela distância em desvios.
+- **Energia agora** (`energyNow`): cai com horas acordado e movimento. A dica de treino segue a nota da manhã. As taxas de queda são escolha do Norbi, sem estudo que as fixe.
+- **Gasto do dia** (`domain/watch-spend.ts`): total do relógio corrigido pelo gasto real, senão pela fórmula. Não muda a meta e não vai para a nuvem. Permissão nova `READ_TOTAL_CALORIES_BURNED`: precisa de APK novo.
+- Samsung e Garmin não publicam a fórmula: não prometer número igual. **Falta validar em relógio real.**
+
 ## Privacidade e relógio (25/12/2026, PR 89, publicado)
 
 - **Privacidade** (`hevy-worker/src/privacy.js`, `privacidade.tsx`, `consentimento.tsx`, `consent-gate.tsx`, `domain/privacy.ts`): pedido de autorização com dois itens que a pessoa marca (18 anos e dados de saúde), antes de usar a conta. Conta nova vê a apresentação e aceita antes da primeira avaliação. Em Mais, Conta e dados, Privacidade: ler o termo, baixar uma cópia com as fotos e apagar a conta (pede para escrever APAGAR). Mudou o sentido do texto? Subir `TERMS_VERSION`. Migração `0008_privacy_consents.sql` aplicada em 25/12/2026. Aceite da conta principal conferido no banco. Tela `sem-acesso` (e-mail que saiu da lista não vê mais a cópia antiga do aparelho): publicada (PR 90). Foto do prato em destaque na aba Hoje e na tela `comi`: publicada (PR 91). O aceite é cobrado pelo app, e não pelo servidor.
@@ -187,7 +195,7 @@ Local, não publicado. Testes automáticos e tela de 360 px no computador; nada 
 - **Descanso fora do app** (`rest-notice.ts`, `modules/descanso`): no APK 1.4.0, contagem regressiva na barra de notificações, feita pelo próprio Android, e aviso no fim com alarme exato. APK antigo: só até que horas vai. Navegador do computador: aviso no fim. No iPhone, nada com o app em segundo plano. Não visto em aparelho.
 - **APK novo obrigatório:** `runtimeVersion` 2, versão 1.4.0 (`versionCode` 6), por causa da peça nativa e das permissões de alarme. Quem tem a 1.3 deixa de receber atualização por dentro e vê o aviso de baixar o app. `USE_EXACT_ALARM` precisa ser justificada ou retirada antes da Play Store.
 - **Energia do relógio** (`energy-today.tsx`): nota do dia e dica no começo do treino, sem mudar carga. Iniciar o treino no relógio pede um app próprio de Wear OS (`docs/ROTEIRO.md`).
-- **Ícone (decisão do dono, 26/12/2026):** o "n" com olhos e cauda, `drawLogo` em `norbi-art.ts`; substitui o panda no ícone, na abertura e nos avisos. O panda segue como mascote: `norbi-reveal.tsx` gira o "n" e mostra o panda na apresentação, em Mais e em `sem-acesso`. Os desenhos e as notas estão em `docs/conselho/icones` (local).
+- **Ícone (decisão do dono, 26/12/2026):** o "N" maiúsculo com orelhas, manchas claras e sorriso (opção 2 da rodada 8, nota 74,7 contra 72,2 da anterior), `drawLogo` em `norbi-art.ts`; substitui o panda no ícone, na abertura e nos avisos. O panda segue como mascote: `norbi-reveal.tsx` gira o "n" e mostra o panda na apresentação, em Mais e em `sem-acesso`. Os desenhos e as notas estão em `docs/conselho/icones` (local).
 - **Regras do profissional (26/12/2026):** de 2 a 6 treinos de musculação por semana; frente e parte de trás do ombro somam até 16 séries; treino com menos de 45 min começa com uma série de cada músculo que a semana ainda não treinou.
 - **Auditoria:** segurança 96, regressão 82, saúde e treino 74; nota do presidente 84, antes das correções. Celular real e acessibilidade não foram auditados.
 - **Ordem de publicação:** o Worker precisa ir antes do app, porque o antigo recusa `backoff`.
@@ -197,3 +205,31 @@ Local, não publicado. Testes automáticos e tela de 360 px no computador; nada 
 - O texto do app, os pedidos à IA e o identificador do Android (`br.com.appnorbi`, antes `com.orbe.saude`) passaram a ser Norbi. O Android trata como outro app: quem tinha a versão 1.3 instala a 1.4 e apaga a antiga.
 - Ficam com o nome antigo, sem aparecer para ninguém: chaves e arquivos salvos no aparelho (`orbe-*`), tabelas `orbe_nutri_*` e nomes de arquivos do código. Trocar perderia dados ou pediria migração. O site antigo, no GitHub Pages, continua como ORBE Saúde.
 - **Downloads do Android na Cloudflare:** `https://baixar.appnorbi.com.br`, Worker `norbi-arquivos` (`hevy-worker/downloads`), sem banco nem chave. O deploy leva a atualização e o `Norbi.apk` guardado na release `norbi-app`. Antes de deixar o repositório privado: todos com o app 1.4, desligar o GitHub Pages (site antigo) e conferir os limites do plano gratuito para as automações.
+
+## Correções da auditoria de pré-lançamento (26/12/2026, só local)
+
+Testado por testes automáticos e no navegador com nuvem simulada. **Falta celular e relógio reais.**
+
+- **Dieta** (`swap-table.ts`, `swaps.ts`, `safety.ts`, `nutri-draft.ts`): troca na porção equivalente e respeitando restrições; não monta perda de peso para quem está abaixo do peso; usa o gasto real quando confiável.
+- **Treino** (`load-advice.ts`, `workout-plan.ts`): carga leve também sobe, série faltando segura a carga, volta de pausa reduz 10, 20 ou 30%, e iniciante não recebe barra livre quando há alternativa.
+- **Relógio** (`health.ts`, `watch-spend.ts`): sono curto tem teto na nota, cochilo não muda a manhã, energia nunca sobe durante o dia, gasto real vale mais que a fórmula.
+- **Dados** (`water.ts`, `orbe-provider.tsx`, `snapshot-storage.ts`): água por acréscimo com `id` em `diary[data].drinks`; cópia estragada não leva junto treino, rotinas e cuidados; gravação em arquivo ao lado; reenvio ao voltar ao app ou à internet.
+- **Sair da conta**: pede confirmação, espera o que falta enviar e, no Android, encerra a sessão do Access (`cloud-logout.tsx`).
+- **Servidor e publicação**: o site do GitHub Pages só alcança `/api/state`, `/api/workouts` e `/api/drive/*`; ações do deploy presas por código e pacotes por data (`npm_config_before`).
+- **Risco aceito por ora:** a atualização do app Android não é assinada; depende da segurança da conta da Cloudflare. Assinar exige uma chave guardada por quem cuida do projeto e um APK novo.
+- **Terceira rodada:** noite partida é uma só e cochilo longo da noite fica fora; pão nunca entra para quem evita glúten; "até a falha" sai em qualquer exercício livre; rascunho da avaliação guardado no aparelho (`use-form-draft.ts`); troca de conta pergunta antes de apagar (`handover.tsx`); pedidos do app levam `X-Norbi-Account`, e o Worker responde 401 se for outra conta.
+- **Notas finais da auditoria por IA (26/12/2026, com as novidades):** treino 9,1; contas e segurança 9,1; relógio, dieta e telas 9,0. Só código e simulação.
+
+## Relógio com três índices e proteína por objetivo (26/12/2026, só local)
+
+- **Prontidão, carga da semana e batimentos do treino** (`readiness.ts`): variação do coração em 7 noites 50, repouso 25, eficiência 15, temperatura 10; 7 dias contra 28; zonas e queda em 1 minuto. **Recomposição** (`recomposition.ts`) em Evolução: peso médio, ritmo, comida, cintura, cintura pela altura e massa magra pela altura.
+- **Permissão nova:** VO2 máximo (`READ_VO2_MAX`). Termo na versão 5: todos aceitam de novo.
+- **Proteína** (`nutri-draft.ts`): manter o corpo mira 1,2 g por kg (1,0 a partir dos 60), faixa de 0,8 a 1,2; ganhar ou manter músculo mira 1,6, faixa de 1,5 a 2,3. Sem carne, muitas dietas ficam perto de 1,2 e avisam. O limite manual subiu para 2,3 no app e no site.
+- **Aberto:** exames de sangue no app, base de 60 dias (o Android abre 30) e teste com relógio real.
+- **Ícone:** ver a decisão do dono acima. **Abertura** (`opening.tsx`): ao abrir em `/`, o "n" vira o Norbi em tela cheia; até a pessoa ver a apresentação, ele também escreve "Boas-vindas ao Norbi!". Um toque pula, e quem reduz as animações não vê o giro.
+
+## Dietas sem carne (26/12/2026)
+
+- Entraram tofu (TACO), proteína de soja texturizada e proteína vegetal em pó (USDA). Só aparecem para quem não come carne nem peixe, ou para quem pede.
+- O pó só entra em objetivo de músculo ou emagrecimento, quando a comida não chega a 1,5 g de proteína por kg, e a pessoa é avisada.
+- Nos 896 perfis simulados, a mediana para ganhar músculo foi de 1,12–1,39 para 1,51–1,55 g por kg. Parte dos perfis ainda fica abaixo e recebe aviso. Falta conferência do nutricionista.

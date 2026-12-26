@@ -14,7 +14,7 @@ const REFRESH = { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' } a
 const TEXTS = {
   ready: { title: 'Tem uma versão nova!', text: 'Leva poucos segundos. O que você marcou continua guardado.' },
   latest: { title: 'Tudo em dia', text: 'Você já está na versão mais nova.' },
-  install: { title: 'Esta precisa ser instalada', text: 'A novidade mexe em peças do celular. O arquivo chega pelo e-mail do Norbi. Instale por cima, sem apagar o antigo.' },
+  install: { title: 'Esta precisa ser instalada', text: 'A novidade mexe em peças do celular. O arquivo chega pelo e-mail do Norbi. Toque abaixo para ver como.' },
 };
 
 export default function UpdateScreen() {

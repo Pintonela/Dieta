@@ -16,7 +16,7 @@ const dark = {
   highlight: '#54428a',
   border: 'rgba(169, 139, 214, 0.2)',
   /** Contorno dos botões de apoio. */
-  outline: 'rgba(169, 139, 214, 0.6)',
+  outline: 'rgba(169, 139, 214, 0.72)',
   /** Luz de cima e sombra embaixo: dá relevo aos cartões sem peso para o celular. */
   lift: 'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px rgba(0, 0, 0, 0.28)',
   /** Botão principal e item escolhido; `onAction` é o que se escreve em cima. */

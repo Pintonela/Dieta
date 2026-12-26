@@ -1,14 +1,18 @@
 import { Platform, TurboModuleRegistry } from 'react-native';
 import type * as HealthConnect from 'react-native-health-connect';
 
-import { HEALTH_DAYS, healthWindows, measuredTotal, nightOf, signalIn, stageOf, type HealthDay, type HealthStatus, type Night, type Reading, type Signals, type SleepSession, type WatchWorkout } from '@/domain/health';
+import { HEALTH_DAYS, healthWindows, mean, measuredTotal, nightOf, restIn, signalIn, stageOf, type HealthDay, type HealthStatus, type Night, type Reading, type Signals, type SleepSession, type WatchWorkout } from '@/domain/health';
 import { localDateKey } from '@/domain/orbe-state';
+import { beatsWithin } from '@/domain/readiness';
 
 const read = <T extends string>(recordType: T) => ({ accessType: 'read' as const, recordType });
 const BASIC = [read('Steps'), read('SleepSession'), read('ActiveCaloriesBurned')];
-const EXTRA = [read('HeartRate'), read('HeartRateVariabilityRmssd'), read('RespiratoryRate'), read('OxygenSaturation')];
+/** O dia inteiro, com o corpo parado. Alguns relógios, como os da Samsung, podem mandar só este. */
+const TOTAL = read('TotalCaloriesBurned');
+const EXTRA = [TOTAL, read('HeartRate'), read('HeartRateVariabilityRmssd'), read('RespiratoryRate'), read('OxygenSaturation')];
 /** Nem todo celular tem este tipo. Por isso a falta dele não faz o Norbi pedir de novo. */
 const SKIN = read('SkinTemperature');
+const BREATH = read('Vo2Max');
 
 /** O Expo Go e o iPhone não trazem o módulo. Conferir antes evita que carregar a biblioteca derrube o app. */
 export const healthSupported = Platform.OS === 'android' && TurboModuleRegistry.get('HealthConnect') !== null;
@@ -31,13 +35,13 @@ export async function healthStatus(): Promise<HealthStatus> {
 /** Quem ligou o relógio numa versão anterior precisa autorizar os sinais novos. */
 export async function signalsGranted() {
   const granted = await library().getGrantedPermissions();
-  return EXTRA.every((entry) => has(granted, [entry]));
+  return [...BASIC, ...EXTRA].every((entry) => has(granted, [entry]));
 }
 
 /** Só leitura: o Norbi nunca grava no Health Connect. */
 export async function askHealth(): Promise<HealthStatus> {
   kept = null;
-  await library().requestPermission([...BASIC, ...EXTRA, SKIN]);
+  await library().requestPermission([...BASIC, ...EXTRA, SKIN, BREATH]);
   return someGranted(await library().getGrantedPermissions());
 }
 
@@ -58,61 +62,101 @@ async function readSessions(range: Span): Promise<SleepSession[]> {
 }
 
 /** Um período inteiro de uma vez, em páginas: gasta bem menos da cota do Android do que perguntar noite por noite. */
-async function readAll<T extends 'HeartRateVariabilityRmssd' | 'RespiratoryRate' | 'OxygenSaturation' | 'SkinTemperature'>(recordType: T, range: Span) {
+async function readAll<T extends 'HeartRateVariabilityRmssd' | 'RespiratoryRate' | 'OxygenSaturation' | 'SkinTemperature' | 'HeartRate' | 'Vo2Max'>(recordType: T, range: Span, access?: Access) {
   const all: HealthConnect.RecordResult<T>[] = [];
   let pageToken: string | undefined;
-  for (let page = 0; page < 8; page += 1) {
+  for (let page = 0; page < 20; page += 1) {
     const result: HealthConnect.ReadRecordsResult<T> = await library().readRecords(recordType, { timeRangeFilter: filter(range), ascendingOrder: false, ...(pageToken ? { pageToken } : {}) });
     all.push(...result.records);
     pageToken = result.pageToken;
     if (!pageToken) break;
   }
+  // Sobrou página: faltam as noites mais antigas.
+  if (pageToken && access) access.partial = true;
   return all;
 }
 
-async function readSignals(range: Span): Promise<Record<keyof Signals, Reading[]>> {
+/** O que a pessoa liberou. Tipo negado fica ausente; tipo liberado que falha é falha, e não "sem dados". */
+type Access = { may: (type: string) => boolean; /** Um sinal secundário falhou: a leitura vale, mas logo é refeita. */ partial: boolean };
+const extra = async <T,>(access: Access, type: string, get: () => Promise<T>, none: T): Promise<T> => {
+  if (!access.may(type)) return none;
+  try {
+    return await get();
+  } catch {
+    access.partial = true;
+    return none;
+  }
+};
+
+async function readSignals(range: Span, access: Access): Promise<Record<keyof Signals, Reading[]>> {
   const instant = (time: string, value: number) => ({ from: Date.parse(time), to: Date.parse(time), value });
   const [hrv, breath, oxygen, skin] = await Promise.all([
-    readAll('HeartRateVariabilityRmssd', range).then((all) => all.map((entry) => instant(entry.time, entry.heartRateVariabilityMillis))).catch(() => []),
-    readAll('RespiratoryRate', range).then((all) => all.map((entry) => instant(entry.time, entry.rate))).catch(() => []),
-    readAll('OxygenSaturation', range).then((all) => all.map((entry) => instant(entry.time, entry.percentage))).catch(() => []),
-    readAll('SkinTemperature', range).then((all) => all.flatMap(({ deltas }) => deltas.map(({ time, delta }) => instant(time, delta.inCelsius)))).catch(() => []),
+    extra(access, 'HeartRateVariabilityRmssd', () => readAll('HeartRateVariabilityRmssd', range, access).then((all) => all.map((entry) => instant(entry.time, entry.heartRateVariabilityMillis))), []),
+    extra(access, 'RespiratoryRate', () => readAll('RespiratoryRate', range, access).then((all) => all.map((entry) => instant(entry.time, entry.rate))), []),
+    extra(access, 'OxygenSaturation', () => readAll('OxygenSaturation', range, access).then((all) => all.map((entry) => instant(entry.time, entry.percentage))), []),
+    extra(access, 'SkinTemperature', () => readAll('SkinTemperature', range, access).then((all) => all.flatMap(({ deltas }) => deltas.map(({ time, delta }) => instant(time, delta.inCelsius)))), []),
   ]);
   return { hrv, breath, oxygen, skin };
 }
 
 /** Só durante o sono principal: é o momento mais parecido entre um dia e outro. */
-async function withSignals(night: Night, readings: Record<keyof Signals, Reading[]>): Promise<Night> {
-  const rate = await library().aggregateRecord({ recordType: 'HeartRate', timeRangeFilter: filter([new Date(night.from), new Date(night.to)]) }).catch(() => null);
+async function withSignals(night: Night, readings: Record<keyof Signals, Reading[]>, access: Access): Promise<Night> {
+  // De 10 em 10 minutos: a média é da noite, e o menor trecho é o coração em repouso, sem o ruído de uma batida só.
+  const slices = await extra(access, 'HeartRate', () => library().aggregateGroupByDuration({ recordType: 'HeartRate', timeRangeFilter: filter([new Date(night.from), new Date(night.to)]), timeRangeSlicer: { duration: 'MINUTES', length: 10 } }), []);
+  const beats = slices.flatMap(({ result }) => measuredTotal(result.BPM_AVG, result.dataOrigins, 220) || []);
   const pick = (key: keyof Signals) => signalIn(readings[key], night, key);
-  return { ...night, heart: measuredTotal(rate?.BPM_AVG, rate?.dataOrigins, 220) || null, signals: { hrv: pick('hrv'), breath: pick('breath'), oxygen: pick('oxygen'), skin: pick('skin') } };
+  return { ...night, heart: beats.length ? Math.round(mean(beats)) : null, rest: restIn(beats), signals: { hrv: pick('hrv'), breath: pick('breath'), oxygen: pick('oxygen'), skin: pick('skin') } };
 }
 
-/** A soma do Health Connect já junta celular e relógio sem contar duas vezes. Um tipo negado fica ausente. */
-async function readDays(now: Date, count: number): Promise<HealthDay[]> {
+/** A soma do Health Connect já junta celular e relógio sem contar duas vezes. */
+async function readDays(now: Date, count: number, access: Access): Promise<HealthDay[]> {
   const { aggregateRecord } = library();
   const windows = healthWindows(now, count);
   // Começa um dia antes para pegar inteiro o sono que atravessa a primeira noite.
   const range = [new Date(windows[0].night[0].getTime() - 86_400_000), now] as const;
-  const [sessions, readings] = await Promise.all([readSessions(range).catch(() => []), readSignals(range)]);
+  const [sessions, readings, breaths] = await Promise.all([access.may('SleepSession') ? readSessions(range) : [], readSignals(range, access), extra(access, 'Vo2Max', () => readAll('Vo2Max', range, access), [])]);
+  const vo2 = new Map(breaths.flatMap(({ time, vo2MillilitersPerMinuteKilogram: value }) => (value >= 10 && value <= 95 ? [[localDateKey(new Date(time)), value] as const] : [])).reverse());
   return Promise.all(windows.map(async ({ date, day, night }) => {
     const slept = nightOf(sessions, night);
-    const [steps, active, full] = await Promise.all([
-      aggregateRecord({ recordType: 'Steps', timeRangeFilter: filter(day) }).catch(() => null),
-      aggregateRecord({ recordType: 'ActiveCaloriesBurned', timeRangeFilter: filter(day) }).catch(() => null),
-      slept && withSignals(slept, readings),
+    const [steps, active, total, full] = await Promise.all([
+      access.may('Steps') ? aggregateRecord({ recordType: 'Steps', timeRangeFilter: filter(day) }) : null,
+      access.may('ActiveCaloriesBurned') ? aggregateRecord({ recordType: 'ActiveCaloriesBurned', timeRangeFilter: filter(day) }) : null,
+      extra(access, 'TotalCaloriesBurned', () => aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter: filter(day) }), null),
+      slept && withSignals(slept, readings, access),
     ]);
-    return { date, steps: measuredTotal(steps?.COUNT_TOTAL, steps?.dataOrigins, 200_000), activeKcal: measuredTotal(active?.ACTIVE_CALORIES_TOTAL?.inKilocalories, active?.dataOrigins, 20_000), night: full };
+    return { date, vo2: vo2.get(date) ?? null, steps: measuredTotal(steps?.COUNT_TOTAL, steps?.dataOrigins, 200_000), activeKcal: measuredTotal(active?.ACTIVE_CALORIES_TOTAL?.inKilocalories, active?.dataOrigins, 20_000), totalKcal: measuredTotal(total?.ENERGY_TOTAL?.inKilocalories, total?.dataOrigins, 20_000), night: full };
   }));
 }
 
 /** Só na memória. O Android limita quantas leituras o app faz: a cada volta, relê apenas os 2 últimos dias. */
-let kept: { at: number; days: HealthDay[] } | null = null;
-export async function readHealth(now = new Date()): Promise<HealthDay[]> {
+let partial = false;
+let kept: { at: number; days: HealthDay[]; partial: boolean } | null = null;
+let reading: Promise<HealthDay[]> | null = null;
+/** Duas telas pedindo juntas usam a mesma leitura. */
+export function readHealth(now = new Date()): Promise<HealthDay[]> {
+  reading ??= readOnce(now).finally(() => { reading = null; });
+  return reading;
+}
+async function readOnce(now: Date): Promise<HealthDay[]> {
   const fresh = kept && now.getTime() - kept.at < 3_600_000 && kept.days.at(-1)?.date === localDateKey(now) ? kept : null;
-  const days = fresh ? [...fresh.days.slice(0, -2), ...(await readDays(now, 2))] : await readDays(now, HEALTH_DAYS);
-  kept = { at: fresh?.at ?? now.getTime(), days };
+  const granted = await library().getGrantedPermissions();
+  const access: Access = { may: (type) => has(granted, [{ recordType: type }]), partial: false };
+  const days = fresh ? [...fresh.days.slice(0, -2), ...(await readDays(now, 2, access))] : await readDays(now, HEALTH_DAYS, access);
+  // Reler só dois dias não completa as noites que faltaram antes: o aviso fica até a leitura inteira.
+  partial = access.partial || Boolean(fresh?.partial);
+  // Leitura incompleta vale só 5 minutos: tempo para o Android liberar mais consultas.
+  kept = { at: access.partial ? now.getTime() - 3_300_000 : fresh?.at ?? now.getTime(), days, partial };
   return days;
+}
+/** Algum sinal liberado não pôde ser lido agora: o que falta na tela é falha da leitura, e não do relógio. */
+export const healthPartial = () => partial;
+
+/** Dois aparelhos no mesmo treino: vale o que mediu mais, para não misturar os batimentos. */
+function oneOrigin<T extends { samples: unknown[]; metadata?: { dataOrigin?: string } }>(records: T[]): T[] {
+  const byOrigin = new Map<string, T[]>();
+  for (const record of records) byOrigin.set(record.metadata?.dataOrigin ?? '', [...(byOrigin.get(record.metadata?.dataOrigin ?? '') ?? []), record]);
+  const size = (list: T[]) => list.reduce((sum, { samples }) => sum + samples.length, 0);
+  return [...byOrigin.values()].sort((a, b) => size(b) - size(a))[0] ?? [];
 }
 
 const workouts = new Map<string, WatchWorkout>();
@@ -122,15 +166,19 @@ export async function readWorkout(from: number, to: number): Promise<WatchWorkou
   if (known) return known;
   if (!(to > from) || (await healthStatus()) !== 'ready') return 'off';
   const timeRangeFilter = filter([new Date(from), new Date(to)]);
-  const [active, rate] = await Promise.all([
-    library().aggregateRecord({ recordType: 'ActiveCaloriesBurned', timeRangeFilter }).catch(() => null),
-    library().aggregateRecord({ recordType: 'HeartRate', timeRangeFilter }).catch(() => null),
+  let failed = false;
+  const none = () => { failed = true; return null; };
+  const [active, rate, records] = await Promise.all([
+    library().aggregateRecord({ recordType: 'ActiveCaloriesBurned', timeRangeFilter }).catch(none),
+    library().aggregateRecord({ recordType: 'HeartRate', timeRangeFilter }).catch(none),
+    readAll('HeartRate', [new Date(from), new Date(to)]).catch(none),
   ]);
-  const reading = {
+  const found = {
     kcal: measuredTotal(active?.ACTIVE_CALORIES_TOTAL?.inKilocalories, active?.dataOrigins, 5_000) || null,
     heart: measuredTotal(rate?.BPM_AVG, rate?.dataOrigins, 240) || null, peak: measuredTotal(rate?.BPM_MAX, rate?.dataOrigins, 240) || null,
+    beats: beatsWithin(oneOrigin(records ?? []).flatMap(({ samples }) => samples.map(({ time, beatsPerMinute }) => ({ at: Date.parse(time), bpm: beatsPerMinute }))), from, to),
   };
   // O relógio pode mandar o resto mais tarde: só guarda o treino que já tem um dia.
-  if (Date.now() - to > 86_400_000) workouts.set(key, reading);
-  return reading;
+  if (Date.now() - to > 86_400_000 && !failed) workouts.set(key, found);
+  return found;
 }

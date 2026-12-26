@@ -6,10 +6,10 @@ import { AssessmentResult } from '@/components/assessment-result';
 import { Choice, MultiChoice, NumberFields, RankedChoice, TextField } from '@/components/form';
 import { Norbi, type Mood } from '@/components/norbi';
 import { Page } from '@/components/nutri-brain';
-import { Alert, Button, Card, LinkButton, Muted, Screen, StateCard, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, ErrorMessage, LinkButton, Muted, Screen, StateCard, WithSnapshot } from '@/components/ui';
 import { Progress } from '@/components/workout-plan-view';
+import { useFormDraft } from '@/data/use-form-draft';
 import { useOrbe } from '@/data/orbe-provider';
-import { signOut } from '@/data/session';
 import { ACTIVITIES, BASICS, CIRCUMFERENCES, LEVELS, previewAssessment, SEXES } from '@/domain/assessment';
 import { ASKS, finalForm, isAnswered, TAPE_FIELDS, tapeGuide, type Ask } from '@/domain/first-assessment';
 import { GOALS, goalsOf } from '@/domain/goals';
@@ -34,13 +34,14 @@ export default function FirstAssessmentScreen() {
 }
 
 function Guide({ required }: { required: boolean }) {
-  const { addAssessment, clear } = useOrbe();
+  const { addAssessment, leave: signOut } = useOrbe();
   const [form, setForm] = useState<Record<string, string>>(() => ({ date: formatDate(localDateKey()) }));
   const [at, setAt] = useState(WELCOME);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Dois toques seguidos não podem gravar duas avaliações.
   const saved = useRef(false);
+  const draft = useFormDraft('primeira', form, at, setForm, (step) => setAt(Math.min(RESULT, Math.max(WELCOME, step))));
   const set = (id: string, value: string) => {
     setForm((current) => ({ ...current, [id]: value }));
     setError(null);
@@ -62,6 +63,7 @@ function Guide({ required }: { required: boolean }) {
     try {
       addAssessment(finalForm(form));
       saved.current = true;
+      draft.drop();
       setDone(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.');
@@ -83,7 +85,8 @@ function Guide({ required }: { required: boolean }) {
         footer={<><Button label="Vamos lá" onPress={() => go(FIRST)} />{required ? null : <Button variant="quiet" label="Agora não" onPress={leave} />}</>}>
         <Says mood="forte" size={200}>Agora quero te conhecer! São poucas perguntas, uma de cada vez. Se não souber alguma, pode pular. Só preciso de pelo menos uma medida, como o seu peso.</Says>
         <Muted>Eu ajudo, mas não substituo médico, nutricionista ou treinador. Esta é uma versão de teste, para maiores de 18 anos.</Muted>
-        {required && signOut ? <LinkButton label="Sair e usar outro e-mail" onPress={() => { void clear().then(signOut); }} /> : null}
+        {required ? <LinkButton label="Sair e usar outro e-mail" onPress={() => { void signOut(); }} /> : null}
+        <ErrorMessage />
       </Page>
     );
   }

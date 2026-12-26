@@ -43,7 +43,7 @@ function direction(goal: string | undefined, weekly: number, weight: number): { 
 export function dietStep(snapshot: OrbeSnapshot, now = new Date()): Extract<Proposal, { kind: 'dieta' }> | null {
   const { measurements, plan } = snapshot;
   const health = healthOf(measurements);
-  const source = goalSource(measurements);
+  const source = goalSource(snapshot);
   const planned = plannedMean(snapshot);
   const spend = realSpend(snapshot, now);
   if (needsCare(health) || !plan || !source?.weight || planned === null || spend.status !== 'ready' || Math.abs(spend.intake - planned) > SAME_DIET) return null;
@@ -54,14 +54,14 @@ export function dietStep(snapshot: OrbeSnapshot, now = new Date()): Extract<Prop
       const total = totalsOf(verifiedMeals(plan.meals[id] ?? []));
       // Parte do que a dieta já é, e não de uma meta antiga: só as calorias mudam, e a divisão continua parecida.
       const between = (value: number, [low, high]: readonly [number, number]) => Math.min(high, Math.max(low, value)).toFixed(2);
-      const goal = readGoal({ kcal: String(Math.round(total.kcal + move.step)), protein: between(total.p / source.weight!, LIMITS.protein), fat: between((total.g * 9 * 100) / total.kcal, LIMITS.fat) }, source.weight, source.date, { tmb: source.tmb, get: source.get, health });
+      const goal = readGoal({ kcal: String(Math.round(total.kcal + move.step)), protein: between(total.p / source.weight!, LIMITS.protein), fat: between((total.g * 9 * 100) / total.kcal, LIMITS.fat) }, source.weight, source.date, move.step > 0 ? { health } : { tmb: source.tmb, get: source.get, thin: source.thin, health });
       return stepCalories(snapshot, id, goal, move.step);
     });
     const mean = (list: number[]) => list.reduce((sum, value) => sum + value, 0) / list.length;
     const [before, after] = [mean(days.map((day) => day.before.kcal)), mean(days.map((day) => day.after.kcal))];
     // As porções têm limites: se o resultado não anda para o lado certo, não há o que propor.
     if ((after - before) * Math.sign(move.step) < 50 || Math.abs(after - before) > 1.5 * STEP) return null;
-    return { kind: 'dieta', title: move.step > 0 ? 'Comer um pouco mais' : 'Comer um pouco menos', why: move.why, before, after, changes: days.map(({ change }) => change) };
+    return { kind: 'dieta', title: move.step > 0 ? 'Comer um pouco mais' : 'Comer um pouco menos', why: move.step > 0 && source.thin ? `${move.why} Você está abaixo do peso: converse também com um médico ou nutricionista.` : move.why, before, after, changes: days.map(({ change }) => change) };
   } catch {
     return null;
   }

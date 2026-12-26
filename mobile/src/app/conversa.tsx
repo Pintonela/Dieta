@@ -43,7 +43,7 @@ const START: Record<Exclude<Mode, null>, string> = {
 const HINT: Record<Exclude<Mode, null>, string> = { comida: 'O que você comeu?', troca: 'Que alimento quer trocar?', duvida: 'Escreva a sua dúvida' };
 const GO = {
   diet: { text: 'Vamos montar a sua dieta, passo a passo.', label: 'Montar dieta', href: { pathname: '/nutri', params: { aba: 'diet' } } },
-  water: { text: 'A água é anotada na tela Hoje, em “Água de hoje”.', label: 'Abrir Hoje', href: '/' },
+  water: { text: 'A água é anotada na tela Hoje, em “Água”.', label: 'Abrir Hoje', href: '/' },
 } as const;
 const modeOf = (value: string | undefined): Mode => (value === 'comida' || value === 'troca' || value === 'duvida' ? value : null);
 

@@ -20,9 +20,10 @@ export function WeekBars({ values, selected, today, onSelect }: {
         return (
           <Pressable
             key={day.id}
-            accessibilityRole="button"
+            accessibilityRole="radio"
             accessibilityLabel={`${day.name}${day.id === today ? ', hoje' : ''}: ${value === undefined ? 'sem dieta' : `${formatNumber(value)} quilocalorias`}`}
-            accessibilityState={{ selected: active }}
+            accessibilityState={{ checked: active }}
+            aria-checked={active}
             onPress={() => onSelect(day.id)}
             style={({ pressed }) => [styles.day, pressed && styles.pressed]}>
             <View style={styles.column}>

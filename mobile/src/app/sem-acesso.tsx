@@ -5,15 +5,15 @@ import { NorbiReveal } from '@/components/norbi-reveal';
 import { Page } from '@/components/nutri-brain';
 import { Button, Card, Muted, Row } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { signIn, signOut } from '@/data/session';
+import { signIn } from '@/data/session';
 
 /** O e-mail saiu da lista: a cópia do aparelho fica escondida, porque nada anotado aqui seria salvo. */
 export default function NoAccessScreen() {
-  const { clear, loading, pendingCount, sessionIssue } = useOrbe();
+  const { leave: end, loading, pendingCount, sessionIssue } = useOrbe();
   const [busy, setBusy] = useState(false);
   const leave = () => {
     setBusy(true);
-    void clear(true).then(() => signOut?.());
+    void end(true).then((left) => { if (!left) setBusy(false); });
   };
   if (!loading && !busy && sessionIssue !== 'denied') return <Redirect href="/" />;
   return (

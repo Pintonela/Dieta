@@ -34,10 +34,17 @@ export const noDeficit = (health: string[]) => health.includes('pregnancy') || h
 export const CARE_TEXT = 'Pela sua resposta de saúde, a sua dieta precisa de um médico ou nutricionista. Eu não monto sozinho, mas você pode registrar aqui a dieta que o profissional passar.';
 
 export const dotted = (value: number) => String(value).replace(/\B(?=(\d{3})+$)/g, '.');
+/** Abaixo do peso para a idade: IMC menor que 18,5 ou, a partir dos 60 anos, que 22 (corte do Ministério da Saúde). Sem altura, não dá para dizer. */
+export function underweight(weight?: number | null, body?: { height: number | null; age: number | null } | null) {
+  if (!weight || !body?.height) return false;
+  return weight / (body.height / 100) ** 2 < ((body.age ?? 0) >= 60 ? 22 : 18.5);
+}
+export const UNDERWEIGHT_TEXT = 'Pelo peso e pela altura da avaliação, você já está abaixo do peso para a sua idade. Por segurança, eu não monto dieta para emagrecer. Confira se os números estão certos e converse com um médico ou nutricionista.';
 /** Explica por que a meta não pode ser usada; `null` quando pode. */
-export function goalProblem(kcal: number, { tmb, get, health = [] }: { tmb?: number | null; get?: number | null; health?: string[] } = {}): string | null {
+export function goalProblem(kcal: number, { tmb, get, health = [], thin = false }: { tmb?: number | null; get?: number | null; health?: string[]; thin?: boolean } = {}): string | null {
   const floor = kcalFloor(tmb);
   if (kcal < floor) return `Por segurança, eu não ajusto para menos de ${dotted(floor)} kcal por dia. Menos que isso, só com um nutricionista ou médico.`;
   if (get && noDeficit(health) && kcal < Math.round(get)) return `Pela sua resposta de saúde, eu não ajusto para menos do que você gasta: cerca de ${dotted(Math.round(get))} kcal por dia. Converse com um médico ou nutricionista.`;
+  if (get && thin && kcal < Math.round(get)) return UNDERWEIGHT_TEXT;
   return null;
 }

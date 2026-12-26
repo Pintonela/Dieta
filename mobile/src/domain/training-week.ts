@@ -37,6 +37,7 @@ export function planWeek({ focus }: Measurement, exercises: ExerciseItem[] = [])
   const chosen = parseDays(focus?.trainingDays);
   if (!chosen.length && focus?.trainingFrequency === 'não treino atualmente') return { missing: 'A avaliação diz que você não treina hoje. Quando for começar, marque os dias em uma nova avaliação.' };
   const count = chosen.length || COUNTS[focus?.trainingFrequency ?? ''];
+  if (count === 1) return { missing: 'Você marcou um dia de treino. A semana do Norbi começa com dois dias, para cada músculo ser treinado duas vezes. Marque mais um dia em uma nova avaliação.' };
   if (!count) return { missing: 'A avaliação mais recente não diz em quais dias você treina. Informe em uma nova avaliação para montar a semana.' };
   if (focus?.trainingType === 'cardio' || focus?.trainingType === 'esporte') return { missing: `A avaliação diz que seu treino é ${focus.trainingType}. Por enquanto o app só monta semanas de musculação.` };
   const days = (chosen.length ? chosen : SPREAD[count]).slice(0, 6);
@@ -53,7 +54,6 @@ export function planWeek({ focus }: Measurement, exercises: ExerciseItem[] = [])
   const notes = [
     ...(chosen.length > 6 ? ['Deixei um dia de descanso: sete treinos por semana não trazem vantagem comprovada.'] : []),
     ...(level ? [] : ['Você não informou a experiência. Usei o volume de iniciante, o mais cauteloso.']),
-    ...(days.length === 1 ? ['Com um treino por semana, cada músculo é treinado só uma vez. Dois dias já ajudam mais.'] : []),
     ...(goals[0] === 'emagrecimento' ? ['Em déficit de calorias, o treino serve para manter músculo: preserve as cargas e não aumente o volume agora.'] : []),
     ...(focus?.trainingType === 'treino misto' ? ['O cardio fica por sua conta: deixe para depois da musculação ou para os dias livres.'] : []),
   ];

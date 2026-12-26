@@ -2,11 +2,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { Page } from '@/components/nutri-brain';
+import { SignOutCard } from '@/components/sign-out';
 import { Terms } from '@/components/terms';
 import { Alert, Button, Card, CheckRow, LinkButton, Muted } from '@/components/ui';
 import { ACCEPT_SCRIPT } from '@/data/cloud-privacy';
-import { useOrbe } from '@/data/orbe-provider';
-import { signOut } from '@/data/session';
 import { acceptConsent, useConsent } from '@/data/use-consent';
 import { isAccepted, parseConsent, TERMS_NEWS } from '@/domain/privacy';
 
@@ -14,7 +13,6 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** Pedido de autorização, separado em dois itens que a pessoa marca. Nada vem marcado. */
 export default function ConsentScreen() {
-  const { clear, pendingCount } = useOrbe();
   const { account, ask, consent } = useConsent();
   const [adult, setAdult] = useState(false);
   const [health, setHealth] = useState(false);
@@ -43,7 +41,7 @@ export default function ConsentScreen() {
       </Card>
       <Muted>Não quer aceitar? Você pode sair agora, ou baixar e apagar o que já existe.</Muted>
       <LinkButton label="Baixar ou apagar os meus dados" onPress={() => router.push('/privacidade')} />
-      {signOut && !pendingCount ? <LinkButton label="Sair sem aceitar" onPress={() => { void clear().then(signOut); }} /> : null}
+      <SignOutCard title="Sair sem aceitar" label="Sair sem aceitar" />
     </Page>
   );
 }

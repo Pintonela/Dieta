@@ -4,6 +4,8 @@ const MEASURES: Record<string, { grams: number; one: string; many: string }> = {
   feijao: { grams: 100, one: 'concha média', many: 'conchas médias' },
   lentilha: { grams: 100, one: 'concha média', many: 'conchas médias' },
   graoDeBico: { grams: 25, one: 'colher de sopa cheia', many: 'colheres de sopa cheias' },
+  proteinaSoja: { grams: 10, one: 'colher de sopa cheia', many: 'colheres de sopa cheias' },
+  tofu: { grams: 50, one: 'fatia média', many: 'fatias médias' },
   macarrao: { grams: 110, one: 'pegador', many: 'pegadores' },
   aveia: { grams: 15, one: 'colher de sopa cheia', many: 'colheres de sopa cheias' },
   gergelim: { grams: 10, one: 'colher de sopa', many: 'colheres de sopa' },

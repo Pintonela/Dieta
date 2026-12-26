@@ -2,6 +2,7 @@
  * Séries por músculo na semana e semana leve. Só regras: o app pergunta o motivo antes de reduzir, sugere e a pessoa decide.
  * Estudos conferidos no PubMed em 24/12/2026 (ver `LIGHT_STUDIES`).
  */
+import { ASSISTED } from './live-workout.ts';
 import { BASE } from './nutri-base.ts';
 import type { LiveExercise, LiveWorkout } from './live-workout.ts';
 import type { Tiredness } from './health.ts';
@@ -137,7 +138,7 @@ export function droppedExercises(workouts: Workout[], now = new Date()): { names
     const time = Date.parse(startTime);
     if (time < dayStart(now, 42)) continue;
     for (const exercise of exercises) {
-      const value = /assist/i.test(exercise.title) ? null : strength(topSet(exercise));
+      const value = ASSISTED.test(exercise.title) ? null : strength(topSet(exercise));
       if (value === null) continue;
       const entry = history.get(keyOf(exercise)) ?? { title: exercise.title, days: [] };
       entry.days.push({ time, value });

@@ -1,4 +1,6 @@
 export const CLOUD_ORIGIN = 'https://appnorbi.com.br';
+/** Endereço do Cloudflare Access que encerra a sessão. */
+export const CLOUD_LOGOUT_URL = `${CLOUD_ORIGIN}/cdn-cgi/access/logout`;
 export const CLOUD_STATE_URL = `${CLOUD_ORIGIN}/api/state`;
 
 /**

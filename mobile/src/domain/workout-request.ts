@@ -17,8 +17,13 @@ const PURPOSE: [RegExp, Purpose][] = [
 const PLACE: [RegExp, Place][] = [[/sem (equipamento|aparelho|peso)|peso do corpo|parque|\bpraca\b/, 'nada'], [/halter/, 'halteres'], [/elastico|faixa elastica|mini ?band/, 'elastico'], [/academia/, 'academia']];
 
 /** O tempo mais próximo que cabe no que ela disse; menos de 20 minutos fica no menor. */
-function minutesIn(text: string) {
-  const hours = text.match(/\b(\d|uma|duas)\s*(?:h|hr|horas?)\b\s*(?:e\s*)?(meia|\d{1,2})?/);
+function minutesIn(typed: string) {
+  let text = typed;
+  // "às 7h" é o horário do treino, e não a duração.
+  text = text.replace(/\b(?:as|das|desde as|la pelas|pelas)\s+(?:\d{1,2}|uma|duas)\s*(?:horas?|hrs?|h|:)?(?:\s*e\s*)?(?:meia|\d{2})?\b/g, ' ');
+  // Três horas ou mais, ou com "da manhã", também é relógio: ninguém pede um treino tão longo.
+  text = text.replace(/\b\d{1,2}\s*(?:horas?|h)\s*(?:\d{2})?\s+da (?:manha|tarde|noite)/g, ' ').replace(/\b(?:[3-9]|1\d|2[0-3])\s*(?:horas?|h)\s*(?:\d{2})?\b/g, ' ');
+  const hours = text.match(/\b(\d|uma|duas)\s*(?:horas?|hr|h)(?![a-z])\s*(?:e\s*)?(meia|\d{1,2})?/);
   const only = text.match(/\b(\d{1,3})\s*(?:min|minutos?|')/);
   const hour = hours ? { uma: 1, duas: 2 }[hours[1]] ?? Number(hours[1]) : 0;
   const said = hours ? hour * 60 + (hours[2] === 'meia' ? 30 : Number(hours[2] ?? 0)) : only ? Number(only[1]) : /\bmeia hora\b/.test(text) ? 30 : null;

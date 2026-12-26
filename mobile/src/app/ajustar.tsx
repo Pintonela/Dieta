@@ -20,7 +20,7 @@ const lowGoalWarning = (kcal: number, tmb: number | null) => (tmb && kcal < tmb
   ? `${formatNumber(kcal)} kcal ficam abaixo do seu metabolismo basal estimado de ${formatNumber(tmb)} kcal. Aumente as calorias ou converse com um nutricionista ou médico antes de seguir.` : null);
 const AIMS = [{ value: 'emagrecimento', label: 'Perder peso' }, { value: 'manutenção', label: 'Manter o peso' }, { value: 'ganho de massa muscular', label: 'Ganhar músculos' }];
 const FIELDS = [
-  { id: 'protein', label: 'Proteína', unit: 'g por kg', min: 0.8, max: 2.2 },
+  { id: 'protein', label: 'Proteína', unit: 'g por kg', min: 0.8, max: 2.3 },
   { id: 'fat', label: 'Gorduras', unit: '% das kcal', min: 15, max: 30 },
 ];
 
@@ -40,7 +40,7 @@ export default function AdjustScreen() {
 function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
   const styles = useStyles();
   const { applyDiet } = useOrbe();
-  const source = goalSource(snapshot.measurements);
+  const source = goalSource(snapshot);
   const [form, setForm] = useState<Record<string, string>>(() => {
     const current = totalsOf(verifiedMeals(snapshot.plan!.meals[day]!));
     const saved = initialSettings(snapshot.plan!.settings[day], current, source?.weight ?? 0, source?.date ?? null);
@@ -55,7 +55,7 @@ function AdjustForm({ snapshot, day }: { snapshot: OrbeSnapshot; day: DayId }) {
     setForm((current) => ({ ...current, [id]: value }));
     setError(null);
   };
-  const read = () => readGoal({ kcal: form.kcal, protein: form.protein, fat: form.fat }, source?.weight ?? null, source?.date ?? null, { tmb: source?.tmb, get: source?.get, health: healthOf(snapshot.measurements) });
+  const read = () => readGoal({ kcal: form.kcal, protein: form.protein, fat: form.fat }, source?.weight ?? null, source?.date ?? null, { tmb: source?.tmb, get: source?.get, thin: source?.thin, health: healthOf(snapshot.measurements) });
   let goal = null;
   let problem = null;
   try {

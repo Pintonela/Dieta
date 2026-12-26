@@ -33,6 +33,7 @@ export const TACO_FOODS = {
   goiabada:{kcal:286,p:0.4,g:0.1,c:78.7,f:3.7,source:'TACO 4a ed., goiaba, doce, cascão'},
   pipoca:{kcal:448,p:9.9,g:15.9,c:70.3,f:14.3,source:'TACO 4a ed., pipoca, com óleo de soja, sem sal'},
   sardinha:{kcal:285,p:15.9,g:24.0,c:0,f:0,source:'TACO 4a ed., sardinha, conserva em óleo'},
+  tofu:{kcal:64,p:6.6,g:4.0,c:2.1,f:0.8,source:'TACO 4a ed., soja, queijo (tofu)'},
   pao_frances:{kcal:300,p:8.0,g:3.1,c:58.6,f:2.3,source:'TACO 4a ed., pão francês'}
 };
 export const BRAND_FOODS = {
@@ -56,6 +57,8 @@ export const USDA_FOODS = {
   pastaAmendoim:{kcal:598,p:22.2,g:51.4,c:22.3,f:5.0,availableCarbs:17.3,source:'USDA FoodData Central SR Legacy, FDC 172470; pasta de amendoim cremosa sem sal (proxy para produto sem marca)'},
   paoIntegral:{kcal:252,p:12.4,g:3.5,c:42.7,f:6.0,availableCarbs:36.7,sugarsTotal:4.34,calcium:161,potassium:254,zinc:1.77,source:'USDA FoodData Central SR Legacy, FDC 172688; pão integral comercial (proxy para pão brasileiro)'},
   leiteDesnatado:{kcal:34,p:3.37,g:0.08,c:4.96,f:0,availableCarbs:4.96,sugarsTotal:5.09,calcium:122,magnesium:11,phosphorus:101,potassium:156,sodium:42,zinc:0.42,vitaminA:61,vitaminD:1,vitaminB12:0.5,source:'USDA FoodData Central SR Legacy, NDB 01085; leite desnatado fortificado (proxy para leite brasileiro)'},
+  proteinaSoja:{kcal:327,p:51.5,g:1.22,c:33.9,f:17.5,availableCarbs:16.4,calcium:241,iron:9.24,magnesium:290,potassium:2380,sodium:20,zinc:2.46,source:'USDA FoodData Central SR Legacy, FDC 174275; farinha de soja desengordurada, a matéria-prima da proteína texturizada; peso seco'},
+  proteinaVegetal:{kcal:388,p:55.6,g:5.56,c:28.9,f:6.7,availableCarbs:22.2,calcium:178,iron:12,magnesium:64,potassium:933,sodium:733,zinc:6.6,source:'USDA FoodData Central SR Legacy, FDC 173181; proteína em pó à base de soja; confira o rótulo da sua'},
   castanhaCaju:{kcal:574,p:15.3,g:46.4,c:32.7,f:3.0,availableCarbs:29.7,iron:6,magnesium:260,phosphorus:490,sodium:640,source:'USDA FoodData Central SR Legacy, FDC 169421; castanha de caju torrada seca com sal (proxy se produto sem sal)'},
   amendoas:{kcal:598,p:20.96,g:52.54,c:21.01,f:10.9,availableCarbs:10.11,sugarsTotal:4.86,calcium:268,iron:3.73,magnesium:279,phosphorus:471,potassium:713,sodium:234,source:'USDA FoodData Central SR Legacy, FDC 168596; amêndoas torradas com sal (proxy se produto sem sal)'},
   castanhaPara:{kcal:659,p:14.3,g:67.1,c:11.7,f:7.5,availableCarbs:4.2,sugarsTotal:2.3,source:'USDA FoodData Central SR Legacy, FDC 170569; castanha-do-pará seca'},

@@ -76,6 +76,20 @@ test("apagar limpa todas as tabelas da conta e nenhuma da outra", async (t) => {
   assert.deepEqual((await call(DB, "ana@example.com", "/api/state")).body.state, null);
 });
 
+test("apagar a conta não devolve chamadas ao teto geral da IA, e a soma fica sem dono", async (t) => {
+  const DB = await database(t);
+  if (!DB) return;
+  const ana = await idOf("ana@example.com");
+  const today = new Date().toISOString().slice(0, 10);
+  const add = (calls) => DB.prepare("INSERT INTO orbe_nutri_ai_usage (owner_id, day, calls) VALUES (?1, ?2, ?3)").bind(ana, today, calls).run();
+  for (const calls of [25, 10]) {
+    await add(calls);
+    assert.equal((await call(DB, "ana@example.com", "/api/privacy/delete", { confirm: "APAGAR" })).status, 200);
+  }
+  assert.equal(count(DB, "orbe_nutri_ai_usage", ana), 0);
+  assert.equal((await DB.prepare("SELECT calls FROM orbe_nutri_ai_usage WHERE owner_id = ''").first()).calls, 35);
+});
+
 test("se uma tabela falha, nada é apagado", async (t) => {
   const DB = await database(t);
   if (!DB) return;

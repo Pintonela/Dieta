@@ -12,6 +12,7 @@ import { WatchWorkout } from '@/components/watch-workout';
 import { activeWeek, asksReason, stayQuiet } from '@/domain/light-week';
 import { startEmpty } from '@/domain/live-workout';
 import { DAYS, dayIdOf, formatDate, localDateKey } from '@/domain/orbe-state';
+import { useSaved } from '@/data/use-saved';
 import { todaySession } from '@/domain/today-session';
 import { exerciseKey } from '@/domain/training';
 import { outcomeOf } from '@/domain/training-catalog';
@@ -61,7 +62,8 @@ export default function TrainingScreen() {
   }
 
   const cloud = snapshot?.source === 'cloud';
-  const session = cloud && snapshot ? todaySession(snapshot) : null;
+  const { plans } = useSaved();
+  const session = cloud && snapshot && plans ? todaySession(snapshot, undefined, plans) : null;
   const lightWeek = light ? activeWeek(light) : null;
   const tired = useTiredness();
   const asks = light && cloud && training ? asksReason(training.workouts, light, undefined, tired) : null;
@@ -258,6 +260,7 @@ function WorkoutCard({ previousIn, workout }: { previousIn: Workout[]; workout: 
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         disabled={!count}
         onPress={() => setOpen(!open)}
         style={({ pressed }) => [styles.row, styles.checkRow, pressed && styles.pressed]}>

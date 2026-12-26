@@ -14,14 +14,15 @@ export function Choice({ label, options, value, onChange, required, paired }: {
   return (
     <View style={local.group}>
       <Text style={ui.muted}>{label}</Text>
-      <View accessibilityLabel={label} style={local.options}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={local.options}>
         {options.map((option) => {
           const active = option.value === value;
           return (
             <Pressable
               key={option.value}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              aria-checked={active}
               onPress={() => onChange(active && !required ? '' : option.value)}
               style={({ pressed }) => [local.option, paired && local.optionPaired, active && local.optionOn, pressed && ui.pressed]}>
               <Text style={[ui.body, active && local.optionLabelOn]}>{option.label}</Text>
@@ -40,7 +41,7 @@ export function MultiChoice({ label, options, values, onChange }: {
   const ui = useUi();
   const local = useLocal();
   return (
-    <View style={local.group}>
+    <View role="group" aria-label={label} style={local.group}>
       <Text style={ui.muted}>{label}</Text>
       <View style={local.options}>
         {options.map((option) => {
@@ -50,6 +51,7 @@ export function MultiChoice({ label, options, values, onChange }: {
               key={option.value}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: active }}
+              aria-checked={active}
               onPress={() => onChange(active ? values.filter((value) => value !== option.value) : [...values, option.value])}
               style={({ pressed }) => [local.option, active && local.optionOn, pressed && ui.pressed]}>
               <Text style={[ui.body, active && local.optionLabelOn]}>{option.label}</Text>
@@ -77,9 +79,10 @@ export function RankedChoice({ label, options, values, onChange, max }: {
           return (
             <Pressable
               key={option.value}
-              accessibilityRole="button"
+              accessibilityRole="checkbox"
               accessibilityLabel={place ? `${option.label}, ${place}º lugar` : option.label}
-              accessibilityState={{ selected: place > 0, disabled: full }}
+              accessibilityState={{ checked: place > 0, disabled: full }}
+              aria-checked={place > 0}
               disabled={full}
               onPress={() => onChange(place ? values.filter((value) => value !== option.value) : [...values, option.value])}
               style={({ pressed }) => [local.option, place > 0 && local.optionOn, full && local.optionOff, pressed && ui.pressed]}>
@@ -139,13 +142,13 @@ const useLocal = themed((colors) => ({
   group: { gap: spacing.sm },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // Texto comprido quebra a linha dentro do botão, em vez de sair da tela.
-  option: { maxWidth: '100%', flexShrink: 1, minHeight: 56, paddingVertical: spacing.sm, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  option: { maxWidth: '100%', flexShrink: 1, minHeight: 56, paddingVertical: spacing.sm, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.outline, backgroundColor: colors.surface },
   optionPaired: { flexBasis: '45%', flexGrow: 1, alignItems: 'center' },
   optionOn: { backgroundColor: colors.action, borderColor: colors.goldSoft },
   optionOff: { opacity: 0.45 },
   optionLabelOn: { color: colors.onAction, fontWeight: '700' },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   field: { flexGrow: 1, flexBasis: 130, justifyContent: 'flex-end', gap: spacing.sm },
-  input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, fontSize: 18, paddingHorizontal: spacing.md },
+  input: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, borderColor: colors.outline, backgroundColor: colors.surface, color: colors.text, fontSize: 18, paddingHorizontal: spacing.md },
   multiline: { minHeight: 88, paddingVertical: spacing.sm, textAlignVertical: 'top', fontSize: 16 },
 }));

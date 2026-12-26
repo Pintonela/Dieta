@@ -42,7 +42,7 @@ const FREE = /\b(refeed|refeicao livre)\b/;
 
 /** A ordem importa: "pasta de amendoim" não é massa, "pão de queijo" não é queijo. */
 const RULES: [SectionId, RegExp][] = [
-  ['other', /\+|\b(azeite|oleo|whey|pasta de|suco|geleia|chocolate|pacoca|goiabada|pipoca|passas?|molho|doce de|doces)\b/],
+  ['other', /\+|\b(azeite|oleo|whey|tofu|proteina de soja|proteina vegetal|pasta de|suco|geleia|chocolate|pacoca|goiabada|pipoca|passas?|molho|doce de|doces)\b/],
   ['grains', /^(pao|paes)\b/],
   ['dairy', /\b(iogurte|queijo|leite|coalhada|requeijao|ricota|cottage)\b/],
   ['meat', /\b(frango|patinho|carne|lombo|suino|peixe|tilapia|pescada|atum|sardinha|salmao|ovos?|claras?|peru|file|alcatra|bife|camarao)\b/],

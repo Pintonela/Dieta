@@ -11,7 +11,7 @@ import { isFreeMeal } from '@/domain/free-meal';
 import { DAYS, type DayId, type FoodItem } from '@/domain/orbe-state';
 import { amountOf, canEditQuantity, findFood, gramsOf, inputFor, parseAmount, stepGrams, unitOf, withGrams, type FoodTarget } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
-import { canSwap, swapOptionsOf } from '@/domain/swaps';
+import { canSwap, redMeatAfter, safeSwaps, swapNotice } from '@/domain/swaps';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -61,7 +61,8 @@ function RemoveFood({ item, target }: { item: FoodItem; target: FoodTarget }) {
 
 function SwapList({ item, target }: { item: FoodItem; target: FoodTarget }) {
   const styles = useStyles();
-  const { swapFood } = useOrbe();
+  const { snapshot, swapFood } = useOrbe();
+  const notice = snapshot && swapNotice(snapshot, item);
   const [scope, setScope] = useState('day');
   /** Troca da semana toda à espera de confirmação; `null` é a volta ao alimento original. */
   const [asking, setAsking] = useState<SwapOption | null | undefined>(undefined);
@@ -75,11 +76,13 @@ function SwapList({ item, target }: { item: FoodItem; target: FoodTarget }) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível trocar.');
     }
   };
-  const choose = (option: SwapOption | null) => (scope === 'all' ? setAsking(option) : apply(option));
+  const choose = (option: SwapOption | null) => (scope === 'all' || (snapshot && option && redMeatAfter(snapshot, target, option, false)) ? setAsking(option) : apply(option));
+  const red = snapshot && asking ? redMeatAfter(snapshot, target, asking, scope === 'all') : null;
   const confirmation = (
     <View style={styles.section}>
-      <Muted>Trocar por {asking?.name ?? item.original?.name} em todos os dias da semana que têm este alimento?</Muted>
-      <Button label="Trocar na semana toda" onPress={() => apply(asking ?? null)} />
+      <Muted>Trocar por {asking?.name ?? item.original?.name}{scope === 'all' ? ' em todos os dias da semana que têm este alimento?' : ' nesta refeição?'}</Muted>
+      {red ? <Muted>A semana ficaria com {red} g de carne vermelha. A recomendação é não passar de 500 g.</Muted> : null}
+      <Button label={scope === 'all' ? 'Trocar na semana toda' : 'Trocar mesmo assim'} onPress={() => apply(asking ?? null)} />
       <Button variant="quiet" label="Cancelar" onPress={() => setAsking(undefined)} />
     </View>
   );
@@ -89,7 +92,9 @@ function SwapList({ item, target }: { item: FoodItem; target: FoodTarget }) {
       <Alert>{error}</Alert>
       {item.original ? <Button variant="quiet" label={`Voltar para ${item.original.name}`} onPress={() => choose(null)} /> : null}
       {asking === null ? confirmation : null}
-      {swapOptionsOf(item).filter((option) => option.name !== item.name).map((option) => (
+      <Muted>Ajustei as porções para chegar perto das mesmas calorias. Nas opções contadas por unidade, confira o número.</Muted>
+      {notice ? <Muted>{notice}</Muted> : null}
+      {(snapshot ? safeSwaps(snapshot, item, target.mealId) : []).filter((option) => option.name !== item.name).map((option) => (
         <Fragment key={option.name}>
           <Row
             label={option.name}

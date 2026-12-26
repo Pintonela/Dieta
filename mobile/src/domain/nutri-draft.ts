@@ -13,7 +13,8 @@ import { exactFood, foodCatalog, readFoodRules, type FoodRules } from './nutri-f
 import { RED_KEYS, redDays, redMeatOf } from './red-meat.ts';
 import { solvePortions, type Portion } from './nutri-portions.ts';
 import { DAYS, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
-import { CARE_TEXT, dotted, kcalFloor, needsCare } from './safety.ts';
+import { withRealSpend } from './projection.ts';
+import { CARE_TEXT, dotted, kcalFloor, needsCare, underweight, UNDERWEIGHT_TEXT } from './safety.ts';
 
 /** O que a avaliação guarda sobre a dieta. Texto vazio quer dizer "não informado", e não "nenhuma". */
 export type Focus = { primary: string; mealCount: string; foodPreferences: string; foodRestrictions: string };
@@ -26,11 +27,16 @@ export type NutriAnswers = { goal: string; /** Objetivos seguintes, em ordem. */
 /** Troca o dia inteiro e, como os alimentos são outros, apaga as marcações de consumo dele. Pode ser desfeita em Planejar. */
 export type DietDraft = { kind: 'draft'; day: DayId; before: string; meals: RawMeal[]; settings: MacroSettings; /** Anamnese usada na conta: fica guardada na conta da pessoa. */ habits?: Habits };
 
-/** Ponto de partida quando não há meta salva, em g por kg de peso (Morton 2018, na base inicial do Norbi). */
+/** Ponto de partida para ganhar ou manter músculo, em g por kg (Morton 2018). A faixa, de 1,5 a 2,3, foi decidida por nutricionista em 26/12/2026. */
 export const PROTEIN_PER_KG = 1.6;
 /** A partir dos 60 anos, para manter o peso: faixa de 0,8 a 1,2 g por kg, decidida por nutricionista em 25/12/2026. A conta mira o meio dela. */
 const SENIOR_PROTEIN = 1;
 const SENIOR_AGE = 60;
+/** Para manter o corpo como está, em qualquer idade: de 0,8 a 1,2 g por kg, decidida por nutricionista em 26/12/2026. */
+const KEEP_PROTEIN = 1.2;
+const MUSCLE_LEAST = 1.5;
+const MUSCLE_MOST = 2.3;
+const KEEP_LEAST = 0.8;
 /** Para quem diz que a fome atrapalha. */
 const HUNGER_PROTEIN = 1.8;
 const FAT_SHARE = 0.25;
@@ -39,6 +45,8 @@ const LEAN_BREAKFAST = 115;
 /** Com muito peso, a proteína não cresce junto: a conta para no peso que daria IMC 30. Sem altura, vale o peso total. */
 const HEAVY_BMI = 30;
 export const proteinWeight = (weight: number, height?: number | null) => (height ? Math.min(weight, Math.round(HEAVY_BMI * (height / 100) ** 2)) : weight);
+/** Até onde a proteína pode ceder para uma dieta sem carne fechar, em g por kg. */
+const LEAST_PROTEIN = 1.1;
 const MAIN_MEALS = ['cafe', 'almoco', 'jantar'];
 
 export function latestAssessment(snapshot: OrbeSnapshot): AssessmentWithFocus | null {
@@ -84,6 +92,8 @@ export type Prepared = {
   leanWeight: number;
   /** Proteína mais baixa, para manter o peso a partir dos 60 anos. */
   gentle: boolean;
+  /** Só quer manter o corpo como está. */
+  keeping: boolean;
   /** Quando treina quem gasta muito: a energia vai para antes e depois do treino. */
   training: TrainingTime | null;
   /** Um doce ou lanche gostoso por dia, dentro da meta. */
@@ -94,7 +104,8 @@ export type Prepared = {
 /** Confere tudo o que o rascunho exige. Lança a explicação quando falta algo ou uma restrição não foi entendida. */
 export function prepareDraft(snapshot: OrbeSnapshot, days: DayId[], answers: NutriAnswers): Prepared {
   if (!snapshot.plan) throw new Error('Atualize os dados da nuvem em Mais para montar uma dieta.');
-  const assessment = latestAssessment(snapshot);
+  const latest = latestAssessment(snapshot);
+  const assessment = latest && withRealSpend(snapshot, latest);
   if (!assessment) throw new Error('Não há avaliação física salva. Registre uma em Evolução para começar.');
   if (!assessment.weight || !assessment.get) {
     throw new Error('A avaliação mais recente não tem tudo para calcular o gasto diário: peso, altura, idade, sexo e nível de atividade. Avaliações antigas não são usadas para completar.');
@@ -122,17 +133,20 @@ export function prepareDraft(snapshot: OrbeSnapshot, days: DayId[], answers: Nut
   if (rules.ignored.length) warnings.push(`Preferências que não entendi e não usei: ${rules.ignored.join(', ')}.`);
   const goals = [goal.value, ...(answers.others ?? []).filter((value) => value !== goal.value)];
   const { habits, split = null } = answers;
+  if (assessment.get !== latest!.get) warnings.push(`Usei o gasto que está na sua meta, ${dotted(assessment.get)} kcal por dia, e não o da avaliação.`);
   const start = startingKcal(assessment.get, goals, habits)!;
+  if (underweight(assessment.weight, assessment.body) && start.full < assessment.get) throw new Error(UNDERWEIGHT_TEXT);
   const floor = kcalFloor(assessment.tmb);
   // Subir até o piso só vale dentro da faixa do objetivo; fora dela, a conta não serve para esta pessoa.
-  if (start.kcal < floor && floor > assessment.get * goalRange(goals)![1]) throw new Error(`Para este objetivo, a dieta ficaria abaixo de ${dotted(floor)} kcal por dia. Por segurança, escolha manter o peso ou monte com um nutricionista.`);
+  if (start.kcal < floor && floor > assessment.get * goalRange(goals)![1]) throw new Error(goal.value === 'manutenção' ? `O seu gasto estimado fica abaixo de ${dotted(floor)} kcal por dia, o mínimo seguro que eu uso. Para o seu corpo, a dieta precisa de um nutricionista.` : `Para este objetivo, a dieta ficaria abaixo de ${dotted(floor)} kcal por dia. Por segurança, escolha manter o peso ou monte com um nutricionista.`);
   const [kcal, fullKcal] = [Math.max(start.kcal, floor), Math.max(start.full, floor)];
   if (habits?.kcal && habits.kcal < assessment.get * 0.7) warnings.push('O que você disse comer hoje é bem menos do que o seu gasto estimado. É comum esquecer bebidas, óleo e beliscos. Por isso, a dieta não foi reduzida por causa desse número.');
   if (start.kcal < floor) warnings.push(`Subi a meta para ${dotted(floor)} kcal por dia, o mínimo seguro que eu uso para você.`);
 
   const leanWeight = proteinWeight(assessment.weight, assessment.body?.height);
   if (leanWeight < assessment.weight && !split) warnings.push(`Calculei a proteína para ${leanWeight} kg, e não para o seu peso total: com mais peso, a necessidade não cresce na mesma medida.`);
-  const gentle = !split && goal.value === 'manutenção' && (assessment.body?.age ?? 0) >= SENIOR_AGE;
+  const keeping = !split && goals.every((value) => value === 'manutenção');
+  const gentle = keeping && (assessment.body?.age ?? 0) >= SENIOR_AGE;
   const training = !split && kcal > HEAVY && ['manha', 'tarde', 'noite'].includes(habits?.training ?? '') ? habits!.training! : null;
   const treat = habits?.treat ?? (suggestsTreat(assessment.body) || habits?.barriers.includes('doce') || Boolean(training));
   if (gentle) warnings.push('A partir dos 60 anos, para manter o peso, uso cerca de 1 g de proteína por kg. Se você tem doença nos rins ou perdeu peso sem querer, fale antes com um nutricionista.');
@@ -144,10 +158,10 @@ export function prepareDraft(snapshot: OrbeSnapshot, days: DayId[], answers: Nut
   const slots = mealSlots(mealsOf(snapshot, days[0]), answers.mealCount);
   const shared = { mealSlots: slots, catalog };
   return {
-    leanWeight, gentle, training, treat, red, assessment, days, goal, goals, warnings, wishes: rules.preferred, preferred: rules.preferred.flatMap(({ keys }) => keys),
+    leanWeight, gentle, keeping, training, treat, red, assessment, days, goal, goals, warnings, wishes: rules.preferred, preferred: rules.preferred.flatMap(({ keys }) => keys),
     known: new Set([...(habits?.foods ?? []).map(({ key }) => key), ...days.flatMap((day) => mealsOf(snapshot, day).flatMap((meal) => meal.items.map((item) => item.key ?? '')))]),
     targets: split ? { kcal, protein: (kcal * split.protein) / 400, fat: (kcal * split.fat) / 900 }
-      : { kcal, protein: leanWeight * (gentle ? SENIOR_PROTEIN : habits?.barriers.includes('fome') ? HUNGER_PROTEIN : PROTEIN_PER_KG), fat: (kcal * FAT_SHARE) / 9 },
+      : { kcal, protein: leanWeight * (gentle ? SENIOR_PROTEIN : keeping ? KEEP_PROTEIN : habits?.barriers.includes('fome') ? HUNGER_PROTEIN : PROTEIN_PER_KG), fat: (kcal * FAT_SHARE) / 9 },
     fullKcal, habits, split,
     prompt: { ...shared,
       assessment: { date: assessment.date, weight: assessment.weight, bodyFatPercent: assessment.bodyFat, waist: assessment.waist, tmb: assessment.tmb, get: assessment.get,
@@ -155,9 +169,11 @@ export function prepareDraft(snapshot: OrbeSnapshot, days: DayId[], answers: Nut
       focus: { primary: goal.value, ordem: goalLabels(goals), foodPreferences: answers.preferences, foodRestrictions: typed, metaCalorias: `cerca de ${kcal} kcal por dia`, ...habitsForModel(habits) } },
     // O gasto diário só existe quando idade, altura e sexo foram informados: aqui vai apenas essa confirmação, sem valores.
     // As restrições já saíram do catálogo; repetir o texto faria o site confundir "macarrão" com "maçã".
-    check: { ...shared, ...(training ? { aroundTraining: true } : {}), assessment: { weight: assessment.weight, get: assessment.get, age: 1, height: 1, sex: 'informado' }, focus: { primary: goal.value } },
+    check: { ...shared, ...(training ? { aroundTraining: true } : {}), assessment: { weight: assessment.weight, ...(split ? {} : { proteinWeight: leanWeight }), get: assessment.get, age: 1, height: 1, sex: 'informado' }, focus: { primary: goal.value } },
   };
 }
+
+const permittedKeys = ({ prompt }: Prepared) => new Set(prompt.catalog.map(({ key }) => key));
 
 /** Alimentos que a pessoa já come e que continuam na dieta nova. */
 export const keptFoods = ({ habits, meals }: Pick<NutriDraft, 'habits' | 'meals'>) => {
@@ -194,7 +210,7 @@ const SECOND: Record<string, string[]> = {
   banana: ['laranja', 'pera', 'uva', 'morango', 'abacaxi', 'melancia', 'banana', 'mamao', 'maca'], brocolis: ['abobrinha', 'tomate', 'cenoura', 'brocolis'], alface: ['couve', 'alface'],
 };
 /** Escolhe os alimentos de cada refeição e os limites de porção. `large` acrescenta itens para metas altas. */
-function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targets, gentle, training, treat }: Prepared, size: Size, second = false): Portion[] {
+function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targets, keeping: gentle, training, treat }: Prepared, size: Size, second = false): Portion[] {
   const small = size === 'light';
   const huge = size === 'huge';
   // Entre o grande e o enorme: um segundo cereal no almoço, em pouca quantidade.
@@ -256,10 +272,15 @@ function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targ
   // Ovo primeiro; sem ele, frango desfiado ou atum, que combinam com o pão. Peixe assado, não.
   const breakfastMeat = ['ovo', 'frango', 'atumAgua'].filter((key) => allowed.has(key)).sort((a, b) => rank(a) - rank(b))[0];
   const moreProtein = targets.protein > LEAN_BREAKFAST;
+  const plants = (second ? ['tofu', 'proteinaSoja'] : ['proteinaSoja', 'tofu']).filter((key) => allowed.has(key));
+  const [plantLunch, plantDinner = plantLunch] = plants;
+  /** A texturizada é pesada seca: 30 g viram cerca de 90 g no prato. */
+  const plantSize = (key: string | undefined, lunch: boolean): [number, number, number] =>
+    key === 'tofu' ? (gentle ? [50, 80, 120] : lunch ? [100, 150, 200] : [80, 100, 150]) : gentle ? [10, 15, 25] : lunch ? [25, 40, 50] : [15, 25, 35];
   for (const { id } of slots) {
     if (id === 'cafe') {
-      // Sem iogurte, o café também ficaria quase sem proteína.
-      const lean = moreProtein || heavy || full || large || !allowed.has('iogurte');
+      // Sem iogurte, o café também ficaria quase sem proteína. E o ovo entra para quem pediu ou já come.
+      const lean = moreProtein || (breakfastMeat === 'ovo' && rank('ovo') < 2) || heavy || full || large || !allowed.has('iogurte');
       if (lean && breakfastMeat === 'ovo') add(id, 'ovo', 60, 120, 120, 60);
       else if (lean) add(id, breakfastMeat, 30, 60, 80);
       add(id, 'aveia', 30, 50, 80);
@@ -274,6 +295,9 @@ function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targ
       else add(id, 'iogurte', 100, 170, 170);
       // Suplemento só entra quando a pessoa já usa ou pediu.
       if (rank('whey') < 2) add(id, 'whey', 15, 30, 40);
+      if (rank('proteinaVegetal') < 2) add(id, 'proteinaVegetal', 15, 30, 40);
+      // Sem ovo nem carne, tofu mexido no pão.
+      if (!breakfastMeat) add(id, 'tofu', 50, gentle ? 60 : 100, gentle ? 100 : 150);
       addFruit(id);
       if (id === nutMeal) add(id, dailyNut, 15, 20, 40);
       // Sem lanche, as oleaginosas do dia já estão no café: um segundo alimento gorduroso só se as calorias pedirem.
@@ -288,7 +312,9 @@ function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targ
       else add(id, protein, small || huge ? 60 : larger ? 110 : 120, 125, 130);
       add(id, starch, small ? 50 : 100, 150, late && !larger && !huge ? 220 : huge ? 500 : larger ? 360 : heavy ? 280 : large ? 340 : 300);
       add(id, legume, small || huge ? 50 : heavy ? 120 : 80, heavy ? 160 : 120, huge ? 400 : larger ? (heavy ? 300 : 200) : large && heavy ? 250 : 200);
-      if (!protein) add(id, secondLegume, 50, 100, 300);
+      // Sem carne, soja e feijão completam a proteína: a texturizada em um cardápio e o tofu no outro.
+      if (!protein) add(id, plantLunch, ...plantSize(plantLunch, true));
+      if (!protein && !plantLunch) add(id, secondLegume, 50, 100, 300);
       // Um cereal só por prato; dois, só para quem gasta tanto que não há outro jeito.
       // Arroz com batata-doce combina melhor do que arroz com macarrão.
       if ((huge || larger) && heavy) add(id, starch !== 'batataDoce' && allowed.has('batataDoce') ? 'batataDoce' : secondStarch, 50, 100, huge ? 450 : 250);
@@ -302,7 +328,8 @@ function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targ
       addFruit(id);
     } else if (id === 'jantar') {
       add(id, secondProtein && rank(secondProtein) === rank(protein) ? secondProtein : protein, gentle ? 40 : small || huge ? 40 : sardines ? 100 : heavy && !larger ? 80 : 70, gentle ? 50 : sardines ? 100 : 90, gentle ? 80 : 100);
-      if (!protein) add(id, legume, 40, 80, 200);
+      if (!protein) add(id, plantDinner, ...plantSize(plantDinner, false));
+      if (!protein) add(id, legume, 40, 80, plantDinner ? 120 : 200);
       add(id, secondStarch ?? starch, small ? 30 : 80, 120, huge ? 450 : larger || late ? 350 : large ? 300 : 250);
       add(id, thirdVegetable, 80, 100, 100);
       add(id, 'azeite', sardines ? 3 : 2, 3, 10, 1);
@@ -361,9 +388,19 @@ function sharesOf(slots: Slot[], training: TrainingTime | null = null) {
 }
 
 /** `startKcal` é a meta que fechou, quando não foi a primeira. */
-type RulesResult = CoreResult & { startKcal?: number };
-/** Monta as refeições com regras. Tudo passa pelo mesmo validador que o site usa para a IA. */
-export function mealsByRules(prepared: Prepared, second = false): RulesResult {
+type RulesResult = CoreResult & { startKcal?: number; /** Meta de proteína que fechou, quando precisou ceder. */ protein?: number };
+/** Monta as refeições com regras. Sem carne nem peixe e com objetivo de músculo, a proteína vegetal em pó entra só quando a comida não chega à faixa. */
+export function mealsByRules(prepared: Prepared, second = false, least = prepared.leanWeight * (prepared.keeping ? KEEP_LEAST : LEAST_PROTEIN)): RulesResult {
+  const food = rulesMenu(prepared, second, least);
+  const permitted = permittedKeys(prepared);
+  const enough = food.ok && food.draft.targets.protein >= prepared.leanWeight * MUSCLE_LEAST;
+  if (enough || prepared.split || prepared.keeping || !permitted.has('proteinaVegetal') || PROTEINS.some((key) => permitted.has(key))) return food;
+  const powder = rulesMenu({ ...prepared, preferred: [...prepared.preferred, 'proteinaVegetal'] }, second, least);
+  return powder.ok && (!food.ok || powder.draft.targets.protein > food.draft.targets.protein) ? powder : food;
+}
+
+/** Tudo passa pelo mesmo validador que o site usa para a IA. */
+function rulesMenu(prepared: Prepared, second: boolean, least: number): RulesResult {
   const { kcal } = prepared.targets;
   let first: RulesResult | null = null;
   // Começo suave perto do limite da faixa pode não fechar por causa do arredondamento: tenta a meta cheia antes de desistir.
@@ -375,7 +412,13 @@ export function mealsByRules(prepared: Prepared, second = false): RulesResult {
     first ??= result;
   }
   // Se o doce não couber na conta, a dieta sai sem ele.
-  if (prepared.treat) return mealsByRules({ ...prepared, treat: false }, second);
+  if (prepared.treat) return rulesMenu({ ...prepared, treat: false }, second, least);
+  // Sem carne, a proteína toda viria de feijão e lentilha, e as calorias passariam da meta: ela cede aos poucos, até 1,1 g por kg, e a pessoa é avisada.
+  const less = prepared.targets.protein * 0.9;
+  if (!prepared.split && !prepared.gentle && less >= least) {
+    const given = rulesMenu({ ...prepared, targets: { ...prepared.targets, protein: less } }, second, least);
+    return given.ok ? { protein: less, ...given } : given;
+  }
   return first!;
 }
 
@@ -472,10 +515,11 @@ export function finishDraft(snapshot: OrbeSnapshot, prepared: Prepared, result: 
   };
   const composed = (list: CoreMeals) => prompt.mealSlots.map((slot): RawMeal => ({ ...slot, items: list.find(({ id }) => id === slot.id)!.items.map(compose) }));
   const weight = assessment.weight!;
+  const restrictions = String(prompt.focus?.foodRestrictions ?? '');
   const settingsOf = (list: RawMeal[]): MacroSettings => {
     const { p, c, g } = totalsOf(list);
     const kcal = p * 4 + c * 4 + g * 9;
-    return { kcal, proteinPerKg: p / weight, carbsPercent: (c * 400) / kcal, fatPercent: (g * 900) / kcal, assessmentWeight: weight, assessmentDate: assessment.date };
+    return { kcal, proteinPerKg: p / weight, carbsPercent: (c * 400) / kcal, fatPercent: (g * 900) / kcal, assessmentWeight: weight, assessmentDate: assessment.date, ...(restrictions ? { restrictions } : {}) };
   };
   const meals = composed(result.draft.meals);
   const { p, c, g } = totalsOf(meals);
@@ -483,8 +527,9 @@ export function finishDraft(snapshot: OrbeSnapshot, prepared: Prepared, result: 
   const otherMeals = other?.ok && days.length >= MIN_VARIED ? composed(other.draft.meals) : null;
   const second = otherMeals && { days: days.filter((_, index) => index % 2), meals: otherMeals, settings: settingsOf(otherMeals) };
   const warnings = [...prepared.warnings];
-  if (!prepared.split && !prepared.gentle && p / prepared.leanWeight < PROTEIN_PER_KG - 0.2) warnings.push('A proteína ficou abaixo do ponto de partida para este objetivo, por causa dos limites de porção e dos alimentos permitidos.');
   const keys = new Set([...meals, ...(second?.meals ?? [])].flatMap(({ items }) => items.map(({ key }) => key)));
+  const fiber = meals.flatMap(({ items }) => items).reduce((sum, item) => sum + (Number(item.f) || 0), 0);
+  if (fiber > 60) warnings.push(`Esta dieta tem bastante fibra, cerca de ${Math.round(fiber)} g por dia. Aumente aos poucos e beba bastante água. Se der gases ou desconforto, reduza o feijão e fale com um nutricionista.`);
   if (!keys.has('iogurte')) warnings.push(`Esta dieta não tem leite nem derivados, então o cálcio pode ficar baixo. Coloquei ${listText(['sardinha', 'couve', 'gergelim', 'chia'].filter((key) => keys.has(key)).map((key) => ({ sardinha: 'sardinha em lata, para comer com a espinha', couve: 'couve', gergelim: 'gergelim', chia: 'chia' })[key]!))} para ajudar, mas pode não bastar: pergunte a um nutricionista sobre bebida vegetal com cálcio.`);
   if (!keys.has('iogurte') && keys.has('aveia')) warnings.push('A aveia do café vai bem amassada com a fruta ou cozida em água.');
   const beef = redOptions(prepared, result.draft.meals);
@@ -498,6 +543,18 @@ export function finishDraft(snapshot: OrbeSnapshot, prepared: Prepared, result: 
     const chosen = options[index % options.length];
     return { ...chosen, day, items: chosen.items.map(compose) };
   }) : [];
+  // Cada dia como ele fica, com o almoço de carne vermelha quando houver.
+  const daily = days.map((day) => {
+    const base = second?.days.includes(day) ? second.meals : meals;
+    const lunch = red.find((entry) => entry.day === day);
+    return totalsOf(lunch ? base.map((meal) => (meal.id === lunch.mealId ? { ...meal, items: lunch.items } : meal)) : base).p;
+  });
+  const inPerKg = (grams: number) => Number((grams / prepared.leanWeight).toFixed(1));
+  const [perKg, most] = [inPerKg(Math.min(...daily)), inPerKg(Math.max(...daily))];
+  if (!prepared.split && !prepared.keeping && most > MUSCLE_MOST) warnings.push(`A proteína chega a cerca de ${String(most).replace('.', ',')} g por kg, acima da faixa para este objetivo (de 1,5 a 2,3). Um nutricionista pode ajustar.`);
+  if (prepared.keeping && most > KEEP_PROTEIN) warnings.push(`A proteína chega a cerca de ${String(most).replace('.', ',')} g por kg em alguns dias, acima da faixa para manter o corpo (de 0,8 a 1,2), por causa das porções mínimas das refeições.`);
+  if (!prepared.split && !prepared.gentle && perKg < (prepared.keeping ? KEEP_LEAST : MUSCLE_LEAST)) warnings.push(`A proteína ficou em cerca de ${String(perKg).replace('.', ',')} g por kg, abaixo da faixa para este objetivo (de ${prepared.keeping ? '0,8 a 1,2' : '1,5 a 2,3'}), por causa dos limites de porção e dos alimentos permitidos.${prepared.keeping || keys.has('whey') || keys.has('proteinaVegetal') ? ' Um nutricionista pode ajudar a completar.' : permittedKeys(prepared).has('whey') ? ' Escrever whey nas preferências pode ajudar, mas talvez não baste.' : permittedKeys(prepared).has('proteinaVegetal') ? ' Escrever proteína vegetal nas preferências pode ajudar, mas talvez não baste.' : ' Uma proteína em pó que você possa usar ajuda a completar.'}`);
+  if (keys.has('proteinaVegetal') && !prepared.preferred.includes('proteinaVegetal') && !prepared.known.has('proteinaVegetal')) warnings.push('Incluí proteína vegetal em pó porque só a comida não chegava à faixa de proteína. A quantidade muda com a marca: confira o rótulo. Se você não usa, tire esse alimento e monte de novo.');
   if (!red.length && ![...PROTEINS, 'ovo', 'iogurte', 'whey'].some((key) => keys.has(key))) warnings.push('Sem nenhum alimento de origem animal, a vitamina B12 precisa vir de suplemento. Fale com um nutricionista ou médico.');
   const used = new Set([...[...meals, ...(second?.meals ?? [])].flatMap((meal) => meal.items), ...red.flatMap(({ items }) => items)].map((item) => item.key));
   const left = prepared.wishes.filter(({ keys }) => !keys.some((key) => used.has(key)));
@@ -517,7 +574,11 @@ export function finishDraft(snapshot: OrbeSnapshot, prepared: Prepared, result: 
 }
 
 /** Rascunho por regras, com os dois cardápios da semana. */
-export const draftByRules = (snapshot: OrbeSnapshot, prepared: Prepared) => finishDraft(snapshot, prepared, mealsByRules(prepared), prepared.days.length >= MIN_VARIED ? mealsByRules(prepared, true) : null);
+export const draftByRules = (snapshot: OrbeSnapshot, prepared: Prepared) => {
+  const first = mealsByRules(prepared);
+  // O segundo cardápio não cede mais proteína do que o primeiro: se não fechar assim, a semana repete o primeiro.
+  return finishDraft(snapshot, prepared, first, prepared.days.length >= MIN_VARIED ? mealsByRules(prepared, true, first.protein ?? prepared.targets.protein) : null);
+};
 
 export function createDraft(snapshot: OrbeSnapshot, days: DayId[], answers: NutriAnswers) {
   return draftByRules(snapshot, prepareDraft(snapshot, days, answers));
@@ -538,7 +599,7 @@ export function freeDayKcal(draft: NutriDraft, { mealId, kcal }: FreePlan) {
 export function draftChanges(draft: NutriDraft, snapshot: OrbeSnapshot, free: FreePlan | null = null): DietDraft[] {
   const latest = latestAssessment(snapshot);
   const { assessment } = draft;
-  if (latest?.id !== assessment.id || latest.date !== assessment.date || latest.get !== assessment.get || latest.weight !== assessment.weight) {
+  if (latest?.id !== assessment.id || latest.date !== assessment.date || withRealSpend(snapshot, latest).get !== assessment.get || latest.weight !== assessment.weight) {
     throw new Error('A avaliação mais recente mudou. Monte o rascunho de novo.');
   }
   return draft.days.map((day) => {

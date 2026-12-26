@@ -33,7 +33,7 @@ export function useLive() {
 
 /** O treino segue contando em qualquer tela e sobrevive a fechar o app. */
 export function LiveProvider({ children }: { children: ReactNode }) {
-  const { loading, snapshot } = useOrbe();
+  const { loading, wipes } = useOrbe();
   const [live, setLive] = useState<LiveWorkout | null | undefined>(undefined);
   const [light, setLight] = useState<LightState | undefined>(undefined);
   const [restOver, setRestOver] = useState(false);
@@ -41,7 +41,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const latest = useRef<LiveWorkout | null>(null);
   const writing = useRef<Promise<unknown>>(Promise.resolve());
 
+  // Só depois de os dados abrirem: antes disso, o arquivo ainda pode ser de outra conta.
   useEffect(() => {
+    if (loading) return;
     let active = true;
     readLive().catch(() => null).then((content) => {
       if (!active || latest.current) return;
@@ -54,7 +56,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [loading]);
 
   function changeLight(next: LightState) {
     setLight(next);
@@ -68,13 +70,16 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       .then(() => setProblem(null), () => setProblem('Não foi possível guardar o treino neste aparelho. Não feche o app antes de concluir.'));
   }
 
-  // Quem apaga os dados do app apaga também o treino aberto.
-  const wiped = !loading && !snapshot;
+  // Quem apaga os dados do app, ou entra com outra conta, apaga também o treino aberto. Abrir sem a cópia dos dados não apaga.
+  const [seen, setSeen] = useState(wipes);
   useEffect(() => {
-    if (wiped && latest.current) latest.current = null;
-  }, [wiped]);
-  if (wiped && live) setLive(null);
-  if (wiped && light && light !== NO_LIGHT) setLight(NO_LIGHT);
+    if (wipes) latest.current = null;
+  }, [wipes]);
+  if (wipes !== seen) {
+    setSeen(wipes);
+    setLive((current) => (current ? null : current));
+    setLight((current) => (current ? NO_LIGHT : current));
+  }
 
   const restUntil = live?.restUntil ?? null;
   useEffect(() => {

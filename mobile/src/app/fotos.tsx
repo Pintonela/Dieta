@@ -110,7 +110,7 @@ function Photos({ snapshot }: { snapshot: OrbeSnapshot }) {
           <>
             <View style={local.grid}>
               {day.photos.map((photo, position) => (
-                <Pressable key={photo.id} accessibilityRole="button" accessibilityLabel={`Foto ${position + 1} de ${formatDate(day.date)}`} accessibilityState={{ selected: photo.id === selected }}
+                <Pressable key={photo.id} accessibilityRole="radio" accessibilityLabel={`Foto ${position + 1} de ${formatDate(day.date)}`} accessibilityState={{ checked: photo.id === selected }} aria-checked={photo.id === selected}
                   onPress={() => setSelected(photo.id === selected ? null : photo.id)} style={[local.thumb, photo.id === selected && local.thumbOn]}>
                   {picture(photo)}
                 </Pressable>

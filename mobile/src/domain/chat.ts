@@ -2,12 +2,13 @@
  * O que a pessoa escreveu para o Norbi, entendido por regras. Nada aqui grava: cada mudança vira um rascunho que ela confirma.
  * Calorias só saem da tabela ou da própria pessoa, e quantidade que não foi dita é perguntada.
  */
+import { ASSISTED } from './live-workout.ts';
 import { choiceUnit, extrasOn, foodFrom, intakeOn, isPartial, readGrams, searchFoods, typedFood, type DiaryFood, type FoodChoice } from './diary.ts';
 import { hasUnknownFood, hasUnknownMacros } from './free-meal.ts';
 import { normalize } from './nutri-foods.ts';
 import { consumedForDate, dayIdOf, DAYS, formatDate, isConsumed, localDateKey, plannedForDay, type DayId, type FoodItem, type OrbeSnapshot } from './orbe-state.ts';
 import type { SwapOption } from './swap-table.ts';
-import { canSwap, swapOptionsOf } from './swaps.ts';
+import { canSwap, safeSwaps } from './swaps.ts';
 import { progressOf, sessionDay, type ExerciseHistory, type ExerciseSummary } from './training.ts';
 import { weightsOf } from './weight.ts';
 import { readWorkoutRequest, type WorkoutRequest } from './workout-request.ts';
@@ -230,7 +231,7 @@ const TIRED = /\b(?:nao quero|enjoei|cansei)\s+(?:mais\s+)?(?:d[eoa]s?\s+)?(.+)/
 export function findSwaps(snapshot: OrbeSnapshot, name: string, now = new Date()): SwapPlace[] {
   const words = wordsOf(name);
   return todayFoods(snapshot, now).filter(({ item }) => canSwap(item) && (!words.length || mentions(item.name, words)))
-    .map(({ item, day, mealId, index, title, quantity, kcal }) => ({ day, mealId, index, title, name: item.name, quantity, kcal, options: swapOptionsOf(item).filter((option) => option.name !== item.name) }))
+    .map(({ item, day, mealId, index, title, quantity, kcal }) => ({ day, mealId, index, title, name: item.name, quantity, kcal, options: safeSwaps(snapshot, item, mealId).filter((option) => option.name !== item.name) }))
     .filter(({ options }) => options.length);
 }
 function readSwap(snapshot: OrbeSnapshot, text: string, typed: string, mode: Mode, now: Date): Intent | null {
@@ -319,7 +320,7 @@ export function answerExercise(title: string, history: ExerciseHistory, partial:
   if (!progress) return `Não há carga, repetições nem tempo anotados em ${title}.`;
   const { latest, record } = progress;
   const at = (mark: typeof latest) => `${describeSet(mark.set) ?? '—'}, em ${formatDate(sessionDay(mark.session))}`;
-  const best = /assist/i.test(title) ? null : `Maior marca: ${at(record)}.`;
+  const best = ASSISTED.test(title) ? null : `Maior marca: ${at(record)}.`;
   return [`${title}`, `Última vez: ${at(latest)}.`, best, partial || history.more ? 'Pode haver marcas mais antigas que não li.' : null].filter(Boolean).join('\n');
 }
 

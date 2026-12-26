@@ -10,6 +10,7 @@ import { healthSupported } from '@/data/health';
 import { useOrbe } from '@/data/orbe-provider';
 import { formatDate, type Measurement, type OrbeSnapshot } from '@/domain/orbe-state';
 import { lowDietWarning, missingBasis, missingReason, project } from '@/domain/projection';
+import { recompositionOf } from '@/domain/recomposition';
 import { changeOf, seriesOf, type Metric } from '@/domain/progress';
 import { themed, radius, spacing } from '@/theme';
 
@@ -59,9 +60,10 @@ export default function ProgressScreen() {
                   {METRICS.map((entry) => (
                     <Pressable
                       key={entry.id}
-                      accessibilityRole="button"
+                      accessibilityRole="radio"
                       accessibilityLabel={`${entry.label}: ${latest[entry.id] === null ? 'não medido' : show(latest[entry.id], entry.unit)}`}
-                      accessibilityState={{ selected: entry.id === selected }}
+                      accessibilityState={{ checked: entry.id === selected }}
+                      aria-checked={entry.id === selected}
                       onPress={() => setSelected(entry.id)}
                       style={({ pressed }) => [local.tab, entry.id === selected && local.tabOn, pressed && styles.pressed]}>
                       <Text style={styles.small}>{entry.label}</Text>
@@ -83,6 +85,7 @@ export default function ProgressScreen() {
               {healthSupported ? <MenuTile icon={{ ios: 'applewatch', android: 'watch', web: 'watch' }} label="Energia, sono e passos" detail="Do relógio, por dia, semana e mês" onPress={() => router.push('/relogio')} /> : null}
               {editable ? <MenuTile icon={{ ios: 'photo', android: 'photo_library', web: 'photo_library' }} label="Minhas fotos" detail="Compare o começo com agora" onPress={() => router.push('/fotos')} /> : null}
               <WeightCard snapshot={snapshot} />
+              <BodyChange snapshot={snapshot} />
               <GoalTile snapshot={snapshot} />
               <MenuTile icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label="Resumo da semana" detail="Dieta, treino e corpo em uma tela" onPress={() => router.push('/resumo')} />
               <MenuTile icon={{ ios: 'doc.text', android: 'description', web: 'description' }} label="Relatório em PDF" detail="Para levar ao nutricionista ou médico" onPress={() => router.push('/relatorio')} />
@@ -95,6 +98,26 @@ export default function ProgressScreen() {
         }}
       </WithSnapshot>
     </Screen>
+  );
+}
+
+/** Gordura e músculo mudam sem a balança mostrar: aqui os números aparecem juntos. */
+function BodyChange({ snapshot }: { snapshot: OrbeSnapshot }) {
+  const styles = useStyles();
+  const body = recompositionOf(snapshot);
+  if (!body) return null;
+  const { weight, percent, intake, waist, ratio, lean, text } = body;
+  const since = (entry: { change: number | null; since: string | null }, unit: string) => (entry.change === null || !entry.since ? 'Aparece a mudança na próxima avaliação' : `${Math.abs(entry.change) < 0.05 ? 'Igual a' : `${entry.change > 0 ? '+' : '−'}${show(Math.abs(entry.change), unit)} desde`} ${formatDate(entry.since)}`);
+  return (
+    <Card title="Recomposição" help="O peso médio de 7 dias tira o vaivém da água. A massa magra pela altura (FFMI) mostra se o músculo está sendo mantido. A cintura dividida pela altura fala da gordura da barriga: abaixo de 0,50 é a referência para adultos. As contas usam as suas pesagens e avaliações.">
+      <Text style={styles.body}>{text}</Text>
+      {weight === null ? null : <Row label="Peso médio" detail="Últimos 7 dias" value={show(weight, 'kg')} />}
+      {percent === null ? null : <Row label="Ritmo do peso" detail="Por semana, nas últimas 4" value={`${percent > 0 ? '+' : percent < 0 ? '−' : ''}${formatNumber(Math.abs(percent), 1)}%`} />}
+      {intake === null ? null : <Row label="Comida por dia" detail="Média dos dias concluídos na semana" value={`${formatNumber(intake)} kcal`} />}
+      {waist ? <Row label="Cintura" detail={since(waist, 'cm')} value={show(waist.value, 'cm')} /> : null}
+      {ratio === null ? null : <Row label="Cintura pela altura" detail="Referência: abaixo de 0,50" value={formatNumber(ratio, 2)} />}
+      {lean ? <Row label="Massa magra pela altura" detail={since(lean, 'kg/m²')} value={`${formatNumber(lean.value, 1)} kg/m²`} /> : null}
+    </Card>
   );
 }
 

@@ -129,6 +129,7 @@ function Item({ item, checked, onPress }: { item: ShoppingItem; checked: boolean
       accessibilityRole="checkbox"
       accessibilityLabel={`${item.name}, ${item.amount}${item.raw ? `, comprar ${item.raw}` : ''}`}
       accessibilityState={{ checked }}
+      aria-checked={checked}
       onPress={onPress}
       style={({ pressed }) => [styles.row, styles.checkRow, pressed && styles.pressed]}>
       <View style={[styles.check, checked && styles.checkOn]}>{checked ? <Text style={styles.checkMark}>✓</Text> : null}</View>

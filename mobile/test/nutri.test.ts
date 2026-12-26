@@ -88,7 +88,7 @@ test('restrições entendidas tiram o alimento; as outras impedem o rascunho', (
     const used = keysOf(createDraft(snapshot, ['seg'], answers({ goal: 'emagrecimento', mealCount: 3, restrictions })));
     assert.deepEqual(used.filter((key) => banned.includes(key)), [], restrictions);
   }
-  for (const text of ['corante amarelo', 'diabetes', 'leite sem lactose', 'frutas, exceto maçã', 'posso comer peixe', 'leite, mas iogurte pode', 'gosto de peixe', 'leite e kiwi']) {
+  for (const text of ['corante amarelo', 'diabetes', 'leite sem lactose', 'frutas, exceto maçã', 'posso comer peixe', 'leite, mas iogurte pode', 'gosto de peixe', 'leite e jaca']) {
     assert.ok(readFoodRules(text, '').unknown.length, text);
     assert.throws(() => createDraft(snapshot, ['seg'], answers({ restrictions: text })), /Não sei interpretar/, text);
   }
@@ -118,6 +118,12 @@ test('restrição registrada na avaliação não some em silêncio', () => {
   assert.throws(() => createDraft(snapshot, ['seg'], answers()), /registra esta restrição: “amendoim”/);
   assert.match(createDraft(snapshot, ['seg'], answers({ restrictions: 'nozes' })).warnings.join(' '), /registrado na avaliação é outro/);
   assert.doesNotMatch(createDraft(snapshot, ['seg'], answers({ restrictions: 'amendoim' })).warnings.join(' '), /é outro/);
+});
+
+test('a proteína segue o objetivo: 1,2 g por kg para manter e 1,6 para ganhar músculo', () => {
+  const target = (goal: string) => prepareDraft(read(sample()), ['ter'], answers({ goal })).targets.protein;
+  assert.ok(Math.abs(target('hipertrofia') / target('manutenção') - 1.6 / 1.2) < 0.001);
+  assert.equal(target('emagrecimento'), target('hipertrofia'));
 });
 
 test('preferências entram, e o que não coube é avisado', () => {
@@ -256,4 +262,41 @@ test('quem gasta muito e treina à tarde come mais antes e depois do treino, com
   assert.ok(part(late, snack, 'jantar') > part(usual, snack, 'jantar') + 0.05);
   const rice = (draft: ReturnType<typeof make>) => draft.meals.find(({ id }) => id === 'almoco')!.items.find(({ key }) => key === 'arroz')!.grams!;
   assert.ok(rice(late) < rice(usual), `${rice(late)} ${rice(usual)}`);
+});
+
+test('proteína por objetivo: músculo em qualquer posição usa a faixa de músculo, e fora da faixa a pessoa é avisada com o valor real', () => {
+  const senior = (goal: string, others: string[]) => prepareDraft(person(75, 1500, 2200, 68, 'male'), ['seg'], answers({ goal, others, mealCount: 4 }));
+  assert.equal(senior('manutenção', []).gentle, true);
+  const both = senior('manutenção', ['hipertrofia']);
+  assert.deepEqual([both.gentle, both.keeping], [false, false]);
+  assert.ok(both.targets.protein / both.leanWeight >= 1.5);
+  let warned = 0;
+  for (const weight of [50, 60, 75, 90]) for (const goal of ['manutenção', 'hipertrofia']) {
+    const draft = createDraft(person(weight, 1300, 2100, 35, 'female'), ['seg'], answers({ goal, mealCount: 4 }));
+    const [low, high] = goal === 'manutenção' ? [0.8, 1.2] : [1.5, 2.3];
+    // O almoço de carne vermelha conta no dia em que entra.
+    const p = (items: { p?: number }[]) => items.reduce((sum, item) => sum + Number(item.p), 0);
+    const lunch = draft.red[0];
+    const protein = draft.total.protein + (lunch ? p(lunch.items as any) - p(draft.meals.find(({ id }) => id === lunch.mealId)!.items as any) : 0);
+    const real = Number((protein / prepareDraft(person(weight, 1300, 2100, 35, 'female'), ['seg'], answers({ goal, mealCount: 4 })).leanWeight).toFixed(1));
+    const said = draft.warnings.some((text) => /(abaixo|acima) da faixa/.test(text));
+    assert.equal(said, real < low || real > high, `${goal} ${weight} kg: ${real}`);
+    warned += Number(said);
+  }
+  assert.ok(warned > 0);
+  const powder = createDraft(person(60, 1300, 1900, 30, 'female'), ['seg'], answers({ goal: 'hipertrofia', mealCount: 4, restrictions: 'vegetariano', preferences: 'whey' }));
+  assert.ok(!powder.warnings.some((text) => /[Ee]screver whey/.test(text)), 'já usa whey: não repete o conselho');
+});
+
+test('sem carne: tofu e soja completam a proteína, e o pó vegetal só entra quando a comida não chega à faixa', () => {
+  const vegan = (extra: object, days: any = ['seg', 'ter', 'qua', 'qui']) => createDraft(person(60, 1300, 2300, 30, 'female'), days, answers({ goal: 'hipertrofia', mealCount: 4, restrictions: 'vegano', ...extra }));
+  const keysOf = (draft: any) => new Set([...draft.meals, ...(draft.second?.meals ?? [])].flatMap(({ items }: any) => items.map(({ key }: any) => key)));
+  const full = vegan({});
+  assert.ok(keysOf(full).has('tofu') && keysOf(full).has('proteinaSoja'));
+  assert.ok(full.total.protein / 60 >= 1.5, String(full.total.protein / 60));
+  assert.equal(full.warnings.some((text) => /Incluí proteína vegetal em pó/.test(text)), keysOf(full).has('proteinaVegetal'));
+  assert.ok(!keysOf(vegan({ removed: ['proteinaVegetal'] })).has('proteinaVegetal'), 'quem tira o pó não recebe');
+  for (const key of ['tofu', 'proteinaSoja', 'proteinaVegetal']) assert.ok(readFoodRules('soja', '').excluded.has(key), key);
+  const meat = createDraft(person(60, 1300, 2300, 30, 'female'), ['seg'], answers({ goal: 'hipertrofia', mealCount: 4, restrictions: '' }));
+  assert.ok(!['tofu', 'proteinaSoja', 'proteinaVegetal'].some((key) => keysOf(meat).has(key)), 'quem come carne não recebe soja sem pedir');
 });

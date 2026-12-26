@@ -15,13 +15,14 @@ test('a água de outra data ou sem data não conta como a de hoje', () => {
   assert.equal(waterOf(state({ water: { qui: 750 } }), now), 0);
 });
 
-test('vários toques viram uma mudança só, com o total e sem passar dos limites', () => {
+test('cada toque é um acréscimo com o seu código, sem passar dos limites', () => {
   const snapshot = state({});
-  let pending = queueChanges([], [addWater(snapshot, 250, now)]);
-  pending = queueChanges(pending, [addWater(withChanges(snapshot, pending), 500, now)]);
-  assert.deepEqual(pending, [{ kind: 'water', day: 'qui', date: '2026-12-24', ml: 750 }]);
-  assert.equal(addWater(snapshot, -250, now).ml, 0);
-  assert.equal(addWater(withChanges(snapshot, pending), 9000, now).ml, 6000);
+  let pending = queueChanges([], [addWater(snapshot, 250, now)!]);
+  pending = queueChanges(pending, [addWater(withChanges(snapshot, pending), 250, now)!]);
+  assert.equal(pending.length, 2);
+  assert.equal(waterOf(withChanges(snapshot, pending), now), 500);
+  assert.equal(addWater(snapshot, -250, now), null);
+  assert.equal(addWater(withChanges(snapshot, pending), 9000, now)!.ml, 5500);
 });
 
 test('fibra ausente é diferente de zero e acompanha a quantidade', () => {

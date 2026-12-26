@@ -172,3 +172,11 @@ test("accepts same-origin state writes from the mobile app and still rejects oth
   const workouts = await worker.fetch(new Request(`${self}/api/workouts`, { headers: { Origin: self } }), env, context());
   assert.equal(workouts.status, 403);
 });
+
+test("refuses a request that names another account", async () => {
+  const env = environment();
+  const { account } = await (await worker.fetch(new Request("https://dieta-hevy-proxy.example.workers.dev/api/state"), env, context())).json();
+  const ask = (claimed) => worker.fetch(new Request("https://dieta-hevy-proxy.example.workers.dev/api/state", { headers: { "X-Norbi-Account": claimed } }), env, context());
+  assert.equal((await ask(account)).status, 200);
+  assert.equal((await ask("0000000000000000")).status, 401);
+});

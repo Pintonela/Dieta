@@ -1,18 +1,21 @@
 import { useFocusEffect } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { CloudBridge } from '@/components/cloud-bridge';
+import { CloudLogout } from '@/components/cloud-logout';
 import type { BridgeFailure } from '@/data/cloud';
-import { READ_CATALOG_SCRIPT, READ_WORKOUTS_SCRIPT } from '@/data/cloud-workouts';
+import { asAccount, READ_CATALOG_SCRIPT, READ_STATE_SCRIPT, READ_WORKOUTS_SCRIPT } from '@/data/cloud-workouts';
 import { buildWriteScript, describeFailure, type WriteResult } from '@/data/cloud-write';
-import { readSession, type SessionIssue } from '@/data/session';
-import { deleteSnapshot, pickBackupText, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
+import { readSession, signOut, type SessionIssue } from '@/data/session';
+import { deleteSnapshot, pickBackupText, readLive, readPlans, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
+import { syncReminders } from '@/data/reminders';
 import type { DiaryFood } from '@/domain/diary';
 import { MAX_TEMPLATES, dietKey, type DietAdjust } from '@/domain/diet';
 import { createFoodRemove } from '@/domain/food-remove';
 import { createFreeMeal, createFreeMealUndo } from '@/domain/free-meal';
 import { assertCanClear, createMarks, queueChanges, removeSent, withChanges, type Change } from '@/domain/marks';
-import { dayIdOf, isOtherAccount, parseBackup, parseCloudState, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
+import { dayIdOf, isOtherAccount, onArrival, openCopy, ownerMark, parseBackup, parseCloudState, type DayId, type OrbeSnapshot } from '@/domain/orbe-state';
 import { createAssessment } from '@/domain/assessment';
 import type { DietDraft } from '@/domain/nutri-draft';
 import type { ProjectionEdit } from '@/domain/projection';
@@ -21,6 +24,7 @@ import { addWater } from '@/domain/water';
 import { createQuantityEdit, findFood, inputFor, type FoodTarget } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
 import { createSwap } from '@/domain/swaps';
+import { parseSaved, waiting } from '@/domain/saved-items';
 import { parseCatalog, type Catalog } from '@/domain/training-catalog';
 import { parseTraining, type Training } from '@/domain/workouts';
 
@@ -96,8 +100,16 @@ type OrbeData = {
   catalogStatus: 'idle' | 'loading' | ReadFailure;
   /** Sem `force`, não busca de novo o que já está completo. */
   loadCatalog: (force?: boolean) => void;
-  clear: (discardPending?: boolean) => Promise<void>;
+  /** `false`: algo ainda não foi enviado, e nada foi apagado. */
+  clear: (discardPending?: boolean) => Promise<boolean>;
+  /** Encerra a sessão e tira os dados deste aparelho. `false`: sem internet, nada muda. */
+  leave: (discardPending?: boolean) => Promise<boolean>;
+  /** Quantas vezes os dados deste aparelho foram apagados desde que o app abriu. */
+  wipes: number;
+  /** Outra conta entrou, e a anterior tem algo que só existe aqui: espera a pessoa decidir. */
+  handover: Handover | null;
 };
+type Handover = { count: number; live: boolean; accept: () => Promise<void>; back: () => Promise<void> };
 
 const OrbeContext = createContext<OrbeData | null>(null);
 
@@ -111,17 +123,18 @@ const cachedRead = (script: string) => {
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Erro inesperado.');
 
-// Sem `throw` nem condição direto num `try`: com eles o React Compiler deixa este componente sem otimizar.
-/** A cópia do aparelho pode ter sido cortada no meio, por falta de espaço ou de bateria. */
-function isReadable(content: string | null) {
-  try {
-    const raw: unknown = JSON.parse(content ?? 'null');
-    return typeof raw === 'object' && raw !== null;
-  } catch {
-    return false;
-  }
+/** O que a conta anterior ainda não enviou: mudanças da dieta, rotinas e um treino aberto. */
+async function unsentOf(pending: number): Promise<{ count: number; live: boolean } | null> {
+  const [plans, live] = await Promise.all([readPlans().catch(() => null), readLive().catch(() => null)]);
+  const count = pending + waiting(parseSaved(plans));
+  return count || live ? { count, live: live !== null } : null;
 }
 
+/** Nova tentativa de envio depois de uma falha: 15 s, 30 s, 1 min… até 5 min. */
+const retryDelay = (failures: number) => Math.min(300_000, 15_000 * 2 ** failures);
+const REFRESH_MS = 60_000;
+
+// Sem `throw` nem condição direto num `try`: com eles o React Compiler deixa este componente sem otimizar.
 export function OrbeProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [sessionIssue, setSessionIssue] = useState<SessionIssue | null>(null);
@@ -141,20 +154,53 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   const latest = useRef<Saved | null>(null);
   const readId = useRef(0);
   const writes = useRef<Promise<unknown>>(Promise.resolve());
+  /** Dono da cópia que veio cortada, até a nuvem dizer quem está entrando. */
+  const broken = useRef<string | null>(null);
+  /** A cópia do aparelho estragou: o aviso fica até a leitura seguinte. */
+  const cut = useRef(false);
+  const failures = useRef(0);
+  const refreshedAt = useRef(0);
+  const [wipes, setWipes] = useState(0);
+  const [stranger, setStranger] = useState<{ count: number; live: boolean; body: string } | null>(null);
+  const answers = useRef(new Map<number, (result: TrainingReadResult) => void>());
+  const [leaving, setLeaving] = useState<((ended: boolean) => void) | null>(null);
 
   useEffect(() => {
     let active = true;
     const open = async () => {
-      const [content, session] = await Promise.all([readSnapshot(), readSession()]);
-      const kept = isReadable(content) ? content : null;
+      const [content, answer] = await Promise.all([readSnapshot(), readSession()]);
+      const { kept, owner, cut: lostQueue } = openCopy(content);
       // Cópia estragada: sai do caminho, e os dados voltam da nuvem.
-      if (content !== null && kept === null) await deleteSnapshot();
-      if (active) setSessionIssue(session.issue);
-      const fresh = session.body === null ? null : parseCloudState(session.body);
-      const mine = kept !== null && fresh !== null && isOtherAccount(JSON.parse(kept) as OrbeSnapshot, fresh) ? null : kept;
-      // Outra pessoa entrou neste aparelho: nada da anterior fica.
-      if (kept !== null && mine === null) await deleteSnapshot();
-      return { content: mine, fresh };
+      if (content !== null && kept === null) {
+        // Sem saber de quem era, nada fica: pode ser de outra pessoa.
+        broken.current = owner;
+        cut.current = lostQueue;
+        if (active && cut.current) setSyncMessage('A cópia guardada neste aparelho estragou. Recuperei o que está na sua conta. Confira as suas últimas marcações.');
+        await (owner ? writeSnapshot(ownerMark(owner)) : deleteSnapshot());
+      }
+      if (active) setSessionIssue(answer.issue);
+      const fresh = answer.body === null ? null : parseCloudState(answer.body);
+      if (fresh && broken.current) {
+        const lost = await unsentOf(0);
+        const what = onArrival(broken.current, fresh.account, Boolean(lost));
+        if (what === 'ask' && lost && answer.body !== null) {
+          if (active) setStranger({ ...lost, body: answer.body });
+          return { content: null, fresh: null };
+        }
+        if (what === 'erase') await deleteSnapshot();
+        broken.current = null;
+      }
+      const before = kept === null ? null : (JSON.parse(kept) as OrbeSnapshot & { pending?: Change[] });
+      const unsent = before && (await unsentOf(before.pending?.length ?? 0));
+      const what = onArrival(before?.account, fresh?.account, Boolean(unsent));
+      // Outra pessoa entrou neste aparelho: nada da anterior fica, a não ser que ela tenha algo por enviar.
+      if (what === 'ask' && unsent && answer.body !== null) {
+        if (active) setStranger({ ...unsent, body: answer.body });
+        return { content: null, fresh: null };
+      }
+      if (what === 'keep') return { content: kept, fresh };
+      await deleteSnapshot();
+      return { content: null, fresh };
     };
     open()
       .then(({ content, fresh }) => {
@@ -166,7 +212,8 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
         const { pending, training, ...stored } = JSON.parse(content) as OrbeSnapshot & { pending?: Change[]; training?: Training };
         if (stored.schema !== 1) return;
         latest.current = { snapshot: fresh ?? stored, pending: pending ?? [], training };
-        setSaved(latest.current);
+        if (fresh) store(latest.current).catch(() => {});
+        else setSaved(latest.current);
         if (pending?.length) {
           setBatch({ id: 1, changes: pending });
           setSyncStatus('sending');
@@ -183,8 +230,9 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   function store(next: Saved | null) {
     latest.current = next;
     setSaved(next);
+    if (!next) setWipes((count) => count + 1);
     const write = writes.current.then(() =>
-      next ? writeSnapshot(JSON.stringify({ ...next.snapshot, pending: next.pending, training: next.training })) : deleteSnapshot(),
+      next ? writeSnapshot(JSON.stringify({ ...(next.snapshot.account ? { account: next.snapshot.account } : {}), ...next.snapshot, pending: next.pending, training: next.training })) : deleteSnapshot(),
     );
     writes.current = write.catch(() => {});
     return write;
@@ -203,7 +251,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     const load = async () => {
       if (latest.current?.pending.length) throw new Error('Há alterações aguardando envio. Atualize da nuvem antes de importar.');
       const content = await pickBackupText();
-      if (content !== null) await store({ snapshot: parseBackup(content), pending: [], training: latest.current?.training });
+      if (content !== null) await store({ snapshot: { ...parseBackup(content), account: latest.current?.snapshot.account ?? broken.current ?? undefined }, pending: [], training: latest.current?.training });
     };
     try {
       await load();
@@ -212,13 +260,18 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function loadFromCloud(body: string) {
+  async function loadFromCloud(body: string, discard = false) {
     setError(null);
     const load = async () => {
       const next = parseCloudState(body);
       // Outra conta neste aparelho: apaga tudo da anterior antes de mostrar a nova.
-      if (latest.current && isOtherAccount(latest.current.snapshot, next)) {
-        setReads([]);
+      const unsent = await unsentOf(latest.current?.pending.length ?? 0);
+      const what = onArrival(latest.current ? latest.current.snapshot.account : broken.current ?? undefined, next.account, Boolean(unsent));
+      if (what === 'ask' && unsent && !discard) return setStranger({ ...unsent, body });
+      broken.current = null;
+      refreshedAt.current = Date.now();
+      if (what !== 'keep' || discard) {
+        dropReads();
         setCatalog(null);
         await store(null);
       }
@@ -229,7 +282,11 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       setTrainingStatus((status) => (status === 'loading' ? status : 'idle'));
       readCache.clear();
       if (pending.length) send();
-      else setSyncStatus('idle');
+      else {
+        setSyncStatus('idle');
+        if (!cut.current) setSyncMessage(null);
+        cut.current = false;
+      }
     };
     try {
       await load();
@@ -237,6 +294,26 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       setError(messageOf(cause));
     }
   }
+
+  const handover: Handover | null = stranger && {
+    count: stranger.count,
+    live: stranger.live,
+    accept: async () => {
+      await loadFromCloud(stranger.body, true);
+      setStranger(null);
+    },
+    /** Encerra só a sessão da conta nova: o que é da anterior continua no aparelho. */
+    back: async () => {
+      setError(null);
+      if (signOut) return signOut();
+      const ended = await new Promise<boolean>((resolve) => setLeaving(() => resolve));
+      setLeaving(null);
+      if (!ended) return setError('Não consegui sair agora. Confira a internet e tente de novo.');
+      setStranger(null);
+      setSyncStatus('login');
+      setSyncMessage('Entre com a conta anterior para enviar o que falta.');
+    },
+  };
 
   function setConsumed(mealId: string, indexes: number[], done: boolean) {
     const current = latest.current;
@@ -283,7 +360,8 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   function drink(ml: number) {
     const current = latest.current;
     if (!current || current.snapshot.source !== 'cloud') return;
-    enqueue(current, [addWater(withChanges(current.snapshot, current.pending), ml)]);
+    const change = addWater(withChanges(current.snapshot, current.pending), ml);
+    if (change) enqueue(current, [change]);
   }
 
   function addExtra(date: string, food: DiaryFood) {
@@ -384,12 +462,15 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (result.type === 'failed') {
+      failures.current += 1;
       setSyncStatus('failed');
       setSyncMessage(describeFailure(result));
       return;
     }
     const apply = (body: string, skipped: boolean) => {
       const pending = removeSent(current.pending, sent);
+      failures.current = 0;
+      refreshedAt.current = Date.now();
       store({ ...current, snapshot: parseCloudState(body), pending }).catch(() => setError('Não foi possível salvar neste aparelho.'));
       if (pending.length) send();
       else setSyncStatus('idle');
@@ -405,10 +486,23 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
 
   /** Lê uma parte do histórico sem gravar no aparelho: ele pode ser grande e deixaria cada marcação lenta. */
   function readTraining(script: string, timeout?: number) {
-    return new Promise<TrainingReadResult>((resolve) => setReads((list) => [...list, { id: ++readId.current, script, timeout, resolve }]));
+    return new Promise<TrainingReadResult>((resolve) => {
+      const id = ++readId.current;
+      answers.current.set(id, resolve);
+      setReads((list) => [...list, { id, script, timeout, resolve }]);
+    });
+  }
+
+  /** Quem esperava uma resposta recebe a falha: ninguém fica preso esperando. */
+  function dropReads() {
+    const open = [...answers.current.values()];
+    answers.current.clear();
+    setReads([]);
+    for (const resolve of open) resolve({ type: 'failed', status: 0, error: 'network' });
   }
 
   function finishRead({ id, script, resolve }: TrainingRead, result: TrainingReadResult) {
+    answers.current.delete(id);
     setReads((list) => list.filter((entry) => entry.id !== id));
     // Um envio pode ter mudado o que as telas já leram.
     if (script.includes('POST') && !script.includes('saved/sync')) readCache.clear();
@@ -454,6 +548,88 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  /** Ao abrir e ao voltar ao app: envia o que ficou para trás ou busca o que outro aparelho gravou. */
+  function refresh() {
+    const start = latest.current;
+    if (!start || start.snapshot.source !== 'cloud' || syncStatus === 'sending' || syncStatus === 'login') return;
+    if (start.pending.length) return send();
+    if (Date.now() - refreshedAt.current < REFRESH_MS) return;
+    refreshedAt.current = Date.now();
+    readTraining(READ_STATE_SCRIPT).then((answer) => {
+      const current = latest.current;
+      if (answer.type === 'login' && current) {
+        setSyncStatus('login');
+        setSyncMessage('Sua sessão terminou. Entre de novo para ver os dados mais novos.');
+        return;
+      }
+      // Algo mudou aqui durante a busca: o envio já traz a versão nova.
+      if (answer.type !== 'loaded' || !current || current.snapshot !== start.snapshot || current.pending.length) return;
+      try {
+        const next = parseCloudState(answer.body);
+        if (isOtherAccount(current.snapshot, next)) loadFromCloud(answer.body);
+        else store({ ...current, snapshot: next }).catch(() => setError('Não foi possível salvar neste aparelho.'));
+      } catch {
+        // Resposta estranha: a cópia do aparelho continua valendo.
+      }
+    });
+  }
+  const refreshNow = useRef(refresh);
+  useEffect(() => { refreshNow.current = refresh; });
+  useEffect(() => {
+    const back = () => refreshNow.current();
+    const listener = AppState.addEventListener('change', (state) => { if (state === 'active') back(); });
+    if (Platform.OS === 'web') window.addEventListener('online', back);
+    return () => {
+      listener.remove();
+      if (Platform.OS === 'web') window.removeEventListener('online', back);
+    };
+  }, []);
+  // No celular os dados de abertura são a cópia do aparelho; no navegador, já vieram da nuvem.
+  useEffect(() => {
+    if (!loading && Platform.OS !== 'web') refreshNow.current();
+  }, [loading]);
+  // Sem internet, tenta de novo sozinho.
+  useEffect(() => {
+    if (syncStatus !== 'failed') return;
+    const timer = setTimeout(() => refreshNow.current(), retryDelay(failures.current));
+    return () => clearTimeout(timer);
+  }, [syncStatus, batch.id]);
+
+  async function leave(discardPending = false) {
+    setError(null);
+    if ((latest.current?.pending.length ?? 0) > 0 && !discardPending) return false;
+    const before = await unsentOf(0);
+    // No navegador, sair é abrir uma página: sem internet, a sessão continuaria aberta.
+    if (signOut && !navigator.onLine) {
+      setError('Você está sem internet. Conecte-se para sair da conta.');
+      return false;
+    }
+    // Descartadas antes de sair: um reenvio no meio traria de volta uma conta apagada.
+    if (latest.current?.pending.length) {
+      setSyncStatus('idle');
+      await store({ ...latest.current, pending: [] });
+    }
+    // No navegador a página fecha ao sair: os avisos são cancelados antes, enquanto ainda há sessão.
+    if (signOut) await Promise.race([syncReminders([]).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 4000))]);
+    if (!signOut) {
+      const ended = await new Promise<boolean>((resolve) => setLeaving(() => resolve));
+      setLeaving(null);
+      if (!ended) {
+        setError('Não consegui sair agora. Confira a internet e tente de novo.');
+        return false;
+      }
+    }
+    // Uma mudança feita durante a saída impede a limpeza: a pessoa fica sabendo, em vez de sair com dados no aparelho.
+    const now = discardPending ? null : await unsentOf(0);
+    if (now && (now.count > (before?.count ?? 0) || (now.live && !before?.live))) {
+      setError('Algo mudou nos seus treinos durante a saída. Nada foi apagado: confira e saia de novo.');
+      return false;
+    }
+    if (!(await clear(discardPending))) return false;
+    signOut?.();
+    return true;
+  }
+
   async function clear(discardPending = false) {
     setError(null);
     const pending = latest.current?.pending ?? [];
@@ -463,13 +639,15 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       setSyncMessage(null);
       setTrainingStatus('idle');
       trainingAttempt.current = 0;
-      setReads([]);
+      dropReads();
       readCache.clear();
       setCatalog(null);
       setCatalogStatus('idle');
       await store(null);
+      return true;
     } catch (cause) {
       setError(messageOf(cause));
+      return false;
     }
   }
 
@@ -516,6 +694,9 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     catalogStatus,
     loadCatalog,
     clear,
+    leave,
+    wipes,
+    handover,
   };
   return (
     <OrbeContext value={value}>
@@ -523,8 +704,9 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       {syncStatus === 'sending' && pending.length ? (
         <CloudBridge<WriteResult> key={batch.id} script={buildWriteScript(batch.changes, saved?.snapshot.account)} onResult={(result) => handleResult(batch.changes, result)} />
       ) : null}
-      {trainingStatus === 'loading' ? <CloudBridge<{ type: 'loaded'; body: string }> key={`treinos-${trainingRound}`} script={READ_WORKOUTS_SCRIPT} onResult={handleTraining} /> : null}
-      {reads.length ? <CloudBridge<{ type: 'loaded'; body: string }> key={`leitura-${reads[0].id}`} script={reads[0].script} timeout={reads[0].timeout} onResult={(result) => finishRead(reads[0], result)} /> : null}
+      {leaving ? <CloudLogout onDone={leaving} /> : null}
+      {trainingStatus === 'loading' ? <CloudBridge<{ type: 'loaded'; body: string }> key={`treinos-${trainingRound}`} script={asAccount(READ_WORKOUTS_SCRIPT, saved?.snapshot.account)} onResult={handleTraining} /> : null}
+      {reads.length ? <CloudBridge<{ type: 'loaded'; body: string }> key={`leitura-${reads[0].id}`} script={asAccount(reads[0].script, saved?.snapshot.account)} timeout={reads[0].timeout} onResult={(result) => finishRead(reads[0], result)} /> : null}
     </OrbeContext>
   );
 }

@@ -93,7 +93,7 @@ export function Card({ title, help, children }: { title?: string; help?: string;
         <View style={styles.row}>
           <Text accessibilityRole="header" style={[styles.cardTitle, styles.rowLabel]}>{title}</Text>
           {help ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Explicar${title ? ` ${title}` : ''}`} accessibilityState={{ expanded: explaining }} onPress={() => setExplaining(!explaining)} style={({ pressed }) => [styles.help, pressed && styles.pressed]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Explicar${title ? ` ${title}` : ''}`} accessibilityState={{ expanded: explaining }} aria-expanded={explaining} onPress={() => setExplaining(!explaining)} style={({ pressed }) => [styles.help, pressed && styles.pressed]}>
               <Text style={styles.linkLabel}>{explaining ? '×' : '?'}</Text>
             </Pressable>
           ) : null}
@@ -112,7 +112,7 @@ export function More({ label, children }: { label: string; children: ReactNode }
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.more}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={({ pressed }) => [styles.checkRow, styles.pressRow, pressed && styles.pressed]}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpen(!open)} style={({ pressed }) => [styles.checkRow, styles.pressRow, pressed && styles.pressed]}>
         <Text style={[styles.linkLabel, styles.rowLabel]}>{label}</Text>
         <SymbolView name={open ? { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' } : { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }} tintColor={colors.purpleBright} size={28} />
       </Pressable>
@@ -209,6 +209,7 @@ export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
       accessibilityRole="checkbox"
       accessibilityLabel={`${label}${detail ? `, ${detail}` : ''}, ${value}`}
       accessibilityState={{ checked }}
+      aria-checked={checked}
       onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => [styles.row, styles.rowLabel, styles.checkRow, pressed && styles.pressed]}>
       <View style={[styles.check, checked && styles.checkOn]}>{checked ? <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={colors.onAction} size={26} /> : null}</View>
@@ -229,10 +230,10 @@ export function CheckRow({ label, detail, value, checked, onPress, onEdit }: {
 /** Situação do envio das alterações. */
 export function SyncStatus() {
   const { pendingCount, syncStatus, syncMessage, retrySync } = useOrbe();
-  if (!pendingCount) return syncMessage ? <Muted>{syncMessage}</Muted> : null;
+  if (!pendingCount && syncStatus !== 'login') return syncMessage ? <View accessibilityLiveRegion="polite"><Muted>{syncMessage}</Muted></View> : null;
   return (
     <>
-      <Muted>{syncMessage ?? `Enviando ${pendingCount} ${pendingCount === 1 ? 'alteração' : 'alterações'}…`}</Muted>
+      <View accessibilityLiveRegion="polite"><Muted>{syncMessage ?? `Enviando ${pendingCount} ${pendingCount === 1 ? 'alteração' : 'alterações'}…`}</Muted></View>
       {syncStatus === 'login' ? <Button label="Entrar de novo" onPress={() => router.push('/conectar')} /> : null}
       {syncStatus === 'failed' ? <Button variant="quiet" label="Tentar enviar de novo" onPress={retrySync} /> : null}
     </>
@@ -291,8 +292,8 @@ export function MacroStrip({ items, eaten }: { items: FoodItem[]; eaten?: FoodIt
 }
 
 /** `primary` é a ação da tela, uma por vez; `quiet`, as outras; `danger` apaga ou perde dados. `busy` bloqueia o toque repetido. */
-export function Button({ label, onPress, variant = 'primary', icon, disabled, busy }: {
-  label: string; onPress: () => void; variant?: 'primary' | 'quiet' | 'danger'; icon?: Icon; disabled?: boolean; busy?: boolean;
+export function Button({ label, spoken, onPress, variant = 'primary', icon, disabled, busy }: {
+  label: string; /** O que o leitor de tela diz, quando o texto do botão é curto demais. */ spoken?: string; onPress: () => void; variant?: 'primary' | 'quiet' | 'danger'; icon?: Icon; disabled?: boolean; busy?: boolean;
 }) {
   const colors = useColors();
   const styles = useStyles();
@@ -301,7 +302,9 @@ export function Button({ label, onPress, variant = 'primary', icon, disabled, bu
   return (
     <Touch
       accessibilityRole="button"
+      accessibilityLabel={spoken}
       accessibilityState={{ disabled: off, busy: Boolean(busy) }}
+      aria-busy={Boolean(busy)}
       disabled={off}
       onPress={onPress}
       style={[styles.button, variant !== 'primary' && styles.buttonQuiet, variant === 'danger' && styles.buttonDanger, disabled && styles.off]}>

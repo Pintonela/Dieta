@@ -56,8 +56,16 @@ export const TOPICS: Topic[] = [
   ] },
 ];
 
-const ALL = 'Dieta, treino, evolução, fotos, diário e conversa: tudo funciona aqui.';
+const ALL = 'Dieta, treino, evolução, fotos, diário e conversa funcionam aqui.';
 const SAME: Tip = { label: 'A mesma conta em todo lugar', text: 'O que você anota aparece no celular e no computador, com o mesmo e-mail.' };
+/** O que só o app Android faz. Os convites por e-mail usam a mesma lista (`docs/convite/gerar.mjs`). */
+export const IPHONE_MISSING = [
+  'Relógio: sono, energia, passos e gasto do dia.',
+  'Aviso do fim do descanso com o Norbi fechado ou o celular bloqueado. Com o Norbi aberto, o som toca.',
+  'Vibração ao marcar e no fim do descanso.',
+  'Importar PDF no Nutri.',
+  'Abrir sem internet.',
+];
 export const VERSIONS: Record<Version, { title: string; has: string; steps?: { title: string; list: string[] }; extra: Tip[]; install?: boolean }> = {
   iphone: {
     title: 'No seu iPhone', has: ALL,
@@ -65,18 +73,19 @@ export const VERSIONS: Record<Version, { title: string; has: string; steps?: { t
       'Abra o Norbi no Safari.',
       'Toque em Compartilhar, o quadrado com a seta para cima. Se não aparecer, toque antes nos três pontinhos.',
       'Escolha “Adicionar à Tela de Início”.',
-      'Abra pelo ícone do panda. Ele pode pedir o seu e-mail mais uma vez.',
+      'Abra pelo ícone do Norbi. Ele pode pedir o seu e-mail mais uma vez.',
     ] },
-    extra: [SAME, { label: 'Lembretes', text: 'Refeição, água, treino e diário. Abra o Norbi pelo ícone do panda e ligue em Mais, Conta e dados, Lembretes.' }, { label: 'O que ainda não tem no iPhone', text: 'Relógio: sono, passos e energia. Por enquanto, só no app Android.' }],
+    extra: [SAME, { label: 'Lembretes', text: 'Refeição, água, treino e diário. Abra o Norbi pelo ícone dele e ligue em Mais, Conta e dados, Lembretes.' }, { label: 'O que ainda não tem no iPhone', text: IPHONE_MISSING.join(' ') }],
   },
   navegador: {
     title: 'No navegador', has: ALL, install: true,
     extra: [SAME, { label: 'Tem celular Android?', text: 'No app instalado, eu também leio o relógio. O arquivo chega pelo e-mail do Norbi.' }],
   },
   android: {
-    title: 'No app Android', has: `${ALL} E o relógio, só aqui:`,
+    title: 'No app Android', has: `${ALL} E algumas coisas só tem aqui:`,
     extra: [
       { label: 'Relógio', text: 'Sono, energia e passos do dia, e o gasto de cada treino, de relógios que gravam no Health Connect. Ligue em Mais, Conta e dados, Relógio.' },
+      { label: 'Descanso do treino', text: 'O aviso chega mesmo com o Norbi fechado ou o celular bloqueado.' },
       { label: 'Lembretes', text: 'Refeição, água, treino e diário. Ligue em Mais, Conta e dados, Lembretes.' },
       SAME,
     ],

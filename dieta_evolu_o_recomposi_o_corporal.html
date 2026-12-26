@@ -1386,6 +1386,7 @@
       goiabada:{kcal:286,p:0.4,g:0.1,c:78.7,f:3.7,source:'TACO 4a ed., goiaba, doce, cascão'},
       pipoca:{kcal:448,p:9.9,g:15.9,c:70.3,f:14.3,source:'TACO 4a ed., pipoca, com óleo de soja, sem sal'},
       sardinha:{kcal:285,p:15.9,g:24.0,c:0,f:0,source:'TACO 4a ed., sardinha, conserva em óleo'},
+      tofu:{kcal:64,p:6.6,g:4.0,c:2.1,f:0.8,source:'TACO 4a ed., soja, queijo (tofu)'},
       pao_frances:{kcal:300,p:8.0,g:3.1,c:58.6,f:2.3,source:'TACO 4a ed., pão francês'}
     };
     const BRAND_FOODS = {
@@ -1409,6 +1410,8 @@
       pastaAmendoim:{kcal:598,p:22.2,g:51.4,c:22.3,f:5.0,availableCarbs:17.3,source:'USDA FoodData Central SR Legacy, FDC 172470; pasta de amendoim cremosa sem sal (proxy para produto sem marca)'},
       paoIntegral:{kcal:252,p:12.4,g:3.5,c:42.7,f:6.0,availableCarbs:36.7,sugarsTotal:4.34,calcium:161,potassium:254,zinc:1.77,source:'USDA FoodData Central SR Legacy, FDC 172688; pão integral comercial (proxy para pão brasileiro)'},
       leiteDesnatado:{kcal:34,p:3.37,g:0.08,c:4.96,f:0,availableCarbs:4.96,sugarsTotal:5.09,calcium:122,magnesium:11,phosphorus:101,potassium:156,sodium:42,zinc:0.42,vitaminA:61,vitaminD:1,vitaminB12:0.5,source:'USDA FoodData Central SR Legacy, NDB 01085; leite desnatado fortificado (proxy para leite brasileiro)'},
+      proteinaSoja:{kcal:327,p:51.5,g:1.22,c:33.9,f:17.5,availableCarbs:16.4,calcium:241,iron:9.24,magnesium:290,potassium:2380,sodium:20,zinc:2.46,source:'USDA FoodData Central SR Legacy, FDC 174275; farinha de soja desengordurada, a matéria-prima da proteína texturizada; peso seco'},
+      proteinaVegetal:{kcal:388,p:55.6,g:5.56,c:28.9,f:6.7,availableCarbs:22.2,calcium:178,iron:12,magnesium:64,potassium:933,sodium:733,zinc:6.6,source:'USDA FoodData Central SR Legacy, FDC 173181; proteína em pó à base de soja; confira o rótulo da sua'},
       castanhaCaju:{kcal:574,p:15.3,g:46.4,c:32.7,f:3.0,availableCarbs:29.7,iron:6,magnesium:260,phosphorus:490,sodium:640,source:'USDA FoodData Central SR Legacy, FDC 169421; castanha de caju torrada seca com sal (proxy se produto sem sal)'},
       amendoas:{kcal:598,p:20.96,g:52.54,c:21.01,f:10.9,availableCarbs:10.11,sugarsTotal:4.86,calcium:268,iron:3.73,magnesium:279,phosphorus:471,potassium:713,sodium:234,source:'USDA FoodData Central SR Legacy, FDC 168596; amêndoas torradas com sal (proxy se produto sem sal)'},
       castanhaPara:{kcal:659,p:14.3,g:67.1,c:11.7,f:7.5,availableCarbs:4.2,sugarsTotal:2.3,source:'USDA FoodData Central SR Legacy, FDC 170569; castanha-do-pará seca'},
@@ -1726,6 +1729,7 @@
       chocolate:'Lindt Excellence 70% cacau',
       banana:'Banana prata',laranja:'Laranja-pera',pera:'Pera',melancia:'Melancia',
       brocolis:'Brócolis cozido',cenoura:'Cenoura cozida',abobrinha:'Abobrinha cozida',alface:'Alface',couve:'Couve',
+      tofu:'Tofu',proteinaSoja:'Proteína de soja texturizada (seca)',proteinaVegetal:'Proteína vegetal em pó',
       cuscuz:'Cuscuz de milho',patinho:'Patinho grelhado',lomboPorco:'Lombo de porco assado'
     };
 
@@ -1912,7 +1916,7 @@
           if (!energyRange) throw new Error('O objetivo principal não está definido na avaliação mais recente. Atualize o objetivo antes de aplicar.');
           if (!Number.isFinite(weight) || !(macroKcal > 0) ||
               macroKcal < Number(context.assessment.get)*energyRange.min || macroKcal > Number(context.assessment.get)*energyRange.max ||
-              fatPercent < 15 || fatPercent > 30 || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
+              fatPercent < 15 || fatPercent > 30 || proteinPerKg < 0.8 || proteinPerKg > 2.3) {
             throw new Error('Os alimentos e porções revisados não passaram pela validação final de energia para o objetivo salvo, gordura e proteína por kg.');
           }
           state.mealsByDay[context.dayId] = nextMeals;
@@ -2824,9 +2828,9 @@
       let carbsPercent = Number(saved?.carbsPercent);
       let fatPercent = Number(saved?.fatPercent);
       if (!Number.isFinite(fatPercent) || fatPercent < 15 || fatPercent > 30) fatPercent = 25;
-      if (!Number.isFinite(proteinPerKg) || proteinPerKg < 0.8 || proteinPerKg > 2.2) {
+      if (!Number.isFinite(proteinPerKg) || proteinPerKg < 0.8 || proteinPerKg > 2.3) {
         const oldProtein = saved?.percentages ? kcal * (Number(saved.percentages.p)||0) / 100 / 4 : Number(total.p)||0;
-        proteinPerKg = weight > 0 ? Math.max(0.8,Math.min(2.2,oldProtein/weight)) : 1.6;
+        proteinPerKg = weight > 0 ? Math.max(0.8,Math.min(2.3,oldProtein/weight)) : 1.6;
       }
       if (!Number.isFinite(carbsPercent) || carbsPercent < 0 || carbsPercent > 100) carbsPercent = 40;
       // Migração: quando ainda não havia meta de gordura salva, completa os macros
@@ -2886,14 +2890,14 @@
       card.innerHTML = `<div class="flex items-start justify-between gap-2"><div><p class="text-xs uppercase tracking-wider text-sky-300 font-bold">Metas de macros</p><h3 class="text-base font-bold text-white">Metas de proteína, carboidratos e gorduras</h3><p class="text-[11px] text-slate-400 mt-1">A proteína usa o peso da avaliação mais recente. Carboidratos e gorduras são definidos por percentual das calorias e recalculados automaticamente quando a meta calórica muda. O ajuste prioriza proteínas, depois carboidratos, gorduras e extras.</p><p class="text-[10px] text-amber-200 mt-2">Base TACO/NEPA aplicada a alimentos genéricos com preparo identificado. Aveia (inclusive o antigo item Quaker) usa a referência genérica TACO de aveia em flocos crua; produtos de marca: Dark Lab 100% Whey chocolate; iogurte Natural Desnatado Fazenda Bela Vista (copinho 170 g); Lindt Excellence 70% cacau. Amendoim usa a referência TACO torrado salgado; uva preta usa uva Rubi; maçã usa Fuji com casca; nozes usa noz crua. Chia usa TBCA (não consta na TACO). Ovo grelhado sem óleo usa ovo cozido TACO como aproximação, pois a TACO não tem entrada específica para grelhado sem óleo. Legumes mistos usam referência calculada 50% brócolis cozido + 50% cenoura cozida.</p></div><span class="text-[10px] rounded-lg px-2 py-1 bg-amber-500/10 text-amber-300">${count ? count+' prioritário(s)' : 'Ajuste global automático'}</span></div>
         <label class="block"><span class="block text-[11px] text-slate-300 font-semibold mb-1">Meta de calorias (kcal/dia)</span><input type="number" min="0" max="10000" step="10" data-calorie-target value="${Math.round(settings.kcal)}" class="w-full rounded-xl border border-slate-700 bg-surface px-3 py-2.5 text-base font-bold text-white text-center" /></label>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label class="min-w-0 rounded-xl border border-slate-800 bg-surface/60 p-3"><span class="block text-[11px] text-emerald-300 font-semibold mb-1.5">Proteína (g/kg)</span><input type="number" inputmode="decimal" min="0.8" max="2.2" step="0.1" data-protein-per-kg value="${settings.proteinPerKg.toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-base font-bold text-white text-center"/><span data-target-grams="p" class="block text-[11px] text-slate-400 text-center mt-2">${fmt(targets.p,1)} g/dia</span></label>
+          <label class="min-w-0 rounded-xl border border-slate-800 bg-surface/60 p-3"><span class="block text-[11px] text-emerald-300 font-semibold mb-1.5">Proteína (g/kg)</span><input type="number" inputmode="decimal" min="0.8" max="2.3" step="0.1" data-protein-per-kg value="${settings.proteinPerKg.toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-base font-bold text-white text-center"/><span data-target-grams="p" class="block text-[11px] text-slate-400 text-center mt-2">${fmt(targets.p,1)} g/dia</span></label>
           <label class="min-w-0 rounded-xl border border-slate-800 bg-surface/60 p-3"><span class="block text-[11px] text-sky-300 font-semibold mb-1.5">Carboidratos (%)</span><input type="number" inputmode="decimal" min="0" max="100" step="0.5" data-carbs-percent value="${settings.carbsPercent.toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-base font-bold text-white text-center"/><span data-target-grams="c" class="block text-[11px] text-slate-400 text-center mt-2">${fmt(targets.c,1)} g/dia</span></label>
           <label class="min-w-0 rounded-xl border border-slate-800 bg-surface/60 p-3"><span class="block text-[11px] text-amber-300 font-semibold mb-1.5">Gorduras (%)</span><input type="number" inputmode="decimal" min="15" max="30" step="0.5" data-fat-percent value="${settings.fatPercent.toFixed(1)}" class="w-full min-w-0 rounded-xl border border-slate-700 bg-surface px-3 py-3 text-base font-bold text-white text-center"/><span data-target-grams="g" class="block text-[11px] text-slate-400 text-center mt-2">${fmt(targets.g,1)} g/dia</span></label>
         </div>
         <div class="rounded-xl bg-surface border border-slate-800 p-3 space-y-1"><p class="text-[10px] text-slate-400">Peso de referência: <strong class="text-white">${weightLabel}</strong></p>
          ${energyAssessment ? `<div class="rounded-xl border border-emerald-400/25 bg-emerald-500/5 p-3 space-y-2"><p class="text-[10px] uppercase tracking-wider text-emerald-300 font-bold">Gasto energético da avaliação mais recente</p><p class="text-xs text-slate-200">TMB <strong class="text-white">${fmt(energyAssessment.energy.tmb,0)} kcal</strong> · GET <strong class="text-emerald-300">${fmt(energyAssessment.energy.get,0)} kcal/dia</strong></p><p class="text-[10px] text-slate-400">Mifflin–St Jeor · ${energyAssessment.energy.activityLabel} (fator ${energyAssessment.energy.activityFactor}) · ${new Date(energyAssessment.date+'T00:00:00').toLocaleDateString('pt-BR')}</p><button type="button" id="useAssessmentGetBtn" class="w-full rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2.5 text-xs font-extrabold text-emerald-200">Usar GET como meta calórica deste dia</button></div>` : `<p class="text-[10px] text-slate-500">Salve uma avaliação com idade, categoria da equação, peso, altura e nível de atividade para liberar a estimativa de TMB e GET aqui.</p>`}<p class="text-xs text-slate-300">Meta calculada: <strong class="text-emerald-300">P ${fmt(targets.p,1)} g</strong> · <strong class="text-sky-300">C ${fmt(targets.c,1)} g</strong> · <strong class="text-amber-300">G ${fmt(targets.g,1)} g</strong></p><p data-macro-live-summary class="text-[10px] text-amber-300">Gordura: ${fmt(targets.g,1)} g (${fmt(fatPct,1)}% das calorias)</p><p class="text-[10px] text-slate-400">Energia: P ${fmt(targets.p*4,0)} kcal · C ${fmt(targets.c*4,0)} kcal · G ${fmt(Math.max(0,targets.g)*9,0)} kcal (${fmt(fatPct,1)}%)</p><p class="text-[10px] text-slate-500">Atual na dieta: P ${fmt(total.p,1)} g (${fmt(distribution.protein,1)}%) · C ${fmt(total.c,1)} g (${fmt(distribution.carbs,1)}%) · G ${fmt(total.g,1)} g (${fmt(distribution.fat,1)}%)</p></div>
         ${nutritionEngine.renderSummary(total)}
-        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. A proteína pode variar de 0,8 a 2,2 g/kg; gordura entre 15% e 30% das calorias. O ajuste utiliza somente os alimentos já presentes no dia e distribui os carboidratos entre as fontes disponíveis, incluindo arroz, feijão, aveia e frutas, conforme a composição nutricional de cada item. Frutas são ajustadas em porções de 50 g (100 g, 150 g, 200 g...), sem concentrar automaticamente o carboidrato em arroz e feijão.</p>
+        <p class="text-[10px] text-slate-500">Proteína e carboidratos: 4 kcal/g. Gorduras: 9 kcal/g. A proteína pode variar de 0,8 a 2,3 g/kg; gordura entre 15% e 30% das calorias. O ajuste utiliza somente os alimentos já presentes no dia e distribui os carboidratos entre as fontes disponíveis, incluindo arroz, feijão, aveia e frutas, conforme a composição nutricional de cada item. Frutas são ajustadas em porções de 50 g (100 g, 150 g, 200 g...), sem concentrar automaticamente o carboidrato em arroz e feijão.</p>
         <button type="button" id="applyMacroDietBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Aplicar alterações na dieta deste dia</button>
         <button type="button" id="revertMacroDietBtn" ${undo?'':'disabled'} class="w-full py-2.5 rounded-xl border border-amber-500/30 ${undo?'bg-amber-500/10 text-amber-200 hover:bg-amber-500/20':'bg-slate-800 text-slate-500 opacity-50'} text-xs font-bold transition">↶ Reverter para a última dieta</button>
         ${undo?'<p class="text-[10px] text-amber-200/80">Existe uma versão anterior salva para restauração.</p>':'<p class="text-[10px] text-slate-500">A reversão ficará disponível depois de aplicar uma alteração.</p>'}`;
@@ -3023,8 +3027,8 @@
           showToast('Preencha todos os campos antes de aplicar as alterações.');
           return null;
         }
-        if (!Number.isFinite(kcal)||kcal<0||kcal>10000||!Number.isFinite(proteinPerKg)||proteinPerKg<0.8||proteinPerKg>2.2||!Number.isFinite(carbsPercent)||carbsPercent<0||carbsPercent>100||!Number.isFinite(fatPercent)||fatPercent<15||fatPercent>30) {
-          showToast('Confira: 0–10.000 kcal, proteína entre 0,8 e 2,2 g/kg, carboidratos entre 0 e 100% e gorduras entre 15 e 30%.');
+        if (!Number.isFinite(kcal)||kcal<0||kcal>10000||!Number.isFinite(proteinPerKg)||proteinPerKg<0.8||proteinPerKg>2.3||!Number.isFinite(carbsPercent)||carbsPercent<0||carbsPercent>100||!Number.isFinite(fatPercent)||fatPercent<15||fatPercent>30) {
+          showToast('Confira: 0–10.000 kcal, proteína entre 0,8 e 2,3 g/kg, carboidratos entre 0 e 100% e gorduras entre 15 e 30%.');
           return null;
         }
         if (kcal > 0 && (!assessment || !(assessment.weight>0))) {

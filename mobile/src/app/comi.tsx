@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { BarcodeReader, PlatePhoto } from '@/components/food-capture';
 import { Choice, TextField } from '@/components/form';
@@ -16,6 +17,8 @@ const BLANK = { kcal: '', p: '', c: '', g: '' };
 export default function ExtraScreen() {
   const { addExtra, deleteExtra } = useOrbe();
   const [when, setWhen] = useState('hoje');
+  /** Alimento à espera da confirmação para sair. */
+  const [removing, setRemoving] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<FoodChoice | null>(null);
   const [amount, setAmount] = useState('');
@@ -99,7 +102,10 @@ export default function ExtraScreen() {
               {extras.length ? (
                 <Card title={when === 'hoje' ? 'Fora do plano hoje' : 'Fora do plano ontem'}>
                   {extras.map((food) => (
-                    <Row key={food.id} label={food.name} detail={`${food.qty ? `${food.qty} · ` : ''}Toque para tirar`} value={kcalOf(food.kcal)} hint="Tira do dia" onPress={() => deleteExtra(date, food.id)} />
+                    <View key={food.id}>
+                      <Row label={food.name} detail={food.qty || undefined} value={kcalOf(food.kcal)} hint="Pergunta se quer tirar do dia" onPress={() => setRemoving(removing === food.id ? null : food.id)} />
+                      {removing === food.id ? <><Button variant="danger" label={`Tirar ${food.name}`} onPress={() => { deleteExtra(date, food.id); setRemoving(null); }} /><Button variant="quiet" label="Manter" onPress={() => setRemoving(null)} /></> : null}
+                    </View>
                   ))}
                 </Card>
               ) : null}
