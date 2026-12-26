@@ -32,6 +32,6 @@ test("sem instalador publicado, a resposta é 404", async () => {
 
 test("a atualização do Android leva a versão do protocolo que o app instalado exige", () => {
   const [path, ...lines] = HEADERS.trim().split("\n");
-  assert.ok("/android-2.json".startsWith(path.replace("*", "")));
+  assert.equal(path, "/android-*");
   assert.ok(lines.includes("  expo-protocol-version: 1"));
 });
