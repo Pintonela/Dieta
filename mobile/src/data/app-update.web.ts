@@ -2,6 +2,9 @@ import { hasNewVersion } from '@/domain/app-version';
 
 export type UpdateState = 'latest' | 'ready' | 'install';
 
+/** No navegador, a versão é sempre a que acabou de abrir. */
+export const builtAt = (): Date | null => null;
+
 /** Compara o app aberto com o que está publicado agora. Sem internet ou sem login, não diz nada. */
 export async function checkUpdate(): Promise<UpdateState | null> {
   try {

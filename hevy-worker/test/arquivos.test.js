@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
 import downloads from "../downloads/index.js";
-import { splitApk } from "../scripts/arquivos-android.mjs";
+import { HEADERS, splitApk } from "../scripts/arquivos-android.mjs";
 
 globalThis.FixedLengthStream ??= class extends TransformStream { constructor() { super(); } };
 
@@ -28,4 +28,10 @@ test("o instalador guardado em partes chega inteiro", async () => {
 test("sem instalador publicado, a resposta é 404", async () => {
   assert.equal((await run({})).status, 404);
   assert.equal((await run({}, "/api/state")).status, 404);
+});
+
+test("a atualização do Android leva a versão do protocolo que o app instalado exige", () => {
+  const [path, ...lines] = HEADERS.trim().split("\n");
+  assert.equal(path, "/android-*");
+  assert.ok(lines.includes("  expo-protocol-version: 1"));
 });

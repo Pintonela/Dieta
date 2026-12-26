@@ -3,10 +3,11 @@ import { router } from 'expo-router';
 import { Text } from 'react-native';
 
 import { Alert, Button, Card, LinkButton, Muted, Row, Screen, useStyles } from '@/components/ui';
+import { builtAt } from '@/data/app-update';
 import { useUpdate } from '@/data/use-update';
 import { version } from '@/data/version';
 import { NEWS } from '@/domain/news';
-import { formatDate } from '@/domain/orbe-state';
+import { formatDate, localDateKey } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/mais'));
 const REFRESH = { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' } as const;
@@ -20,6 +21,7 @@ const TEXTS = {
 export default function UpdateScreen() {
   const styles = useStyles();
   const { state, checked, busy, error, again, apply } = useUpdate();
+  const built = builtAt();
   const { title, text } = state ? TEXTS[state] : checked
     ? { title: 'Não consegui conferir', text: 'Confira a internet e tente de novo.' }
     : { title: 'Procurando novidades…', text: 'Só um instante.' };
@@ -32,7 +34,7 @@ export default function UpdateScreen() {
         {state === 'ready' ? <Button icon={REFRESH} busy={busy} label="Atualizar agora" onPress={() => void apply()} /> : null}
         {state === 'install' ? <Button label="Ver como instalar" onPress={() => router.push('/instalar')} /> : null}
         {state !== 'ready' && checked ? <Button variant="quiet" icon={REFRESH} busy={busy} label="Procurar de novo" onPress={() => void again()} /> : null}
-        <Row label="Versão do app" value={Constants.expoConfig?.version ?? '—'} />
+        <Row label="Versão do app" detail={built ? `Feita em ${formatDate(localDateKey(built))}, às ${built.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : undefined} value={Constants.expoConfig?.version ?? '—'} />
       </Card>
       <Card title="Novidades">
         {NEWS.slice(0, 3).map(({ date, items }) => (
