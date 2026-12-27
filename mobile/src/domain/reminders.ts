@@ -1,5 +1,5 @@
 /** Lembretes do aparelho: nada passa por servidor. */
-import { latestAssessment } from './nutri-draft.ts';
+import { latestAssessment } from './latest-assessment.ts';
 import { DAYS, type OrbeSnapshot } from './orbe-state.ts';
 import { planWeek } from './training-week.ts';
 

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Alert, Button, Card, ConfirmButton, Heading, formatNumber, LinkButton, MenuTile, More, Muted, Row, Screen, StateCard, TileGrid, useStyles, WithSnapshot, UNDER_BAR } from '@/components/ui';
 import { buildReadScript, buildSendScript } from '@/data/cloud-workouts';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { useTiredness } from '@/data/use-health';
 import { WatchWorkout } from '@/components/watch-workout';
@@ -30,7 +30,7 @@ export default function TrainingScreen() {
   const styles = useStyles();
   const local = useLocal();
   const { loading, snapshot, training, trainingStatus, refreshTraining, readTraining } = useOrbe();
-  const { live, begin, light, changeLight } = useLive();
+  const { live, begin, light, changeLight } = useOpenWorkout();
   const insets = useSafeAreaInsets();
   const [stored, setStored] = useState<Older | null>(null);
   const [reading, setReading] = useState<string | null>(null);
@@ -217,8 +217,8 @@ function Week({ training }: { training: Training }) {
           { label: 'Séries', value: week.sets === null || !week.known ? '—' : formatNumber(week.sets) },
         ].map((entry) => (
           <View key={entry.label} style={styles.macro}>
-            <Text style={styles.small}>{entry.label}</Text>
-            <Text style={styles.value}>{entry.value}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.small}>{entry.label}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.value}>{entry.value}</Text>
           </View>
         ))}
       </View>
@@ -230,15 +230,18 @@ function Week({ training }: { training: Training }) {
 function DeleteWorkout({ id }: { id: string }) {
   const { readTraining, refreshTraining } = useOrbe();
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const remove = async () => {
+    setBusy(true);
     const outcome = outcomeOf(await readTraining(buildSendScript('workout/delete', { id })));
+    setBusy(false);
     setFailed(outcome !== 'ok');
     if (outcome === 'ok') refreshTraining(true);
   };
   return (
     <>
       <Alert>{failed ? 'Não foi possível apagar agora. Tente de novo.' : null}</Alert>
-      <ConfirmButton label="Apagar treino" confirm="Apagar" explanation="Este treino sai do seu histórico e da sua evolução." onConfirm={() => { remove(); }} />
+      {busy ? <Button variant="quiet" busy label="Apagando…" onPress={() => {}} /> : <ConfirmButton label="Apagar treino" confirm="Apagar" explanation="Este treino sai do seu histórico e da sua evolução." onConfirm={() => { remove(); }} />}
     </>
   );
 }

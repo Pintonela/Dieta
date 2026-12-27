@@ -1,13 +1,13 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { FeelingCard, StopCard } from '@/components/body-care';
 import { EnergyToday } from '@/components/energy-today';
 import { ExerciseGuide } from '@/components/exercise-guide-live';
-import { Choice } from '@/components/form';
+import { TextField, Choice } from '@/components/form';
 import { AdviceBox, RecordBox } from '@/components/load-advice';
 import { NorbiScene } from '@/components/norbi-scene';
 import { Stepper } from '@/components/stepper';
@@ -22,11 +22,11 @@ import { useCare } from '@/data/use-care';
 import { useMuscles } from '@/data/use-muscles';
 import { ZONES, zoneOf } from '@/domain/cardio';
 import {
-  addLadder, addSet, applyLoad, asksEffort, asksFeeling, backoffCut, changeDuration, clock, currentExercise, doneCount, EFFORTS, effortText, elapsedSeconds, feltFine, feltWorse, FIELD_LABELS, finish, hintOf, lastOf, offersBackoff, payloadOf, pendingEffort, rateSet, readAlert, removeExercise, removeSet, reopen,
+  addLadder, addSet, applyLoad, asksEffort, asksFeeling, backoffCut, changeDuration, setDuration, clock, currentExercise, doneCount, EFFORTS, effortText, elapsedSeconds, feltFine, feltWorse, FIELD_LABELS, finish, forgotten, hintOf, lastOf, offersBackoff, payloadOf, pendingEffort, rateSet, readAlert, removeExercise, removeSet, reopen,
   setBest, setEffort, setField, setKind, setRest, setZone, stepField, takesLadder, toBackoff, toggleSet, volumeOf, type LiveExercise, type LiveSet, type LiveWorkout,
 } from '@/domain/live-workout';
 import { bestOf, recordOf } from '@/domain/load-advice';
-import { latestAssessment } from '@/domain/nutri-draft';
+import { latestAssessment } from '@/domain/latest-assessment';
 import { localDateKey } from '@/domain/orbe-state';
 import { parseHistory } from '@/domain/training';
 import { MUSCLES, outcomeOf, type SendOutcome } from '@/domain/training-catalog';
@@ -65,8 +65,7 @@ export default function LiveScreen() {
   const colors = useColors();
   const styles = useStyles();
   const local = useLocal();
-  const { live, problem, update, discard } = useLive();
-  const [saved, setSaved] = useState(false);
+  const { live, problem, update, discard, saved } = useLive();
   const [error, setError] = useState<{ place: Place; text: string } | null>(null);
   const running = Boolean(live && !live.finishedAt);
   useEffect(() => {
@@ -88,7 +87,7 @@ export default function LiveScreen() {
   const change = changeAt('end');
   const errorAt = (place: Place) => (error?.place === place ? error.text : null);
 
-  if (saved) {
+  if (saved && !live) {
     return (
       <Screen mood="festa" title="Treino salvo" onBack={close}>
         <Card title="Muito bem!"><Muted>Seu treino está guardado no Norbi e já conta na sua evolução.</Muted><Button label="Ver meus treinos" onPress={() => router.dismissTo('/treinos')} /></Card>
@@ -114,7 +113,7 @@ export default function LiveScreen() {
     return <Screen title="Cuidado" onBack={close}><StopCard area={live.worse} onEnd={leave} onGoOn={() => change(readAlert)} /></Screen>;
   }
   if (live.finishedAt) {
-    return <Finish live={live} done={done} left={total - done} onSaved={() => { setSaved(true); discard(); }} />;
+    return <Finish live={live} done={done} left={total - done} onSaved={discard} />;
   }
   return (
     <View style={styles.screen}>
@@ -368,7 +367,7 @@ function Round({ icon, label, onPress }: { icon: 'less' | 'more'; label: string;
   );
 }
 
-function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number; left: number; onSaved: () => void }) {
+function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number; left: number; onSaved: (sent: LiveWorkout) => void }) {
   const styles = useStyles();
   const local = useLocal();
   const records = live.exercises.flatMap((exercise) => { const record = recordOf(exercise); return record ? [{ title: exercise.title, record }] : []; });
@@ -376,6 +375,9 @@ function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number
   const { readTraining, refreshTraining } = useOrbe();
   const [state, setState] = useState<'idle' | 'sending' | SendOutcome>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
+  /** O fim antes de a pessoa digitar: apagar o campo volta para ele. */
+  const [before, setBefore] = useState<string | null>(null);
   const sending = useRef(false);
   const seconds = elapsedSeconds(live, 0);
   const volume = volumeOf(live, useMuscles());
@@ -390,7 +392,7 @@ function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number
       setState(outcome);
       if (outcome === 'ok') {
         refreshTraining(true);
-        onSaved();
+        onSaved(live);
       }
     } catch (cause) {
       setState('idle');
@@ -400,12 +402,21 @@ function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number
     }
   };
   const busy = state === 'sending';
+  const lengthen = (minutes: number) => { setTyped(''); update((current) => changeDuration(current, minutes)); };
+  const typeMinutes = (text: string) => {
+    if (busy) return;
+    const digits = text.replace(/\D/g, '');
+    const start = typed ? before : live.finishedAt;
+    if (!typed) setBefore(start);
+    setTyped(digits);
+    update((current) => (Number(digits) ? setDuration(current, Number(digits)) : { ...current, finishedAt: start }));
+  };
   return (
     <Screen
       title="Concluir treino"
       mood={records.length ? 'festa' : undefined}
       subtitle={live.title}
-      onBack={() => update(reopen)}
+      onBack={() => { if (!busy) update(reopen); }}
       footer={
         <>
           <Alert>{error ?? (state === 'idle' || busy ? null : MESSAGES[state] ?? `Não foi possível salvar. ${KEPT}`)}</Alert>
@@ -417,8 +428,10 @@ function Finish({ live, done, left, onSaved }: { live: LiveWorkout; done: number
         <Text style={styles.big}>{done} <Text style={styles.unit}>{done === 1 ? 'série feita' : 'séries feitas'}</Text></Text>
         {left ? <Muted>{left} {left === 1 ? 'série não marcada fica' : 'séries não marcadas ficam'} de fora.</Muted> : null}
         <View style={local.field}>
-          <Text style={styles.muted}>Duração. Corrija se esqueceu o treino aberto.</Text>
-          <Stepper label="5 minutos" value={`${Math.round(seconds / 60)} min`} canLess={!busy && seconds > 60} onLess={() => update((current) => changeDuration(current, -5))} onMore={() => { if (!busy) update((current) => changeDuration(current, 5)); }} />
+          <Text style={styles.muted}>{forgotten(live) ? 'Duração até a última série marcada, porque o treino ficou aberto. Corrija se precisar.' : 'Duração. Corrija se precisar.'}</Text>
+          <Stepper label="5 minutos" value={`${Math.round(seconds / 60)} min`} canLess={!busy && seconds > 60} onLess={() => lengthen(-5)} onMore={() => { if (!busy) lengthen(5); }} />
+          <TextField label="Ou digite os minutos" value={typed} onChange={typeMinutes} numeric maxLength={4} />
+          {Number(typed) > Math.round(seconds / 60) ? <Muted>{`O máximo é ${Math.round(seconds / 60)} min: é o tempo desde que o treino começou.`}</Muted> : null}
         </View>
       </Card>
       {volume.sets ? (

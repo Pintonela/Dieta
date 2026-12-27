@@ -10,6 +10,25 @@ export const asAccount = (script: string, account: string | null | undefined) =>
 ${script}
 })(fetch); true;`;
 
+/** Menor que o prazo da ponte (30 s): o que já chegou é entregue mesmo se uma das buscas travar. */
+const TOGETHER_MS = 20_000;
+/** Várias leituras na mesma página, ao mesmo tempo. Cada uma responde por si: a falha ou a demora de uma não derruba as outras. */
+export const together = (scripts: string[], limit = TOGETHER_MS) => `(function (real) {
+  const answers = [];
+  let left = ${scripts.length};
+  const page = (index) => ({ ReactNativeWebView: { postMessage: (text) => {
+    if (answers[index] !== undefined) return;
+    answers[index] = text;
+    left -= 1;
+    if (!left) real.postMessage(JSON.stringify({ type: 'loaded', body: JSON.stringify(answers) }));
+  } } });
+${scripts.map((script, index) => `  (function (window) { try { ${script}
+  } catch (_) { window.ReactNativeWebView.postMessage('{"type":"failed","status":0,"error":"script"}'); } })(page(${index}));`).join('\n')}
+  setTimeout(() => { for (let index = 0; index < ${scripts.length}; index += 1) page(index).ReactNativeWebView.postMessage('{"type":"failed","status":0,"error":"timeout"}'); }, ${limit});
+})(window.ReactNativeWebView); true;`;
+/** Uma gravação vai sozinha: o que vem depois dela pode depender do que ela mudou. Uma foto também: é grande. */
+export const travelsAlone = (script: string) => (script.includes('POST') && !script.includes('saved/sync')) || script.includes('/api/photos');
+
 const build = (body: string, input: string | null = null) =>
   `(async function (input, send) {${HELPERS}
   try {${body}} catch (_) {

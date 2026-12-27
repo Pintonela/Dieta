@@ -1,4 +1,4 @@
-import { latestAssessment } from './nutri-draft.ts';
+import { latestAssessment } from './latest-assessment.ts';
 import { dayIdOf, localDateKey, type DayId, type OrbeSnapshot } from './orbe-state.ts';
 
 /** Meta e limite são os mesmos do site. */

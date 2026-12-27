@@ -76,11 +76,12 @@ function balanceBy(days: HealthDay[], index: number, basis: LoadBalance['basis']
     return { ratio: Math.round(ratio * 100) / 100, zone, label, tip, basis };
 }
 
-/** Uma dica só para o dia: vale o pior sinal, para a tela não dar dois conselhos opostos. */
-export function dayTip(energy: number | null, ready: number | null, load: LoadBalance | null): string | null {
+/** Uma dica só para o dia: vale o pior sinal, para a tela não dar dois conselhos opostos. `now`: o que resta da energia; à noite, a boa manhã não é mais convite para treinar. */
+export function dayTip(energy: number | null, ready: number | null, load: LoadBalance | null, now: number | null = null, hour = new Date().getHours()): string | null {
   const known = [energy, ready].flatMap((value) => value ?? []);
   if (!known.length) return null;
   const least = Math.min(...known);
+  if (least >= 40 && now !== null && now < 35 && (hour >= 20 || hour < 4)) return 'Você já gastou boa parte da energia de hoje. Agora é hora de descansar.';
   if (least >= 60 && load?.zone === 'high') return 'O corpo descansou, mas a semana está muito puxada. Prefira um treino mais leve hoje.';
   if (least >= 60 && load?.zone === 'rising') return 'Dá para seguir o treino planejado, sem aumentar a carga.';
   return energyTip(least);

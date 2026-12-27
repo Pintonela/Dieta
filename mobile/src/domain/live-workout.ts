@@ -49,6 +49,8 @@ export type LiveWorkout = {
   restUntil: number | null;
   /** Quanto dura este descanso, em segundos, para o anel do cronômetro. */
   restTotal?: number;
+  /** Quando a última série foi marcada: diz até quando o treino durou, se ele ficar aberto. */
+  lastDoneAt?: number;
   exercises: LiveExercise[];
   /** Área que piorou, ou `geral` num exercício comum: o treino para até a pessoa ler o alerta. */
   worse?: Area | 'geral' | null;
@@ -279,7 +281,7 @@ export function toggleSet(live: LiveWorkout, index: number, set: number, now = D
   const next = changeSet(clean, index, set, (entry) => ({ ...entry, done: true }));
   const over = next.exercises.every(({ sets }) => sets.every(({ done }) => done));
   const rest = exercise.sets[set].share ? Math.min(exercise.restSeconds, LADDER_REST) : exercise.restSeconds;
-  return { ...next, restUntil: rest && !over ? now + rest * 1000 : null, restTotal: rest };
+  return { ...next, restUntil: rest && !over ? now + rest * 1000 : null, restTotal: rest, lastDoneAt: late(live, now) ? live.lastDoneAt : now };
 }
 
 /** Valores de uma série pronta. Peso pode faltar (peso do corpo); repetições, tempo ou distância, não. */
@@ -443,17 +445,31 @@ export function clock(seconds: number) {
   return `${hours ? `${hours}:${String(minutes).padStart(2, '0')}` : minutes}:${String(rest).padStart(2, '0')}`;
 }
 
-/** Congela o fim. A pessoa pode corrigir a duração se esqueceu o treino aberto. */
+const FORGOTTEN_MS = 2 * 3_600_000;
+/** Série marcada muito depois da anterior: é a pessoa completando a anotação, e não o treino que durou até ali. */
+const late = (live: LiveWorkout, now: number) => { const last = lastEnd(live); return last !== null && now - last > FORGOTTEN_MS; };
+/** Tempo para guardar os pesos depois da última série. */
+const AFTER_LAST_MS = 5 * 60_000;
+const lastEnd = ({ startedAt, lastDoneAt }: LiveWorkout) => (lastDoneAt && lastDoneAt >= Date.parse(startedAt) ? lastDoneAt + AFTER_LAST_MS : null);
+/** O fim saiu da última série, e não da hora de concluir. */
+export const forgotten = (live: LiveWorkout) => live.finishedAt !== null && Date.parse(live.finishedAt) === lastEnd(live);
+
+/** Congela o fim. Se passaram mais de 2 horas desde a última série, o treino ficou esquecido aberto. A pessoa pode corrigir a duração se esqueceu o treino aberto. */
 export function finish(live: LiveWorkout, now = Date.now()): LiveWorkout {
   if (!live.exercises.some(doneCount)) throw new Error('Marque pelo menos uma série feita antes de concluir.');
   const start = Date.parse(live.startedAt);
-  return { ...live, restUntil: null, finishedAt: new Date(Math.min(start + DAY_MS, Math.max(now, start + 60_000))).toISOString() };
+  const end = late(live, now) ? lastEnd(live)! : now;
+  return { ...live, restUntil: null, finishedAt: new Date(Math.min(start + DAY_MS, Math.max(end, start + 60_000))).toISOString() };
 }
 export function changeDuration(live: LiveWorkout, minutes: number, now = Date.now()): LiveWorkout {
   const start = Date.parse(live.startedAt);
   const end = Date.parse(live.finishedAt ?? new Date(now).toISOString()) + minutes * 60_000;
   return { ...live, finishedAt: new Date(Math.max(start + 60_000, Math.min(end, start + DAY_MS, Math.max(now, start + 60_000)))).toISOString() };
 }
+/** A duração digitada, em minutos. */
+export const setDuration = (live: LiveWorkout, minutes: number, now = Date.now()) => changeDuration(live, minutes - elapsedSeconds(live, now) / 60, now);
+/** O treino aberto ainda é o que foi enviado, sem nenhuma mudança depois. */
+export const sameWorkout = (live: LiveWorkout | null, sent: LiveWorkout) => live !== null && live.finishedAt !== null && JSON.stringify(payloadOf(live)) === JSON.stringify(payloadOf(sent));
 export const reopen = (live: LiveWorkout): LiveWorkout => ({ ...live, finishedAt: null });
 
 /** Só o que foi marcado como feito é guardado, de qualquer exercício. */

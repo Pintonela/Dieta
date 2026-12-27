@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { askHealth, healthStatus, healthSupported, healthPartial, readHealth, signalsGranted } from '@/data/health';
@@ -13,19 +13,27 @@ export function useHealth() {
   const [complete, setComplete] = useState(true);
   const [partial, setPartial] = useState(false);
   const [failed, setFailed] = useState(false);
+  const round = useRef(0);
   const refresh = useCallback(async (get: () => Promise<HealthStatus> = healthStatus) => {
     if (!healthSupported) return;
+    // Fechar a janela de permissão também volta ao app e relê: só o pedido mais novo muda a tela.
+    const mine = ++round.current;
+    const old = () => mine !== round.current;
     try {
       const next = await get();
-      if (next === 'ready') {
-        setDays(await readHealth());
-        setPartial(healthPartial());
-        setComplete(await signalsGranted());
-      } else setDays(null);
+      if (old()) return;
+      // Antes da leitura: a primeira demora, e a tela precisa dizer que está lendo.
       setStatus(next);
       setFailed(false);
+      if (next !== 'ready') return setDays(null);
+      const read = await readHealth();
+      const granted = await signalsGranted();
+      if (old()) return;
+      setDays(read);
+      setPartial(healthPartial());
+      setComplete(granted);
     } catch {
-      setFailed(true);
+      if (!old()) setFailed(true);
     }
   }, []);
   useFocusEffect(useCallback(() => {

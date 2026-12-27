@@ -14,7 +14,8 @@ import { GOALS, goalLabels, goalsOf, MAX_GOALS, topicsOf } from '@/domain/goals'
 import { kitchenMeasure } from '@/domain/measures';
 import { checkCitations, dietSources, type Source } from '@/domain/nutri-brain';
 import { readFreeKcal } from '@/domain/free-meal';
-import { createDraft, draftByRules, draftChanges, freeDayKcal, keptFoods, mealSlots, prepareDraft, latestAssessment, type AssessmentWithFocus, type FreePlan, type NutriAnswers, type NutriDraft } from '@/domain/nutri-draft';
+import { latestAssessment, type AssessmentWithFocus } from '@/domain/latest-assessment';
+import { createDraft, draftByRules, draftChanges, freeDayKcal, keptFoods, mealSlots, prepareDraft, type FreePlan, type NutriAnswers, type NutriDraft } from '@/domain/nutri-draft';
 import { FOOD_LABELS } from '@/domain/nutri-foods';
 import { MIN_FRUIT, qualityRows } from '@/domain/food-groups';
 import { ADHERENCE, shiftSplit, splitLimits, splitOf, type Split } from '@/domain/habits';

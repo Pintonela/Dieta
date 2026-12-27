@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 
 import { AchievementNews } from '@/components/achievement-news';
 import { FirstSteps } from '@/components/first-steps';
@@ -12,7 +12,7 @@ import { BodyToday } from '@/components/steps-card';
 import { Alert, Button, Card, CheckRow, ConfirmButton, formatNumber, LinkButton, MacroStrip, MenuTile, More, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { UpdateTile } from '@/components/update-notice';
 import { WeekStrip } from '@/components/week-strip';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { sawGuide, sawWelcome } from '@/data/snapshot-storage';
 import { NOTE_FIELDS } from '@/domain/day-note';
@@ -249,25 +249,27 @@ function WaterCard({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
   const amount = Number(other);
   const valid = Number.isInteger(amount) && amount > 0 && amount <= WATER_ONCE;
   const save = (sign: 1 | -1) => { drink(sign * amount); setOther(null); };
+  /** Letra grande do celular: os botões passam para a linha de baixo, em vez de partir as palavras. */
+  const large = useWindowDimensions().fontScale > 1.3;
   return (
     <Card>
-      <View style={styles.row}>
-        <Text accessibilityRole="header" style={[styles.cardTitle, styles.rowLabel]}>Água</Text>
+      <View style={[styles.row, large && { flexWrap: 'wrap' }]}>
+        <Text accessibilityRole="header" style={[styles.cardTitle, large ? { flexBasis: '100%' } : styles.rowLabel]}>Água</Text>
         <Text style={styles.body}><Text style={styles.value}>{formatNumber(ml)}</Text>{goal ? ` de ${formatNumber(goal)} ml` : ' ml'}</Text>
       </View>
       {goal ? <View style={styles.barTrack}><View style={[styles.barFill, { backgroundColor: colors.purpleBright, width: `${Math.min(100, (ml / goal) * 100)}%` }]} /></View> : null}
-      <View style={local.pair}>
-        <View style={local.half}><Button variant="quiet" label="+250" spoken="Somar 250 ml de água" onPress={() => drink(250)} /></View>
-        <View style={local.half}><Button variant="quiet" label="+500" spoken="Somar 500 ml de água" onPress={() => drink(500)} /></View>
-        <View style={local.half}><Button variant="quiet" label="Outro" spoken="Somar outra quantidade de água" onPress={() => setOther(other === null ? '' : null)} /></View>
+      <View style={[local.pair, large && { flexWrap: 'wrap' }]}>
+        <View style={[local.half, large && { flexGrow: 1, flexShrink: 0, flexBasis: '45%' }]}><Button variant="quiet" label="+250" spoken="Somar 250 ml de água" onPress={() => drink(250)} /></View>
+        <View style={[local.half, large && { flexGrow: 1, flexShrink: 0, flexBasis: '45%' }]}><Button variant="quiet" label="+500" spoken="Somar 500 ml de água" onPress={() => drink(500)} /></View>
+        <View style={[local.half, large && { flexGrow: 1, flexShrink: 0, flexBasis: '45%' }]}><Button variant="quiet" label="Outro" spoken="Somar outra quantidade de água" onPress={() => setOther(other === null ? '' : null)} /></View>
       </View>
       {other !== null ? (
         <>
           <TextField label="Quantos ml?" value={other} onChange={(value) => setOther(value.replace(/\D/g, ''))} numeric maxLength={4} />
           {other && !valid ? <Muted>Digite de 1 a {formatNumber(WATER_ONCE)} ml.</Muted> : null}
-          <View style={local.pair}>
-            <View style={local.half}><Button label="Somar" disabled={!valid} onPress={() => save(1)} /></View>
-            {ml > 0 ? <View style={local.half}><Button variant="quiet" label="Tirar" disabled={!valid} onPress={() => save(-1)} /></View> : null}
+          <View style={[local.pair, large && { flexWrap: 'wrap' }]}>
+            <View style={[local.half, large && { flexGrow: 1, flexShrink: 0, flexBasis: '45%' }]}><Button label="Somar" disabled={!valid} onPress={() => save(1)} /></View>
+            {ml > 0 ? <View style={[local.half, large && { flexGrow: 1, flexShrink: 0, flexBasis: '45%' }]}><Button variant="quiet" label="Tirar" disabled={!valid} onPress={() => save(-1)} /></View> : null}
           </View>
         </>
       ) : null}
@@ -284,7 +286,7 @@ function DiaryTile({ snapshot, date }: { snapshot: OrbeSnapshot; date: string })
 function TrainingTile({ snapshot, now }: { snapshot: OrbeSnapshot; now: Date }) {
   const today = localDateKey(now);
   const { training } = useOrbe();
-  const { live } = useLive();
+  const { live } = useOpenWorkout();
   const { plans } = useSaved();
   const icon = { ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' } as const;
   if (live) return <MenuTile icon={icon} label="Continuar treino" detail={live.title} onPress={() => router.push('/treino')} />;

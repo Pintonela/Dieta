@@ -1,7 +1,7 @@
 import { Choice, TextField } from '@/components/form';
 import { formatNumber, Muted } from '@/components/ui';
 import { freeRangeText, freeRanges } from '@/domain/free-meal';
-import { latestAssessment } from '@/domain/nutri-draft';
+import { latestAssessment } from '@/domain/latest-assessment';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
 
 /** Calorias da refeição livre: a faixa indicada, atalhos dentro dela e o campo para digitar. */

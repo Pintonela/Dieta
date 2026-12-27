@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { SymbolView, type SymbolViewProps } from '@/components/symbol';
 import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -176,6 +176,7 @@ export function Muted({ children }: { children: ReactNode }) {
 export function Row({ label, detail, value, strong, onPress, hint }: {
   label: string; detail?: string; value: string; strong?: boolean; onPress?: () => void; hint?: string;
 }) {
+  const { fontScale } = useWindowDimensions();
   const colors = useColors();
   const styles = useStyles();
   if (onPress) {
@@ -186,13 +187,15 @@ export function Row({ label, detail, value, strong, onPress, hint }: {
       </Pressable>
     );
   }
+  // Com letra grande, o valor desce: ao lado, ele esmagaria o nome.
+  const tall = fontScale > 1.3;
   return (
-    <View style={styles.row}>
-      <View style={styles.rowLabel}>
+    <View accessible={process.env.EXPO_OS !== 'web'} style={[styles.row, tall && { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs }]}>
+      <View style={tall ? undefined : styles.rowLabel}>
         <Text style={strong ? styles.cardTitle : styles.body}>{label}</Text>
         {detail ? <Text style={styles.small}>{detail}</Text> : null}
       </View>
-      <Text style={styles.value}>{value}</Text>
+      <Text style={[styles.value, { flexShrink: 1 }]}>{value}</Text>
     </View>
   );
 }
@@ -245,16 +248,16 @@ export function MacroRow({ macros }: { macros: Macros }) {
   const styles = useStyles();
   const entries = [
     { label: 'Proteína', value: macros.protein, color: colors.protein },
-    { label: 'Carboidratos', value: macros.carbs, color: colors.carbs },
+    { label: 'Carbo', spoken: 'Carboidratos', value: macros.carbs, color: colors.carbs },
     { label: 'Gorduras', value: macros.fat, color: colors.fat },
   ];
   return (
     <View style={styles.macros}>
       {entries.map((entry) => (
-        <View key={entry.label} style={styles.macro}>
+        <View key={entry.label} accessible accessibilityLabel={`${entry.spoken ?? entry.label}: ${formatNumber(entry.value)} gramas`} style={styles.macro}>
           <View style={[styles.macroMark, { backgroundColor: entry.color }]} />
-          <Text style={styles.small}>{entry.label}</Text>
-          <Text style={styles.value}>{formatNumber(entry.value)} g</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.small}>{entry.label}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.value}>{formatNumber(entry.value)} g</Text>
         </View>
       ))}
     </View>
@@ -263,6 +266,7 @@ export function MacroRow({ macros }: { macros: Macros }) {
 
 /** Proteína, carboidratos, gorduras e fibras lado a lado. Com `eaten`, mostra também quanto já foi. */
 export function MacroStrip({ items, eaten }: { items: FoodItem[]; eaten?: FoodItem[] }) {
+  const { fontScale } = useWindowDimensions();
   const colors = useColors();
   const styles = useStyles();
   const [planned, consumed] = [sumMacros(items), sumMacros(eaten ?? [])];
@@ -275,9 +279,9 @@ export function MacroStrip({ items, eaten }: { items: FoodItem[]; eaten?: FoodIt
   ];
   return (
     <>
-      <View style={styles.strip}>
+      <View style={[styles.strip, fontScale > 1.1 && { flexWrap: 'wrap' }]}>
         {entries.map(({ label, spoken = label, eaten: done, total, color }) => (
-          <View key={label} accessible style={styles.stripItem}
+          <View key={label} accessible style={[styles.stripItem, fontScale > 1.1 && { flexBasis: '45%', flexGrow: 1 }]}
             accessibilityLabel={total === null ? `${spoken}: não informado` : eaten ? `${spoken}: ${formatNumber(done)} de ${formatNumber(total)} gramas` : `${spoken}: ${formatNumber(total)} gramas`}>
             <Text style={styles.small} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</Text>
             <Text style={styles.value} numberOfLines={1} maxFontSizeMultiplier={1.2}>{total === null ? '—' : `${formatNumber(eaten ? done : total)} g`}</Text>
@@ -297,6 +301,7 @@ export function Button({ label, spoken, onPress, variant = 'primary', icon, disa
 }) {
   const colors = useColors();
   const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
   const off = Boolean(disabled || busy);
   const ink = variant === 'primary' ? colors.onAction : variant === 'danger' ? colors.danger : colors.text;
   return (
@@ -309,7 +314,8 @@ export function Button({ label, spoken, onPress, variant = 'primary', icon, disa
       onPress={onPress}
       style={[styles.button, variant !== 'primary' && styles.buttonQuiet, variant === 'danger' && styles.buttonDanger, disabled && styles.off]}>
       {busy ? <ActivityIndicator color={ink} /> : icon ? <SymbolView name={icon} tintColor={ink} size={24} /> : null}
-      <Text style={[styles.buttonLabel, { color: ink }]}>{label}</Text>
+      {/* Uma palavra só nunca se parte: com a letra grande do celular, ela encolhe até caber. */}
+      <Text {...(fontScale > 1.3 && !label.includes(' ') ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.5 } : {})} style={[styles.buttonLabel, { color: ink }]}>{label}</Text>
     </Touch>
   );
 }
@@ -319,7 +325,7 @@ export function LinkButton({ label, onPress }: { label: string; onPress: () => v
   const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-      <Text style={[styles.linkLabel, styles.linkLine]}>{label}</Text>
+      <Text style={[styles.linkLabel, styles.linkLine, styles.centered]}>{label}</Text>
     </Pressable>
   );
 }

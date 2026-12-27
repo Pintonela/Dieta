@@ -3,6 +3,7 @@
  * São estimativas para revisar, não prescrição: nada é gravado antes de a pessoa aplicar.
  */
 import { goalLabels, goalRange, GOALS } from './goals.ts';
+import { latestAssessment, type AssessmentWithFocus } from './latest-assessment.ts';
 import { composedFood, copyOf, totalsOf, type MacroSettings, type RawMeal } from './engine.ts';
 import { dietKey } from './diet.ts';
 import { FRUITS, LEAVES, MIN_FRUIT, VEGETABLES } from './food-groups.ts';
@@ -12,14 +13,9 @@ import { validateDietDraft, type CoreContext, type CoreMeals, type CoreResult } 
 import { exactFood, foodCatalog, readFoodRules, type FoodRules } from './nutri-foods.ts';
 import { RED_KEYS, redDays, redMeatOf } from './red-meat.ts';
 import { solvePortions, type Portion } from './nutri-portions.ts';
-import { DAYS, type DayId, type Measurement, type OrbeSnapshot } from './orbe-state.ts';
+import { DAYS, type DayId, type OrbeSnapshot } from './orbe-state.ts';
 import { withRealSpend } from './projection.ts';
 import { CARE_TEXT, dotted, kcalFloor, needsCare, underweight, UNDERWEIGHT_TEXT } from './safety.ts';
-
-/** O que a avaliação guarda sobre a dieta. Texto vazio quer dizer "não informado", e não "nenhuma". */
-export type Focus = { primary: string; mealCount: string; foodPreferences: string; foodRestrictions: string };
-/** `focus` falta em dados lidos antes de o app guardar esse campo. */
-export type AssessmentWithFocus = Measurement & { focus?: Focus };
 
 /** Respostas da tela. `restrictions: null` significa que a pessoa ainda não respondeu; '' é "não tenho". */
 export type NutriAnswers = { goal: string; /** Objetivos seguintes, em ordem. */ others?: string[]; mealCount: number; preferences: string; restrictions: string | null; /** Resposta de saúde; lista vazia é "ainda não respondeu". */ health: string[]; removed: string[]; /** O que a pessoa come hoje e quanto costuma seguir. */ habits?: Habits; /** Porcentagens escolhidas à mão. */ split?: Split | null };
@@ -48,10 +44,6 @@ export const proteinWeight = (weight: number, height?: number | null) => (height
 /** Até onde a proteína pode ceder para uma dieta sem carne fechar, em g por kg. */
 const LEAST_PROTEIN = 1.1;
 const MAIN_MEALS = ['cafe', 'almoco', 'jantar'];
-
-export function latestAssessment(snapshot: OrbeSnapshot): AssessmentWithFocus | null {
-  return snapshot.measurements.find(({ id }) => id !== 'm-init') ?? null;
-}
 
 const mealsOf = (snapshot: OrbeSnapshot, day: DayId): RawMeal[] => snapshot.plan?.meals[day] ?? [];
 

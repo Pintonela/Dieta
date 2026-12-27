@@ -4,8 +4,9 @@ import { AppState, Platform } from 'react-native';
 
 import { CloudBridge } from '@/components/cloud-bridge';
 import { CloudLogout } from '@/components/cloud-logout';
+import { forgetPerson } from '@/data/goal-store';
 import type { BridgeFailure } from '@/data/cloud';
-import { asAccount, READ_CATALOG_SCRIPT, READ_STATE_SCRIPT, READ_WORKOUTS_SCRIPT } from '@/data/cloud-workouts';
+import { asAccount, together, travelsAlone, READ_CATALOG_SCRIPT, READ_STATE_SCRIPT, READ_WORKOUTS_SCRIPT } from '@/data/cloud-workouts';
 import { buildWriteScript, describeFailure, type WriteResult } from '@/data/cloud-write';
 import { readSession, signOut, type SessionIssue } from '@/data/session';
 import { deleteSnapshot, pickBackupText, readLive, readPlans, readSnapshot, writeSnapshot } from '@/data/snapshot-storage';
@@ -148,8 +149,10 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   const [batch, setBatch] = useState({ id: 0, changes: [] as Change[] });
   const [trainingStatus, setTrainingStatus] = useState<TrainingStatus>('idle');
   const trainingAttempt = useRef(0);
-  // Cada passada importa um pedaço do histórico; a próxima começa sozinha até acabar.
-  const [trainingRound, setTrainingRound] = useState(0);
+  /** Uma leitura dos treinos está a caminho. */
+  const trainingAsked = useRef(false);
+  /** Uma tela pediu os treinos antes de os dados abrirem: o pedido espera, em vez de se perder. */
+  const trainingWanted = useRef(false);
   const [reads, setReads] = useState<TrainingRead[]>([]);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogStatus, setCatalogStatus] = useState<OrbeData['catalogStatus']>('idle');
@@ -173,7 +176,10 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   function store(next: Saved | null) {
     latest.current = next;
     setSaved(next);
-    if (!next) setWipes((count) => count + 1);
+    if (!next) {
+      forgetPerson();
+      setWipes((count) => count + 1);
+    }
     const write = writes.current.then(() =>
       next ? writeSnapshot(JSON.stringify({ ...(next.snapshot.account ? { account: next.snapshot.account } : {}), ...next.snapshot, pending: next.pending, training: next.training })) : deleteSnapshot(),
     );
@@ -193,7 +199,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
         broken.current = owner;
         cut.current = lostQueue;
         if (active && cut.current) setSyncMessage('A cópia guardada neste aparelho estragou. Recuperei o que está na sua conta. Confira as suas últimas marcações.');
-        await (owner ? writeSnapshot(ownerMark(owner)) : deleteSnapshot());
+        await (owner ? writeSnapshot(ownerMark(owner)) : eraseDevice());
       }
       if (active) setSessionIssue(answer.issue);
       const fresh = answer.body === null ? null : parseCloudState(answer.body);
@@ -204,7 +210,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
           if (active) setStranger({ ...lost, body: answer.body });
           return { content: null, fresh: null };
         }
-        if (what === 'erase') await deleteSnapshot();
+        if (what === 'erase') await eraseDevice();
         broken.current = null;
       }
       const before = kept === null ? null : (JSON.parse(kept) as OrbeSnapshot & { pending?: Change[] });
@@ -216,7 +222,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
         return { content: null, fresh: null };
       }
       if (what === 'keep') return { content: kept, fresh };
-      await deleteSnapshot();
+      await eraseDevice();
       return { content: null, fresh };
     };
     open()
@@ -291,8 +297,10 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       const pending = latest.current?.pending ?? [];
       await store({ snapshot: next, pending, training: latest.current?.training });
       // Acabou de entrar: a tela Treinos pode buscar de novo.
-      trainingAttempt.current = 0;
-      setTrainingStatus((status) => (status === 'loading' ? status : 'idle'));
+      if (!trainingAsked.current) {
+        trainingAttempt.current = 0;
+        setTrainingStatus('idle');
+      }
       readCache.clear();
       if (pending.length) send();
       else {
@@ -530,13 +538,22 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   }
 
   function refreshTraining(force = false) {
-    if (latest.current?.snapshot.source !== 'cloud' || trainingStatus === 'loading') return;
-    if (!force && Date.now() - trainingAttempt.current < TRAINING_INTERVAL_MS) return;
-    trainingAttempt.current = Date.now();
+    trainingWanted.current = latest.current?.snapshot.source !== 'cloud';
+    if (trainingWanted.current || trainingAsked.current) return;
+    if (!force && clockNow() - trainingAttempt.current < TRAINING_INTERVAL_MS) return;
+    const mine = clockNow();
+    trainingAttempt.current = mine;
+    trainingAsked.current = true;
     setTrainingStatus('loading');
+    readTraining(READ_WORKOUTS_SCRIPT).then((answer) => {
+      // Os dados foram apagados do aparelho no meio: esta resposta não vale mais.
+      if (trainingAttempt.current !== mine) return;
+      trainingAsked.current = false;
+      handleTraining(answer);
+    });
   }
 
-  function handleTraining(result: { type: 'loaded'; body: string } | BridgeFailure) {
+  function handleTraining(result: TrainingReadResult) {
     const current = latest.current;
     if (result.type !== 'loaded') return setTrainingStatus(result.type);
     if (!current) return setTrainingStatus('idle');
@@ -544,8 +561,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       const training = parseTraining(body);
       readCache.clear();
       store({ ...current, training }).catch(() => setError('Não foi possível salvar neste aparelho.'));
-      if (training.sync && !training.sync.done && !training.sync.paused) setTrainingRound((round) => round + 1);
-      else setTrainingStatus('idle');
+      setTrainingStatus('idle');
     };
     try {
       apply(result.body);
@@ -604,6 +620,11 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!loading && Platform.OS !== 'web') refreshNow.current();
   }, [loading]);
+  const trainingNow = useRef(refreshTraining);
+  useEffect(() => { trainingNow.current = refreshTraining; });
+  useEffect(() => {
+    if (trainingWanted.current) trainingNow.current();
+  }, [loading, saved?.snapshot.account]);
   // Sem internet, tenta de novo sozinho.
   useEffect(() => {
     if (syncStatus !== 'failed') return;
@@ -620,6 +641,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
       setSyncMessage(null);
       setTrainingStatus('idle');
       trainingAttempt.current = 0;
+      trainingAsked.current = false;
       dropReads();
       readCache.clear();
       setCatalog(null);
@@ -721,11 +743,41 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
         <CloudBridge<WriteResult> key={batch.id} script={buildWriteScript(batch.changes, saved?.snapshot.account)} onResult={(result) => handleResult(batch.changes, result)} />
       ) : null}
       {leaving ? <CloudLogout onDone={leaving} /> : null}
-      {trainingStatus === 'loading' ? <CloudBridge<{ type: 'loaded'; body: string }> key={`treinos-${trainingRound}`} script={asAccount(READ_WORKOUTS_SCRIPT, saved?.snapshot.account)} onResult={handleTraining} /> : null}
-      {reads.length ? <CloudBridge<{ type: 'loaded'; body: string }> key={`leitura-${reads[0].id}`} script={asAccount(reads[0].script, saved?.snapshot.account)} timeout={reads[0].timeout} onResult={(result) => finishRead(reads[0], result)} /> : null}
+      <Reads list={reads} account={saved?.snapshot.account} onDone={finishRead} />
     </OrbeContext>
   );
 }
+
+type Loaded = { type: 'loaded'; body: string };
+/** Espera curta para juntar o que as telas pedem ao abrir: no Android, cada pedido separado abre uma página escondida. */
+const JOIN_MS = 60;
+/** A IA demora: ela tem fila própria, para não segurar o envio de um treino. */
+function Reads({ list, account, onDone }: { list: TrainingRead[]; account: Parameters<typeof asAccount>[1]; onDone: (read: TrainingRead, result: TrainingReadResult) => void }) {
+  const [group, setGroup] = useState<TrainingRead[]>([]);
+  const open = group.some((read) => list.includes(read));
+  useEffect(() => {
+    if (open || !list.some(({ timeout }) => !timeout)) return;
+    const timer = setTimeout(() => {
+      const quick = list.filter(({ timeout }) => !timeout);
+      const until = quick.findIndex(({ script }) => travelsAlone(script));
+      setGroup(until === 0 ? quick.slice(0, 1) : quick.slice(0, until < 0 ? MOST_TOGETHER : Math.min(until, MOST_TOGETHER)));
+    }, JOIN_MS);
+    return () => clearTimeout(timer);
+  }, [open, list]);
+  const slow = list.find(({ timeout }) => timeout);
+  const share = (result: Loaded | BridgeFailure) => {
+    const answers = result.type === 'loaded' ? (JSON.parse(result.body) as string[]) : null;
+    group.forEach((read, index) => onDone(read, answers ? (JSON.parse(answers[index]) as TrainingReadResult) : (result as BridgeFailure)));
+  };
+  return (
+    <>
+      {open ? <CloudBridge<Loaded> key={`leituras-${group[0].id}`} script={together(group.map(({ script }) => asAccount(script, account)))} onResult={share} /> : null}
+      {slow ? <CloudBridge<Loaded> key={`leitura-${slow.id}`} script={asAccount(slow.script, account)} timeout={slow.timeout} onResult={(result) => onDone(slow, result)} /> : null}
+    </>
+  );
+}
+const MOST_TOGETHER = 6;
+const clockNow = () => Date.now();
 
 /** Leitura feita ao abrir a tela. `script` null não busca nada; `parse` precisa ser uma função fixa. */
 export function useTrainingRead<T>(script: string | null, parse: (body: string) => T) {
@@ -773,4 +825,10 @@ export function useOrbe() {
   const value = use(OrbeContext);
   if (!value) throw new Error('useOrbe precisa estar dentro de OrbeProvider.');
   return value;
+}
+
+/** Nada da pessoa anterior fica no aparelho, nem a meta de passos e a última falha. */
+function eraseDevice() {
+  forgetPerson();
+  return deleteSnapshot();
 }

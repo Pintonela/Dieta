@@ -2,14 +2,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { Button, Card, ErrorMessage, Muted } from '@/components/ui';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { useSaved } from '@/data/use-saved';
 
 /** Sair da conta: espera o que falta enviar e avisa o que só existe neste aparelho. */
 export function SignOutCard({ title = 'Sair', label = 'Sair da conta' }: { title?: string; label?: string }) {
   const { leave, pendingCount, retrySync } = useOrbe();
-  const { live } = useLive();
+  const { live } = useOpenWorkout();
   const { waiting, sync } = useSaved();
   const [exit, setExit] = useState<'ask' | 'busy' | null>(null);
   const unsent = pendingCount + waiting;

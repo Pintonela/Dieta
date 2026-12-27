@@ -7,12 +7,12 @@ export type StageSpan = { stage: Stage; from: number; to: number };
 export type Signals = { hrv: number | null; breath: number | null; oxygen: number | null; skin: number | null };
 export type Reading = { from: number; to: number; value: number };
 export const NO_SIGNALS: Signals = { hrv: null, breath: null, oxygen: null, skin: null };
-export type SleepSession = { from: number; to: number; origin: string; stages: StageSpan[] };
+export type SleepSession = { from: number; to: number; origin: string; stages: StageSpan[]; /** Fuso do lugar onde a pessoa dormiu, em minutos. */ zone?: number | null };
 /** `minutes` soma os cochilos, `core` não; horários, fases e tempo acordado são do sono principal. */
-export type Night = { minutes: number; core?: number; from: number; to: number; stages: StageSpan[]; awakeMinutes: number | null; efficiency: number | null; heart: number | null; /** O menor batimento sustentado por 10 minutos dormindo. */ rest?: number | null; signals: Signals; /** Um pedaço que o relógio não viu veio do celular. */ patched?: boolean };
+export type Night = { minutes: number; core?: number; from: number; to: number; stages: StageSpan[]; awakeMinutes: number | null; efficiency: number | null; heart: number | null; /** O menor batimento sustentado por 10 minutos dormindo. */ rest?: number | null; signals: Signals; /** Um pedaço que o relógio não viu veio do celular. */ patched?: boolean; /** Fuso do lugar onde a pessoa dormiu, em minutos. Sem ele, vale o do celular agora. */ zone?: number | null; /** Outros sonos do mesmo dia, fora do principal. */ naps?: { from: number; to: number }[] };
 export type HealthDay = { date: string; /** Fôlego máximo que o relógio estimou, em ml por kg por minuto. */ vo2?: number | null; steps: number | null; activeKcal: number | null; night: Night | null; /** Gasto do dia inteiro, com o do corpo parado. Nem todo relógio manda. */ totalKcal?: number | null };
 export type HealthStatus = 'off' | 'install' | 'ask' | 'ready';
-export type Metric = 'steps' | 'sleep' | 'energy' | 'active';
+export type Metric = 'steps' | 'sleep' | 'energy' | 'active' | 'heart';
 export type Part = { label: string; detail: string; score: number | null };
 export type Score = { value: number; parts: Part[]; /** Por que a nota ficou abaixo da soma das partes. */ note?: string };
 /** Sem uma permissão extra, o Health Connect só abre os 30 dias anteriores à autorização. */
@@ -31,6 +31,12 @@ export function healthWindows(now = new Date(), count = HEALTH_DAYS) {
 /** O Health Connect responde 0 também quando ninguém gravou nada: só vale se alguma origem mandou o dado. */
 export const measuredTotal = (value: unknown, origins: unknown, max: number) =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max && Array.isArray(origins) && origins.length ? Math.round(value) : null;
+
+/**
+ * Leitura em grupos, por dia ou de 10 em 10 minutos: o Android manda 0 no pedaço vazio e nunca diz quem mediu.
+ * Zero aqui é "sem dado". Visto no Android 14 em 26/12/2026.
+ */
+export const groupedTotal = (value: unknown, max: number) => (typeof value === 'number' && value > 0 && value <= max ? Math.round(value) : null);
 
 const STAGES: Record<number, Stage> = { 0: 'asleep', 1: 'awake', 2: 'asleep', 3: 'awake', 4: 'light', 5: 'deep', 6: 'rem', 7: 'awake' };
 export const stageOf = (code: number): Stage => STAGES[code] ?? 'asleep';
@@ -114,6 +120,8 @@ export function nightOf(sessions: SleepSession[], [start, end]: readonly [Date, 
   const naps = best.filter((session) => session !== main && (session.from - main.to >= NAP || (main.from - session.to >= NAP && asleepIn(session) < NAP)));
   return {
     minutes: Math.round(total(best) / MINUTE), core: Math.round((total(best) - total(naps)) / MINUTE), from: main.from, to: main.to, stages: main.stages, heart: null, signals: NO_SIGNALS, ...(filled.length > found.length ? { patched: true } : {}),
+    ...(main.zone == null ? {} : { zone: main.zone }),
+    ...(best.length > 1 ? { naps: best.filter((session) => session !== main).map(({ from, to }) => ({ from, to })) } : {}),
     awakeMinutes: known ? Math.round(awakeIn(main) / MINUTE) : null, efficiency: known ? asleepIn(main) / (main.to - main.from) : null,
   };
 }
@@ -125,8 +133,10 @@ export function signalIn(readings: Reading[], { from, to }: { from: number; to: 
   return values.length ? mean(values) : null;
 }
 
-/** O menor trecho de 10 minutos da noite. Com menos de 1 hora medida, não dá para chamar de repouso. */
-export const restIn = (beats: number[]) => (beats.length >= 6 ? Math.min(...beats) : null);
+/** Abaixo disto, é falha do sensor: nem o coração de um atleta dormindo chega lá. */
+export const LEAST_BPM = 25;
+/** O menor trecho de 10 minutos da noite. Vale com 3 horas ou metade da noite medida: o coração só desacelera depois de um tempo dormindo. */
+export const restIn = (beats: number[], nightMs = 0) => (beats.length >= Math.max(6, Math.min(18, nightMs / (20 * MINUTE))) ? Math.min(...beats) : null);
 
 /** Minutos por fase. O relógio que não separa as fases devolve lista vazia. */
 export function stageMinutes(night: Night) {
@@ -165,6 +175,8 @@ const clockGap = (one: number, other: number) => {
 const before = (days: HealthDay[], index: number, count: number) => days.slice(Math.max(0, index - count), index);
 const nights = (days: HealthDay[]) => days.flatMap(({ night }) => night ?? []);
 
+/** Quanto o sono pode se afastar do horário de sempre, em minutos, e ainda ser regular. */
+export const SWING = 40;
 export const sleepText = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
 export const clock = (time: number) => new Date(time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -277,6 +289,20 @@ export function energyNow(days: HealthDay[], age: number | null, now = new Date(
   return Math.round(Math.min(morning.value, Math.max(DRAIN.floor, morning.value - spent)));
 }
 
+/** Dois aparelhos medindo os mesmos passos: vale o que viu mais. Somar contaria duas vezes. */
+export const largest = (one: number | null, other: number | null) => (one === null ? other : other === null ? one : Math.max(one, other));
+
+/** Releitura com falha: o que não veio agora continua com o número lido antes, em vez de sumir da tela. */
+export function keepRead(day: HealthDay, before: HealthDay): HealthDay {
+  const [night, old] = [day.night, before.night];
+  const same = night && old && night.from === old.from && night.to === old.to;
+  const { hrv, breath, oxygen, skin } = night?.signals ?? {};
+  return {
+    ...day, vo2: day.vo2 ?? before.vo2, steps: largest(day.steps, before.steps), activeKcal: day.activeKcal ?? before.activeKcal, totalKcal: day.totalKcal ?? before.totalKcal,
+    night: same ? { ...night, heart: night.heart ?? old.heart, rest: night.rest ?? old.rest, signals: { hrv: hrv ?? old.signals.hrv, breath: breath ?? old.signals.breath, oxygen: oxygen ?? old.signals.oxygen, skin: skin ?? old.signals.skin } } : night,
+  };
+}
+
 /** Quantas partes da nota tinham dado. */
 export const partsIn = ({ parts }: Score) => parts.filter(({ score }) => score !== null).length;
 export const scoreWord = (value: number) => (value >= 80 ? 'Ótima' : value >= 60 ? 'Boa' : value >= 40 ? 'Regular' : 'Baixa');
@@ -287,7 +313,7 @@ export const energyTip = (value: number) =>
 export const metricOf = (days: HealthDay[], index: number, metric: Metric, age: number | null): number | null => {
   const day = days[index];
   if (!day) return null;
-  return metric === 'steps' ? day.steps : metric === 'active' ? day.activeKcal : metric === 'sleep' ? day.night?.minutes ?? null : energyScore(days, index, age)?.value ?? null;
+  return metric === 'steps' ? day.steps : metric === 'active' ? day.activeKcal : metric === 'sleep' ? day.night?.minutes ?? null : metric === 'heart' ? day.night?.rest ?? null : energyScore(days, index, age)?.value ?? null;
 };
 
 /** Média só dos dias com dado. Passos e gasto de hoje ainda não acabaram e ficam de fora. */
@@ -301,6 +327,17 @@ export function averageOf(days: HealthDay[], metric: Metric, age: number | null,
 export function stepRange(age: number | null): [number, number] | null {
   if (!age || age < 18) return null;
   return age >= 60 ? [6000, 8000] : [8000, 10000];
+}
+
+/** Limites da meta de passos escolhida pela pessoa, e de onde ela começa sem idade informada. */
+export const STEP_GOAL = { least: 1000, most: 30_000, step: 500, first: 6000 };
+export function parseStepGoal(content: string | null, account: string): number | null {
+  try {
+    const { account: owner, goal } = JSON.parse(content || 'null') as { account?: unknown; goal?: unknown };
+    return owner === account && typeof goal === 'number' && goal >= STEP_GOAL.least && goal <= STEP_GOAL.most ? goal : null;
+  } catch {
+    return null;
+  }
 }
 
 export function stepNote(average: number, range: [number, number] | null) {

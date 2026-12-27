@@ -41,7 +41,8 @@ export function WeekBars({ values, selected, today, onSelect }: {
 }
 
 const useStyles = themed((colors) => ({
-  row: { flexDirection: 'row' },
+  // Sai um pouco da margem do cartão: em tela estreita, cada dia fica com 48 pontos para o dedo.
+  row: { flexDirection: 'row', marginHorizontal: -spacing.md },
   day: { flex: 1, alignItems: 'center', gap: spacing.xs },
   column: { height: HEIGHT, justifyContent: 'flex-end' },
   bar: { width: 20, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: colors.purple },

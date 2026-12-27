@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import { LinkButton, useStyles } from '@/components/ui';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { changeRest, clock, restLeft } from '@/domain/live-workout';
 import { radius, spacing, themed, useColors } from '@/theme';
 
@@ -32,7 +32,7 @@ function createDrag() {
 
 /** O descanso flutua sobre qualquer tela do app. Arrastar muda de lugar; um toque abre os botões. */
 export function RestTimer() {
-  const { live } = useLive();
+  const { live } = useOpenWorkout();
   const [drag] = useState(createDrag);
   return live && live.restUntil !== null && !live.finishedAt ? <Floating drag={drag} /> : null;
 }
@@ -44,7 +44,7 @@ function Floating({ drag }: { drag: ReturnType<typeof createDrag> }) {
   const path = usePathname();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { live, update } = useLive();
+  const { live, update } = useOpenWorkout();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

@@ -20,5 +20,5 @@ export const noticeRest = (_until: number): (() => void) => () => {};
 export function showRestOver() {
   if (!restNoticeSupported || !document.hidden || Notification.permission !== 'granted') return;
   navigator.serviceWorker.register('/avisos.js', { scope: '/' }).then(() => navigator.serviceWorker.ready)
-    .then((registration) => registration.showNotification('Descanso acabou!', { body: 'Hora da próxima série.', icon: '/norbi-192.png', lang: 'pt-BR', tag: 'descanso', data: { url: '/' } })).catch(() => {});
+    .then((registration) => registration.showNotification('Descanso acabou!', { body: 'Hora da próxima série.', icon: '/norbi-n-192.png', lang: 'pt-BR', tag: 'descanso', data: { url: '/' } })).catch(() => {});
 }

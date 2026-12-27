@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Norbi, type Mood } from '@/components/norbi';
 import { BAR_HEIGHT } from '@/components/tab-bar';
 import { Button, LinkButton, Muted, Row, useStyles } from '@/components/ui';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { trainedWeeks } from '@/domain/consistency';
 import { humorOf, type Humor } from '@/domain/humor';
@@ -58,7 +58,7 @@ export function Helper() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { snapshot, training } = useOrbe();
-  const { live } = useLive();
+  const { live } = useOpenWorkout();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [drag] = useState(createDrag);

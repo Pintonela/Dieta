@@ -205,3 +205,37 @@ test('o anel do descanso sabe o total e a back-off leve cai na faixa', () => {
   assert.equal(live.changeRest(live0, -15, start.getTime()).restTotal, 60);
   assert.equal(live.toBackoff(live0, 0, 2, 20).exercises[0].sets[2].weight, '11');
 });
+
+test('treino esquecido aberto termina perto da última série', () => {
+  const at = (hours: number) => start.getTime() + hours * 3_600_000;
+  const done = live.toggleSet(begin(), 0, 1, at(1));
+  const late = live.finish(done, at(13));
+  assert.equal(live.elapsedSeconds(late, 0), 65 * 60);
+  assert.equal(live.forgotten(late), true);
+  const normal = live.finish(done, at(1.2));
+  assert.equal(live.elapsedSeconds(normal, 0), 72 * 60);
+  assert.equal(live.forgotten(normal), false);
+});
+
+test('série marcada no dia seguinte não estica o treino esquecido', () => {
+  const at = (hours: number) => start.getTime() + hours * 3_600_000;
+  const first = live.toggleSet(begin(), 0, 0, at(1));
+  const next = live.toggleSet(first, 0, 1, at(13));
+  assert.equal(live.elapsedSeconds(live.finish(next, at(13)), 0), 65 * 60);
+});
+
+test('o envio que chega atrasado só apaga o treino que foi enviado', () => {
+  const sent = live.finish(live.toggleSet(begin(), 0, 0, start.getTime() + 60_000), start.getTime() + 600_000);
+  assert.equal(live.sameWorkout(sent, sent), true);
+  assert.equal(live.sameWorkout(live.reopen(sent), sent), false);
+  const more = live.finish(live.toggleSet(live.reopen(sent), 0, 1, start.getTime() + 660_000), start.getTime() + 720_000);
+  assert.equal(live.sameWorkout(more, sent), false);
+  assert.equal(live.sameWorkout(null, sent), false);
+});
+
+test('a duração pode ser digitada, sem passar de agora', () => {
+  const at = (hours: number) => start.getTime() + hours * 3_600_000;
+  const done = live.finish(live.toggleSet(begin(), 0, 0, at(0.2)), at(3));
+  assert.equal(live.elapsedSeconds(live.setDuration(done, 160, at(3)), 0), 160 * 60);
+  assert.equal(live.elapsedSeconds(live.setDuration(done, 999, at(3)), 0), 180 * 60);
+});

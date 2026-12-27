@@ -8,7 +8,7 @@ import { Norbi } from '@/components/norbi';
 import { SourceList, useAiLeft, useBrain } from '@/components/nutri-brain';
 import { BackBar, Button, Card, More, Muted, Row, StateCard, SyncStatus, useStyles, WithSnapshot } from '@/components/ui';
 import { askNutri, exerciseReply, exercisesFor, readWithModel, type NutriReply } from '@/data/chat-brain';
-import { useLive } from '@/data/live-provider';
+import { useLive, useOpenWorkout } from '@/data/live-provider';
 import { openDraft } from '@/data/routine-draft';
 import { useSaved } from '@/data/use-saved';
 import { useOrbe } from '@/data/orbe-provider';
@@ -73,7 +73,7 @@ function Chat({ snapshot }: { snapshot: OrbeSnapshot }) {
   const params = useLocalSearchParams<{ texto?: string; modo?: string; falar?: string }>();
   const brain = useBrain();
   const { training, readTraining, refreshTraining } = useOrbe();
-  const { live } = useLive();
+  const { live } = useOpenWorkout();
   const left = useAiLeft();
   const [mode, setMode] = useState<Mode>(() => modeOf(params.modo));
   const [messages, setMessages] = useState<Message[]>(() => (params.texto ? [] : first(modeOf(params.modo), snapshot).map((body, id) => ({ ...body, id }))));

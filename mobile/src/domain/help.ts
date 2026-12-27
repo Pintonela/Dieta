@@ -1,5 +1,16 @@
 /** Pedido de ajuda: a mensagem da pessoa e dados técnicos do app. Nada de saúde vai junto. */
-export type Trouble = { screen: string; error: string };
+export type Trouble = { screen: string; error: string; at?: string };
+/** `build`: qual publicação está em uso. O número da versão só muda com um instalador novo. */
+export type HelpContext = Partial<Trouble> & { version: string; platform: string; build: string; pending: string; sync: string };
+export function parseTrouble(content: string | null, now = Date.now()): Trouble | null {
+  try {
+    const { screen, error, at } = JSON.parse(content ?? '') as Partial<Trouble>;
+    if (typeof screen !== 'string' || typeof error !== 'string' || typeof at !== 'string') return null;
+    return now - Date.parse(at) < 2 * 86_400_000 ? { screen, error, at } : null;
+  } catch {
+    return null;
+  }
+}
 export const MAX_HELP = 1000;
 
 /** Só o tipo da falha e o lugar no código. O texto do erro fica de fora: ele pode citar o que a pessoa digitou. */

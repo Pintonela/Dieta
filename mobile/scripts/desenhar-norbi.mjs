@@ -20,7 +20,7 @@ if (process.argv.includes('--icones')) {
   const files = {
     'norbi-icon': [face, 1024, 'assets/images'], 'norbi-rosto': [drawLogo({ span: 750 }), 1024, 'assets/images'], 'norbi-foreground': [drawLogo({ span: 750 }), 1024, 'assets/images'],
     'norbi-cor-unica': [drawSilhouette(750), 1024, 'assets/images'], 'norbi-lembrete': [drawSilhouette(370), 192, 'assets/images'],
-    'norbi-180': [face, 180, 'public'], 'norbi-192': [face, 192, 'public'], 'norbi-512': [face, 512, 'public'],
+    'norbi-n-180': [face, 180, 'public'], 'norbi-n-192': [face, 192, 'public'], 'norbi-n-512': [face, 512, 'public'],
   };
   const drawings = JSON.stringify(Object.fromEntries(Object.entries(files).map(([name, [svg, size]]) => [name, { size, svg: svg.replace('<svg ', `<svg width="${size}" height="${size}" `) }])));
   const page = `<!DOCTYPE html><meta charset="utf-8"><title>Ícones</title><p>Gerando…</p><script type="module">for (const [name, { svg, size }] of Object.entries(${drawings})) { const image = new Image(); image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await image.decode(); const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size }); canvas.getContext('2d').drawImage(image, 0, 0); await fetch('/' + name, { method: 'POST', body: await new Promise((done) => canvas.toBlob(done)) }); } document.querySelector('p').textContent = 'Pronto';</script>`;

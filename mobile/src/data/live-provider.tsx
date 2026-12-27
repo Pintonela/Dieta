@@ -5,7 +5,7 @@ import { noticeRest, showRestOver } from '@/data/rest-notice';
 import { startRestAlarm, stopRestAlarm } from '@/data/rest-alert';
 import { readLight, readLive, writeLight, writeLive } from '@/data/snapshot-storage';
 import { activeWeek, lighten, NO_LIGHT, parseLight, type LightState } from '@/domain/light-week';
-import { parseLive, type LiveWorkout } from '@/domain/live-workout';
+import { parseLive, sameWorkout, type LiveWorkout } from '@/domain/live-workout';
 
 type Live = {
   /** `undefined` enquanto o aparelho ainda não respondeu. */
@@ -19,12 +19,33 @@ type Live = {
   /** `undefined` enquanto o aparelho ainda não respondeu. */
   light: LightState | undefined;
   changeLight: (next: LightState) => void;
-  discard: () => void;
+  /** Com o treino enviado, só apaga se ele ainda for o mesmo: a pessoa pode ter voltado e marcado mais séries. */
+  discard: (sent?: LiveWorkout) => boolean;
   dismissRest: () => void;
+  /** O último treino chegou à nuvem, e nenhum outro começou. */
+  saved: boolean;
 };
 
 const ALARM_LIMIT = 5 * 60_000;
 const Context = createContext<Live | null>(null);
+/** O que as outras telas precisam saber do treino aberto. */
+type Brief = Omit<Live, 'live'> & { live: Pick<LiveWorkout, 'title' | 'startedAt' | 'finishedAt' | 'restUntil' | 'restTotal'> | null | undefined };
+const BriefContext = createContext<Brief | null>(null);
+/** Só muda quando o treino abre, termina ou descansa: digitar um peso não redesenha as outras telas. */
+export function useOpenWorkout() {
+  const value = useContext(BriefContext);
+  if (!value) throw new Error('useOpenWorkout fora do LiveProvider');
+  return value;
+}
+const FIELDS = ['title', 'startedAt', 'finishedAt', 'restUntil', 'restTotal'] as const;
+const sameBrief = (one: Brief, other: Brief) => one.light === other.light && one.restOver === other.restOver && one.problem === other.problem && one.saved === other.saved
+  && (one.live && other.live ? FIELDS.every((field) => one.live![field] === other.live![field]) : one.live === other.live);
+function BriefProvider({ value, children }: { value: Brief; children: ReactNode }) {
+  const [held, setHeld] = useState(value);
+  const same = sameBrief(held, value);
+  if (!same) setHeld(value);
+  return <BriefContext value={same ? held : value}>{children}</BriefContext>;
+}
 export function useLive() {
   const value = useContext(Context);
   if (!value) throw new Error('useLive fora do LiveProvider');
@@ -38,6 +59,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [light, setLight] = useState<LightState | undefined>(undefined);
   const [restOver, setRestOver] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [sentLast, setSentLast] = useState(false);
   const latest = useRef<LiveWorkout | null>(null);
   const writing = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -115,9 +137,16 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     store(change(latest.current));
     setRestOver(false);
   };
+  const value: Live = { live, restOver, problem, saved: sentLast, update, light, changeLight, begin: (next) => { setSentLast(false); store(lighten(next, light ? activeWeek(light) : null)); setRestOver(false); }, discard: (sent) => {
+      if (sent && !sameWorkout(latest.current, sent)) return false;
+      store(null);
+      setRestOver(false);
+      setSentLast(Boolean(sent));
+      return true;
+    }, dismissRest: () => setRestOver(false) };
   return (
-    <Context value={{ live, restOver, problem, update, light, changeLight, begin: (next) => { store(lighten(next, light ? activeWeek(light) : null)); setRestOver(false); }, discard: () => { store(null); setRestOver(false); }, dismissRest: () => setRestOver(false) }}>
-      {children}
+    <Context value={value}>
+      <BriefProvider value={value}>{children}</BriefProvider>
     </Context>
   );
 }

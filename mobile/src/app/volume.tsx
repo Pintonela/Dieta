@@ -6,7 +6,7 @@ import { NorbiScene } from '@/components/norbi-scene';
 import { Button, Card, LinkButton, More, Muted, Screen, StateCard, useStyles } from '@/components/ui';
 import { StepsCard } from '@/components/steps-card';
 import { SourceList } from '@/components/nutri-brain';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { useMuscles } from '@/data/use-muscles';
 import { cardioWeek } from '@/domain/cardio';
@@ -21,10 +21,10 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/trein
 export default function VolumeScreen() {
   const colors = useColors();
   const styles = useStyles();
-  const { training, trainingStatus, refreshTraining } = useOrbe();
+  const { snapshot, training, trainingStatus, refreshTraining } = useOrbe();
   useFocusEffect(useCallback(() => refreshTraining(), [refreshTraining]));
   const reading = !training && trainingStatus === 'loading';
-  const { light } = useLive();
+  const { light } = useOpenWorkout();
   const muscleOf = useMuscles();
   const { rows, unknown } = muscleWeek(training?.workouts ?? [], muscleOf);
   const cardio = cardioWeek(training?.workouts ?? [], muscleOf);
@@ -39,7 +39,7 @@ export default function VolumeScreen() {
   const top = Math.max(CEILING, ...rows.map(({ sets }) => sets));
   return (
     <Screen scene="rosca" title="Volume da semana" subtitle="Últimos 7 dias" onBack={close}>
-      {!training ? <StateCard busy={reading} text={reading ? 'Lendo os seus treinos…' : 'Seus treinos ainda não foram lidos.'} /> : !rows.length ? <StateCard text="Nenhuma série de musculação nos últimos 7 dias." /> : (
+      {!training ? <StateCard busy={reading} text={reading ? 'Lendo os seus treinos…' : trainingStatus === 'login' ? 'Sua sessão terminou. Entre de novo para ver os seus treinos.' : snapshot?.source !== 'cloud' ? 'Entre na sua conta para ver os seus treinos.' : 'Não consegui ler os seus treinos agora. Confira a internet.'} {...(reading ? {} : trainingStatus === 'login' || snapshot?.source !== 'cloud' ? { action: 'Entrar', onPress: () => router.push('/conectar') } : { action: 'Tentar de novo', onPress: () => refreshTraining(true) })} /> : !rows.length ? <StateCard text="Nenhuma série de musculação nos últimos 7 dias." /> : (
         <Card title="Séries por músculo">
           <Muted>Só as séries válidas, sem o aquecimento.</Muted>
           {rows.map(({ muscle, name, sets, note, level }) => (

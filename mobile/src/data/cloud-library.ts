@@ -125,6 +125,7 @@ export function describeLibraryFailure({ type, status }: { type: string; status?
   if (type === 'login') return 'Sua sessão terminou. Entre de novo em Mais.';
   if (status === 403 || status === 404) return 'O servidor ainda não aceita PDFs enviados pelo app.';
   if (status === 503) return 'A biblioteca está indisponível no servidor.';
+  if (status === 409) return 'A sua biblioteca está cheia. Toque em “Preciso de ajuda”, em Mais, para liberar espaço.';
   if (status === 400 || status === 413) return 'O servidor não aceitou este documento.';
   return 'Não foi possível falar com o servidor. Confira a internet e tente de novo.';
 }

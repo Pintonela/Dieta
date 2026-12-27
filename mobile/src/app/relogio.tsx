@@ -3,12 +3,17 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { DayBars, Gauge, metricColor, NightChart } from '@/components/health-charts';
+import { HeartCard, TensionCard } from '@/components/heart-cards';
+import { StepsToday } from '@/components/step-ring';
+import { SleepAnimalCard } from '@/components/sleep-animal';
 import { HabitSleep } from '@/components/habit-sleep';
 import { Alert, Button, Card, formatNumber, LinkButton, More, Muted, Row, Screen, StateCard, useStyles } from '@/components/ui';
 import { openHealthSettings } from '@/data/health';
 import { useOrbe } from '@/data/orbe-provider';
+import { useStepGoal } from '@/data/step-goal';
 import { useHealth } from '@/data/use-health';
-import { averageOf, clock, energyNow, energyScore, metricOf, partsIn, scoreWord, signalsOf, sleepRange, sleepScore, sleepText, stepNote, stepRange, type HealthDay, type Metric, type Score } from '@/domain/health';
+import { useHeart } from '@/data/use-heart';
+import { averageOf, clock, energyNow, energyScore, metricOf, partsIn, scoreWord, signalsOf, SWING, sleepRange, sleepScore, sleepText, stepNote, stepRange, type HealthDay, type Metric, type Score } from '@/domain/health';
 import { dayTip, loadBalance, readinessOf, sleepMiddle } from '@/domain/readiness';
 import { dayIdOf, DAYS, formatDate } from '@/domain/orbe-state';
 import { daySpend, watchSpend, type WatchSpend } from '@/domain/watch-spend';
@@ -18,8 +23,8 @@ import { useColors, themed, radius, spacing } from '@/theme';
 const close = () => (router.canGoBack() ? router.back() : router.replace('/mais'));
 type View3 = 'dia' | 'semana' | 'mes';
 const VIEWS = [{ value: 'dia', label: 'Dia' }, { value: 'semana', label: 'Semana' }, { value: 'mes', label: 'Mês' }] as const;
-const METRICS: { value: Metric; label: string }[] = [{ value: 'steps', label: 'Passos' }, { value: 'sleep', label: 'Sono' }, { value: 'energy', label: 'Energia' }, { value: 'active', label: 'Gasto' }];
-const show = (metric: Metric, value: number | null) => (value === null ? 'Sem dados' : metric === 'sleep' ? sleepText(value) : `${formatNumber(value)}${metric === 'active' ? ' kcal' : ''}`);
+const METRICS: { value: Metric; label: string }[] = [{ value: 'steps', label: 'Passos' }, { value: 'sleep', label: 'Sono' }, { value: 'energy', label: 'Energia' }, { value: 'active', label: 'Gasto' }, { value: 'heart', label: 'Coração em repouso' }];
+const show = (metric: Metric, value: number | null) => (value === null ? 'Sem dados' : metric === 'sleep' ? sleepText(value) : `${formatNumber(value)}${metric === 'active' ? ' kcal' : metric === 'heart' ? ' bpm' : ''}`);
 const weekday = (date: string) => DAYS.find(({ id }) => id === dayIdOf(new Date(`${date}T12:00:00`)))!;
 const dayName = (days: HealthDay[], index: number) => (index === days.length - 1 ? 'Hoje' : index === days.length - 2 ? 'Ontem' : weekday(days[index].date).name);
 
@@ -27,6 +32,7 @@ const dayName = (days: HealthDay[], index: number) => (index === days.length - 1
 export default function WatchScreen() {
   const { snapshot } = useOrbe();
   const { status, days, complete, partial, failed, ask, refresh } = useHealth();
+  const beats = useHeart(status === 'ready' && days !== null);
   const [view, setView] = useState<View3>('dia');
   const [picked, setPicked] = useState<string | null>(null);
   const age = snapshot?.measurements[0]?.body?.age ?? null;
@@ -38,14 +44,15 @@ export default function WatchScreen() {
   const empty = days?.every(({ steps, night, activeKcal, totalKcal }) => steps === null && night === null && activeKcal === null && (totalKcal ?? null) === null);
   const openDay = (at: number) => { setPicked(days![at].date); setView('dia'); };
   return (
-    <Screen title="Seu corpo" subtitle="Energia, sono e movimento" onBack={close}>
+    <Screen title="Seu corpo" subtitle="Energia, coração, sono e movimento" onBack={close}>
       <Alert>{failed ? 'Não consegui ler o relógio agora. Tente de novo.' : null}</Alert>
-      {failed ? <Button variant="quiet" label="Tentar de novo" onPress={() => void refresh()} /> : status === null ? <StateCard busy text="Lendo o seu relógio…" /> : null}
+      {failed ? <Button variant="quiet" label="Tentar de novo" onPress={() => void refresh()} /> : status === null || (status === 'ready' && !days) ? <StateCard busy text="Lendo o seu relógio… A primeira vez pode levar alguns segundos." /> : null}
       {status === 'off' ? <StateCard text="O relógio só pode ser lido pelo app do Norbi instalado em um celular Android. Pelo navegador e no iPhone, ainda não dá." /> : null}
       {status === 'install' ? <StateCard text="O seu celular precisa do Health Connect atualizado. Procure por ele na Play Store e depois volte aqui." /> : null}
       {status === 'ask' ? (
         <Card title="Ligar o relógio">
-          <Muted>O app do seu relógio grava no Health Connect, do Android. O Norbi lê de lá passos, sono, gasto e os sinais do corpo durante a noite. Ele não grava nada.</Muted>
+          <Muted>O app do seu relógio grava no Health Connect, do Android. O Norbi só lê, e não grava nada.</Muted>
+          <Muted>Ele lê os últimos 30 dias: passos, sono, gasto e fôlego máximo. Lê também os batimentos do dia e da noite, e os sinais do corpo no sono.</Muted>
           <Muted>Esses dados ficam neste aparelho: não vão para a nuvem.</Muted>
           <Button label="Permitir a leitura" onPress={() => void ask()} />
         </Card>
@@ -55,11 +62,11 @@ export default function WatchScreen() {
           {empty ? <StateCard text="Ligado, mas ainda não chegou nada. Abra o app do seu relógio e ative o envio para o Health Connect." /> : null}
           {partial && !failed ? <Muted>Não consegui ler tudo agora, e algum dado pode faltar. Volte em 5 minutos.</Muted> : null}
           <Tabs label="Período" options={VIEWS} value={view} onChange={(next) => { setView(next); if (next === 'dia') setPicked(null); }} />
-          {view === 'dia' ? <DayReport days={days} index={index} age={age} spend={spend} tmb={tmb} onMove={openDay} /> : <PeriodReport key={view} days={days} count={view === 'semana' ? 7 : days.length} age={age} onOpen={openDay} />}
+          {view === 'dia' ? <DayReport beats={beats} days={days} index={index} age={age} spend={spend} tmb={tmb} onMove={openDay} /> : <PeriodReport key={view} days={days} count={view === 'semana' ? 7 : days.length} age={age} onOpen={openDay} />}
           {view === 'dia' || !snapshot ? null : <HabitSleep diary={snapshot.diary} age={age} />}
           {complete ? null : (
             <Card title="Deixe as notas mais certeiras">
-              <Muted>Alguma permissão está desligada. Libere sono, passos, gasto, batimentos, respiração, oxigênio e temperatura da pele. O Norbi compara cada noite com o seu normal.</Muted>
+              <Muted>Alguma permissão está desligada. Libere sono, passos, gasto e batimentos. Libere também respiração, oxigênio e temperatura da pele. O Norbi compara cada noite com o seu normal.</Muted>
               <Button variant="quiet" label="Permitir a leitura" onPress={() => void ask()} />
             </Card>
           )}
@@ -70,8 +77,8 @@ export default function WatchScreen() {
           <More label="Como as notas são feitas?">
             <Muted>As notas são do Norbi. As da Samsung e de outras marcas não saem do app delas, então os números podem ser diferentes.</Muted>
             <Muted>Sono, de 100 pontos: tempo dormido vale 50, horário regular 30 e sono sem interrupção 20. É a divisão que a Apple publica. As fases aparecem, mas não contam, porque os relógios erram nelas.</Muted>
-            <Muted>Energia ao acordar: sono da noite 40, sono da semana 15, variação do coração 15, coração dormindo 15, esforço de ontem 10 e outros sinais 5. O corpo é comparado com o seu normal. O que falta sai da conta. Quem dormiu pouco tem um teto: com 5 horas, por exemplo, um adulto fica em até 45.</Muted>
-            <Muted>Prontidão: variação do coração em 7 noites 50, coração em repouso 25, eficiência do sono 15 e temperatura da pele 10. Quem dormiu pouco também tem teto.</Muted>
+            <Muted>Energia ao acordar: sono da noite 40, sono da semana 15 e esforço de ontem 10. O coração vale 30: metade pela variação e metade pelo batimento dormindo. Outros sinais valem 5. O corpo é comparado com o seu normal. O que falta sai da conta. Quem dormiu pouco tem um teto: com 5 horas, por exemplo, um adulto fica em até 45.</Muted>
+            <Muted>Prontidão: variação do coração em 7 noites 50, coração em repouso 25, eficiência do sono 15 e temperatura da pele 10. Eficiência é a parte do tempo na cama em que você dormiu. Quem dormiu pouco também tem teto.</Muted>
             <Muted>Carga da semana: movimento médio dos últimos 7 dias dividido pelo dos últimos 28. Ajuda a não exagerar, mas não prevê lesão.</Muted>
             <Muted>Energia agora: começa na nota da manhã e cai com as horas acordado e com o movimento. É uma estimativa do Norbi, parecida com a ideia da Garmin.</Muted>
             <Muted>Gasto do dia: relógios costumam errar mais de 30% nas calorias (PubMed 35060915). O Norbi corrige com o seu peso e a sua comida; sem eles, com a sua avaliação. A sua meta não muda por causa do relógio.</Muted>
@@ -105,7 +112,7 @@ function Tabs<T extends string>({ label, options, value, onChange }: { label: st
   );
 }
 
-function DayReport({ days, index, age, spend, tmb, onMove }: { days: HealthDay[]; index: number; age: number | null; spend: WatchSpend | null; tmb: number | null; onMove: (index: number) => void }) {
+function DayReport({ beats, days, index, age, spend, tmb, onMove }: { beats: ReturnType<typeof useHeart>; days: HealthDay[]; index: number; age: number | null; spend: WatchSpend | null; tmb: number | null; onMove: (index: number) => void }) {
   const colors = useColors();
   const ui = useStyles();
   const local = useLocal();
@@ -116,11 +123,9 @@ function DayReport({ days, index, age, spend, tmb, onMove }: { days: HealthDay[]
   const shown = now ?? energy?.value ?? null;
   const sleep = sleepScore(days, index, age);
   const whole = today ? null : daySpend(days[index], tmb, spend);
-  const goal = stepRange(age)?.[0] ?? null;
   const ready = readinessOf(days, index, age);
   const load = loadBalance(days, index);
   const middle = sleepMiddle(days, index);
-  const vo2 = days.slice(0, index + 1).findLast((day) => day.vo2);
   return (
     <>
       <View style={local.nav}>
@@ -131,15 +136,17 @@ function DayReport({ days, index, age, spend, tmb, onMove }: { days: HealthDay[]
       <Card key={`energia-${date}`}>
         <View accessible accessibilityLabel={energy ? `Energia ${now === null ? 'ao acordar' : 'agora'}: ${shown} de 100${now === null ? `, ${scoreWord(energy.value)}` : `. Ao acordar: ${energy.value}, ${scoreWord(energy.value)}`}` : 'Energia: sem dados'} style={local.hero}>
           <Gauge share={shown === null ? null : shown / 100} size={232} color={metricColor(colors, 'energy')}>
-            <Text style={local.kicker}>{now === null ? 'ENERGIA' : 'ENERGIA AGORA'}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={local.kicker}>{now === null ? 'ENERGIA' : 'ENERGIA AGORA'}</Text>
             <Text maxFontSizeMultiplier={1.1} style={local.huge}>{shown ?? '—'}</Text>
-            <Text style={ui.muted}>{!energy ? 'Sem dados' : now === null ? scoreWord(energy.value) : `Ao acordar: ${energy.value}`}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={ui.muted}>{!energy ? 'Sem dados' : now === null ? scoreWord(energy.value) : `Ao acordar: ${energy.value}`}</Text>
           </Gauge>
         </View>
-        {energy ? today ? <Text style={[ui.body, ui.centered]}>{dayTip(energy.value, ready?.value ?? null, load)}</Text> : null : <Muted>A energia aparece quando o relógio registra o sono da noite.</Muted>}
+        {energy ? today ? <Text style={[ui.body, ui.centered]}>{dayTip(energy.value, ready?.value ?? null, load, now)}</Text> : null : <Muted>A energia aparece quando o relógio registra o sono da noite.</Muted>}
         {energy ? <Text style={[ui.small, ui.centered]}>Feita com {partsIn(energy)} de {energy.parts.length} partes{partsIn(energy) < 3 ? '. Ainda estou conhecendo o seu corpo, e a nota fica mais certa com os dias' : ''}.</Text> : null}
         {energy ? <More label="De onde vem a nota da manhã">{energy.note ? <Muted>{energy.note}</Muted> : null}<Parts score={energy} color={metricColor(colors, 'energy')} /></More> : null}
       </Card>
+      <HeartCard key={`coracao-${date}`} days={days} index={index} beats={beats} />
+      <TensionCard key={`tensao-${date}`} days={days} index={index} beats={beats} />
       <Card key={`prontidao-${date}`} title="Prontidão para treinar">
         {ready ? (
           <>
@@ -155,12 +162,11 @@ function DayReport({ days, index, age, spend, tmb, onMove }: { days: HealthDay[]
           </>
         ) : <Muted>Aparece depois de 7 noites com o relógio medindo o coração.</Muted>}
         {load ? <><Row label="Carga da semana" detail={`${load.label}: ${formatNumber(load.ratio, 2)} vez o seu normal. O ideal é de 0,8 a 1,3`} value={formatNumber(load.ratio, 2)} /><Muted>{load.tip}</Muted></> : <Muted>A carga da semana aparece depois de 20 dias com movimento medido.</Muted>}
-        {vo2 ? <Row label="Fôlego máximo (VO2)" detail={`Estimado pelo relógio em ${formatDate(vo2.date)}`} value={formatNumber(vo2.vo2!, 1)} /> : null}
       </Card>
       <Card key={`sono-${date}`} title="Sono da noite">
         {night && sleep ? (
           <>
-            <View style={ui.row}>
+            <View accessible accessibilityLabel={`Nota do sono: ${sleep.value} de 100, ${scoreWord(sleep.value)}. Dormiu ${sleepText(night.minutes)}, das ${clock(night.from)} às ${clock(night.to)}. Feita com ${partsIn(sleep)} de ${sleep.parts.length} partes`} style={ui.row}>
               <Gauge share={sleep.value / 100} size={104} color={metricColor(colors, 'sleep')}><Text maxFontSizeMultiplier={1.1} style={local.medium}>{sleep.value}</Text></Gauge>
               <View style={ui.rowLabel}>
                 <Text style={ui.small}>Nota do sono · {scoreWord(sleep.value)}</Text>
@@ -172,21 +178,15 @@ function DayReport({ days, index, age, spend, tmb, onMove }: { days: HealthDay[]
             {night.patched ? <Muted>O relógio não viu a noite inteira. Completei com o registro do celular, que é menos exato.</Muted> : null}
             <NightChart night={night} />
             {night.heart === null ? null : <Row label="Coração dormindo" detail={night.rest ? `Média da noite. Em repouso: ${night.rest} bpm` : 'Média da noite'} value={`${night.heart} bpm`} />}
-            {middle ? <Row label="Meio do sono" detail={`Média de ${middle.nights} noites. Varia ${middle.swing} min${middle.swing > 45 ? ': tente dormir e acordar em horários parecidos' : ''}`} value={middle.clock} /> : null}
-            {signalsOf(days, index).map(({ key, label, value, usual }) => <Row key={key} label={label} detail={usual ? `O seu normal: ${usual}` : 'Ainda conhecendo o seu normal'} value={value} />)}
+            {middle ? <Row label="Meio do sono" detail={`A hora entre dormir e acordar. Média de ${middle.nights} noites. Varia ${middle.swing} min${middle.swing > SWING ? ': tente dormir e acordar em horários parecidos' : ''}`} value={middle.clock} /> : null}
+            {signalsOf(days, index).filter(({ key }) => key === 'breath' || key === 'skin').map(({ key, label, value, usual }) => <Row key={key} label={label} detail={usual ? `O seu normal: ${usual}` : 'Ainda conhecendo o seu normal'} value={value} />)}
             <More label="De onde vem a nota"><Parts score={sleep} color={metricColor(colors, 'sleep')} /></More>
           </>
         ) : <Muted>O relógio não mandou o sono desta noite.</Muted>}
       </Card>
+      {today ? <SleepAnimalCard days={days} age={age} /> : null}
       <Card key={`passos-${date}`} title="Movimento">
-        <View style={ui.row}>
-          <Gauge share={steps === null || !goal ? null : steps / goal} size={104} color={metricColor(colors, 'steps')}><Text maxFontSizeMultiplier={1.1} style={local.small}>{steps === null || !goal ? '—' : `${Math.round((steps / goal) * 100)}%`}</Text></Gauge>
-          <View style={ui.rowLabel}>
-            <Text style={ui.small}>{today ? 'Passos, até agora' : 'Passos'}</Text>
-            <Text style={local.medium}>{show('steps', steps)}</Text>
-            <Text style={ui.small}>{goal ? `Referência: ${formatNumber(goal)}` : 'Diga a sua idade na avaliação para ver a referência'}</Text>
-          </View>
-        </View>
+        <StepsToday steps={steps} today={today} />
         <Row label="Gasto em movimento" detail="Estimativa do relógio. Não muda a dieta" value={show('active', activeKcal)} />
         {whole === null ? null : <Row label="Gasto do dia inteiro" detail="Estimativa, com o corpo parado" value={`cerca de ${formatNumber(whole)} kcal`} />}
         {spend ? <SpendNote spend={spend} /> : <Muted>{tmb === null ? 'Para ver o gasto do dia inteiro, faça a avaliação com peso, altura e idade.' : 'O gasto do dia inteiro aparece depois de 7 dias com o relógio. Se já passaram, os números dele estão longe demais do seu corpo para confiar.'}</Muted>}
@@ -221,8 +221,9 @@ function PeriodReport({ days, count, age, onOpen }: { days: HealthDay[]; count: 
   const previous = count === 7 ? averageOf(days, metric, age, [start - 7, start]) : null;
   const change = average && previous ? average.value - previous.value : null;
   const range = stepRange(age);
-  const goal = metric === 'steps' ? range?.[0] ?? null : metric === 'sleep' ? sleepRange(age)[0] : null;
-  const best = known.length && metric !== 'active' ? values.indexOf(Math.max(...known)) : -1;
+  const steps = useStepGoal();
+  const goal = metric === 'steps' ? steps.goal : metric === 'sleep' ? sleepRange(age)[0] : null;
+  const best = known.length && metric !== 'active' && metric !== 'heart' ? values.indexOf(Math.max(...known)) : -1;
   const label = METRICS.find(({ value }) => value === metric)!.label;
   const name = (at: number) => `${dayName(days, start + at)}${start + at >= days.length - 2 ? '' : `, ${formatDate(days[start + at].date).slice(0, 5)}`}`;
   const list = values.map((value, at) => <Row key={at} label={name(at)} value={show(metric, value)} hint="Abre o relatório do dia" onPress={() => onOpen(start + at)} />).reverse();
@@ -241,7 +242,7 @@ function PeriodReport({ days, count, age, onOpen }: { days: HealthDay[]; count: 
       </View>
       <Card>
         <View>
-          <Text style={local.kicker}>MÉDIA POR {metric === 'sleep' ? 'NOITE' : 'DIA'}</Text>
+          <Text style={local.kicker}>MÉDIA POR {metric === 'sleep' || metric === 'heart' ? 'NOITE' : 'DIA'}</Text>
           <Text maxFontSizeMultiplier={1.2} style={local.big}>{show(metric, average?.value ?? null)}</Text>
           <Text style={ui.small}>{average ? `${average.days} ${average.days === 1 ? 'dia com dado' : 'dias com dados'}${metric === 'steps' || metric === 'active' ? ', sem contar hoje' : ''}` : 'Ainda não há dados neste período'}</Text>
           {change === null ? null : <Text style={ui.muted}>{change === 0 ? 'Igual aos 7 dias anteriores' : `${show(metric, Math.abs(change))} ${change > 0 ? 'a mais' : 'a menos'} que nos 7 dias anteriores`}</Text>}
@@ -250,12 +251,12 @@ function PeriodReport({ days, count, age, onOpen }: { days: HealthDay[]; count: 
           labels={count === 7 ? days.slice(start).map(({ date }) => weekday(date).short) : [formatDate(days[start].date).slice(0, 5), formatDate(days[start + Math.floor(count / 2)].date).slice(0, 5), 'Hoje']}
           summary={`${label} por dia. ${average ? `Média: ${show(metric, average.value)}.` : 'Sem dados.'} Os valores estão na lista abaixo.`} />
         <Row label={name(selected)} value={show(metric, values[selected])} hint="Abre o relatório do dia" onPress={() => onOpen(start + selected)} />
-        {goal ? <Muted>{metric === 'steps' ? 'Linha tracejada: começo da faixa dos estudos para a sua idade.' : `Linha tracejada: ${goal / 60} h, o começo da referência de sono.`}</Muted> : null}
+        {goal ? <Muted>{metric === 'steps' ? steps.chosen === null ? 'Linha tracejada: a meta sugerida, o começo da faixa dos estudos para a sua idade.' : 'Linha tracejada: a sua meta.' : `Linha tracejada: ${goal / 60} h, o começo da referência de sono.`}</Muted> : null}
         {metric === 'steps' && average ? <Muted>{stepNote(average.value, range)}</Muted> : null}
       </Card>
       <Card title="Resumo do período">
         {best >= 0 ? <Row label={metric === 'sleep' ? 'Noite mais longa' : 'Melhor dia'} detail={name(best)} value={show(metric, values[best])} /> : null}
-        {goal && known.length ? <Row label={metric === 'sleep' ? 'Noites na referência ou acima' : 'Dias na referência ou acima'} value={`${known.filter((value) => value >= goal).length} de ${known.length}`} /> : null}
+        {goal && known.length ? <Row label={metric === 'sleep' ? 'Noites na referência ou acima' : 'Dias com a meta batida'} value={`${known.filter((value) => value >= goal).length} de ${known.length}`} /> : null}
         {metric === 'steps' || metric === 'active' ? <Row label="Total" detail={`Soma de ${known.length} ${known.length === 1 ? 'dia' : 'dias'} com dados`} value={known.length ? show(metric, known.reduce((sum, value) => sum + value, 0)) : 'Sem dados'} /> : null}
         <Row label="Dias sem dados" value={String(values.length - known.length)} />
       </Card>

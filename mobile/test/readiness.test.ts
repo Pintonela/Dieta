@@ -59,6 +59,8 @@ test('zonas e queda do coração saem dos batimentos do treino', () => {
   assert.equal(workoutHeart([], 30), null);
   assert.equal(restIn([60, 58, 52, 55, 57, 61]), 52);
   assert.equal(restIn([60, 58]), null);
+  // Só a primeira hora de uma noite de 7: o coração ainda não desacelerou.
+  assert.equal(restIn([60, 59, 59, 60, 61, 60], 7 * 3_600_000), null);
 });
 test('a recomposição junta peso, cintura e massa magra, sem inventar o que falta', () => {
   const now = new Date(2026, 0, 28, 12);
@@ -78,6 +80,10 @@ test('a dica do dia segue o pior sinal, sem conselhos opostos', () => {
   const load = (zone: string) => ({ zone }) as any;
   assert.match(dayTip(89, 29, load('good'))!, /calma/);
   assert.match(dayTip(89, 95, load('good'))!, /vontade/);
+  assert.match(dayTip(89, 95, load('good'), 21, 22)!, /descansar/);
+  assert.match(dayTip(55, 60, load('good'), 33, 12)!, /tire um pouco/);
+  assert.match(dayTip(89, 95, load('good'), 60, 21)!, /vontade/);
+  assert.match(dayTip(30, 95, load('good'), 10, 21)!, /calma/);
   assert.match(dayTip(89, 95, load('high'))!, /mais leve/);
   assert.doesNotMatch(dayTip(89, 95, load('rising'))!, /vontade/);
   assert.match(dayTip(null, 30, null)!, /calma/);

@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStyles } from '@/components/ui';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { themed, radius, spacing } from '@/theme';
 
 /** O descanso acabou: aparece em qualquer tela do app, e o alarme só para no toque. */
@@ -10,7 +10,7 @@ export function RestAlarm() {
   const styles = useStyles();
   const local = useLocal();
   const insets = useSafeAreaInsets();
-  const { restOver, dismissRest } = useLive();
+  const { restOver, dismissRest } = useOpenWorkout();
   if (!restOver) return null;
   return (
     <View style={[local.bar, { paddingBottom: insets.bottom + spacing.md }]}>

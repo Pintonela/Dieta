@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { Choice, MultiChoice } from '@/components/form';
 import { SourceList } from '@/components/nutri-brain';
 import { Alert, Button, Card, More, Muted, Row, Screen, StateCard } from '@/components/ui';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { useTiredness } from '@/data/use-health';
 import { useMuscles } from '@/data/use-muscles';
@@ -20,7 +20,7 @@ export default function LightWeekScreen() {
   const { training, trainingStatus, refreshTraining } = useOrbe();
   useFocusEffect(useCallback(() => refreshTraining(), [refreshTraining]));
   const reading = !training && trainingStatus === 'loading';
-  const { light, changeLight } = useLive();
+  const { light, changeLight } = useOpenWorkout();
   const muscleOf = useMuscles();
   const tired = useTiredness();
   const [reasons, setReasons] = useState<Reason[]>([]);

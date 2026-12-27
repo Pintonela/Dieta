@@ -19,6 +19,8 @@ export default function VersionsScreen() {
   const read = useRef(readTraining);
   const [list, setList] = useState<ReturnType<typeof parseVersions> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [expired, setExpired] = useState(false);
   const [busy, setBusy] = useState(false);
   const cloud = snapshot?.source === 'cloud';
   useEffect(() => {
@@ -27,10 +29,13 @@ export default function VersionsScreen() {
     read.current(READ_VERSIONS_SCRIPT).then((answer) => {
       if (!active) return;
       if (answer.type === 'loaded') setList(parseVersions(answer.body));
-      else setError(answer.type === 'login' ? 'Sua sessão terminou. Entre de novo para continuar.' : answer.status === 404 || answer.status === 503 ? 'Esta parte ainda não foi ligada no servidor.' : 'Não foi possível falar com a nuvem. Tente de novo.');
+      else {
+        setExpired(answer.type === 'login');
+        setError(answer.type === 'login' ? 'Sua sessão terminou. Entre de novo para continuar.' : answer.status === 404 || answer.status === 503 ? 'Esta parte ainda não foi ligada no servidor.' : 'Não foi possível falar com a nuvem. Tente de novo.');
+      }
     }).catch(() => { if (active) setError('Não foi possível ler as versões.'); });
     return () => { active = false; };
-  }, [cloud, pendingCount]);
+  }, [cloud, pendingCount, attempt]);
   const restore = async (version: number) => {
     setBusy(true);
     setError(null);
@@ -48,6 +53,7 @@ export default function VersionsScreen() {
             <Muted>Guardo como os seus dados estavam antes da primeira mudança de cada dia, até 10 versões. Voltar troca a dieta, as avaliações e o diário. Treinos e fotos não mudam.</Muted>
             <Muted>Se você se arrepender, dá para desfazer: a versão de agora também fica guardada.</Muted>
             <Alert>{error}</Alert>
+            {error && !list ? expired ? <Button label="Entrar de novo" onPress={() => router.push('/conectar')} /> : <Button variant="quiet" label="Tentar de novo" onPress={() => { setError(null); setAttempt(attempt + 1); }} /> : null}
             {list && !list.versions.length ? <Muted>Ainda não há versões. A primeira aparece depois da próxima mudança.</Muted> : null}
             {!list && !error ? <Muted>Buscando…</Muted> : null}
           </Card>

@@ -1,4 +1,4 @@
-import { latestAssessment } from './nutri-draft.ts';
+import { latestAssessment } from './latest-assessment.ts';
 import { dayIdOf, type OrbeSnapshot } from './orbe-state.ts';
 import { planWeek } from './training-week.ts';
 import { groupPlans, type WorkoutPlan } from './workout-plan.ts';

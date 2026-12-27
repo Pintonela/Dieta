@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Alert, Button, Card, MenuTile, Muted, Row, Screen, useStyles, WithSnapshot } from '@/components/ui';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { closeDraft, openDraft, useDraft } from '@/data/routine-draft';
 import { useCatalog } from '@/data/use-catalog';
@@ -34,7 +34,7 @@ const ADD = { ios: 'plus', android: 'add', web: 'add' } as const;
 
 function Mine({ cloud }: { cloud: boolean }) {
   const saved = useSaved();
-  const { live } = useLive();
+  const { live } = useOpenWorkout();
   const draft = useDraft();
   const { single, weeks } = groupPlans(saved.plans ?? []);
   const create = () => {
@@ -75,7 +75,7 @@ function RoutineCard({ routine }: { routine: Routine }) {
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { live, begin } = useLive();
+  const { live, begin } = useOpenWorkout();
   const { training } = useOrbe();
   // Diz o que cada exercício anota: carga, repetições, tempo ou distância.
   const { catalog } = useCatalog();
