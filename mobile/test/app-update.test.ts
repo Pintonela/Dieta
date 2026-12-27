@@ -6,8 +6,8 @@ import { buildManifest, DOWNLOADS, manifestName, nativeChanges } from '../script
 import { NEWS } from '../src/domain/news.ts';
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-const make = (text: string, createdAt = '2026-12-25T12:00:00.000Z') => buildManifest({
-  launch: { key: 'entry-1', ext: 'hbc', bytes: Buffer.from(text) }, files: [{ key: 'abc', ext: 'png', bytes: Buffer.from('x') }], runtime: '1', createdAt, config: { version: '1.3.0' },
+const make = (text: string, createdAt = '2026-12-25T12:00:00.000Z', live: object | null = null) => buildManifest({
+  launch: { key: 'entry-1', ext: 'hbc', bytes: Buffer.from(text) }, files: [{ key: 'abc', ext: 'png', bytes: Buffer.from('x') }], runtime: '1', createdAt, config: { version: '1.3.0' }, live,
 });
 
 test('a descrição da atualização segue o formato do expo-updates', () => {
@@ -16,8 +16,18 @@ test('a descrição da atualização segue o formato do expo-updates', () => {
   assert.equal(manifest.launchAsset.url, `${DOWNLOADS}/entry-1.hbc`);
   assert.match(manifest.launchAsset.hash, /^[\w-]{43}$/);
   assert.equal(manifest.assets[0].fileExtension, '.png');
-  assert.equal(manifest.id, make('codigo', '2026-12-26T12:00:00.000Z').id, 'mesmo conteúdo, mesmo id');
   assert.notEqual(manifest.id, make('outro').id);
+});
+
+test('conteúdo igual ao do ar não vira atualização; voltar a uma versão antiga, sim', () => {
+  const [old, later] = [make('a'), '2026-12-27T12:00:00.000Z'];
+  const same = make('a', later, old);
+  assert.deepEqual([same.id, same.createdAt], [old.id, old.createdAt]);
+  // O celular guarda a data da primeira vez que viu um id: com o id repetido, ele ficaria preso na versão com defeito.
+  const back = make('a', later, make('b', '2026-12-26T12:00:00.000Z'));
+  assert.notEqual(back.id, old.id);
+  assert.equal(back.createdAt, later);
+  assert.notEqual(make('a', later).id, old.id);
 });
 
 test('o app procura a atualização da própria versão nativa', () => {

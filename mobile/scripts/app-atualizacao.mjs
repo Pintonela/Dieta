@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildManifest, manifestName, nativeChanges } from './atualizacao.mjs';
+import { buildManifest, DOWNLOADS, manifestName, nativeChanges } from './atualizacao.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (...path) => JSON.parse(readFileSync(join(root, ...path), 'utf8'));
@@ -48,9 +48,11 @@ if (command === 'nativo') {
   const launch = fileOf(bundle, 'hbc');
   const files = [...new Map(assets.map(({ path, ext }) => [path, fileOf(path, ext)])).values()];
   const config = JSON.parse(expo('config', '--type', 'public', '--json'));
+  // Sem resposta, vale como conteúdo novo: no pior caso, o celular confere uma atualização igual.
+  const live = await fetch(`${DOWNLOADS}/${manifestName(runtime)}`, { signal: AbortSignal.timeout(15_000) }).then((answer) => (answer.ok ? answer.json() : null)).catch(() => null);
   mkdirSync(out);
   for (const { key, ext, from } of [launch, ...files]) copyFileSync(from, join(out, `${key}.${ext}`));
-  writeFileSync(join(out, manifestName(runtime)), JSON.stringify(buildManifest({ launch, files, runtime, createdAt: new Date().toISOString(), config })));
+  writeFileSync(join(out, manifestName(runtime)), JSON.stringify(buildManifest({ launch, files, runtime, createdAt: new Date().toISOString(), config, live })));
   // Para um app antigo saber que só um APK novo traz as novidades.
   writeFileSync(join(out, 'versao.json'), JSON.stringify({ runtime, version: config.version }));
   rmSync(built, { recursive: true, force: true });
