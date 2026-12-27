@@ -1,4 +1,5 @@
 /** Resumo dos últimos sete dias: dieta registrada, cargas e medidas. Ausente nunca vira zero. */
+import { healthOf, needsCare } from './safety.ts';
 import { ASSISTED } from './live-workout.ts';
 import { extraItem, extrasOn, isPartial } from './diary.ts';
 import { hasUnknownFood, hasUnknownMacros } from './free-meal.ts';
@@ -39,13 +40,15 @@ function dietOf(snapshot: OrbeSnapshot, now: Date) {
     };
   });
   const complete = days.filter(({ status }) => status === 'full');
-  // Com refeição livre, as calorias ou os macros do dia são desconhecidos: ele fica fora da média.
-  const full = complete.filter(({ day, open, partial }) => !open && !partial && !hasUnknownMacros(snapshot.mealsByDay[day]));
+  // Sem as calorias de algum alimento, o dia fica fora da média.
+  const full = complete.filter(({ open }) => !open);
+  // A proteína só conta nos dias em que todos os alimentos têm macros: o que falta não vira zero.
+  const exact = full.filter(({ day, partial }) => !partial && !hasUnknownMacros(snapshot.mealsByDay[day]));
   const mean = (list: Macros[]): Macros => {
     const total = sumMacros(list);
     return { kcal: total.kcal / list.length, protein: total.protein / list.length, carbs: total.carbs / list.length, fat: total.fat / list.length };
   };
-  return { days, full: full.length, open: complete.length - full.length, average: full.length ? { eaten: mean(full.map(({ eaten }) => eaten)), planned: mean(full.map(({ planned }) => planned)) } : null };
+  return { days, full: full.length, open: complete.length - full.length, average: full.length ? { eaten: mean(full.map(({ eaten }) => eaten)).kcal, planned: mean(full.map(({ planned }) => planned)).kcal, protein: exact.length ? { eaten: mean(exact.map(({ eaten }) => eaten)).protein, planned: mean(exact.map(({ planned }) => planned)).protein, days: exact.length } : null } : null };
 }
 
 const compare = (now: SetDetail, before: SetDetail) => now.weightKg! - before.weightKg! || (now.reps ?? 0) - (before.reps ?? 0);
@@ -91,26 +94,28 @@ export type WeekSummary = ReturnType<typeof gather> & { highlights: string[] };
 
 export function summarizeWeek(snapshot: OrbeSnapshot, training: Training | null, now = new Date()): WeekSummary {
   const summary = gather(snapshot, training, now);
-  return { ...summary, highlights: highlightsOf(summary) };
+  return { ...summary, highlights: highlightsOf(summary, needsCare(healthOf(snapshot.measurements))) };
 }
 
 /** Frases por regra, da mais importante para a menos. Só falam do que foi registrado. */
-function highlightsOf({ diet, training, loads, measures }: ReturnType<typeof gather>) {
+function highlightsOf({ diet, training, loads, measures }: ReturnType<typeof gather>, care: boolean) {
   const notes: string[] = [];
   const { open } = diet;
-  if (open) notes.push(`${open} ${open === 1 ? 'dia registrado tem' : 'dias registrados têm'} refeição livre ou comida sem todos os valores e ${open === 1 ? 'fica' : 'ficam'} fora da média.`);
+  if (open) notes.push(`${open} ${open === 1 ? 'dia registrado tem' : 'dias registrados têm'} comida sem as calorias e ${open === 1 ? 'fica' : 'ficam'} fora da média.`);
   if (diet.full < 3 && diet.full + open < 3) notes.push(`${diet.full + open ? `Só ${diet.full + open} ${diet.full + open === 1 ? 'dia foi registrado' : 'dias foram registrados'} por inteiro` : 'Nenhum dia foi registrado por inteiro'}. Com três ou mais, dá para avaliar a dieta. Use “Concluir o dia” em Hoje.`);
   else if (diet.full >= 3) {
-    const { eaten, planned } = diet.average!;
-    const kcal = eaten.kcal / planned.kcal;
-    if (kcal > 1.1) notes.push('Nos dias registrados, você comeu acima do plano.');
+    const { eaten, planned, protein } = diet.average!;
+    const kcal = eaten / planned;
+    // Com cuidado de saúde, o app não cobra números: quem diz quanto comer é o profissional.
+    if (care) notes.push(`${diet.full} dias registrados por inteiro. Leve este resumo ao seu médico ou nutricionista.`);
+    else if (kcal > 1.1) notes.push('Nos dias registrados, você comeu acima do plano.');
     else if (kcal < 0.85) notes.push('Nos dias registrados, você comeu bem abaixo do plano. Se foi sem querer, vale ajustar as porções.');
-    if (eaten.protein < planned.protein * 0.85) notes.push('A proteína ficou abaixo do planejado. É o primeiro ponto a corrigir para manter músculo.');
+    if (!care && protein && protein.days >= 3 && protein.eaten < protein.planned * 0.85) notes.push('A proteína ficou abaixo do planejado. É o primeiro ponto a corrigir para manter músculo.');
   }
   if (training?.complete && training.planned && training.trainedDays < training.planned) notes.push(`Você treinou ${training.trainedDays} de ${training.planned} dias que marcou na avaliação.`);
   const [up, down] = ['up', 'down'].map((trend) => loads.filter((load) => load.trend === trend).length);
   if (down > up && down > 1) notes.push('As cargas caíram em mais exercícios do que subiram. Confira sono, descanso e alimentação.');
   else if (up) notes.push(`Você melhorou em ${up} ${up === 1 ? 'exercício' : 'exercícios'}.`);
   if (measures && measures.age > 30) notes.push(`Sua última avaliação tem ${measures.age} dias. Uma nova mostra se o plano está funcionando.`);
-  return notes.length ? notes : ['Os registros da semana estão dentro do plano.'];
+  return notes.length ? notes : ['Nos dias registrados, a dieta ficou dentro do plano.'];
 }

@@ -20,7 +20,7 @@ export const KINDS: { value: Kind; label: string; what: string; topic: Topic }[]
   { value: 'mobilidade', label: 'Mobilidade', what: 'Prepara as articulações para mexer melhor. Entra no começo.', topic: 'mobilidade' },
   { value: 'potencia', label: 'Saltos e potência', what: 'Movimentos rápidos, para saltar e arrancar melhor. Poucas repetições, com o corpo descansado.', topic: 'potencia' },
   { value: 'musculacao', label: 'Musculação', what: 'Séries com carga, para ganhar ou manter músculo e força.', topic: 'forca' },
-  { value: 'endurance', label: 'Endurance (cardio)', what: 'Corrida, bicicleta e outros, para o fôlego e o coração.', topic: 'endurance' },
+  { value: 'endurance', label: 'Cardio', what: 'Corrida, bicicleta e outros, para o fôlego e o coração.', topic: 'endurance' },
   { value: 'alongamento', label: 'Alongamento', what: 'Posições paradas que aumentam a flexibilidade com o tempo. Entra no fim.', topic: 'mobilidade' },
 ];
 
@@ -28,12 +28,12 @@ export type Purpose = 'hipertrofia' | 'forca' | 'emagrecimento' | 'manutencao' |
 type Strength = { sets: number; reps: [number, number]; light: [number, number]; rest: number; reserve: [number, number] };
 /** `light`: repetições nos exercícios menores. `reserve`: quantas repetições ainda sairiam ao parar. */
 export const PURPOSES: { value: Purpose; label: string; detail: string; kinds: Kind[]; topics: Topic[]; strength: Strength }[] = [
-  { value: 'hipertrofia', label: 'Hipertrofia', detail: 'Ganhar músculo', kinds: ['mobilidade', 'musculacao'], topics: ['treino', 'forca'], strength: { sets: 3, reps: [6, 12], light: [10, 15], rest: 90, reserve: [1, 3] } },
+  { value: 'hipertrofia', label: 'Ganhar músculo', detail: 'Hipertrofia', kinds: ['mobilidade', 'musculacao'], topics: ['treino', 'forca'], strength: { sets: 3, reps: [6, 12], light: [10, 15], rest: 90, reserve: [1, 3] } },
   { value: 'forca', label: 'Força', detail: 'Levantar mais peso', kinds: ['mobilidade', 'musculacao'], topics: ['forca', 'treino'], strength: { sets: 4, reps: [3, 6], light: [8, 12], rest: 180, reserve: [2, 3] } },
   { value: 'manutencao', label: 'Manutenção muscular', detail: 'Manter o que já tem, em menos tempo', kinds: ['mobilidade', 'musculacao'], topics: ['forca', 'treino'], strength: { sets: 2, reps: [6, 10], light: [8, 12], rest: 90, reserve: [1, 3] } },
   { value: 'emagrecimento', label: 'Emagrecimento', detail: 'Gastar mais e proteger o músculo', kinds: ['musculacao', 'endurance'], topics: ['emagrecimento', 'endurance'], strength: { sets: 3, reps: [6, 12], light: [10, 15], rest: 75, reserve: [1, 3] } },
   { value: 'performance', label: 'Performance', detail: 'Render mais no esporte', kinds: ['mobilidade', 'potencia', 'musculacao', 'endurance'], topics: ['potencia', 'forca'], strength: { sets: 3, reps: [4, 6], light: [8, 12], rest: 120, reserve: [2, 3] } },
-  { value: 'endurance', label: 'Endurance', detail: 'Mais fôlego e resistência', kinds: ['mobilidade', 'endurance'], topics: ['endurance'], strength: { sets: 2, reps: [6, 10], light: [10, 15], rest: 90, reserve: [2, 3] } },
+  { value: 'endurance', label: 'Fôlego e resistência', detail: 'Endurance', kinds: ['mobilidade', 'endurance'], topics: ['endurance'], strength: { sets: 2, reps: [6, 10], light: [10, 15], rest: 90, reserve: [2, 3] } },
   { value: 'flexibilidade', label: 'Flexibilidade', detail: 'Corpo mais solto', kinds: ['mobilidade', 'alongamento'], topics: ['mobilidade'], strength: { sets: 2, reps: [8, 12], light: [10, 15], rest: 75, reserve: [2, 3] } },
   { value: 'saude', label: 'Saúde e disposição', detail: 'Um pouco de tudo', kinds: ['mobilidade', 'musculacao', 'endurance', 'alongamento'], topics: ['endurance', 'forca'], strength: { sets: 2, reps: [8, 12], light: [10, 15], rest: 75, reserve: [2, 3] } },
 ];

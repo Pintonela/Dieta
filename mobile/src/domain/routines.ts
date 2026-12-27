@@ -1,5 +1,6 @@
 /** Rotinas criadas no Norbi: montar e editar à mão. */
 import { DEFAULT_REST, MAX_REST } from './live-workout.ts';
+import { readPlace } from './routine-groups.ts';
 import { parseRoutine, type Routine, type RoutineSet } from './training.ts';
 import { isDict } from './workouts.ts';
 
@@ -14,7 +15,8 @@ export const copyRoutine = (routine: Routine): Routine => ({ ...routine, id: cop
 export const isOwnRoutine = ({ title, exercises }: Routine) => Boolean(title.trim()) && exercises.length > 0;
 export function readOwnRoutine(raw: unknown): Routine | null {
   if (!isDict(raw) || typeof raw.id !== 'string') return null;
-  const routine = parseRoutine(raw);
+  const place = readPlace(raw.place);
+  const routine = { ...parseRoutine(raw), ...(place ? { place } : {}) };
   return isOwnRoutine(routine) && routine.exercises.every(({ templateId, sets }) => templateId && sets?.length) ? routine : null;
 }
 

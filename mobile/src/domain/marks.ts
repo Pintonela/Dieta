@@ -20,6 +20,8 @@ export type Mark = {
   name: string;
   date: string;
   done: boolean;
+  /** Desfeita: volta a ficar sem resposta, em vez de “não comi”. */
+  clear?: true;
 };
 
 /** Tudo o que espera na fila. Marcações salvas por versões antigas não têm `kind`. */
@@ -37,12 +39,22 @@ const queueKey = (change: Change) => {
 
 export const markKey = (mark: Pick<Mark, 'day' | 'mealId' | 'index'>) => `${mark.day}:${mark.mealId}:${mark.index}`;
 
-export function createMarks(snapshot: OrbeSnapshot, mealId: string, indexes: number[], done: boolean, now = new Date()): Mark[] {
+export function createMarks(snapshot: OrbeSnapshot, mealId: string, indexes: number[], done: boolean | 'clear', now = new Date()): Mark[] {
   const day = dayIdOf(now);
   const items = snapshot.mealsByDay[day]?.find((meal) => meal.id === mealId)?.items ?? [];
   return indexes
     .filter((index) => items[index])
-    .map((index) => ({ day, mealId, index, name: items[index].name, date: localDateKey(now), done }));
+    .map((index) => ({ day, mealId, index, name: items[index].name, date: localDateKey(now), ...(done === 'clear' ? { done: false, clear: true } : { done }) }));
+}
+
+/** O que cada alimento da refeição tinha hoje: comido, não comido ou sem resposta. Serve para desfazer sem perder nada. */
+export function answersOf(snapshot: OrbeSnapshot, mealId: string, now = new Date()): (boolean | 'clear')[] {
+  const [day, date] = [dayIdOf(now), localDateKey(now)];
+  const items = snapshot.mealsByDay[day]?.find((meal) => meal.id === mealId)?.items ?? [];
+  return items.map((_, index) => {
+    const key = markKey({ day, mealId, index });
+    return snapshot.consumedOn[key] === date ? true : snapshot.loggedOn?.[key] === date ? false : 'clear';
+  });
 }
 
 /** A nuvem pode ainda ter o alimento zerado: a segunda edição leva a composição da primeira na nova proporção. */
@@ -118,6 +130,8 @@ export function withChanges(snapshot: OrbeSnapshot, pending: Change[]): OrbeSnap
         ...meal,
         items: meal.items.map((item, index) => index === change.index && item.name === change.name ? withGrams(item, change.grams) : item),
       });
+    } else if (change.clear) {
+      for (const dates of [consumedOn, loggedOn]) if (dates[markKey(change)] === change.date) delete dates[markKey(change)];
     } else {
       loggedOn[markKey(change)] = change.date;
       if (change.done) consumedOn[markKey(change)] = change.date;

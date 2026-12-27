@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Alert, Button, Card, MenuTile, Muted, Row, Screen, useStyles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, MenuTile, More, Muted, Row, Screen, useStyles, WithSnapshot } from '@/components/ui';
 import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { closeDraft, openDraft, useDraft } from '@/data/routine-draft';
@@ -11,6 +11,7 @@ import { useSaved } from '@/data/use-saved';
 import { getLibrary, loadLibrary } from '@/data/use-library';
 import { startRoutine } from '@/domain/live-workout';
 import { groupTargets, type Routine } from '@/domain/training';
+import { groupRoutines } from '@/domain/routine-groups';
 import { newRoutine } from '@/domain/routines';
 import { groupPlans, minutesOf } from '@/domain/workout-plan';
 import { SET_NAMES } from '@/domain/workouts';
@@ -37,6 +38,7 @@ function Mine({ cloud }: { cloud: boolean }) {
   const { live } = useOpenWorkout();
   const draft = useDraft();
   const { single, weeks } = groupPlans(saved.plans ?? []);
+  const [loose, ...groups] = groupRoutines(saved.routines ?? []);
   const create = () => {
     openDraft(newRoutine(), true);
     router.push('/editar-rotina');
@@ -52,7 +54,9 @@ function Mine({ cloud }: { cloud: boolean }) {
         </Card>
       ) : <Button icon={ADD} label="Criar rotina" onPress={create} />}
       <MenuTile highlight icon={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} label="Criar treino com o Norbi" detail="Responda e receba pronto" onPress={() => router.push('/novo-treino')} />
-      {saved.routines?.map((routine) => <RoutineCard key={routine.id} routine={routine} />)}
+      {(saved.routines?.length ?? 0) > 1 ? <Button variant="quiet" icon={{ ios: 'line.3.horizontal', android: 'drag_handle', web: 'drag_handle' }} label="Organizar e agrupar" onPress={() => router.push('/organizar')} /> : null}
+      {loose.routines.map((routine) => <RoutineCard key={routine.id} routine={routine} />)}
+      {groups.map(({ title, routines }) => <More key={title} label={`${title} (${routines.length})`}>{routines.map((routine) => <RoutineCard key={routine.id} routine={routine} />)}</More>)}
       {weeks.map((days) => <MenuTile key={days[0].week!.id} icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} label={days[0].week!.title} detail={[...new Set(days.map(({ title }) => title.replace(/^Treino \d+: /, '')))].join(', ')} onPress={() => router.push({ pathname: '/novo-treino', params: { semana: days[0].week!.id } })} />)}
       {single.map((plan) => <MenuTile key={plan.id} icon={{ ios: 'dumbbell', android: 'fitness_center', web: 'fitness_center' }} label={plan.title} detail={`${minutesOf(plan.exercises)} minutos · ${plan.exercises.length} exercícios`} onPress={() => router.push({ pathname: '/novo-treino', params: { ver: plan.id } })} />)}
       <SavedStatus saved={saved} cloud={cloud} />

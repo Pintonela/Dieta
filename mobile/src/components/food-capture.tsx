@@ -10,7 +10,7 @@ import { pickPhotos } from '@/data/pick-photos';
 import { BARCODE_CREDIT, productUrl, readCode, readProduct } from '@/domain/barcode';
 import { foodFrom, foodNames, readGrams, type DiaryFood, type FoodChoice } from '@/domain/diary';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
-import { parsePlate, type PlateItem } from '@/domain/plate';
+import { nudge, parsePlate, plateMissing, type PlateItem } from '@/domain/plate';
 import { radius } from '@/theme';
 
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível concluir.');
@@ -30,15 +30,19 @@ export function PlatePhoto({ snapshot, onAdd, onBack }: { snapshot: OrbeSnapshot
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<(PlateItem & { typed: string })[] | null>(null);
 
+  const [lost, setLost] = useState<string[]>([]);
+
   const look = async (source: 'camera' | 'library') => {
     setError(null);
     try {
-      const [image] = await pickPhotos(source, 1);
+      const [image] = await pickPhotos(source, 1, 'plate');
       if (!image) return;
       setBusy(true);
       const result = await readTraining(buildPlateScript(image, foodNames(snapshot)), AI_TIMEOUT_MS);
       if (result.type !== 'loaded') throw new Error(describeNutriFailure(result));
-      setItems(parsePlate(String(JSON.parse(result.body).text), snapshot).map((item) => ({ ...item, typed: String(item.grams) })));
+      const text = String(JSON.parse(result.body).text);
+      setLost(plateMissing(text, snapshot));
+      setItems(parsePlate(text, snapshot).map((item) => ({ ...item, typed: item.unread ? '' : String(item.grams) })));
     } catch (cause) {
       setError(messageOf(cause));
     }
@@ -48,7 +52,7 @@ export function PlatePhoto({ snapshot, onAdd, onBack }: { snapshot: OrbeSnapshot
   if (!items) {
     return (
       <Card title="Foto do prato">
-        <Muted>Tire de cima, com boa luz e o prato inteiro. O Norbi diz o que parece ser e você confere.</Muted>
+        <Muted>Tire de cima, com boa luz e o prato inteiro. Deixe um garfo ao lado: ele mostra o tamanho. O Norbi diz o que parece ser e você confere.</Muted>
         <Alert>{error}</Alert>
         <Button label="Tirar foto" onPress={() => look('camera')} />
         <Button variant="quiet" label="Escolher uma foto" onPress={() => look('library')} />
@@ -66,13 +70,19 @@ export function PlatePhoto({ snapshot, onAdd, onBack }: { snapshot: OrbeSnapshot
   return (
     <Card title="É isto que você comeu?">
       <Muted>É um palpite. A foto não mostra óleo, molho nem o peso certo: corrija o que souber.</Muted>
-      {items.map(({ food, typed, guessed }, index) => (
+      {items.map(({ food, grams, typed, guessed, measure, unread }, index) => (
         <View key={index} style={styles.section}>
+          {unread && !typed ? <Muted>Vi este alimento, mas não a quantidade. Escreva quanto foi.</Muted> : null}
+          {measure && (unread || typed === String(grams)) ? <Muted>{`Parece: ${measure}`}</Muted> : null}
           <TextField decimal label={`${food.name} (gramas)`} maxLength={6} value={typed} onChange={(value) => { setItems(items.map((item, position) => (position === index ? { ...item, typed: value } : item))); setError(null); }} />
+          <View style={styles.row}>
+            {[false, true].map((up) => <View key={String(up)} style={styles.rowLabel}><Button variant="quiet" label={up ? 'Era mais' : 'Era menos'} spoken={`${food.name}: era ${up ? 'mais' : 'menos'}`} disabled={!known[index].grams} onPress={() => { setItems(items.map((item, position) => (position === index ? { ...item, typed: String(nudge(known[index].grams!, up)) } : item))); setError(null); }} /></View>)}
+          </View>
           <Row label={guessed ? 'Calorias (palpite da IA)' : 'Calorias (tabela)'} value={known[index].grams ? `${formatNumber(foodFrom(food, known[index].grams!).kcal ?? 0)} kcal` : '—'} />
           <LinkButton label={`Tirar ${food.name}`} onPress={() => setItems(items.filter((_, position) => position !== index))} />
         </View>
       ))}
+      {lost.length ? <Muted>{`Vi também, mas não sei as calorias: ${lost.join(', ')}. Some à mão, se quiser.`}</Muted> : null}
       <Row strong label="Total estimado" value={`${formatNumber(total)} kcal`} />
       <Alert>{error}</Alert>
       {items.length ? <Button label="Somar ao dia" onPress={save} /> : null}

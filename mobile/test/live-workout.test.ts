@@ -43,7 +43,7 @@ test('marcar a série começa o descanso, e a última não', () => {
 test('séries: mudar, somar, tirar e recusar o que não é número', () => {
   let workout = live.stepField(begin(), 0, 1, 'weight', 1);
   assert.equal(workout.exercises[0].sets[1].weight, '62,5');
-  assert.equal(live.stepField(live.setField(workout, 0, 1, 'reps', ''), 0, 1, 'reps', -1).exercises[0].sets[1].reps, '0');
+  assert.equal(live.stepField(live.setField(workout, 0, 1, 'reps', ''), 0, 1, 'reps', 1).exercises[0].sets[1].reps, '8');
   workout = live.addSet(workout, 0);
   assert.deepEqual([workout.exercises[0].sets.length, workout.exercises[0].sets[2].weight, workout.exercises[0].sets[2].done], [3, '62,5', false]);
   assert.equal(live.removeSet(workout, 0, 0).exercises[0].sets.length, 2);

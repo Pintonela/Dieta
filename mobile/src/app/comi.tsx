@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -6,7 +6,7 @@ import { BarcodeReader, PlatePhoto } from '@/components/food-capture';
 import { Choice, TextField } from '@/components/form';
 import { Alert, Button, Card, formatNumber, LinkButton, More, Muted, Row, Screen, StateCard, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { choiceUnit, extrasOn, foodFrom, readGrams, recentExtras, repeatExtra, searchFoods, typedFood, yesterdayExtras, type DiaryFood, type FoodChoice } from '@/domain/diary';
+import { choiceUnit, extrasOn, foodFrom, inMeal, readGrams, recentExtras, repeatExtra, searchFoods, typedFood, yesterdayExtras, type DiaryFood, type FoodChoice } from '@/domain/diary';
 import { localDateKey } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -15,6 +15,8 @@ const kcalOf = (kcal: number | null) => (kcal === null ? '— kcal' : `${formatN
 const BLANK = { kcal: '', p: '', c: '', g: '' };
 
 export default function ExtraScreen() {
+  /** Vem do dia em branco: o que for somado fica nesta refeição de hoje. */
+  const { refeicao } = useLocalSearchParams<{ refeicao?: string }>();
   const { addExtra, deleteExtra } = useOrbe();
   const [when, setWhen] = useState('hoje');
   /** Alimento à espera da confirmação para sair. */
@@ -45,7 +47,7 @@ export default function ExtraScreen() {
   };
   const add = (create: () => DiaryFood) => {
     try {
-      addExtra(date, create());
+      addExtra(date, inMeal(create(), refeicao));
       reset();
     } catch (cause) {
       setError(messageOf(cause));
@@ -54,12 +56,13 @@ export default function ExtraScreen() {
   const field = (id: keyof typeof BLANK, label: string) => <TextField key={id} decimal label={label} maxLength={6} value={byHand?.[id] ?? ''} onChange={(value) => { setByHand({ ...BLANK, ...byHand, [id]: value }); setError(null); }} />;
   const weight = grams();
   return (
-    <Screen title="Comi algo fora do plano" subtitle="Soma ao dia, e a sua dieta não muda" onBack={close}>
+    <Screen title={refeicao ? `O que comi: ${refeicao}` : 'Comi algo fora do plano'} subtitle="Soma ao dia, e a sua dieta não muda" onBack={close}>
       <WithSnapshot>
         {(snapshot) => {
           if (snapshot.source !== 'cloud') return <StateCard text="Para anotar o que comeu, busque os dados da nuvem em Mais." action="Voltar" onPress={close} />;
-          const extras = extrasOn(snapshot, date);
+          const extras = extrasOn(snapshot, date).filter(({ meal }) => !refeicao || meal === refeicao);
           const found = search.trim() ? searchFoods(snapshot, search) : [];
+          const before = yesterdayExtras(snapshot).filter(({ meal }) => !refeicao || meal === refeicao);
           const again = search.trim() ? [] : recentExtras(snapshot).slice(0, 4);
           return (
             <>
@@ -71,7 +74,7 @@ export default function ExtraScreen() {
                   <Button label="Somar ao dia" onPress={() => add(() => foodFrom(picked, readGrams(amount) * (unit?.grams ?? 1)))} />
                   <LinkButton label="Escolher outro" onPress={reset} />
                 </Card>
-              ) : capture === 'foto' ? <PlatePhoto snapshot={snapshot} onAdd={(foods) => { foods.forEach((food) => addExtra(date, food)); reset(); }} onBack={reset} />
+              ) : capture === 'foto' ? <PlatePhoto snapshot={snapshot} onAdd={(foods) => { foods.forEach((food) => addExtra(date, inMeal(food, refeicao))); reset(); }} onBack={reset} />
               : capture === 'barras' ? <BarcodeReader onFound={(food) => { setCapture(null); choose(food); }} onBack={reset} />
               : byHand ? (
                 <Card title="Escrever à mão">
@@ -85,12 +88,12 @@ export default function ExtraScreen() {
                 </Card>
               ) : (
                 <Card>
-                  <Choice required paired label="Quando?" options={[{ value: 'hoje', label: 'Hoje' }, { value: 'ontem', label: 'Ontem' }]} value={when} onChange={setWhen} />
+                  {refeicao ? null : <Choice required paired label="Quando?" options={[{ value: 'hoje', label: 'Hoje' }, { value: 'ontem', label: 'Ontem' }]} value={when} onChange={setWhen} />}
                   <Button icon={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} label="Tirar foto do prato" onPress={() => setCapture('foto')} />
-                  <Button variant="quiet" icon={{ ios: 'mic', android: 'mic', web: 'mic' }} label="Contar o que comi" onPress={() => router.push({ pathname: '/conversa', params: { modo: 'comida', falar: when } })} />
+                  <Button variant="quiet" icon={{ ios: 'mic', android: 'mic', web: 'mic' }} label="Contar o que comi" onPress={() => router.push({ pathname: '/conversa', params: { modo: 'comida', falar: when, ...(refeicao ? { refeicao } : {}) } })} />
                   <Button variant="quiet" icon={{ ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' }} label="Ler código de barras" onPress={() => setCapture('barras')} />
                   <TextField label="Ou busque pelo nome" maxLength={60} value={search} onChange={setSearch} />
-                  {!search.trim() && when === 'hoje' && yesterdayExtras(snapshot).length > 1 ? <Button variant="quiet" label={`Repetir tudo de ontem (${yesterdayExtras(snapshot).length} itens)`} onPress={() => { try { yesterdayExtras(snapshot).forEach((food) => addExtra(date, repeatExtra(food))); } catch (cause) { setError(messageOf(cause)); } }} /> : null}
+                  {!search.trim() && when === 'hoje' && before.length > 1 ? <Button variant="quiet" label={`Repetir ${refeicao ? `${refeicao.toLowerCase()} de ontem` : 'tudo de ontem'} (${before.length} itens)`} onPress={() => { try { before.forEach((food) => addExtra(date, repeatExtra(food))); } catch (cause) { setError(messageOf(cause)); } }} /> : null}
                   {again.length ? <Muted>Comeu de novo? Um toque soma a mesma quantidade:</Muted> : null}
                   {again.map((food) => <Row key={food.id} label={food.name} detail={food.qty || undefined} value={`+ ${kcalOf(food.kcal)}`} hint="Soma ao dia a mesma quantidade" onPress={() => add(() => repeatExtra(food))} />)}
                   {found.map((choice) => <Row key={choice.name} label={choice.name} detail="Por 100 g" value={kcalOf(choice.per100.kcal)} hint="Escolhe este alimento" onPress={() => choose(choice)} />)}
@@ -100,7 +103,7 @@ export default function ExtraScreen() {
                 </Card>
               )}
               {extras.length ? (
-                <Card title={when === 'hoje' ? 'Fora do plano hoje' : 'Fora do plano ontem'}>
+                <Card title={refeicao ? `Já somado: ${refeicao}` : when === 'hoje' ? 'Fora do plano hoje' : 'Fora do plano ontem'}>
                   {extras.map((food) => (
                     <View key={food.id}>
                       <Row label={food.name} detail={food.qty || undefined} value={kcalOf(food.kcal)} hint="Pergunta se quer tirar do dia" onPress={() => setRemoving(removing === food.id ? null : food.id)} />

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { readCode, readProduct } from '../src/domain/barcode.ts';
 import { foodFrom, foodNames, isPartial } from '../src/domain/diary.ts';
-import { joinPrints, parseDietPrint, parsePlate } from '../src/domain/plate.ts';
+import { joinPrints, nudge, parseDietPrint, parsePlate, plateMissing } from '../src/domain/plate.ts';
 
 const snapshot = { mealsByDay: {}, diary: {} } as any;
 
@@ -27,7 +27,8 @@ test('produto: ausente é diferente de zero, e número absurdo não entra', () =
 test('foto do prato: a tabela manda, a IA só completa o que falta', () => {
   assert.ok(foodNames(snapshot).includes('Arroz cozido'));
   const items = parsePlate('```json\n{"alimentos":[{"nome":"arroz cozido","gramas":150,"kcal100":999},{"nome":"Farofa da casa","gramas":30.4,"kcal100":400},{"nome":"Sem peso"},{"nome":"Enorme","gramas":9000,"kcal100":10}]}\n```', snapshot);
-  assert.deepEqual(items.map(({ food, grams, guessed }) => [food.name, grams, guessed]), [['Arroz cozido', 150, false], ['Farofa da casa', 30, true]]);
+  assert.deepEqual(items.map(({ food, grams, guessed }) => [food.name, grams, guessed]), [['Arroz cozido', 150, false], ['Farofa da casa', 30, true], ['Enorme', 0, true]]);
+  assert.deepEqual(items.map(({ unread }) => unread ?? false), [false, false, true], 'peso absurdo: a pessoa escreve');
   assert.ok(items[0].food.per100.kcal < 200);
   const guess = foodFrom(items[1].food, 30);
   assert.deepEqual([guess.kcal, guess.p], [120, null]);
@@ -45,4 +46,19 @@ test('print da dieta: guarda a refeição, diz o que foi estimado e não repete 
   // Duas porções iguais no mesmo print são da pessoa, não sobra.
   assert.equal(joinPrints([[items[0], items[0]]]).length, 2);
   assert.throws(() => parseDietPrint('{"alimentos":[]}', snapshot), /Não consegui ler/);
+});
+
+test('foto do prato: guarda a medida caseira e o ajuste anda um quarto da porção', () => {
+  const [item] = parsePlate('{"alimentos":[{"nome":"Farofa da casa","medida":"2 colheres de sopa","gramas":60,"kcal100":400}]}', snapshot);
+  assert.equal(item.measure, '2 colheres de sopa');
+  assert.deepEqual([nudge(100, true), nudge(100, false), nudge(5, false), nudge(2000, true)], [125, 75, 5, 2000]);
+  assert.equal(nudge(3, false), 3);
+  const [unread] = parsePlate('{"alimentos":[{"nome":"Farofa da casa","gramas":null,"kcal100":400}]}', snapshot);
+  assert.ok(unread.unread);
+});
+
+test('foto do prato: comida sem calorias conhecidas aparece no aviso', () => {
+  const answer = '{"alimentos":[{"nome":"Arroz cozido","gramas":100,"kcal100":null},{"nome":"Pirão da vó","gramas":80,"kcal100":null}]}';
+  assert.deepEqual(plateMissing(answer, snapshot), ['Pirão da vó']);
+  assert.equal(parsePlate(answer, snapshot).length, 1);
 });

@@ -6,7 +6,7 @@ import { CareStep, useCareStep } from '@/components/body-care';
 import { CardioFields } from '@/components/cardio-fields';
 import { Choice } from '@/components/form';
 import { Page, useBrain } from '@/components/nutri-brain';
-import { Alert, Button, Card, MenuTile, Muted, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
+import { Alert, Button, Card, MenuTile, LinkButton, Muted, Screen, StateCard, useStyles, WithSnapshot } from '@/components/ui';
 import { ProgramView, WeekBuilder } from '@/components/week-builder';
 import { Option, PlanView, Progress, useTools } from '@/components/workout-plan-view';
 import { useOrbe } from '@/data/orbe-provider';
@@ -89,6 +89,9 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
   const turn = useRef(0);
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
+  /** A proposta pronta não se perde ao voltar. */
+  const [showing, setShowing] = useState(true);
   const [made, setMade] = useState<{ plan: WorkoutPlan; notice: string | null } | null>(null);
 
   const cloud = snapshot.source === 'cloud';
@@ -121,12 +124,15 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
   const move = (to: number) => {
     try {
       advance(to);
+      setTries(0);
     } catch (cause) {
+      setTries(tries + 1);
       setError(messageOf(cause));
     }
   };
   const byRules = () => {
     try {
+      setShowing(true);
       setMade({ plan: planByRules(answersUntil(3), tools, undefined, age), notice: null });
       setError(null);
     } catch (cause) {
@@ -146,6 +152,7 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
         setStep('O Norbi está montando o treino. Pode levar um minuto…');
         const read = await brain.complete(buildPlanPrompt(answers, tools, sources)).then((text) => readPlan(text, answers, tools, sources, age), (cause: unknown) => ({ error: messageOf(cause) }));
         if (mine !== turn.current) return;
+        setShowing(true);
         setMade('plan' in read ? { plan: read.plan, notice: null } : { plan: planByRules(answers, tools, sources, age), notice: `${read.error} Este treino foi montado pelas regras do app.` });
       };
       await work();
@@ -155,11 +162,11 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
     if (mine === turn.current) setStep(null);
   };
 
-  if (made) return <PlanView initial={made.plan} notice={made.notice} onKeep={onKeep} onBack={() => setMade(null)} />;
-  const previous = () => { setError(null); setAt(at === 4 && !caring ? 2 : at - 1); };
+  if (made && showing) return <PlanView initial={made.plan} notice={made.notice} onKeep={onKeep} onBack={() => setShowing(false)} />;
+  const previous = () => { setError(null); setTries(0); setAt(at === 4 && !caring ? 2 : at - 1); };
   const giveUp = () => { turn.current += 1; setStep(null); };
   return (
-    <Page key={at} title={STEPS[at]} onBack={step ? giveUp : at ? previous : onLeave}
+    <Page key={at} tries={tries} title={STEPS[at]} onBack={step ? giveUp : at ? previous : onLeave}
       footer={
         <>
           <Alert>{error}</Alert>
@@ -167,6 +174,7 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
             <>
               {cloud ? <Button label="Montar com a IA e os estudos" busy={Boolean(step)} onPress={byModel} /> : null}
               {step ? null : <Button variant={cloud ? 'quiet' : 'primary'} label="Montar só com regras" onPress={byRules} />}
+              {made && !step ? <LinkButton label="Voltar ao treino que já montei" onPress={() => setShowing(true)} /> : null}
             </>
           )}
         </>
@@ -193,12 +201,15 @@ function Builder({ snapshot, asked, onKeep, onLeave }: { snapshot: OrbeSnapshot;
           {run ? <CardioFields value={cardio} age={age} onChange={setCardio} /> : null}
         </Card>
       ) : at === 3 ? <CareStep step={care} cloud={cloud} /> : step ? <StateCard busy text={step} /> : (
+        <>
+        <Card title="Antes de treinar"><Text style={styles.body}>Tem dor no peito, tontura, doença do coração ou pressão alta? Fale com um médico antes de treinar.</Text></Card>
         <Card title={labelIn(PURPOSES, purpose)} help="Com a IA, o Norbi lê estudos do PubMed, o seu caderno e os seus PDFs e escolhe os exercícios. O app confere tudo antes de mostrar. Só com regras, a conta é feita na hora, no aparelho.">
           <Text style={styles.body}>{kinds.length ? KINDS.filter(({ value }) => kinds.includes(value)).map(({ label }) => label).join(', ') : ''}</Text>
           <Text style={styles.body}>{[needsFocus ? labelIn(FOCUSES, focus) : null, labelIn(ACTIVITIES, activity)].filter(Boolean).join(' · ')}</Text>
           <Text style={styles.body}>{[labelIn(PLACES, place), onlyCardio ? null : `${minutes} minutos`, run ? `cardio na zona ${cardio.zone}, ${cardio.minutes} minutos` : null].filter(Boolean).join(' · ')}</Text>
-          <Muted>{cloud ? 'Com a IA, estas respostas vão para a IA da Cloudflare, onde seus dados já ficam. ' : ''}Com dor ou doença, fale antes com um profissional de saúde.</Muted>
+          {cloud ? <Muted>Com a IA, estas respostas vão para a IA da Cloudflare, onde seus dados já ficam.</Muted> : null}
         </Card>
+        </>
       )}
     </Page>
   );

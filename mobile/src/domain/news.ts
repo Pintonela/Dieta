@@ -1,6 +1,14 @@
 /** O que mudou, da mais nova para a mais antiga, em palavras de quem usa. Ao publicar algo que a pessoa vê, acrescente aqui. */
 export type News = { date: string; items: string[] };
 export const NEWS: News[] = [
+  { date: '2026-12-27', items: [
+    'Hoje, em “Mudar o dia de hoje”: use a dieta de outro dia ou limpe o dia e some cada refeição conforme come. Dá para copiar a do dia anterior.',
+    'Encolha as refeições em Hoje para ver o resto da tela mais rápido.',
+    'Rotinas: junte em grupos, arraste para mudar a ordem e deixe do seu jeito.',
+    'Foto do prato mais rápida.',
+    'Respostas do Norbi mais curtas e simples, com mais estudos sobre dúvidas comuns.',
+    'O Norbi é só para maiores de 18 anos: na próxima vez, ele pede a sua data de nascimento e não guarda.',
+  ] },
   { date: '2026-12-26', items: [
     'Quando sair uma versão nova, o aviso aparece em Hoje. É só tocar para atualizar.',
     'Relógio, no app Android: “Seu coração hoje” e “Tensão do dia”, comparados com o seu normal.',

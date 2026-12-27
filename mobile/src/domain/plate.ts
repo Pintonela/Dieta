@@ -16,7 +16,7 @@ function foodsIn(answer: string) {
 }
 
 /** `guessed`: não está na tabela, e as calorias também são palpite da IA. */
-export type PlateItem = { food: FoodChoice; grams: number; guessed: boolean };
+export type PlateItem = { food: FoodChoice; grams: number; guessed: boolean; /** Medida caseira que a IA contou: mais fácil de conferir do que gramas. */ measure?: string; /** A IA viu, mas não disse quanto: a pessoa escreve. */ unread?: true };
 const MAX_ITEMS = 12;
 const number = (value: unknown, min: number, max: number) => (typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : null);
 
@@ -24,15 +24,34 @@ export function parsePlate(answer: string, snapshot: OrbeSnapshot): PlateItem[] 
   const items = foodsIn(answer).slice(0, MAX_ITEMS).flatMap((entry): PlateItem[] => {
     const name = typeof entry.nome === 'string' ? entry.nome.trim().slice(0, 60) : '';
     const grams = number(entry.gramas, 1, 2000);
-    if (!name || grams === null) return [];
+    if (!name) return [];
     const same = searchFoods(snapshot, name).find((food) => normalize(food.name) === normalize(name));
     const kcal = number(entry.kcal100, 0, 900);
-    if (same) return [{ food: same, grams: Math.round(grams), guessed: false }];
-    return kcal === null ? [] : [{ food: { key: '', name, usual: grams, per100: { kcal, p: null, c: null, g: null, f: null } }, grams: Math.round(grams), guessed: true }];
+    const measure = typeof entry.medida === 'string' && entry.medida.trim() ? { measure: entry.medida.trim().slice(0, 60) } : {};
+    const amount = grams === null ? { grams: 0, unread: true as const } : { grams: Math.round(grams) };
+    if (same) return [{ food: same, guessed: false, ...amount, ...measure }];
+    return kcal === null ? [] : [{ food: { key: '', name, usual: grams ?? 100, per100: { kcal, p: null, c: null, g: null, f: null } }, guessed: true, ...amount, ...measure }];
   });
+  const seen = items.length ? [] : plateMissing(answer, snapshot);
+  if (seen.length) throw new Error(`Vi ${seen.join(', ')}, mas não sei as calorias. Toque em “Voltar” e em “Escrever à mão” para anotar.`);
   if (!items.length) throw new Error('Não reconheci comida nesta foto. Tente outra, de cima e com boa luz, ou escreva o que comeu.');
   return items;
 }
+
+/** O que a IA viu e não dá para somar, porque faltam as calorias: a pessoa precisa saber. */
+export function plateMissing(answer: string, snapshot: OrbeSnapshot): string[] {
+  return foodsIn(answer).slice(0, MAX_ITEMS).flatMap((entry) => {
+    const name = typeof entry.nome === 'string' ? entry.nome.trim().slice(0, 60) : '';
+    return name && number(entry.kcal100, 0, 900) === null && !searchFoods(snapshot, name).some((food) => normalize(food.name) === normalize(name)) ? [name] : [];
+  });
+}
+
+/** Um toque para mais ou para menos: um quarto da porção, em passos de 5 g. */
+export const nudge = (grams: number, up: boolean) => {
+  if (!up && grams <= 5) return grams;
+  const step = Math.max(5, Math.round((grams * 0.25) / 5) * 5);
+  return Math.max(5, Math.min(2000, grams + (up ? step : -step)));
+};
 
 /** `measured`: a quantidade estava escrita na dieta. Sem isso, as gramas são estimadas. */
 export type PrintItem = PlateItem & { meal: string; measured: boolean };

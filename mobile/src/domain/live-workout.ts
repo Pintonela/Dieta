@@ -226,6 +226,9 @@ export const setField = (live: LiveWorkout, index: number, set: number, field: L
 const STEPS: Record<LiveField, number> = { weight: 2.5, reps: 1, distance: 50, duration: 5 };
 export function stepField(live: LiveWorkout, index: number, set: number, field: LiveField, direction: 1 | -1) {
   let value = 0;
+  const entry = live.exercises[index].sets[set];
+  // Vazio, o primeiro toque já sugere a meta: contar de um em um até 8 cansa.
+  if (field === 'reps' && !entry.reps.trim()) return setField(live, index, set, field, typed(entry.goal?.[0] ?? entry.goal?.[1] ?? 8));
   try {
     value = numberOf(live.exercises[index].sets[set][field], field) ?? 0;
   } catch {

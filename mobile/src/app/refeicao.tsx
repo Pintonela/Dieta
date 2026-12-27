@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Stepper } from '@/components/stepper';
 import { Alert, Button, Card, formatNumber, LinkButton, MacroRow, More, Muted, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { DAYS, sumMacros, type DayId, type Meal } from '@/domain/orbe-state';
+import { DAYS, everyDay, sumMacros, type DayId, type Meal } from '@/domain/orbe-state';
 import { canEditQuantity, gramsOf, stepGrams, withGrams } from '@/domain/quantity';
 import { isFreeMeal } from '@/domain/free-meal';
 import { spacing } from '@/theme';
@@ -62,7 +62,7 @@ function MealForm({ day, meal }: { day: DayId; meal: Meal }) {
           <Button label="Salvar" disabled={!changed.length} onPress={save} />
         </>
       }>
-      <Muted>Toque em + ou − para mudar. Vale para toda {dayName?.toLowerCase()}, e não só para hoje.</Muted>
+      <Muted>Toque em + ou − para mudar. Vale para {everyDay(dayName?.toLowerCase())}, e não só para hoje.</Muted>
       <SyncStatus />
       {items.map((item, index) => (
         <Card key={index}>

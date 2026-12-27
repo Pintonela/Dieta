@@ -171,3 +171,27 @@ test("as linhas curtas do print viram o JSON que o app já lê", () => {
   // Se a IA teimar no formato antigo, ele segue como veio.
   assert.equal(printToJson('{"alimentos":[]}'), '{"alimentos":[]}');
 });
+
+test("a foto do prato vem em linhas curtas e chega ao app em JSON, com a medida caseira", async () => {
+  const { plateToJson } = await import("../src/nutri.js");
+  assert.deepEqual(JSON.parse(plateToJson("Arroz cozido|4 colheres de sopa|100|128\n- Farofa|1 colher|30,5|400\nsem barras")).alimentos, [
+    { nome: "Arroz cozido", medida: "4 colheres de sopa", gramas: 100, kcal100: 128 }, { nome: "Farofa", medida: "1 colher", gramas: 30.5, kcal100: 400 },
+  ]);
+  const read = (line) => JSON.parse(plateToJson(line)).alimentos.map(({ nome, gramas, kcal100 }) => [nome, gramas, kcal100]);
+  assert.deepEqual(read("1. Arroz|2 colheres|cerca de 100 g|~128"), [["Arroz", 100, 128]]);
+  assert.deepEqual(read("Sopa|1 prato|1.200|45,5|"), [["Sopa", 1200, 45.5]]);
+  assert.deepEqual(read("Arroz|100|128"), [["Arroz", 100, 128]]);
+  assert.deepEqual(read("Arroz|4 colheres|100"), [["Arroz", 100, null]]);
+  assert.deepEqual(read("Azeite|1 fio|0.125|884"), [["Azeite", 0.125, 884]]);
+  assert.deepEqual(read("Molho|um pouco|a gosto|60"), [["Molho", null, 60]]);
+  assert.deepEqual(read("nome|medida|gramas|calorias\n---|---|---|---"), []);
+  assert.deepEqual(JSON.parse(plateToJson("NADA")), { alimentos: [] });
+  assert.equal(plateToJson("{\"alimentos\":[]}"), "{\"alimentos\":[]}");
+});
+
+test("cota gratuita da IA acabou: o app recebe o aviso de limite, e não um erro qualquer", async () => {
+  const fail = (message) => ({ run: async () => { throw new Error(message); } });
+  const ask = (AI) => call({ DB: { prepare: () => ({ bind: () => ({ first: async () => ({ calls: 1 }) }) }) }, AI }, "/api/nutri/ai", { body: { prompt: "pergunta" } });
+  assert.equal((await ask(fail("4006: you have used up your daily free allocation"))).status, 429);
+  assert.equal((await ask(fail("outro erro"))).status, 502);
+});

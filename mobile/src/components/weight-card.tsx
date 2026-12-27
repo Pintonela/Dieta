@@ -44,8 +44,6 @@ export function WeightCard({ snapshot }: { snapshot: OrbeSnapshot }) {
   };
   return (
     <Card title="Peso do dia" help="O peso sobe e desce até 2 kg de um dia para o outro por causa da água, do sal e do intestino. A linha é a tendência: ela suaviza esse vaivém e mostra o rumo de verdade. Os pontos são cada pesagem. Pese-se de manhã, antes de comer, sempre do mesmo jeito.">
-      {trend.length > 1 ? <TrendChart points={trend.slice(-SHOWN)} raw={weights.slice(-SHOWN)} unit="kg" label="Tendência do peso" /> : null}
-      {weekly !== null ? <Text style={styles.body}>{Math.abs(weekly) < 0.05 ? 'Peso estável nas últimas 4 semanas.' : `Ritmo das últimas 4 semanas: ${weekly > 0 ? '+' : '−'}${formatNumber(Math.abs(weekly), 1)} kg por semana.`}</Text> : null}
       {!editable ? null : saved !== null && typed === null ? (
         <>
           <Text style={styles.body}>Hoje: <Text style={styles.value}>{formatNumber(saved, 1)} kg</Text></Text>
@@ -59,6 +57,8 @@ export function WeightCard({ snapshot }: { snapshot: OrbeSnapshot }) {
           {saved !== null ? <LinkButton label="Apagar o peso de hoje" onPress={() => { weigh(today, null); setTyped(null); setError(null); }} /> : null}
         </>
       )}
+      {trend.length > 1 ? <TrendChart points={trend.slice(-SHOWN)} raw={weights.slice(-SHOWN)} unit="kg" label="Tendência do peso" /> : null}
+      {weekly !== null ? <Text style={styles.body}>{Math.abs(weekly) < 0.05 ? 'Peso estável nas últimas 4 semanas.' : `Ritmo das últimas 4 semanas: ${weekly > 0 ? '+' : '−'}${formatNumber(Math.abs(weekly), 1)} kg por semana.`}</Text> : null}
       {editable && weights.length < 2 ? <Muted>Com dois pesos, aparece o gráfico. Não precisa ser todo dia: três ou mais por semana já bastam.</Muted> : null}
       {editable ? <SyncStatus /> : null}
     </Card>

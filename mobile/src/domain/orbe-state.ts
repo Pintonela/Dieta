@@ -76,6 +76,8 @@ export type OrbeSnapshot = {
   measurements: Measurement[];
 };
 
+/** “todo domingo”, “toda segunda”. Recebe o nome em minúsculas. */
+export const everyDay = (name = '') => `${/^(sábado|domingo)/.test(name) ? 'todo' : 'toda'} ${name}`;
 export const DAYS: { id: DayId; short: string; name: string }[] = [
   { id: 'seg', short: 'Seg', name: 'Segunda-feira' },
   { id: 'ter', short: 'Ter', name: 'Terça-feira' },

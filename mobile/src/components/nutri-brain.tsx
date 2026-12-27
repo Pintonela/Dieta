@@ -9,8 +9,10 @@ import { useOrbe } from '@/data/orbe-provider';
 import { plainNotes } from '@/domain/coach-methods';
 import { goalsOf, type Topic } from '@/domain/goals';
 import { BASE } from '@/domain/nutri-base';
-import { checkCitations, parseGathered, pubmedUrl, sourcesFor, TOPIC_NAMES, topicsForQuestion, type Gathered, type Note, type Source } from '@/domain/nutri-brain';
-import { buildGroundedPrompt } from '@/domain/nutri-core.mjs';
+import { parseGathered, pubmedUrl, sourcesFor, TOPIC_NAMES, topicsForQuestion, type Gathered, type Note, type Source } from '@/domain/nutri-brain';
+import { answerQuestion } from '@/domain/ask';
+import { plainAnswer } from '@/domain/plain-answers';
+import { NOT_WAIT, urgentAnswer } from '@/domain/urgent';
 import { parseLibrary } from '@/domain/nutri-library';
 import { formatDate, localDateKey, type Measurement } from '@/domain/orbe-state';
 
@@ -88,7 +90,7 @@ export function AskBrain({ assessment, onBack }: { assessment: Measurement | nul
   const [question, setQuestion] = useState('');
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<{ question: string; text: string | null; note: string | null; sources: Source[] } | null>(null);
+  const [answer, setAnswer] = useState<{ question: string; text: string | null; note: string | null; sources: Source[]; fixed?: boolean } | null>(null);
 
   const ask = async () => {
     const asked = question.trim();
@@ -96,19 +98,22 @@ export function AskBrain({ assessment, onBack }: { assessment: Measurement | nul
     if (asked.length < 3) return setError('Escreva pelo menos três letras.');
     setError(null);
     setAnswer(null);
+    const urgent = urgentAnswer(asked) ?? plainAnswer(asked);
+    if (urgent) return setAnswer({ question: asked, text: urgent, note: null, sources: [], fixed: true });
     setStep('Procurando no caderno, nos estudos e nos PDFs…');
     try {
       const topics = topicsForQuestion(asked, goalsOf(assessment?.focus));
       const gathered = await brain.gather(topics, asked);
       const sources = sourcesFor(asked, topics, gathered);
       const missing = gathered.failed.length ? `Não consegui ler: ${gathered.failed.join(', ')}.` : null;
-      if (!sources.length) return setAnswer({ question: asked, text: null, note: [missing, 'Não encontrei fonte que trate disso, por isso não vou responder de cabeça. Tente outras palavras ou ensine o tema em “Meu caderno”.'].filter(Boolean).join(' '), sources });
-      setStep('Escrevendo a resposta com as fontes…');
+      setStep('Escrevendo a resposta…');
       try {
-        const { text, invented } = checkCitations(await brain.complete(buildGroundedPrompt(asked, sources)), sources);
-        setAnswer({ question: asked, text, note: [missing, invented ? 'Retirei citações de fontes que não existem. Confira a resposta com cuidado.' : null].filter(Boolean).join(' ') || null, sources });
+        const { text, kind, invented } = await answerQuestion(brain.complete, asked, sources);
+        if (kind === 'fixed') return setAnswer({ question: asked, text, note: null, sources: [], fixed: true });
+        const general = kind === 'general';
+        setAnswer({ question: asked, text, note: [missing, invented ? 'Retirei citações de fontes que não existem. Confira a resposta com cuidado.' : null].filter(Boolean).join(' ') || null, sources: general ? [] : sources });
       } catch (cause) {
-        setAnswer({ question: asked, text: null, note: `${messageOf(cause)} Veja abaixo o que as fontes dizem.`, sources });
+        setAnswer({ question: asked, text: null, note: `${messageOf(cause)}${sources.length ? ' Veja abaixo o que as fontes dizem.' : ''} ${NOT_WAIT}`, sources });
       }
     } catch (cause) {
       setError(messageOf(cause));
@@ -119,7 +124,7 @@ export function AskBrain({ assessment, onBack }: { assessment: Measurement | nul
 
   return (
     <Page title="Perguntar" onBack={onBack} footer={<><Alert>{error}</Alert><Button label="Perguntar" busy={Boolean(step)} onPress={ask} /></>}>
-      <Card title="O que você quer saber?" help="A resposta usa o seu caderno, os seus PDFs e estudos do PubMed. O PubMed não recebe nada seu.">
+      <Card title="O que você quer saber?" help="A resposta usa o seu caderno, os seus PDFs e estudos do PubMed. Sem estudo sobre o tema, dou uma suposição da IA e aviso. O PubMed não recebe nada seu.">
         <TextField multiline label="Exemplo: quanta proteína por dia para ganhar músculos?" value={question} onChange={setQuestion} />
         <Muted>A pergunta e os trechos das fontes vão para a IA da Cloudflare, onde seus dados já ficam.</Muted>
       </Card>
@@ -128,7 +133,7 @@ export function AskBrain({ assessment, onBack }: { assessment: Measurement | nul
         <Card title={answer.text ? answer.question : 'Sem resposta da IA'}>
           {answer.text ? <Text style={styles.body}>{answer.text}</Text> : null}
           {answer.note ? <Muted>{answer.note}</Muted> : null}
-          {answer.text ? <Muted>Texto escrito por IA, que pode errar. Não substitui um profissional.</Muted> : null}
+          {answer.text && !answer.fixed ? <Muted>Texto escrito por IA, que pode errar. Não substitui um profissional.</Muted> : null}
         </Card>
       ) : null}
       {answer?.sources.length ? <Card title="Fontes"><SourceList sources={answer.sources} /></Card> : null}

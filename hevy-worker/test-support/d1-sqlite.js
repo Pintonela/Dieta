@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 
 /** Devolve null quando o Node é antigo e não traz o SQLite. */
-export async function createTrainingDatabase({ migrated = true } = {}) {
+export async function createTrainingDatabase({ migrated = true, agreed = true } = {}) {
   let DatabaseSync;
   try {
     ({ DatabaseSync } = await import("node:sqlite"));
@@ -19,7 +19,8 @@ export async function createTrainingDatabase({ migrated = true } = {}) {
   });
   return {
     sqlite,
-    prepare: (sql) => statement(sql),
+    // `agreed`: nos testes que não são do aceite, toda conta já aceitou os termos.
+    prepare: (sql) => (agreed && sql.startsWith("SELECT 1 AS ok FROM privacy_consents") ? { bind: () => ({ first: async () => ({ ok: 1 }) }) } : statement(sql)),
     async batch(statements) {
       sqlite.exec("BEGIN");
       try {

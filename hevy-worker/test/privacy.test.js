@@ -11,7 +11,7 @@ const call = async (DB, email, path, body, { headers = body ? { Origin: app } : 
   return { status: response.status, body: await response.json() };
 };
 const database = async (t) => {
-  const DB = await createTrainingDatabase();
+  const DB = await createTrainingDatabase({ agreed: false });
   if (!DB) return t.skip("este Node não traz o SQLite");
   DB.sqlite.exec("CREATE TABLE app_state (owner_id TEXT PRIMARY KEY, state_json TEXT, version INTEGER, updated_at TEXT)");
   return DB;
@@ -46,6 +46,18 @@ test("o aceite é de cada conta e guarda a primeira data", async (t) => {
   assert.equal((await call(DB, "bia@example.com", "/api/privacy")).body.version, null);
   assert.equal((await call(DB, "ana@example.com", "/api/privacy/accept", { version: 2 })).body.version, 2);
   for (const version of [0, 1.5, "1", null]) assert.equal((await call(DB, "ana@example.com", "/api/privacy/accept", { version })).status, 400);
+});
+
+test("sem aceitar os termos, o app não grava nem usa a IA; ler, copiar e apagar continuam", async (t) => {
+  const DB = await database(t);
+  if (!DB) return;
+  const ask = (path, body) => call(DB, "ana@example.com", path, body);
+  for (const path of ["/api/nutri/ai", "/api/nutri/notes", "/api/state"]) assert.deepEqual(await ask(path, { prompt: "oi" }), { status: 403, body: { error: "Consent required" } }, path);
+  assert.equal((await ask("/api/privacy")).status, 200);
+  assert.equal((await ask("/api/privacy/export")).status, 200);
+  await ask("/api/privacy/accept", { version: 7 });
+  assert.notEqual((await ask("/api/nutri/notes", { title: "" })).status, 403);
+  assert.equal((await call(DB, "bia@example.com", "/api/nutri/ai", { prompt: "oi" })).status, 403, "o aceite de uma conta não vale para outra");
 });
 
 test("a cópia traz só os dados da própria conta, sem o código interno", async (t) => {

@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import worker from '../../hevy-worker/src/index.js';
 import { buildWriteScript } from '../src/data/cloud-write.ts';
-import { assertCanClear, createMarks, queueChanges, removeSent, withChanges, type Change } from '../src/domain/marks.ts';
+import { answersOf, assertCanClear, createMarks, queueChanges, removeSent, withChanges, type Change } from '../src/domain/marks.ts';
 import { consumedForDate, parseCloudState } from '../src/domain/orbe-state.ts';
 
 const ORIGIN = 'https://dieta-hevy-proxy.example.workers.dev';
@@ -193,4 +193,33 @@ test('dois aparelhos somam a água, e reenviar o mesmo toque não soma de novo',
   assert.equal(page.state.water.qui, 500);
   await page.write([{ ...drink('d', 200, '2026-12-31') }]);
   assert.deepEqual([page.state.water.qui, page.state.diary['2026-12-24'].drinks], [200, undefined]);
+});
+
+test('desfazer devolve o estado de antes: sem resposta, não comi ou comi', async () => {
+  const server = cloud(sample());
+  const before = server.state;
+  const now = () => parseCloudState(JSON.stringify({ state: server.state }), wednesday);
+  const answers = answersOf(now(), 'cafe', wednesday);
+  assert.deepEqual(answers, ['clear', 'clear']);
+  await server.write(marksFor([0, 1]));
+  assert.deepEqual(answersOf(now(), 'cafe', wednesday), [true, true]);
+  const undo = createMarks(now(), 'cafe', [0, 1], 'clear', wednesday);
+  assert.deepEqual(answersOf(withChanges(now(), undo), 'cafe', wednesday), answers, 'na tela, antes da nuvem');
+  await server.write(undo);
+  assert.deepEqual([server.state.checks, server.state.checkDates], [before.checks, before.checkDates]);
+  assert.equal(server.state.diary['2026-12-23'].total, undefined);
+  await server.write(marksFor([1], false));
+  assert.deepEqual(answersOf(now(), 'cafe', wednesday), ['clear', false]);
+  // Desfeito antes do envio: só a última intenção fica na fila.
+  assert.deepEqual(queueChanges(marksFor([0]), createMarks(now(), 'cafe', [0], 'clear', wednesday)).length, 1);
+});
+
+test('desfazer que chegou tarde não apaga o total de um dia já fechado', async () => {
+  const state: any = sample();
+  state.checks['qua:cafe:0'] = true;
+  state.checkDates['qua:cafe:0'] = '2026-12-30';
+  state.diary = { '2026-12-23': { total: { kcal: 100, p: 1, c: 1, g: 1, n: 1, of: 2 } } };
+  const server = cloud(state);
+  await server.write([...createMarks(parseCloudState(JSON.stringify({ state: sample() }), wednesday), 'cafe', [0], 'clear', wednesday), ...marksFor([1])].map((mark, index) => (index ? { ...mark, date: '2026-12-30' } : mark)) as Change[]);
+  assert.equal(server.state.diary['2026-12-23'].total.kcal, 100);
 });

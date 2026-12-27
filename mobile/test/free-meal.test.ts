@@ -203,7 +203,7 @@ test('refeição livre com calorias conta no dia, e mudar o valor não perde os 
     first.state.checkDates[`qua:${meal.id}:${index}`] = '2026-12-23';
   }));
   const { diet } = summarizeWeek(read(first.state), null, now);
-  assert.deepEqual([diet.full, diet.open, diet.average], [0, 1, null], 'proteína desconhecida não entra na média como zero');
+  assert.deepEqual([diet.full, diet.open, diet.average!.protein], [1, 0, null], 'proteína desconhecida não entra na média como zero');
   assert.throws(() => createFreeMeal(snapshot, 'qua', 'jantar', 900), /já é livre/);
   const change = createFreeMeal(snapshot, 'qua', 'jantar', 1200);
   assert.ok(Math.abs(plannedForDay(withChanges(snapshot, [change]), 'qua').kcal - others - 1200) < 1e-6);
@@ -224,12 +224,12 @@ test('nota e resumo da semana tratam o dia como o site', async () => {
   assert.deepEqual([nutritionScore(read(state), now).status, nutritionScore(read(state), now).unknownCount], ['unavailable', 1]);
   let week = summarizeWeek(read(state), null, now);
   assert.deepEqual([week.diet.full, week.diet.open, week.diet.average], [0, 1, null]);
-  assert.match(week.highlights[0], /1 dia registrado tem refeição livre/);
+  assert.match(week.highlights[0], /1 dia registrado tem comida sem as calorias/);
   register('ter', '2026-12-22', true);
   register('seg', '2026-12-21', true);
   week = summarizeWeek(read(state), null, now);
   assert.deepEqual([week.diet.full, week.diet.open, week.highlights.length], [2, 1, 1]);
-  assert.ok(Math.abs(week.diet.average!.eaten.kcal - totalsOf(menu()).kcal) < 1e-6);
+  assert.ok(Math.abs(week.diet.average!.eaten - totalsOf(menu()).kcal) < 1e-6);
   register('qua', '2026-12-23', false);
   assert.equal(nutritionScore(read(state), now).status, 'scored');
 });

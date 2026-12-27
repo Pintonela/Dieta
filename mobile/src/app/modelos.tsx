@@ -5,19 +5,21 @@ import { Text } from 'react-native';
 import { Choice, MultiChoice, TextField } from '@/components/form';
 import { Alert, Button, Card, ConfirmButton, formatNumber, Muted, Row, Screen, StateCard, useStyles, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
-import { DAYS, formatDate, localDateKey, type DayId, type TemplateSummary } from '@/domain/orbe-state';
+import { hasUnknownFood } from '@/domain/free-meal';
+import { DAYS, formatDate, localDateKey, sumMacros, type DayId, type TemplateSummary } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
 const dayOptions = DAYS.map(({ id, short }) => ({ value: id as string, label: short }));
 
-const PARTS = [{ value: 'copy', label: 'Copiar um dia' }, { value: 'saved', label: 'Dietas salvas' }];
-type Place = 'copy' | 'save' | 'list';
+const PARTS = [{ value: 'copy', label: 'Copiar este dia' }, { value: 'bring', label: 'Trazer de outro dia' }, { value: 'saved', label: 'Dietas salvas' }];
+type Place = 'copy' | 'bring' | 'save' | 'list';
 
 export default function TemplatesScreen() {
   const styles = useStyles();
-  const { day } = useLocalSearchParams<{ day: DayId }>();
+  const { day, parte } = useLocalSearchParams<{ day: DayId; parte?: string }>();
   const { loading, snapshot, copyDay, saveTemplate, applyTemplate, deleteTemplate } = useOrbe();
-  const [part, setPart] = useState('copy');
+  const [part, setPart] = useState(parte === 'bring' ? 'bring' : 'copy');
+  const [from, setFrom] = useState('');
   const [days, setDays] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState('');
@@ -36,6 +38,8 @@ export default function TemplatesScreen() {
   };
   const chosen = DAYS.filter(({ id }) => days.includes(id)).map((entry) => entry.name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1');
   const copying = !loading && part === 'copy' && Boolean(snapshot?.mealsByDay[day]?.length);
+  const source = DAYS.find(({ id }) => id === from)?.name.toLowerCase();
+  const bringing = !loading && part === 'bring' && Boolean(source);
   return (
     <Screen title="Copiar ou salvar" subtitle={`Dieta de ${dayName}`} onBack={close}
       footer={copying ? (
@@ -50,17 +54,32 @@ export default function TemplatesScreen() {
             </>
           ) : <Button disabled={!days.length} label={days.length ? `Copiar para ${days.length} ${days.length === 1 ? 'dia' : 'dias'}` : 'Escolha os dias'} onPress={() => setAsking(true)} />}
         </>
+      ) : bringing ? (
+        <>
+          {errorAt('bring')}
+          <Text style={styles.cardTitle}>Usar a dieta de {source} em {dayName}?</Text>
+          <Button label="Sim, usar" onPress={() => attempt('bring', () => copyDay(from as DayId, [day]))} />
+        </>
       ) : undefined}>
       <WithSnapshot>
-        {({ plan }) => (
+        {({ plan, mealsByDay }) => (
           <>
-            <Choice required paired label="O que você quer fazer?" options={PARTS} value={part} onChange={(value) => { setPart(value); setError(null); setAsking(false); }} />
+            <Choice required label="O que você quer fazer?" options={PARTS} value={part} onChange={(value) => { setPart(value); setError(null); setAsking(false); }} />
             {part === 'copy' ? copying ? (
               <Card title={`Copiar ${dayName} para`}>
                 <MultiChoice label="Escolha um ou mais dias" options={dayOptions.filter(({ value }) => value !== day)} values={days} onChange={(value) => { setDays(value); setAsking(false); }} />
                 <Muted>A dieta e a meta desses dias são trocadas, e as marcações de consumo deles são apagadas. Dá para voltar na aba Dieta.</Muted>
               </Card>
-            ) : <StateCard text="Não há dieta neste dia para copiar." /> : (
+            ) : <StateCard text="Não há dieta neste dia para copiar." /> : part === 'bring' ? (
+              DAYS.some(({ id }) => id !== day && mealsByDay[id]?.length) ? (
+                <Card title={`Trazer para ${dayName}`}>
+                  {DAYS.filter(({ id }) => id !== day && mealsByDay[id]?.length).map(({ id, name: label }) => (
+                    <Row key={id} strong={id === from} label={`${id === from ? '✓ ' : ''}${label}`} detail={mealsByDay[id]!.map(({ title }) => title).join(', ')} value={hasUnknownFood(mealsByDay[id]) ? '— kcal' : `${formatNumber(sumMacros(mealsByDay[id]!.flatMap(({ items }) => items)).kcal)} kcal`} hint="Escolhe este dia" onPress={() => { setFrom(id); setError(null); }} />
+                  ))}
+                  <Muted>Vale para {dayName} em todas as semanas. A dieta e a meta desse dia são trocadas, e o que já foi marcado nele é apagado. Dá para voltar na aba Dieta.</Muted>
+                </Card>
+              ) : <StateCard text="Nenhum outro dia tem dieta para trazer." />
+            ) : (
               <>
                 {plan?.templates.length ? (
                   <Card title="Toque em uma dieta para usar">

@@ -2,6 +2,9 @@ import { FREE_ITEM } from '../domain/free-meal.ts';
 import type { Change } from '../domain/marks.ts';
 import { WATER_MAX } from '../domain/water.ts';
 
+/** O servidor recusou: quase sempre falta o aceite do termo. */
+export const REFUSED = 'O Norbi precisa conferir o seu aceite dos termos. Suas alterações estão guardadas aqui.';
+
 export type WriteResult =
   | { type: 'saved'; body: string; skipped: number }
   | { type: 'login' }
@@ -270,6 +273,7 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
       if (!isDict(state.checkDates)) state.checkDates = {};
       keepTotals(state, () => false);
       let skipped = 0;
+      const cleared = [];
       let changed = false;
       for (const mark of changes) {
         if (mark.kind === 'assessment') {
@@ -418,6 +422,14 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
         }
         const newer = typeof state.checkDates[key] === 'string' && state.checkDates[key] > mark.date;
         if (!isDict(item) || item.name !== mark.name || newer) { skipped++; continue; }
+        if (mark.clear) {
+          if (state.checkDates[key] !== mark.date) continue;
+          delete state.checks[key];
+          delete state.checkDates[key];
+          cleared.push(mark);
+          changed = true;
+          continue;
+        }
         if (Boolean(state.checks[key]) === mark.done && state.checkDates[key] === mark.date) continue;
         state.checks[key] = mark.done;
         state.checkDates[key] = mark.date;
@@ -426,6 +438,10 @@ const WRITE_FUNCTION = `async function (changes, send, account) {
       if (changed) {
         const touched = new Set([today(), ...changes.filter((change) => !change.kind).map((change) => change.date)]);
         keepTotals(state, (date) => touched.has(date));
+        // Desfeita a única marcação do dia, o total guardado contaria comida que não foi comida.
+        for (const { day, date } of cleared) {
+          if (isDict(state.diary) && isDict(state.diary[date]) && !Object.entries(ofDay(state.checkDates, day)).some(([, value]) => value === date)) delete state.diary[date].total;
+        }
         const response = await request({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -456,8 +472,8 @@ export function buildWriteScript(changes: Change[], account?: string) {
   return `(${WRITE_FUNCTION})(${JSON.stringify(changes)}, (result) => window.ReactNativeWebView.postMessage(JSON.stringify(result)), ${JSON.stringify(account ?? null)}); true;`;
 }
 
-export function describeFailure({ status }: { status: number }) {
-  if (status === 403) return 'O servidor ainda não aceita gravações do celular. Suas alterações estão guardadas aqui.';
+export function describeFailure({ status, error }: { status: number; error?: string }) {
+  if (status === 403) return error === 'Consent required' ? REFUSED : 'Esta conta não tem acesso para gravar agora. Suas alterações estão guardadas aqui.';
   if (status === 413) return 'Os dados passaram do limite da nuvem. Suas alterações estão guardadas aqui.';
   return 'Não foi possível enviar agora. Suas alterações estão guardadas aqui.';
 }

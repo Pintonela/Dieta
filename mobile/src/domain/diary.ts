@@ -8,7 +8,7 @@ import { formatQuantity, UNIT_PORTIONS, unitOf } from './quantity.ts';
 import { SWAPS } from './swap-table.ts';
 
 /** Alimento fora do plano. `null` é não informado, e não zero. */
-export type DiaryFood = { id: string; name: string; key: string; qty: string; grams: number | null; kcal: number | null; p: number | null; c: number | null; g: number | null; f: number | null };
+export type DiaryFood = { id: string; name: string; key: string; qty: string; grams: number | null; kcal: number | null; p: number | null; c: number | null; g: number | null; f: number | null; /** Refeição em que foi comido, quando a pessoa disse. */ meal?: string };
 /** Soma do plano naquele dia. `n` de `of` alimentos registrados; `open`: comeu algo de calorias desconhecidas. */
 export type DiaryTotal = { kcal: number; p: number; c: number; g: number; n: number; of: number; open?: boolean };
 export type Diary = Record<string, { total?: DiaryTotal; extras?: DiaryFood[]; weight?: number; note?: DayNote }>;
@@ -29,7 +29,7 @@ export function parseDiary(raw: unknown): Diary {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isDict(entry)) continue;
     const total = isDict(entry.total) ? entry.total : null;
     const extras = (Array.isArray(entry.extras) ? entry.extras : []).filter(isDict).filter(({ id, name }) => typeof id === 'string' && typeof name === 'string')
-      .map((food): DiaryFood => ({ id: String(food.id), name: String(food.name), key: typeof food.key === 'string' ? food.key : '', qty: typeof food.qty === 'string' ? food.qty : '', grams: known(food.grams), kcal: known(food.kcal), p: known(food.p), c: known(food.c), g: known(food.g), f: known(food.f) }));
+      .map((food): DiaryFood => ({ id: String(food.id), name: String(food.name), key: typeof food.key === 'string' ? food.key : '', qty: typeof food.qty === 'string' ? food.qty : '', grams: known(food.grams), kcal: known(food.kcal), p: known(food.p), c: known(food.c), g: known(food.g), f: known(food.f), ...(typeof food.meal === 'string' && food.meal ? { meal: food.meal.slice(0, 60) } : {}) }));
     const weight = known(entry.weight);
     const note = parseNote(entry.note);
     diary[date] = {
@@ -152,13 +152,46 @@ const newId = (now: Date) => `x${now.getTime().toString(36)}${Math.random().toSt
 /** O mesmo alimento e a mesma quantidade, somados de novo. */
 export const repeatExtra = (food: DiaryFood, now = new Date()): DiaryFood => ({ ...food, id: newId(now) });
 
+/** Sem refeição, fica solto no dia: a de um registro repetido não vale para o novo. */
+export const inMeal = ({ meal: _, ...food }: DiaryFood, title?: string): DiaryFood => (title ? { ...food, meal: title } : food);
+
+/** Tudo o que já foi comido numa refeição de hoje: o marcado no plano, talvez em outro aparelho, e o que foi somado. Sem nome, o que ficou solto. */
+export function mealFoods(snapshot: OrbeSnapshot, date: string, title: string | null): DiaryFood[] {
+  const day = dayIdOf(new Date(`${date}T12:00:00`));
+  const meals = snapshot.mealsByDay[day] ?? [];
+  const extras = extrasOn(snapshot, date);
+  if (title === null) return extras.filter(({ meal }) => !meal || !meals.some((entry) => entry.title === meal));
+  const marked = meals.filter((meal) => meal.title === title).flatMap((meal) => meal.items.flatMap((item, index) => {
+    const id = `${day}:${meal.id}:${index}`;
+    return snapshot.consumedOn[id] === date ? [{ ...planExtra(item), id }] : [];
+  }));
+  return [...marked, ...extras.filter(({ meal }) => meal === title)];
+}
+
 const dayBefore = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
-/** O que foi comido ontem na refeição de mesmo nome. Vazio quando nada foi marcado ou quando já é o que o plano pede hoje. */
-export function yesterdayMeal(snapshot: OrbeSnapshot, meal: Pick<Meal, 'title' | 'items'>, now = new Date()): FoodItem[] {
+function eatenYesterday(snapshot: OrbeSnapshot, title: string, now: Date) {
   const before = dayBefore(now);
   const [day, date] = [dayIdOf(before), localDateKey(before)];
-  const same = (snapshot.mealsByDay[day] ?? []).find(({ title }) => normalize(title) === normalize(meal.title));
-  const eaten = same?.items.filter((_, index) => snapshot.consumedOn[`${day}:${same.id}:${index}`] === date) ?? [];
+  const same = (snapshot.mealsByDay[day] ?? []).find((meal) => normalize(meal.title) === normalize(title));
+  const eaten = [
+    ...(same?.items.filter((_, index) => snapshot.consumedOn[`${day}:${same.id}:${index}`] === date) ?? []),
+    ...extrasOn(snapshot, date).filter((food) => food.meal && normalize(food.meal) === normalize(title)).map(extraItem),
+  ];
+  return { eaten, planned: same?.items ?? [] };
+}
+/** Para copiar a refeição: a última vez que ela foi comida, em até sete dias, ou, sem registro, o que a dieta de ontem pedia. */
+export function previousMeal(snapshot: OrbeSnapshot, title: string, now = new Date()): { items: FoodItem[]; eaten: boolean; /** Quantos dias atrás. */ ago: number } | null {
+  // As marcações do plano guardam só a última data de cada dia da semana: sete dias é o alcance.
+  for (let ago = 1; ago <= 7; ago += 1) {
+    const { eaten } = eatenYesterday(snapshot, title, new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago + 1, 12));
+    if (eaten.length) return { items: eaten, eaten: true, ago };
+  }
+  const { planned } = eatenYesterday(snapshot, title, now);
+  return planned.length ? { items: planned, eaten: false, ago: 1 } : null;
+}
+/** O que foi comido ontem na refeição de mesmo nome. Vazio quando nada foi marcado ou quando já é o que o plano pede hoje. */
+export function yesterdayMeal(snapshot: OrbeSnapshot, meal: Pick<Meal, 'title' | 'items'>, now = new Date()): FoodItem[] {
+  const { eaten } = eatenYesterday(snapshot, meal.title, now);
   const list = (items: FoodItem[]) => JSON.stringify(items.map(({ name, quantity }) => [name, quantity]).sort());
   return list(eaten) === list(meal.items) ? [] : eaten;
 }

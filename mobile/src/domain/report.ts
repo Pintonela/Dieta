@@ -171,9 +171,9 @@ function dietSection(snapshot: OrbeSnapshot, training: Training | null, now: Dat
       : note('Dieta planejada: não informada.'),
     `<h3>Registro de consumo: últimos 7 dias (${date(start)} a ${date(end)})</h3>`,
     pairs([
-      ['Dias registrados por inteiro', `${diet.full + diet.open} de 7${diet.open ? ` (${diet.open} com refeição livre, fora da média)` : ''}`],
-      ['Calorias por dia registradas', registered ? `${plain(registered.eaten.kcal, 0)} kcal (plano desses dias: ${plain(registered.planned.kcal, 0)} kcal)` : MISSING],
-      ['Proteína por dia registrada', registered ? `${plain(registered.eaten.protein, 0)} g (plano desses dias: ${plain(registered.planned.protein, 0)} g)` : MISSING],
+      ['Dias registrados por inteiro', `${diet.full + diet.open} de 7${diet.open ? ` (${diet.open} com comida sem calorias, fora da média)` : ''}`],
+      ['Calorias por dia registradas', registered ? `${plain(registered.eaten, 0)} kcal (plano desses dias: ${plain(registered.planned, 0)} kcal)` : MISSING],
+      ['Proteína por dia registrada', registered?.protein ? `${plain(registered.protein.eaten, 0)} g em ${registered.protein.days} ${registered.protein.days === 1 ? 'dia' : 'dias'} (plano desses dias: ${plain(registered.protein.planned, 0)} g)` : MISSING],
     ]),
     note('A média usa só os dias registrados por inteiro, comparados com o plano atual. O Norbi não guarda com segurança o consumo mais antigo: este relatório não informa a adesão à dieta antes desses 7 dias.'));
 }

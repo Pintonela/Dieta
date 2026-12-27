@@ -8,7 +8,7 @@ import { Alert, Button, Card, ConfirmButton, formatNumber, MacroRow, More, Muted
 import { useOrbe } from '@/data/orbe-provider';
 import { dayLabel } from '@/domain/food-remove';
 import { isFreeMeal } from '@/domain/free-meal';
-import { DAYS, type DayId, type FoodItem } from '@/domain/orbe-state';
+import { DAYS, everyDay, type DayId, type FoodItem } from '@/domain/orbe-state';
 import { amountOf, canEditQuantity, findFood, gramsOf, inputFor, parseAmount, stepGrams, unitOf, withGrams, type FoodTarget } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
 import { canSwap, redMeatAfter, safeSwaps, swapNotice } from '@/domain/swaps';
@@ -158,7 +158,7 @@ function QuantityForm({ item, target, children }: { item: FoodItem; target: Food
           style={styles.input}
           value={input}
         />
-        <Muted>Vale para toda {dayName}, e não só para hoje.</Muted>
+        <Muted>Vale para {everyDay(dayName)}, e não só para hoje.</Muted>
         <More label="Ver proteína, carboidratos e gorduras"><MacroRow macros={preview} /></More>
       </Card>
       {children}

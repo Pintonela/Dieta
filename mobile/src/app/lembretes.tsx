@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { Choice } from '@/components/form';
 import { Alert, Button, Card, LinkButton, Muted, Screen, StateCard, WithSnapshot } from '@/components/ui';
-import { askReminders, keepReminders, openReminderSettings, readReminders, remindersNeedHome, remindersSupported, syncReminders } from '@/data/reminders';
+import { askReminders, keepReminders, openReminderSettings, readReminders, remindersAllowed, remindersNeedHome, remindersSupported, syncReminders } from '@/data/reminders';
+import { useSaved } from '@/data/use-saved';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
 import { NO_REMINDERS, remindersFor, trainingDays, type ReminderSettings } from '@/domain/reminders';
 
@@ -23,11 +25,20 @@ export default function RemindersScreen() {
 }
 
 function Settings({ snapshot }: { snapshot: OrbeSnapshot }) {
+  const { plans } = useSaved();
   const [settings, setSettings] = useState<ReminderSettings | null>(null);
   const [issue, setIssue] = useState<'denied' | 'failed' | null>(null);
   const latest = useRef<ReminderSettings>(NO_REMINDERS);
   useEffect(() => {
     readReminders().then((saved) => { latest.current = saved; setSettings(saved); }, () => setSettings(NO_REMINDERS));
+    // Bloquear os avisos no celular não desliga nada aqui: a tela precisa dizer.
+    const look = () => {
+      if (!Object.values(latest.current).some(Boolean)) return;
+      remindersAllowed().then((allowed) => setIssue((now) => (allowed ? (now === 'denied' ? null : now) : 'denied')), () => {});
+    };
+    const first = setTimeout(look, 500);
+    const listener = AppState.addEventListener('change', (state) => { if (state === 'active') look(); });
+    return () => { clearTimeout(first); listener.remove(); };
   }, []);
   if (!settings) return <StateCard busy text="Abrindo os lembretes…" />;
   const change = async (part: Partial<ReminderSettings>) => {
@@ -38,7 +49,7 @@ function Settings({ snapshot }: { snapshot: OrbeSnapshot }) {
       latest.current = next;
       setSettings(next);
       await keepReminders(next);
-      await syncReminders(remindersFor(next, snapshot));
+      await syncReminders(remindersFor(next, snapshot, plans ?? []));
     } catch {
       setIssue('failed');
     }
@@ -57,7 +68,7 @@ function Settings({ snapshot }: { snapshot: OrbeSnapshot }) {
         <Choice required paired label="Avisar?" options={ON_OFF} value={settings.water ? 'sim' : ''} onChange={(value) => void change({ water: value === 'sim' })} />
       </Card>
       <Card title="Treino">
-        <Muted>{trainingDays(snapshot).length ? 'Só nos dias de treino da sua semana.' : 'Faça a avaliação para o Norbi saber os seus dias de treino.'}</Muted>
+        <Muted>{trainingDays(snapshot, plans ?? []).length ? 'Só nos dias de treino da sua semana.' : 'Monte a sua semana em Treino ou faça a avaliação para o Norbi saber os seus dias.'}</Muted>
         <Choice required paired label="Que horas?" options={hours('07:00', '12:00', '17:00')} value={settings.training} onChange={(training) => void change({ training })} />
       </Card>
       <Card title="Diário">

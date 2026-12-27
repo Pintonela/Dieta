@@ -1,7 +1,8 @@
 /** Termo de privacidade do teste. Mudou o sentido do texto? Suba TERMS_VERSION: todos leem e aceitam de novo. */
-export const TERMS_VERSION = 6;
+export const TERMS_VERSION = 7;
 /** Para quem já aceitou a versão anterior. */
 export const TERMS_NEWS = [
+  'O Norbi é só para maiores de 18 anos. Agora pergunto a data de nascimento e confiro na hora. Ela não é guardada.',
   'Se você ligar o relógio, no Android, leio também o fôlego máximo (VO2) e os batimentos do dia inteiro, dos últimos 30 dias. Uso para mostrar o seu coração e a tensão do dia. Isso fica só no aparelho.',
   'Se você ligar os lembretes no iPhone ou no navegador, guardo os horários e o endereço de aviso do aparelho.',
   'Pergunto sobre a sua saúde (gravidez, transtorno alimentar, doença ou remédio) para saber quando a dieta precisa de um profissional.',
@@ -31,6 +32,18 @@ export function parseConsent(body: string): Consent {
   if (typeof raw !== 'object' || raw === null || !('version' in raw)) throw new Error('Resposta inválida.');
   return { version: typeof raw.version === 'number' ? raw.version : null, acceptedAt: typeof raw.acceptedAt === 'string' ? raw.acceptedAt : null };
 }
+export const ADULT_AGE = 18;
+/** Barras entram sozinhas enquanto a pessoa digita. */
+export const typeDate = (typed: string) => typed.replace(/\D/g, '').slice(0, 8).replace(/^(\d{2})(\d)/, '$1/$2').replace(/^(\d{2}\/\d{2})(\d)/, '$1/$2');
+/** Idade pela data de nascimento; `null` quando a data não existe ou não faz sentido. A data não é guardada nem enviada. */
+export function ageFrom(typed: string, now = new Date()): number | null {
+  const [, day, month, year] = (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(typed.trim()) ?? []).map(Number);
+  const born = new Date(year, month - 1, day);
+  if (!year || born.getFullYear() !== year || born.getMonth() !== month - 1 || born.getDate() !== day) return null;
+  const age = now.getFullYear() - year - (now.getMonth() < month - 1 || (now.getMonth() === month - 1 && now.getDate() < day) ? 1 : 0);
+  return born <= now && age <= 110 ? age : null;
+}
+
 export const isAccepted = ({ version }: Consent) => version !== null && version >= TERMS_VERSION;
 
 /** Telas que abrem antes do aceite: ler o termo, baixar, apagar, entrar e sair. */

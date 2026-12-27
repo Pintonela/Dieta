@@ -10,7 +10,7 @@ import { FRUITS, LEAVES, MIN_FRUIT, VEGETABLES } from './food-groups.ts';
 import { freeItem } from './free-meal.ts';
 import { ADHERENCE, BARRIERS, startingKcal, suggestsTreat, type Habits, type Split, type TrainingTime } from './habits.ts';
 import { validateDietDraft, type CoreContext, type CoreMeals, type CoreResult } from './nutri-core.mjs';
-import { exactFood, foodCatalog, readFoodRules, type FoodRules } from './nutri-foods.ts';
+import { exactFood, foodCatalog, onlySoyBlocksPowder, PEA_POWDER, readFoodRules, type FoodRules } from './nutri-foods.ts';
 import { RED_KEYS, redDays, redMeatOf } from './red-meat.ts';
 import { solvePortions, type Portion } from './nutri-portions.ts';
 import { DAYS, type DayId, type OrbeSnapshot } from './orbe-state.ts';
@@ -18,7 +18,7 @@ import { withRealSpend } from './projection.ts';
 import { CARE_TEXT, dotted, kcalFloor, needsCare, underweight, UNDERWEIGHT_TEXT } from './safety.ts';
 
 /** Respostas da tela. `restrictions: null` significa que a pessoa ainda não respondeu; '' é "não tenho". */
-export type NutriAnswers = { goal: string; /** Objetivos seguintes, em ordem. */ others?: string[]; mealCount: number; preferences: string; restrictions: string | null; /** Resposta de saúde; lista vazia é "ainda não respondeu". */ health: string[]; removed: string[]; /** O que a pessoa come hoje e quanto costuma seguir. */ habits?: Habits; /** Porcentagens escolhidas à mão. */ split?: Split | null };
+export type NutriAnswers = { goal: string; /** Objetivos seguintes, em ordem. */ others?: string[]; mealCount: number; preferences: string; restrictions: string | null; /** Resposta de saúde; lista vazia é "ainda não respondeu". */ health: string[]; removed: string[]; /** Só para quem não pode com soja: já usa proteína de ervilha com "sem soja" no rótulo. */ peaPowder?: boolean; /** O que a pessoa come hoje e quanto costuma seguir. */ habits?: Habits; /** Porcentagens escolhidas à mão. */ split?: Split | null };
 
 /** Troca o dia inteiro e, como os alimentos são outros, apaga as marcações de consumo dele. Pode ser desfeita em Planejar. */
 export type DietDraft = { kind: 'draft'; day: DayId; before: string; meals: RawMeal[]; settings: MacroSettings; /** Anamnese usada na conta: fica guardada na conta da pessoa. */ habits?: Habits };
@@ -90,6 +90,10 @@ export type Prepared = {
   training: TrainingTime | null;
   /** Um doce ou lanche gostoso por dia, dentro da meta. */
   treat: boolean;
+  /** A proteína em pó é a de ervilha, sem soja, que a pessoa confirmou usar. */
+  peaPowder: boolean;
+  /** Sem carne e com uma medida de proteína em pó que não bastou: a conta parte de uma porção maior. */
+  morePowder?: boolean;
   preferred: string[]; wishes: FoodRules['preferred']; known: Set<string>; warnings: string[];
 };
 
@@ -143,14 +147,16 @@ export function prepareDraft(snapshot: OrbeSnapshot, days: DayId[], answers: Nut
   const treat = habits?.treat ?? (suggestsTreat(assessment.body) || habits?.barriers.includes('doce') || Boolean(training));
   if (gentle) warnings.push('A partir dos 60 anos, para manter o peso, uso cerca de 1 g de proteína por kg. Se você tem doença nos rins ou perdeu peso sem querer, fale antes com um nutricionista.');
   if (training) warnings.push('Coloquei mais energia antes e depois do treino. O que sobra vai para os lanches.');
-  const permitted = foodCatalog().filter(({ key }) => !rules.excluded.has(key) && !answers.removed.includes(key));
+  const peaPowder = Boolean(answers.peaPowder) && onlySoyBlocksPowder(typed, answers.preferences);
+  if (peaPowder) rules.excluded.delete('proteinaVegetal');
+  const permitted = foodCatalog().filter(({ key }) => !rules.excluded.has(key) && !answers.removed.includes(key)).map((food) => (peaPowder && food.key === 'proteinaVegetal' ? { ...food, name: PEA_POWDER } : food));
   // A carne vermelha tem limite por semana: entra depois, só em alguns almoços.
   const catalog = permitted.filter(({ key }) => !RED_KEYS.includes(key));
   const red = permitted.filter(({ key }) => RED_KEYS.includes(key));
   const slots = mealSlots(mealsOf(snapshot, days[0]), answers.mealCount);
   const shared = { mealSlots: slots, catalog };
   return {
-    leanWeight, gentle, keeping, training, treat, red, assessment, days, goal, goals, warnings, wishes: rules.preferred, preferred: rules.preferred.flatMap(({ keys }) => keys),
+    leanWeight, gentle, keeping, training, treat, peaPowder, red, assessment, days, goal, goals, warnings, wishes: rules.preferred, preferred: rules.preferred.flatMap(({ keys }) => keys),
     known: new Set([...(habits?.foods ?? []).map(({ key }) => key), ...days.flatMap((day) => mealsOf(snapshot, day).flatMap((meal) => meal.items.map((item) => item.key ?? '')))]),
     targets: split ? { kcal, protein: (kcal * split.protein) / 400, fat: (kcal * split.fat) / 900 }
       : { kcal, protein: leanWeight * (gentle ? SENIOR_PROTEIN : keeping ? KEEP_PROTEIN : habits?.barriers.includes('fome') ? HUNGER_PROTEIN : PROTEIN_PER_KG), fat: (kcal * FAT_SHARE) / 9 },
@@ -202,7 +208,7 @@ const SECOND: Record<string, string[]> = {
   banana: ['laranja', 'pera', 'uva', 'morango', 'abacaxi', 'melancia', 'banana', 'mamao', 'maca'], brocolis: ['abobrinha', 'tomate', 'cenoura', 'brocolis'], alface: ['couve', 'alface'],
 };
 /** Escolhe os alimentos de cada refeição e os limites de porção. `large` acrescenta itens para metas altas. */
-function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targets, keeping: gentle, training, treat }: Prepared, size: Size, second = false): Portion[] {
+function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targets, keeping: gentle, training, treat, morePowder }: Prepared, size: Size, second = false): Portion[] {
   const small = size === 'light';
   const huge = size === 'huge';
   // Entre o grande e o enorme: um segundo cereal no almoço, em pouca quantidade.
@@ -264,10 +270,13 @@ function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targ
   // Ovo primeiro; sem ele, frango desfiado ou atum, que combinam com o pão. Peixe assado, não.
   const breakfastMeat = ['ovo', 'frango', 'atumAgua'].filter((key) => allowed.has(key)).sort((a, b) => rank(a) - rank(b))[0];
   const moreProtein = targets.protein > LEAN_BREAKFAST;
-  const plants = (second ? ['tofu', 'proteinaSoja'] : ['proteinaSoja', 'tofu']).filter((key) => allowed.has(key));
+  const soy = (second ? ['tofu', 'proteinaSoja'] : ['proteinaSoja', 'tofu']).filter((key) => allowed.has(key));
+  // Sem carne e sem soja, o seitan traz proteína barata e com poucas calorias; o feijão do prato completa os aminoácidos.
+  const plants = soy.length ? soy : ['glutenTrigo'].filter((key) => allowed.has(key));
   const [plantLunch, plantDinner = plantLunch] = plants;
   /** A texturizada é pesada seca: 30 g viram cerca de 90 g no prato. */
   const plantSize = (key: string | undefined, lunch: boolean): [number, number, number] =>
+    key === 'glutenTrigo' ? (gentle ? [10, 15, 20] : lunch ? [20, 30, 40] : [15, 20, 30]) :
     key === 'tofu' ? (gentle ? [50, 80, 120] : lunch ? [100, 150, 200] : [80, 100, 150]) : gentle ? [10, 15, 25] : lunch ? [25, 40, 50] : [15, 25, 35];
   for (const { id } of slots) {
     if (id === 'cafe') {
@@ -286,8 +295,11 @@ function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targ
       if (heavy && snacks.length && allowed.has('leiteDesnatado') && allowed.has('iogurte')) add(id, 'leiteDesnatado', 200, 200, 300, 50);
       else add(id, 'iogurte', 100, 170, 170);
       // Suplemento só entra quando a pessoa já usa ou pediu.
-      if (rank('whey') < 2) add(id, 'whey', 15, 30, 40);
-      if (rank('proteinaVegetal') < 2) add(id, 'proteinaVegetal', 15, 30, 40);
+      // Sem carne, até duas medidas por dia; com lanche, a segunda vai para ele.
+      const scoops = !protein && !snacks.length ? 60 : 40;
+      const least = morePowder ? scoops - 10 : 15;
+      if (rank('whey') < 2) add(id, 'whey', least, Math.max(30, least), scoops);
+      if (rank('proteinaVegetal') < 2) add(id, 'proteinaVegetal', least, Math.max(30, least), scoops);
       // Sem ovo nem carne, tofu mexido no pão.
       if (!breakfastMeat) add(id, 'tofu', 50, gentle ? 60 : 100, gentle ? 100 : 150);
       addFruit(id);
@@ -328,6 +340,8 @@ function menuFor({ prompt: { catalog, mealSlots: slots }, preferred, known, targ
       addFruit(id);
     } else {
       addFruit(id);
+      const powder = POWDERS.find((key) => rank(key) < 2);
+      if (powder && !protein && !gentle && id === snacks[0]?.id) add(id, powder, morePowder ? 20 : 10, 20, 30);
       // Proteína também no lanche de quem gasta muito.
       if (heavy && allowed.has('leiteDesnatado') && allowed.has('iogurte')) {
         if (id === snacks[0]?.id) add(id, 'iogurte', 100, 170, 170);
@@ -381,14 +395,21 @@ function sharesOf(slots: Slot[], training: TrainingTime | null = null) {
 
 /** `startKcal` é a meta que fechou, quando não foi a primeira. */
 type RulesResult = CoreResult & { startKcal?: number; /** Meta de proteína que fechou, quando precisou ceder. */ protein?: number };
-/** Monta as refeições com regras. Sem carne nem peixe e com objetivo de músculo, a proteína vegetal em pó entra só quando a comida não chega à faixa. */
+/** Whey primeiro: tem mais proteína com menos calorias. Quem não come leite fica com a vegetal. */
+const POWDERS = ['whey', 'proteinaVegetal'];
+/** Monta as refeições com regras. Sem carne nem peixe e com objetivo de músculo, uma proteína em pó entra só quando a comida não chega à faixa. */
 export function mealsByRules(prepared: Prepared, second = false, least = prepared.leanWeight * (prepared.keeping ? KEEP_LEAST : LEAST_PROTEIN)): RulesResult {
   const food = rulesMenu(prepared, second, least);
   const permitted = permittedKeys(prepared);
   const enough = food.ok && food.draft.targets.protein >= prepared.leanWeight * MUSCLE_LEAST;
-  if (enough || prepared.split || prepared.keeping || !permitted.has('proteinaVegetal') || PROTEINS.some((key) => permitted.has(key))) return food;
-  const powder = rulesMenu({ ...prepared, preferred: [...prepared.preferred, 'proteinaVegetal'] }, second, least);
-  return powder.ok && (!food.ok || powder.draft.targets.protein > food.draft.targets.protein) ? powder : food;
+  if (enough || prepared.split || prepared.keeping || PROTEINS.some((key) => permitted.has(key))) return food;
+  let best = food;
+  for (const [key, morePowder] of POWDERS.filter((powder) => permitted.has(powder)).flatMap((powder) => [[powder, false], [powder, true]] as const)) {
+    const powder = rulesMenu({ ...prepared, morePowder, preferred: [...prepared.preferred, key] }, second, least);
+    if (powder.ok && (!best.ok || powder.draft.targets.protein > best.draft.targets.protein)) best = powder;
+    if (best.ok && best.draft.targets.protein >= prepared.leanWeight * MUSCLE_LEAST) break;
+  }
+  return best;
 }
 
 /** Tudo passa pelo mesmo validador que o site usa para a IA. */
@@ -546,7 +567,10 @@ export function finishDraft(snapshot: OrbeSnapshot, prepared: Prepared, result: 
   if (!prepared.split && !prepared.keeping && most > MUSCLE_MOST) warnings.push(`A proteína chega a cerca de ${String(most).replace('.', ',')} g por kg, acima da faixa para este objetivo (de 1,5 a 2,3). Um nutricionista pode ajustar.`);
   if (prepared.keeping && most > KEEP_PROTEIN) warnings.push(`A proteína chega a cerca de ${String(most).replace('.', ',')} g por kg em alguns dias, acima da faixa para manter o corpo (de 0,8 a 1,2), por causa das porções mínimas das refeições.`);
   if (!prepared.split && !prepared.gentle && perKg < (prepared.keeping ? KEEP_LEAST : MUSCLE_LEAST)) warnings.push(`A proteína ficou em cerca de ${String(perKg).replace('.', ',')} g por kg, abaixo da faixa para este objetivo (de ${prepared.keeping ? '0,8 a 1,2' : '1,5 a 2,3'}), por causa dos limites de porção e dos alimentos permitidos.${prepared.keeping || keys.has('whey') || keys.has('proteinaVegetal') ? ' Um nutricionista pode ajudar a completar.' : permittedKeys(prepared).has('whey') ? ' Escrever whey nas preferências pode ajudar, mas talvez não baste.' : permittedKeys(prepared).has('proteinaVegetal') ? ' Escrever proteína vegetal nas preferências pode ajudar, mas talvez não baste.' : ' Uma proteína em pó que você possa usar ajuda a completar.'}`);
-  if (keys.has('proteinaVegetal') && !prepared.preferred.includes('proteinaVegetal') && !prepared.known.has('proteinaVegetal')) warnings.push('Incluí proteína vegetal em pó porque só a comida não chegava à faixa de proteína. A quantidade muda com a marca: confira o rótulo. Se você não usa, tire esse alimento e monte de novo.');
+  if (keys.has('whey') && !prepared.preferred.includes('whey') && !prepared.known.has('whey')) warnings.push('Incluí whey porque só a comida não chegava à faixa de proteína. A quantidade muda com a marca: confira o rótulo. Se você não usa, tire esse alimento e monte de novo.');
+  if (keys.has('glutenTrigo')) warnings.push('Para o seitan, misture o glúten de trigo com água e tempero até virar massa e cozinhe em fatias. Ele é pesado seco. Leia o rótulo: seitan pronto costuma levar molho de soja. Não serve para quem não pode com glúten ou trigo.');
+  if (prepared.peaPowder && keys.has('proteinaVegetal')) warnings.push('A proteína em pó desta dieta é só a de ervilha, com “sem soja” no rótulo. Confira a cada compra: outras marcas podem ter soja.');
+  else if (keys.has('proteinaVegetal') && !prepared.preferred.includes('proteinaVegetal') && !prepared.known.has('proteinaVegetal')) warnings.push('Incluí proteína vegetal em pó porque só a comida não chegava à faixa de proteína. A quantidade muda com a marca: confira o rótulo. Se você não usa, tire esse alimento e monte de novo.');
   if (!red.length && ![...PROTEINS, 'ovo', 'iogurte', 'whey'].some((key) => keys.has(key))) warnings.push('Sem nenhum alimento de origem animal, a vitamina B12 precisa vir de suplemento. Fale com um nutricionista ou médico.');
   const used = new Set([...[...meals, ...(second?.meals ?? [])].flatMap((meal) => meal.items), ...red.flatMap(({ items }) => items)].map((item) => item.key));
   const left = prepared.wishes.filter(({ keys }) => !keys.some((key) => used.has(key)));

@@ -33,7 +33,7 @@ export function useSweep(value: number) {
 
 const OPEN = 270;
 /** Mostrador de traços, como o de um painel. Sem valor, todos ficam apagados. */
-export function Gauge({ share, size, color, children }: { share: number | null; size: number; color: string; children?: ReactNode }) {
+export function Gauge({ share, size, color, full, children }: { /** Altura inteira, para ficar na mesma linha de um anel fechado. */ full?: boolean; share: number | null; size: number; color: string; children?: ReactNode }) {
   const colors = useColors();
   const lit = useSweep(share === null ? 0 : Math.min(1, Math.max(0, share)));
   const count = size > 140 ? 61 : 31;
@@ -48,12 +48,13 @@ export function Gauge({ share, size, color, children }: { share: number | null; 
     return `M${point(inner)}L${point(outer)}`;
   }).join('');
   return (
-    <View style={{ width: size, height: size }}>
+    // O arco é aberto embaixo: sem cortar essa sobra, o texto seguinte fica longe dele.
+    <View style={{ width: size, height: full ? size : size * 0.86 }}>
       <Svg width={size} height={size}>
         <Path d={ticks(false)} stroke={colors.track} strokeWidth={size > 140 ? 4 : 3.5} strokeLinecap="round" />
         <Path d={ticks(true)} stroke={color} strokeWidth={size > 140 ? 4 : 3.5} strokeLinecap="round" />
       </Svg>
-      <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }}>{children}</View>
+      <View style={{ position: 'absolute', top: 0, left: 0, width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>{children}</View>
     </View>
   );
 }
@@ -118,7 +119,8 @@ export function HeartDay({ hours, color }: { hours: ({ low: number; high: number
           </Svg>
         ) : null}
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{['0h', '6h', '12h', '18h', '24h'].map((label) => <Text key={label} maxFontSizeMultiplier={1.2} style={ui.small}>{label}</Text>)}</View>
+      {/* Cada hora embaixo do começo do seu bloco. */}
+      <View style={{ flexDirection: 'row' }}>{[['0h'], ['6h'], ['12h'], ['18h', '24h']].map((labels) => <View key={labels[0]} style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2 }}>{labels.map((label) => <Text key={label} maxFontSizeMultiplier={1.2} style={ui.small}>{label}</Text>)}</View>)}</View>
       <Text style={ui.small}>A barra vai do menor ao maior batimento da hora. O traço forte é a média.</Text>
     </View>
   );

@@ -9,13 +9,13 @@ import { isDict } from './workouts.ts';
 
 type Kept = { kind: 'rotina'; content: Routine | null } | { kind: 'treino'; content: WorkoutPlan | null } | { kind: 'exercicio'; content: CatalogExercise | null };
 /** `content` null: apagado, e a nuvem ainda precisa saber. `pending`: mudança que ainda não chegou à nuvem. */
-export type SavedItem = Kept & { id: string; updatedAt: string; pending?: boolean };
+export type SavedItem = Kept & { id: string; updatedAt: string; pending?: boolean; /** Lida por uma versão que não conhecia os grupos: a nuvem precisa mandar de novo, uma vez. */ again?: boolean };
 
 const isMoment = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
 
 function readItem(raw: unknown): SavedItem | null {
   if (!isDict(raw) || typeof raw.id !== 'string' || !isMoment(raw.updatedAt)) return null;
-  const base = { id: raw.id, updatedAt: raw.updatedAt, ...(raw.pending === true ? { pending: true } : {}) };
+  const base = { id: raw.id, updatedAt: raw.updatedAt, ...(raw.pending === true ? { pending: true } : {}), ...(raw.again === true ? { again: true } : {}) };
   if (raw.kind === 'rotina') {
     const content = raw.content === null ? null : readOwnRoutine(raw.content);
     return raw.content !== null && !content ? null : { ...base, kind: 'rotina', content };
@@ -41,9 +41,13 @@ export function parseSaved(content: string | null): SavedItem[] {
   if (Array.isArray(raw)) {
     return parsePlans(content).map((plan) => ({ id: plan.id, kind: 'treino', content: plan, pending: true, updatedAt: new Date(isMoment(plan.createdAt) ? plan.createdAt : 0).toISOString() }));
   }
-  return isDict(raw) ? readItems(raw.items) : [];
+  if (!isDict(raw)) return [];
+  const items = readItems(raw.items);
+  return Number(raw.version) >= VERSION ? items : items.map((item) => (item.kind === 'rotina' && item.content && !item.pending ? { ...item, again: true } : item));
 }
-export const writeSaved = (items: SavedItem[]) => JSON.stringify({ version: 2, items });
+/** 3: as rotinas passaram a guardar o grupo e a ordem. */
+const VERSION = 3;
+export const writeSaved = (items: SavedItem[]) => JSON.stringify({ version: VERSION, items });
 
 /** Treino com cuidado do corpo diz onde a pessoa sente dor: não sai do aparelho. */
 export const staysHere = ({ kind, content }: SavedItem) => kind === 'treino' && content !== null && (cares(content.answers.care) || content.exercises.some(({ care }) => care));
@@ -85,7 +89,7 @@ export function syncRequest(items: SavedItem[]) {
   const sent = items.filter((item) => item.pending && !staysHere(item)).slice(0, MAX_SENT).filter((item) => (size += JSON.stringify(item).length * 2) < MAX_BYTES);
   return {
     items: sent.map(({ id, kind, updatedAt, content }) => ({ id, kind, updatedAt, content })),
-    known: Object.fromEntries(items.filter(({ pending }) => !pending).map(({ id, updatedAt }) => [id, updatedAt])),
+    known: Object.fromEntries(items.filter(({ pending, again }) => !pending && !again).map(({ id, updatedAt }) => [id, updatedAt])),
   };
 }
 /** Junta a resposta da nuvem. O que mudou aqui durante o envio continua pendente. */

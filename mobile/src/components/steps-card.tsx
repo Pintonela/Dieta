@@ -75,7 +75,7 @@ export function BodyToday() {
       <View style={local.dials}>
         {dials.map(({ metric, name, value, share, detail }) => (
           <View key={metric} style={local.dial}>
-            {metric === 'steps' ? <StepRing steps={steps} goal={goal} size={92} /> : <Gauge share={share} size={92} color={metricColor(colors, metric)}><Text maxFontSizeMultiplier={1.1} style={[local.number, value.length > 4 && local.long]}>{value}</Text></Gauge>}
+            {metric === 'steps' ? <StepRing steps={steps} goal={goal} size={92} /> : <Gauge full share={share} size={92} color={metricColor(colors, metric)}><Text maxFontSizeMultiplier={1.1} style={[local.number, value.length > 4 && local.long]}>{value}</Text></Gauge>}
             <Text style={local.name}>{name}</Text>
             <Text style={ui.small}>{detail}</Text>
           </View>

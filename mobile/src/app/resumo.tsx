@@ -58,7 +58,7 @@ function Diet({ diet: { days, full, average } }: { diet: WeekSummary['diet'] }) 
   const local = useLocal();
   return (
     <Card title="Dieta">
-      {average ? <Text style={styles.big}>{formatNumber((average.eaten.kcal / average.planned.kcal) * 100)}% <Text style={styles.unit}>das calorias do plano</Text></Text> : null}
+      {average ? <Text style={styles.big}>{formatNumber((average.eaten / average.planned) * 100)}% <Text style={styles.unit}>das calorias do plano</Text></Text> : null}
       <View style={local.days}>
         {days.map((entry) => {
           const share = entry.planned.kcal ? entry.eaten.kcal / entry.planned.kcal : 0;
@@ -80,8 +80,8 @@ function Diet({ diet: { days, full, average } }: { diet: WeekSummary['diet'] }) 
         <>
           <Muted>{full === 1 ? 'Conta de 1 dia registrado' : `Média de ${full} dias registrados`} por inteiro.</Muted>
           <More label="Ver calorias e proteína">
-            <Row label="Calorias por dia" detail={`Plano de ${formatNumber(average.planned.kcal)} kcal`} value={`${formatNumber(average.eaten.kcal)} kcal`} />
-            <Row label="Proteína por dia" detail={`Plano de ${formatNumber(average.planned.protein)} g`} value={`${formatNumber(average.eaten.protein)} g`} />
+            <Row label="Calorias por dia" detail={`Plano de ${formatNumber(average.planned)} kcal`} value={`${formatNumber(average.eaten)} kcal`} />
+            {average.protein ? <Row label="Proteína por dia" detail={`Plano de ${formatNumber(average.protein.planned)} g${average.protein.days < full ? `, em ${average.protein.days} de ${full} dias` : ''}`} value={`${formatNumber(average.protein.eaten)} g`} /> : <Muted>Sem média de proteína: algum alimento foi somado sem esse valor.</Muted>}
             <Muted>Os dias incompletos ficam fora: o que não foi marcado pode ter sido comido.</Muted>
           </More>
         </>

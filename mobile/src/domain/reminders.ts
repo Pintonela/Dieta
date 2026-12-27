@@ -1,7 +1,9 @@
 /** Lembretes do aparelho: nada passa por servidor. */
 import { latestAssessment } from './latest-assessment.ts';
 import { DAYS, type OrbeSnapshot } from './orbe-state.ts';
+import { builtWeek } from './today-session.ts';
 import { planWeek } from './training-week.ts';
+import type { WorkoutPlan } from './workout-plan.ts';
 
 /** Vazio é desligado. Treino e diário guardam a hora escolhida. */
 export type ReminderSettings = { meals: boolean; water: boolean; training: string; diary: string; sunday: boolean };
@@ -9,7 +11,7 @@ export const NO_REMINDERS: ReminderSettings = { meals: false, water: false, trai
 /** `weekday` como o Android conta: 1 é domingo. Sem ele, todos os dias. */
 export type Reminder = { hour: number; minute: number; weekday?: number; title: string; body: string; url: string };
 /** Só estas telas abrem pelo toque num aviso. */
-export const REMINDER_URLS = ['/', '/semana', '/diario', '/domingo'];
+export const REMINDER_URLS = ['/', '/semana', '/rotinas', '/diario', '/domingo'];
 const WATER_TIMES = ['10:00', '13:00', '16:00', '19:00'];
 
 const timeOf = (text: string) => {
@@ -27,7 +29,7 @@ export function parseReminders(text: string | null): ReminderSettings {
 }
 
 /** O texto aparece com a tela bloqueada: nada de dado de saúde nele. */
-export function remindersFor(settings: ReminderSettings, snapshot: OrbeSnapshot | null): Reminder[] {
+export function remindersFor(settings: ReminderSettings, snapshot: OrbeSnapshot | null, plans: WorkoutPlan[] = []): Reminder[] {
   if (!snapshot) return [];
   const list: Reminder[] = [];
   const weekdays = DAYS.map(({ id }, index) => ({ id, weekday: ((index + 1) % 7) + 1 }));
@@ -49,18 +51,21 @@ export function remindersFor(settings: ReminderSettings, snapshot: OrbeSnapshot 
   }
   if (settings.water) for (const time of WATER_TIMES) list.push({ ...timeOf(time)!, title: 'Hora da água', body: 'Um copo agora já ajuda.', url: '/' });
   const training = timeOf(settings.training);
-  if (training) for (const weekday of trainingDays(snapshot)) list.push({ ...training, weekday, title: 'Hoje tem treino', body: 'Toque para ver o treino do dia.', url: '/semana' });
+  if (training) for (const weekday of trainingDays(snapshot, plans)) list.push({ ...training, weekday, title: 'Hoje tem treino', body: 'Toque para ver o treino do dia.', url: builtWeek(plans) ? '/rotinas' : '/semana' });
   const diary = timeOf(settings.diary);
   if (diary) list.push({ ...diary, title: 'Como foi o dia?', body: 'São três toques no diário.', url: '/diario' });
   if (settings.sunday) list.push({ hour: 18, minute: 0, weekday: 1, title: 'Vamos olhar a sua semana?', body: 'O resumo leva um minuto.', url: '/domingo' });
   return list;
 }
-/** Dias de treino sugeridos pela avaliação mais recente. Vazio quando não dá para saber. */
-export function trainingDays(snapshot: OrbeSnapshot): number[] {
+const weekdayOf = (day: string) => ((DAYS.findIndex(({ id }) => id === day) + 1) % 7) + 1;
+/** Dias de treino: os da semana montada, como em Hoje, ou os sugeridos pela avaliação mais recente. Vazio quando não dá para saber. */
+export function trainingDays(snapshot: OrbeSnapshot, plans: WorkoutPlan[] = []): number[] {
+  const built = builtWeek(plans);
+  if (built) return [...new Set(built.map(({ week }) => weekdayOf(week!.day!)))].sort((a, b) => a - b);
   const assessment = latestAssessment(snapshot);
   const result = assessment && planWeek(assessment, []);
   if (!result || 'missing' in result) return [];
-  return result.plan.days.flatMap(({ day, session }) => (session ? [((DAYS.findIndex(({ id }) => id === day) + 1) % 7) + 1] : []));
+  return result.plan.days.flatMap(({ day, session }) => (session ? [weekdayOf(day)] : []));
 }
 
 /** Aviso com o minuto da semana, no horário do aparelho: domingo 0:00 é zero. É o que o navegador guarda. */

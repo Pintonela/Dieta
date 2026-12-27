@@ -29,7 +29,11 @@ export default function EditRoutineScreen() {
     try {
       const ready = checkRoutine(routine);
       setBusy(true);
-      await changeRoutines((list) => [ready, ...list.filter(({ id }) => id !== ready.id)]);
+      await changeRoutines((list) => {
+        // O rascunho pode ser de antes de a pessoa organizar: vale o lugar de agora.
+        const now = list.find(({ id }) => id === ready.id);
+        return [now ? { ...ready, place: now.place } : ready, ...list.filter(({ id }) => id !== ready.id)];
+      });
       closeDraft();
       close();
     } catch (cause) {

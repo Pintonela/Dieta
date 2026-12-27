@@ -7,7 +7,7 @@ import { CardioFields } from '@/components/cardio-fields';
 import { Choice, MultiChoice, RankedChoice } from '@/components/form';
 import { careOn, cares } from '@/domain/body-care';
 import { Page, SourceList, useBrain } from '@/components/nutri-brain';
-import { Alert, Button, Card, ConfirmButton, MenuTile, More, Muted, Row, StateCard, useStyles } from '@/components/ui';
+import { Alert, Button, Card, ConfirmButton, MenuTile, More, LinkButton, Muted, Row, StateCard, useStyles } from '@/components/ui';
 import { Option, PlanView, Progress, useTools } from '@/components/workout-plan-view';
 import { useOrbe } from '@/data/orbe-provider';
 import { useCatalog } from '@/data/use-catalog';
@@ -37,6 +37,7 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   const tools = useTools(catalog, training);
   const brain = useBrain();
   const female = assessment?.body?.sex === 'female';
+  const styles = useStyles();
   const caring = careOn(snapshot);
   const ids: string[] = ['objetivo', 'corpo', ...(knows ? ['divisao'] : []), 'rotina', 'semana', ...(caring ? ['cuidado'] : []), 'fim'];
   const titles: Record<string, string> = { objetivo: 'O que você quer?', corpo: 'O que você quer mudar no seu corpo agora?', divisao: 'Qual divisão?', rotina: 'Tempo e lugar', semana: 'Sua semana', cuidado: 'Algo incomoda no seu corpo?', fim: 'Tudo certo?' };
@@ -66,6 +67,10 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
   const turn = useRef(0);
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
+  /** A proposta pronta não se perde ao voltar: dá para abrir de novo no último passo. */
+  const [showing, setShowing] = useState(true);
+  const filled = useRef('');
   const [made, setMade] = useState<{ plans: WorkoutPlan[]; notice: string | null } | null>(null);
 
   const cloud = snapshot.source === 'cloud';
@@ -85,6 +90,7 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
     setCardioCount(String(runs));
     setSpread(next.spread ?? spread);
     setOpenDay(null);
+    filled.current = `${rotation}|${level}`;
     if (strength) setWeek(spreadWeek(focusesFor(strength), runs, (next.spread ?? spread) === 'sim'));
   };
   /** Quem deixa o app decidir escolhe só musculação, cardio ou descanso: a parte do corpo se ajusta à semana. */
@@ -102,8 +108,8 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
     if (!purpose) throw new Error('Escolha o que você quer com os treinos.');
     if (knows && until >= 2 && !rotation) throw new Error('Escolha uma divisão. Depois você muda cada dia, se quiser.');
     if (until >= timeStep && !level) throw new Error('Diga como está o seu treino hoje.');
-    if (until >= timeStep && !place) throw new Error('Escolha onde você vai treinar.');
     if (until >= timeStep && !minutes) throw new Error('Escolha quanto tempo você tem por treino.');
+    if (until >= timeStep && !place) throw new Error('Escolha onde você vai treinar.');
     if (until >= timeStep && extras.includes('endurance') && !activity) throw new Error('Escolha qual cardio você vai fazer.');
     if (until >= weekStep && !active.length) throw new Error('Escolha quantos dias você vai treinar.');
     const answers: WeekAnswers = splitCardio({ purpose, days: active.map(({ slot }) => slot!), when: active.map(({ index }) => DAYS[index].id), cardios: active.map(({ slot, index }) => (slot === 'cardio' ? cardios[index] ?? DEFAULT_CARDIO : null)), cardio, female, highlight: highlightMuscles(highlight), level, place: place || 'nada', minutes: Number(minutes), rest: rest ? Number(rest) : null, volume, extras: extras as Kind[], activity: extras.includes('endurance') || runs ? activity : '' }, cardioTime);
@@ -118,19 +124,23 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
     check(at);
     if (at === careStep) care.remember();
     // A semana parte da divisão e do nível já escolhidos.
-    if (at === timeStep && count) fill({});
+    // Voltar aqui sem mudar nada não refaz a semana arrumada à mão.
+    if (at === timeStep && count && (!week.length || filled.current !== `${rotation}|${level}`)) fill({});
     setError(null);
+    setTries(0);
     setAt(at + 1);
   };
   const next = () => {
     try {
       advance();
     } catch (cause) {
+      setTries(tries + 1);
       setError(messageOf(cause));
     }
   };
   const byRules = () => {
     try {
+      setShowing(true);
       setMade({ plans: planProgram(check(last), tools, undefined, age), notice: null });
       setError(null);
     } catch (cause) {
@@ -141,6 +151,7 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
     if (step) return;
     const mine = ++turn.current;
     setError(null);
+    setShowing(true);
     const work = async () => {
       const week = check(last);
       const answers = weekAsAnswers(week);
@@ -158,19 +169,20 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
     if (mine === turn.current) setStep(null);
   };
 
-  if (made) return <ProgramView plans={made.plans} notice={made.notice} onChange={(plans) => setMade({ ...made, plans })} onKeep={onKeep} onBack={() => setMade(null)} />;
+  if (made && showing) return <ProgramView plans={made.plans} notice={made.notice} onChange={(plans) => setMade({ ...made, plans })} onKeep={onKeep} onBack={() => setShowing(false)} />;
   const back = () => {
     setError(null);
     if (step) {
       turn.current += 1;
       return setStep(null);
     }
+    setTries(0);
     if (at) setAt(at - 1);
     else onLeave();
   };
   const target = purpose && level ? weeklyTarget({ purpose, level, volume }) : null;
   return (
-    <Page key={at} title={steps[at]} onBack={back}
+    <Page key={at} tries={tries} title={steps[at]} onBack={back}
       footer={
         <>
           <Alert>{error}</Alert>
@@ -178,6 +190,7 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
             <>
               {cloud ? <Button label="Montar com a IA e os estudos" busy={Boolean(step)} onPress={byModel} /> : null}
               {step ? null : <Button variant={cloud ? 'quiet' : 'primary'} label="Montar só com regras" onPress={byRules} />}
+              {made && !step ? <LinkButton label="Voltar à semana que já montei" onPress={() => setShowing(true)} /> : null}
             </>
           )}
         </>
@@ -243,13 +256,16 @@ export function WeekBuilder({ snapshot, knows, onKeep, onLeave }: { snapshot: Or
           </Card>
         </>
       ) : at === careStep ? <CareStep step={care} cloud={cloud} /> : step ? <StateCard busy text={step} /> : (
+        <>
+        <Card title="Antes de treinar"><Text style={styles.body}>Tem dor no peito, tontura, doença do coração ou pressão alta? Fale com um médico antes de treinar.</Text></Card>
         <Card title={PURPOSES.find(({ value }) => value === purpose)?.label} help="O app calcula as séries, o descanso e o tempo. A IA só escolhe os exercícios de cada dia, com base em estudos do PubMed, no seu caderno e nos seus PDFs. Só com regras, tudo é feito na hora, no aparelho.">
           {active.map(({ slot, index }) => <Row key={index} label={DAYS[index].name} detail={slot === 'cardio' ? `Zona ${(cardios[index] ?? DEFAULT_CARDIO).zone}, ${(cardios[index] ?? DEFAULT_CARDIO).minutes} minutos` : undefined} value={slotName(slot)} />)}
           {highlight.length ? <Row label="Prioridade" value={highlight.map((value, index) => `${index + 1}. ${HIGHLIGHTS.find((entry) => entry.value === value)!.label}`).join(', ')} /> : null}
           {strengthDays ? <Row label="Musculação" detail={extras.includes('endurance') ? `Mais ${cardio.minutes} minutos de cardio na zona ${cardio.zone}${cardioTime === 'junto' ? '' : ', em outro horário'}` : undefined} value={`${minutes} min`} /> : null}
           {target && strengthDays ? <Row label="Séries por músculo grande" detail="Meta da semana" value={String(target)} /> : null}
-          <Muted>{cloud ? 'Com a IA, estas respostas vão para a IA da Cloudflare, onde seus dados já ficam. ' : ''}Com dor ou doença, fale antes com um profissional de saúde.</Muted>
+          {cloud ? <Muted>Com a IA, estas respostas vão para a IA da Cloudflare, onde seus dados já ficam.</Muted> : null}
         </Card>
+        </>
       )}
     </Page>
   );
