@@ -20,7 +20,7 @@ self.addEventListener('push', (event) => event.waitUntil((async () => {
   const found = pick(slots, date.getDay() * 1440 + date.getHours() * 60 + date.getMinutes());
   // O iPhone cancela os avisos de quem recebe um sinal e não mostra nada.
   const list = found.length ? found : [{ at: 0, title: 'Oi! É o Norbi', body: 'Toque para ver o seu dia.', url: '/' }];
-  await Promise.all(list.map(({ title, body, url, at }) => self.registration.showNotification(title, { body, icon: '/norbi-192.png', badge: '/norbi-192.png', lang: 'pt-BR', tag: `${at}:${title}`, data: { url } })));
+  await Promise.all(list.map(({ title, body, url, at }) => self.registration.showNotification(title, { body, icon: '/norbi-n-192.png', badge: '/norbi-n-192.png', lang: 'pt-BR', tag: `${at}:${title}`, data: { url } })));
 })()));
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

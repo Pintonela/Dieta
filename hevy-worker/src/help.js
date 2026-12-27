@@ -1,7 +1,7 @@
 /** Pedidos de ajuda: qualquer pessoa da lista envia; só o dono lê e marca como resolvido. */
 export const HELP_ROUTES = new Set(["/api/help", "/api/help/done"]);
 const [MAX_MESSAGE, MAX_PER_DAY] = [1000, 5];
-const FIELDS = ["version", "platform", "screen", "error"];
+const FIELDS = ["version", "platform", "build", "pending", "sync", "screen", "error", "at"];
 
 export async function handleHelp(request, env, origin, ctx, { corsHeaders, jsonResponse, getAccount, readJsonBody }) {
   const cors = { ...corsHeaders(origin), "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };

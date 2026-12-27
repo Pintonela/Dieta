@@ -6,7 +6,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Choice, TextField } from '@/components/form';
 import { Alert, BackBar, Button, Card, Muted, Screen, useStyles, WithSnapshot } from '@/components/ui';
 import { buildReadScript } from '@/data/cloud-workouts';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { editDraft } from '@/data/routine-draft';
 import { getLibrary } from '@/data/use-library';
 import { useOrbe, useTrainingRead } from '@/data/orbe-provider';
@@ -43,7 +43,7 @@ export default function ExercisesScreen() {
   const { from, fromTitle, live, rotina } = useLocalSearchParams<{ live?: string; rotina?: string; from?: string; fromTitle?: string }>();
   const picking = Boolean(live || rotina);
   const [error, setError] = useState<string | null>(null);
-  const { update } = useLive();
+  const { update } = useOpenWorkout();
   const { loading, snapshot, training } = useOrbe();
   const { catalog, catalogStatus, loadCatalog } = useCatalog();
   const [filter, setFilter] = useState(EMPTY);

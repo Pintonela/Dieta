@@ -15,7 +15,7 @@ import { useSaved } from '@/data/use-saved';
 import { DEFAULT_CARDIO, type Cardio } from '@/domain/cardio';
 import { careOn } from '@/domain/body-care';
 import { goalsOf } from '@/domain/goals';
-import { latestAssessment } from '@/domain/nutri-draft';
+import { latestAssessment } from '@/domain/latest-assessment';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
 import {
   ACTIVITIES, allowedKinds, buildPlanPrompt, checkAnswers, FOCUSES, groupPlans, keepPlan, keepWeek, KINDS, LEVELS, PLACES, planByRules, planSources, purposeFromDiet, PURPOSES, questionOf, readPlan, RESTS, topicsOfPlan, withAge, withCare,

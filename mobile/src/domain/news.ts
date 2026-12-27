@@ -3,9 +3,12 @@ export type News = { date: string; items: string[] };
 export const NEWS: News[] = [
   { date: '2026-12-26', items: [
     'Quando sair uma versão nova, o aviso aparece em Hoje. É só tocar para atualizar.',
+    'Relógio, no app Android: “Seu coração hoje” e “Tensão do dia”, comparados com o seu normal.',
+    'Bicho do sono: com 7 noites do relógio, descubra qual é o seu e veja o histórico.',
+    'Passos, no app Android: anel que se completa e meta escolhida por você. Toque em “Seu corpo hoje”.',
     'Norbi mais leve ao tocar, trocar de aba e abrir.',
     'Endereço novo: appnorbi.com.br. Na primeira vez, entre de novo com o seu e-mail.',
-    'Ícone novo: um “N” que vira o Norbi quando você abre a apresentação.',
+    'Ícone novo: um “N” que vira o Norbi quando você abre a apresentação. No iPhone, o ícone antigo pode continuar na Tela de Início, e tudo funciona igual. Se quiser trocar, conclua o treino e espere o envio antes de apagar o atalho.',
     'Visual novo, com cores mais claras.',
     'Água, proteína, carboidratos, gorduras e fibras mais fáceis de ver em Hoje.',
     'Conversa de domingo: um resumo da semana e uma ideia, que só vale se você aceitar.',

@@ -6,6 +6,8 @@ const VERSION_URL = 'https://baixar.appnorbi.com.br/versao.json';
 
 /** Quando foi feita a versão em uso: o número só muda com um instalador novo. */
 export const builtAt = () => Updates.createdAt;
+/** Qual publicação está em uso, para o pedido de ajuda. */
+export const buildId = () => Updates.createdAt?.toISOString() ?? '';
 
 /** Sem internet, ou aberto pelo Expo Go, não diz nada. */
 export async function checkUpdate(): Promise<UpdateState | null> {

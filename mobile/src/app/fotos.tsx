@@ -155,12 +155,13 @@ function Picture({ photo, image, open, large }: { photo: Photo; image: string | 
   return (
     <View style={[local.frame, large && local.frameLarge]}>
       {image ? <Image source={{ uri: image }} resizeMode={large ? 'contain' : 'cover'} style={local.image} accessibilityLabel={`Foto de ${formatDate(photo.date)}`} />
-        : image === null ? <Muted>Não abriu</Muted> : <ActivityIndicator color={colors.progress} />}
+        : image === null ? <Text accessibilityRole="button" onPress={() => void open(photo.id)} style={local.retry}>Não abriu. Toque para tentar de novo.</Text> : <ActivityIndicator color={colors.progress} />}
     </View>
   );
 }
 
 const useLocal = themed((colors) => ({
+  retry: { color: colors.text, fontSize: 16, padding: spacing.md, textAlign: 'center' },
   pair: { flexDirection: 'row', gap: spacing.sm },
   shot: { flex: 1, gap: spacing.xs, alignItems: 'center' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },

@@ -66,8 +66,8 @@ export default function ProgressScreen() {
                       aria-checked={entry.id === selected}
                       onPress={() => setSelected(entry.id)}
                       style={({ pressed }) => [local.tab, entry.id === selected && local.tabOn, pressed && styles.pressed]}>
-                      <Text style={styles.small}>{entry.label}</Text>
-                      <Text style={local.number}>{latest[entry.id] === null ? '—' : formatNumber(latest[entry.id] as number, 1)}</Text>
+                      <Text maxFontSizeMultiplier={1.1} style={styles.small}>{entry.label}</Text>
+                      <Text maxFontSizeMultiplier={1.3} style={local.number}>{latest[entry.id] === null ? '—' : formatNumber(latest[entry.id] as number, 1)}</Text>
                       <Text style={styles.small}>{entry.unit}</Text>
                     </Pressable>
                   ))}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { WEB_CLOUD, type BridgeFailure } from '@/data/cloud';
+import { runTask } from '@/domain/web-task';
 
 const TIMEOUT_MS = 30_000;
 
@@ -13,19 +14,9 @@ export function CloudBridge<T>({ script, timeout = TIMEOUT_MS, onResult }: { scr
     latest.current = onResult;
   });
   useEffect(() => {
-    let active = true;
-    const finish = (result: T | BridgeFailure) => {
-      if (active) latest.current(result);
-      active = false;
-    };
     // A nuvem simulada fica em outra porta: lá o pedido não é da mesma origem.
     const send = (path: string, { mode, ...options }: RequestInit) => fetch(WEB_CLOUD + path, WEB_CLOUD ? options : { mode, ...options });
-    const timer = setTimeout(() => finish({ type: 'failed', status: 0, error: 'timeout' }), limit);
-    new Function('fetch', 'window', task)(send, { ReactNativeWebView: { postMessage: (text: string) => finish(JSON.parse(text)) } });
-    return () => {
-      clearTimeout(timer);
-      active = false;
-    };
+    return runTask(task, limit, send, (result) => latest.current(result as T | BridgeFailure));
   }, [task, limit]);
   return null;
 }

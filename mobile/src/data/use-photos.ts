@@ -43,6 +43,8 @@ export function usePhotos() {
     asked.current.add(id);
     const answer = await read.current(buildPhotoScript(id));
     const image = answer.type === 'loaded' ? parseImage(answer.body) : null;
+    // A que falhou pode ser pedida de novo com um toque.
+    if (!image) asked.current.delete(id);
     setImages((all) => ({ ...all, [id]: image }));
   }, []);
 

@@ -15,4 +15,5 @@ const font = readFileSync(require.resolve('@expo-google-fonts/material-symbols/4
 const small = await subsetFont(font, String.fromCodePoint(...names.map((name) => codes[name])), { targetFormat: 'sfnt', noLayoutClosure: true });
 writeFileSync(new URL('assets/fonts/norbi-icones.ttf', root), small);
 writeFileSync(new URL('assets/fonts/norbi-icones.json', root), `${JSON.stringify(names)}\n`);
+writeFileSync(new URL('assets/fonts/norbi-icones-codigos.json', root), `${JSON.stringify(Object.fromEntries(names.map((name) => [name, codes[name]])))}\n`);
 console.log(`${names.length} ícones, ${Math.round(small.length / 1024)} KB`);

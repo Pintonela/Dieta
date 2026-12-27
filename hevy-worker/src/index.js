@@ -259,7 +259,8 @@ async function handleState(request, env, origin, ctx) {
       ...await readStoredState(env, ownerId),
       ...forApp,
     }, 409, cors);
-  } catch {
+  } catch (cause) {
+    console.error("database_failed", new URL(request.url).pathname, cause?.name);
     return jsonResponse({ error: "Cloudflare D1 request failed" }, 503, cors);
   }
 }
@@ -434,6 +435,9 @@ async function handleWorkouts(request, env, origin, ctx) {
 
 const MAX_DRIVE_PDF_BYTES = 25 * 1024 * 1024;
 const MAX_INDEX_CHUNKS = 40;
+// O banco é um só para todas as contas: uma biblioteca enorme não pode ocupar o espaço dos outros.
+const MAX_LIBRARY_DOCUMENTS = 40;
+const MAX_LIBRARY_CHUNKS = 40000;
 const MAX_INDEX_CHUNK_CHARS = 2000;
 
 function getBearerToken(request) {
@@ -591,7 +595,8 @@ async function handleDriveIndexed(request, env, origin, ctx) {
   try {
     const result = await env.DB.prepare("SELECT drive_file_id AS id, name, size_bytes AS size, modified_time AS modifiedTime, indexed_at AS indexedAt FROM orbe_nutri_documents WHERE owner_id = ?1 AND indexed_chunks = expected_chunks ORDER BY name COLLATE NOCASE").bind(ownerId).all();
     return jsonResponse({ documents: result.results || [] }, 200, cors);
-  } catch {
+  } catch (cause) {
+    console.error("database_failed", new URL(request.url).pathname, cause?.name);
     return jsonResponse({ error: "Apply the ORBE Nutri D1 migration before importing documents" }, 503, cors);
   }
 }
@@ -630,6 +635,9 @@ async function handleDriveIndex(request, env, origin, ctx) {
       await env.DB.batch(statements);
       return jsonResponse({ indexed: 0, reset: true, removed: true }, 200, cors);
     }
+    // Um envio abandonado na metade não aparece na lista: depois de um dia, deixa de ocupar vaga.
+    const others = await env.DB.prepare("SELECT COUNT(*) AS documents, COALESCE(SUM(expected_chunks), 0) AS chunks FROM orbe_nutri_documents WHERE owner_id = ?1 AND drive_file_id <> ?2 AND (indexed_chunks >= expected_chunks OR indexed_at > datetime('now', '-1 day'))").bind(ownerId, doc.id).first();
+    if (Number(others?.documents) >= MAX_LIBRARY_DOCUMENTS || Number(others?.chunks) + payload.expectedChunks > MAX_LIBRARY_CHUNKS) return jsonResponse({ error: "Library is full" }, 409, cors);
     statements.push(env.DB.prepare(
       "INSERT INTO orbe_nutri_documents (owner_id, drive_file_id, name, mime_type, size_bytes, modified_time, expected_chunks, indexed_chunks, indexed_at) VALUES (?1, ?2, ?3, 'application/pdf', ?4, ?5, ?6, 0, CURRENT_TIMESTAMP) ON CONFLICT(owner_id, drive_file_id) DO UPDATE SET name = excluded.name, size_bytes = excluded.size_bytes, modified_time = excluded.modified_time, expected_chunks = excluded.expected_chunks, indexed_at = CURRENT_TIMESTAMP",
     ).bind(ownerId, doc.id, doc.name.trim(), doc.size, doc.modifiedTime || null, payload.expectedChunks));
@@ -639,7 +647,8 @@ async function handleDriveIndex(request, env, origin, ctx) {
     statements.push(env.DB.prepare("UPDATE orbe_nutri_documents SET indexed_chunks = (SELECT COUNT(*) FROM orbe_nutri_chunks WHERE owner_id = ?1 AND drive_file_id = ?2) WHERE owner_id = ?1 AND drive_file_id = ?2").bind(ownerId, doc.id));
     await env.DB.batch(statements);
     return jsonResponse({ indexed: chunks.length, reset: payload.reset }, 200, cors);
-  } catch {
+  } catch (cause) {
+    console.error("database_failed", new URL(request.url).pathname, cause?.name);
     return jsonResponse({ error: "Could not save the ORBE Nutri index; verify the D1 migration" }, 503, cors);
   }
 }
@@ -684,7 +693,8 @@ async function handleDriveSearch(request, env, origin, ctx) {
       .slice(0, 8)
       .map(({ score, coverage, ...item }) => item);
     return jsonResponse({ results: ranked }, 200, cors);
-  } catch {
+  } catch (cause) {
+    console.error("database_failed", new URL(request.url).pathname, cause?.name);
     return jsonResponse({ error: "Apply the ORBE Nutri D1 migration before searching" }, 503, cors);
   }
 }

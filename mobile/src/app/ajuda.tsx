@@ -5,6 +5,7 @@ import { Platform, Text } from 'react-native';
 
 import { TextField } from '@/components/form';
 import { Alert, Button, Card, ConfirmButton, Muted, Row, Screen, StateCard, useStyles } from '@/components/ui';
+import { buildId } from '@/data/app-update';
 import { buildHelpDoneScript, buildHelpScript, lastTrouble, READ_HELP_SCRIPT } from '@/data/cloud-help';
 import { useOrbe } from '@/data/orbe-provider';
 import { MAX_HELP, parseHelp, type HelpMessage } from '@/domain/help';
@@ -24,7 +25,7 @@ export default function HelpScreen() {
 }
 
 function AskCard() {
-  const { readTraining } = useOrbe();
+  const { readTraining, pendingCount, syncStatus } = useOrbe();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -34,7 +35,7 @@ function AskCard() {
     if (!message.trim()) return setError('Escreva o que aconteceu.');
     setBusy(true);
     setError(null);
-    const answer = await readTraining(buildHelpScript(message.trim(), { version: Constants.expoConfig?.version ?? '', platform: Platform.OS, ...trouble }));
+    const answer = await readTraining(buildHelpScript(message.trim(), { version: Constants.expoConfig?.version ?? '', platform: Platform.OS, build: buildId(), pending: String(pendingCount), sync: syncStatus, ...trouble }));
     setBusy(false);
     if (answer.type === 'loaded') return setSent(true);
     setError(answer.type === 'login' ? 'Sua sessão terminou. Entre de novo e tente outra vez.'
@@ -45,7 +46,7 @@ function AskCard() {
   return (
     <Card title="O que aconteceu?">
       <TextField multiline maxLength={MAX_HELP} label="O que você tentou fazer e o que apareceu" value={message} onChange={(value) => { setMessage(value); setError(null); }} />
-      <Muted>Não precisa contar nada de saúde. Vão junto só o seu e-mail, {trouble ? 'a versão do app, o tipo de aparelho e a falha que apareceu' : 'a versão do app e o tipo de aparelho'}.</Muted>
+      <Muted>Não precisa contar nada de saúde. Vão junto só o seu e-mail, a versão do app, o tipo de aparelho e se há algo por enviar{trouble ? '. Vai também a falha que apareceu' : ''}.</Muted>
       <Alert>{error}</Alert>
       <Button label="Enviar" busy={busy} onPress={() => void send()} />
       <Muted>É uma emergência de saúde? Ligue 192.</Muted>

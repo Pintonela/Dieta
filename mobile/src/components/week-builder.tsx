@@ -13,7 +13,7 @@ import { useOrbe } from '@/data/orbe-provider';
 import { useCatalog } from '@/data/use-catalog';
 import { DEFAULT_CARDIO, type Cardio } from '@/domain/cardio';
 import { goalsOf } from '@/domain/goals';
-import { latestAssessment } from '@/domain/nutri-draft';
+import { latestAssessment } from '@/domain/latest-assessment';
 import { DAYS, type OrbeSnapshot } from '@/domain/orbe-state';
 import {
   AESTHETIC, backToBack, buildWeekPrompt, CARDIO_TIMES, checkWeek, DAY_COUNTS, HIGHLIGHTS, highlightMuscles, MAX_HIGHLIGHTS, planProgram, prefill, readWeek, ROTATIONS, splitCardio, spreadWeek, suggestDays, VOLUMES, WEEK_PURPOSES, weekAsAnswers, weeklySets, weeklyTarget, weekNotes, withSlots,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { daySpend, watchSpend } from '../src/domain/watch-spend.ts';
-import { averageOf, energyNow, energyScore, healthWindows, measuredTotal, metricOf, nightOf, NO_SIGNALS, signalIn, signalsOf, tirednessOf, sleepRange, sleepScore, sleepText, stageMinutes, stageOf, stepNote, stepRange, type HealthDay, type Signals, type SleepSession, type Stage } from '../src/domain/health.ts';
+import { averageOf, energyNow, energyScore, groupedTotal, keepRead, largest, parseStepGoal, healthWindows, measuredTotal, metricOf, nightOf, NO_SIGNALS, signalIn, signalsOf, tirednessOf, sleepRange, sleepScore, sleepText, stageMinutes, stageOf, stepNote, stepRange, type HealthDay, type Signals, type SleepSession, type Stage } from '../src/domain/health.ts';
 
 const MINUTE = 60_000;
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -22,6 +22,9 @@ test('ausente nunca vira zero, e zero medido continua zero', () => {
   assert.equal(measuredTotal(12.6, ['relogio'], 100), 13);
   for (const value of [undefined, null, NaN, -1, 101, '5']) assert.equal(measuredTotal(value, ['relogio'], 100), null);
   assert.equal(measuredTotal(5, undefined, 100), null);
+  // Em grupos, o Android manda 0 no pedaço sem medida e a lista de origens vazia.
+  for (const value of [0, undefined, NaN, 101]) assert.equal(groupedTotal(value, 100), null);
+  assert.equal(groupedTotal(12.6, 100), 13);
 });
 
 test('a média ignora os dias sem dado e, nos passos, o dia de hoje', () => {
@@ -258,4 +261,23 @@ test('uma média quase zero de calorias não faz um dia comum parecer esforço e
   const now = new Date(2026, 11, 9, 13);
   const today = (activeKcal: number) => energyNow([...past, day(9, { night: night(9), steps: 4000, activeKcal })], 30, now);
   assert.equal(today(250), today(15));
+});
+
+test('meta de passos vale só para a conta que a escolheu, dentro dos limites', () => {
+  const kept = '{"account":"a","goal":7500}';
+  assert.equal(parseStepGoal(kept, 'a'), 7500);
+  for (const [content, account] of [[kept, 'b'], ['{"account":"a","goal":50}', 'a'], ['', 'a'], ['x', 'a'], [null, 'a']] as const) assert.equal(parseStepGoal(content, account), null);
+});
+
+test('releitura com falha mantém o que já tinha sido lido, só na mesma noite', () => {
+  const before = day(5, { steps: 900, night: { ...night(5, 480, { heart: 58, signals: { hrv: 50 } }), rest: 52 } });
+  const kept = keepRead(day(5, { steps: null, night: night(5, 480) }), before);
+  assert.equal(keepRead(day(5, { steps: 400 }), before).steps, 900);
+  assert.deepEqual([kept.steps, kept.night!.heart, kept.night!.rest, kept.night!.signals.hrv], [900, 58, 52, 50]);
+  const other = keepRead(day(5, { steps: 1000, night: night(5, 420) }), before);
+  assert.deepEqual([other.steps, other.night!.heart], [1000, null]);
+});
+
+test('celular e relógio: vale quem viu mais passos, sem somar', () => {
+  assert.deepEqual([largest(4800, 6720), largest(null, 6720), largest(4800, null), largest(null, null)], [6720, 6720, 4800, null]);
 });

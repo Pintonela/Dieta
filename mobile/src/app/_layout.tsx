@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { ConsentGate } from '@/components/consent-gate';
-import { Crash, ScreenGuard } from '@/components/crash';
+import { RootCrash, ScreenGuard } from '@/components/crash';
 import { Handover } from '@/components/handover';
 import { Opening } from '@/components/opening';
 import { ReminderSync } from '@/components/reminder-sync';
@@ -14,6 +14,7 @@ import { RestTimer } from '@/components/rest-timer';
 import { LiveProvider } from '@/data/live-provider';
 import { paintBrowser } from '@/data/look-storage';
 import { OrbeProvider } from '@/data/orbe-provider';
+import { preloadScreens } from '@/data/preload-screens';
 import { loadLibrary } from '@/data/use-library';
 import { palettes, useScheme } from '@/theme';
 
@@ -21,7 +22,7 @@ const themeOf = (base: typeof DarkTheme, { background, surface, text, purpleBrig
   ({ ...base, colors: { ...base.colors, background, card: surface, text, primary: purpleBright } });
 const themes = { dark: themeOf(DarkTheme, palettes.dark), light: themeOf(DefaultTheme, palettes.light) };
 
-export const ErrorBoundary = Crash;
+export const ErrorBoundary = RootCrash;
 
 export default function RootLayout() {
   const scheme = useScheme();
@@ -32,9 +33,9 @@ export default function RootLayout() {
     paintBrowser(palettes[scheme].background);
     SystemUI.setBackgroundColorAsync(palettes[scheme].background).catch(() => {});
   }, [scheme]);
-  // Deixa a lista de exercícios pronta depois que o app abriu.
+  // Deixa prontas, depois que o app abriu, as telas do dia a dia e a lista de exercícios.
   useEffect(() => {
-    const timer = setTimeout(() => { loadLibrary().catch(() => {}); }, 5000);
+    const timer = setTimeout(() => { preloadScreens().then(loadLibrary).catch(() => {}); }, 5000);
     return () => clearTimeout(timer);
   }, []);
   return (

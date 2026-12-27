@@ -12,7 +12,7 @@ const env = {
     prepare(sql) {
       return {
         sql,
-        bind(...args) { return { sql, args }; },
+        bind(...args) { return { sql, args, first: async () => ({ documents: 0, chunks: 0 }) }; },
         all: async () => ({ results: [] }),
       };
     },

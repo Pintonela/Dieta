@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 
 import { Button, Card, More, Muted, Row, Screen, StateCard, WithSnapshot } from '@/components/ui';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { useCatalog } from '@/data/use-catalog';
 import { goalLabels, goalsOf } from '@/domain/goals';
-import { latestAssessment } from '@/domain/nutri-draft';
+import { latestAssessment } from '@/domain/latest-assessment';
 import { dayIdOf, formatDate } from '@/domain/orbe-state';
 import { exercisesOf } from '@/domain/training';
 import { labelOf, mergeExercises, MUSCLES } from '@/domain/training-catalog';
@@ -21,7 +21,7 @@ const Muscles = ({ session }: { session: Session }) => session.muscles.map((musc
 export default function WeekScreen() {
   const { training } = useOrbe();
   const { catalog } = useCatalog();
-  const { live } = useLive();
+  const { live } = useOpenWorkout();
   return (
     <Screen title="Minha semana" subtitle="Sugerida pela sua avaliação" onBack={close}>
       <WithSnapshot>

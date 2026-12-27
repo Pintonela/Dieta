@@ -5,7 +5,7 @@ import { Choice, MultiChoice, TextField } from '@/components/form';
 import { Alert, Button, Card, formatNumber, LinkButton, Muted, Row } from '@/components/ui';
 import { choiceUnit, foodFrom, readGrams, searchFoods, type FoodChoice } from '@/domain/diary';
 import { ADHERENCE, BARRIERS, dayTotal, readIntake, recordedHabits, suggestsTreat, TRAINING_TIMES, type Adherence, type HabitFood, type Habits, type TrainingTime } from '@/domain/habits';
-import { latestAssessment } from '@/domain/nutri-draft';
+import { latestAssessment } from '@/domain/latest-assessment';
 import { formatDate, localDateKey, type OrbeSnapshot } from '@/domain/orbe-state';
 
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível somar.');

@@ -1,15 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Text, View } from 'react-native';
-import Svg, { Defs, Line, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useStyles as useUi } from '@/components/ui';
 import { clock, stageMinutes, sleepText, type Metric, type Night, type Stage } from '@/domain/health';
 import { useColors, themed, spacing, type Colors } from '@/theme';
 
-export const metricColor = (colors: Colors, metric: Metric) => ({ energy: colors.progress, sleep: colors.carbs, steps: colors.protein, active: colors.fiber })[metric];
+export const metricColor = (colors: Colors, metric: Metric) => ({ energy: colors.progress, sleep: colors.carbs, steps: colors.protein, active: colors.fiber, heart: colors.fat })[metric];
 
 /** Vai de 0 ao valor ao abrir. Quem reduz as animações no celular vê o valor pronto. */
-function useSweep(value: number) {
+export function useSweep(value: number) {
   const [share, setShare] = useState(0);
   useEffect(() => {
     let frame = 0;
@@ -38,21 +38,20 @@ export function Gauge({ share, size, color, children }: { share: number | null; 
   const lit = useSweep(share === null ? 0 : Math.min(1, Math.max(0, share)));
   const count = size > 140 ? 61 : 31;
   const center = size / 2;
-  const long = size > 140 ? 16 : 8;
+  const long = size > 140 ? 18 : 12;
+  /** Todos os traços acesos, ou todos os apagados, em um desenho só: a animação fica leve no celular simples. */
+  const ticks = (wanted: boolean) => Array.from({ length: count }, (_, index) => index / (count - 1)).filter((at) => (lit > 0 && at <= lit) === wanted).map((at) => {
+    const angle = ((at * OPEN - 90 - OPEN / 2) * Math.PI) / 180;
+    const outer = center - 2;
+    const inner = outer - long - (wanted && at > lit - 1 / count ? long * 0.35 : 0);
+    const point = (distance: number) => `${(center + distance * Math.cos(angle)).toFixed(1)} ${(center + distance * Math.sin(angle)).toFixed(1)}`;
+    return `M${point(inner)}L${point(outer)}`;
+  }).join('');
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
-        {Array.from({ length: count }, (_, index) => {
-          const at = index / (count - 1);
-          const angle = ((at * OPEN - 90 - OPEN / 2) * Math.PI) / 180;
-          const on = lit > 0 && at <= lit;
-          const outer = center - 2;
-          const inner = outer - long - (on && at > lit - 1 / count ? long * 0.35 : 0);
-          return (
-            <Line key={index} x1={center + inner * Math.cos(angle)} y1={center + inner * Math.sin(angle)} x2={center + outer * Math.cos(angle)} y2={center + outer * Math.sin(angle)}
-              stroke={on ? color : colors.track} strokeOpacity={on ? 0.45 + 0.55 * (at / Math.max(lit, 0.01)) : 1} strokeWidth={size > 140 ? 3.5 : 2.5} strokeLinecap="round" />
-          );
-        })}
+        <Path d={ticks(false)} stroke={colors.track} strokeWidth={size > 140 ? 4 : 3.5} strokeLinecap="round" />
+        <Path d={ticks(true)} stroke={color} strokeWidth={size > 140 ? 4 : 3.5} strokeLinecap="round" />
       </Svg>
       <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }}>{children}</View>
     </View>
@@ -95,11 +94,43 @@ export function DayBars({ values, labels, selected, onSelect, color, goal, summa
   );
 }
 
+const PERIODS: [string, number][] = [['Madrugada', 0], ['Manhã', 6], ['Tarde', 12], ['Noite', 18]];
+/** O dia em 24 horas: cada barra vai do menor ao maior batimento, e o ponto é a média. */
+export function HeartDay({ hours, color }: { hours: ({ low: number; high: number; bpm: number } | null)[]; color: string }) {
+  const colors = useColors();
+  const ui = useUi();
+  const [width, setWidth] = useState(0);
+  const known = hours.filter((hour) => hour !== null);
+  if (!known.length) return null;
+  const [low, high] = [Math.min(...known.map((hour) => hour.low)), Math.max(...known.map((hour) => hour.high))];
+  const [floor, top] = [Math.floor((low - 5) / 10) * 10, Math.ceil((high + 5) / 10) * 10];
+  const tall = 168;
+  const y = (bpm: number) => tall - ((bpm - floor) / (top - floor)) * tall;
+  const slot = width / 24;
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <View accessible accessibilityRole="image" accessibilityLabel={`Batimentos do dia, de ${low} a ${high} por minuto. ${PERIODS.map(([name, from]) => { const part = hours.slice(from, from + 6).filter((hour) => hour !== null); return `${name}: ${part.length ? `média de ${Math.round(part.reduce((sum, { bpm }) => sum + bpm, 0) / part.length)}` : 'sem medida'}`; }).join('. ')}.`} onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ height: tall }}>
+        {width > 0 ? (
+          <Svg width={width} height={tall}>
+            {[0, 6, 12, 18].map((from) => <Rect key={from} x={slot * from + 2} y={0} width={slot * 6 - 4} height={tall} rx={10} fill={colors.track} fillOpacity={0.35} />)}
+            {hours.map((hour, index) => hour && <Rect key={index} x={slot * index + slot * 0.17} y={y(hour.high)} width={slot * 0.66} height={Math.max(6, y(hour.low) - y(hour.high))} rx={slot * 0.33} fill={color} fillOpacity={0.5} />)}
+            {hours.map((hour, index) => hour && <Rect key={`m${index}`} x={slot * index + slot * 0.17} y={y(hour.bpm) - 3} width={slot * 0.66} height={6} rx={3} fill={color} />)}
+          </Svg>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{['0h', '6h', '12h', '18h', '24h'].map((label) => <Text key={label} maxFontSizeMultiplier={1.2} style={ui.small}>{label}</Text>)}</View>
+      <Text style={ui.small}>A barra vai do menor ao maior batimento da hora. O traço forte é a média.</Text>
+    </View>
+  );
+}
+
 const LANES: Stage[] = ['awake', 'rem', 'light', 'deep'];
 const NAMES: Record<Stage, string> = { awake: 'Acordado', rem: 'REM', light: 'Leve', deep: 'Profundo', asleep: 'Dormindo' };
-const stageColor = (colors: Colors, stage: Stage) => ({ awake: colors.fiber, rem: colors.fat, light: colors.carbs, deep: colors.purple, asleep: colors.carbs })[stage];
+const stageColor = (colors: Colors, stage: Stage) => colors[stage === 'asleep' ? 'light' : stage];
 
-/** A noite inteira, fase por fase. Cada altura é uma fase, na mesma ordem da lista embaixo. */
+const LANE = 50;
+const NAME = 82;
+/** A noite inteira, fase por fase. Cada faixa é uma fase, com o nome ao lado, na mesma ordem das barras embaixo. */
 export function NightChart({ night }: { night: Night }) {
   const colors = useColors();
   const ui = useUi();
@@ -107,41 +138,50 @@ export function NightChart({ night }: { night: Night }) {
   const [width, setWidth] = useState(0);
   const phases = stageMinutes(night);
   if (!phases.length) return <Text style={ui.muted}>O relógio não separou as fases desta noite.</Text>;
-  const lane = 30;
   const x = (time: number) => ((time - night.from) / (night.to - night.from)) * width;
+  const rowOf = (stage: Stage) => LANES.indexOf(stage === 'asleep' ? 'light' : stage);
   const total = phases.reduce((sum, { minutes }) => sum + minutes, 0);
+  const middle = (row: number) => LANE * row + LANE / 2;
   return (
-    <View style={{ gap: spacing.sm }}>
-      <View accessible accessibilityRole="image" accessibilityLabel={`Fases do sono, das ${clock(night.from)} às ${clock(night.to)}. ${phases.map(({ stage, minutes }) => `${NAMES[stage]}: ${sleepText(minutes)}`).join('. ')}`} onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ height: lane * 4 }}>
-        {width > 0 ? (
-          <Svg width={width} height={lane * 4}>
-            {LANES.map((stage, index) => <Line key={stage} x1={0} x2={width} y1={lane * index + lane / 2} y2={lane * index + lane / 2} stroke={colors.track} strokeWidth={1} strokeDasharray="1 7" />)}
-            {night.stages.map(({ stage, from, to }, index) => {
-              const row = LANES.indexOf(stage === 'asleep' ? 'light' : stage);
-              return <Rect key={index} x={x(from)} y={lane * row + 5} width={Math.max(2, x(to) - x(from) - 1)} height={lane - 10} rx={4} fill={stageColor(colors, stage)} />;
-            })}
-          </Svg>
-        ) : null}
+    <View style={{ gap: spacing.md }}>
+      <View accessible accessibilityRole="image" accessibilityLabel={`Fases do sono, das ${clock(night.from)} às ${clock(night.to)}. O tempo de cada fase está na lista abaixo.`} style={{ gap: spacing.xs }}>
+        <View style={{ flexDirection: 'row' }}>
+          <View style={{ width: NAME }}>
+            {LANES.map((stage) => <View key={stage} style={local.lane}><Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={local.laneText}>{NAMES[stage]}</Text></View>)}
+          </View>
+          <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ flex: 1, height: LANE * 4 }}>
+            {width > 0 ? (
+              <Svg width={width} height={LANE * 4}>
+                {LANES.map((stage, row) => <Rect key={stage} x={0} y={LANE * row + 5} width={width} height={LANE - 10} rx={10} fill={colors.track} fillOpacity={0.4} />)}
+                {night.stages.slice(1).map(({ stage, from }, index) => <Line key={index} x1={x(from)} x2={x(from)} y1={middle(rowOf(night.stages[index].stage))} y2={middle(rowOf(stage))} stroke={colors.muted} strokeOpacity={0.55} strokeWidth={1.5} />)}
+                {night.stages.map(({ stage, from, to }, index) => {
+                  const wide = Math.max(5, x(to) - x(from));
+                  return <Rect key={index} x={Math.min(x(from), width - wide)} y={LANE * rowOf(stage) + 8} width={wide} height={LANE - 16} rx={Math.min(8, wide / 2)} fill={stageColor(colors, stage)} />;
+                })}
+              </Svg>
+            ) : null}
+          </View>
+        </View>
+        <View style={[local.ends, { marginLeft: NAME }]}>{[0, 1, 2, 3].map((at) => <Text key={at} maxFontSizeMultiplier={1.2} style={ui.small}>{clock(night.from + ((night.to - night.from) * at) / 3)}</Text>)}</View>
       </View>
-      <View style={local.ends}><Text style={ui.small}>{clock(night.from)}</Text><Text style={ui.small}>{clock(night.to)}</Text></View>
-      <View style={local.phases}>
-        {LANES.map((stage) => {
-          const minutes = phases.find((phase) => phase.stage === stage)?.minutes ?? 0;
-          return (
-            <View key={stage} style={local.phase}>
-              <View style={[local.dot, { backgroundColor: stageColor(colors, stage) }]} />
-              <View><Text style={ui.small}>{NAMES[stage]} · {total ? Math.round((minutes / total) * 100) : 0}%</Text><Text style={ui.value}>{sleepText(minutes)}</Text></View>
-            </View>
-          );
-        })}
-      </View>
+      {LANES.map((stage) => {
+        const minutes = phases.find((phase) => phase.stage === stage)?.minutes ?? 0;
+        const share = total ? Math.round((minutes / total) * 100) : 0;
+        return (
+          <View key={stage} accessible accessibilityLabel={`${NAMES[stage]}: ${sleepText(minutes)}, ${share}% da noite`} style={{ gap: spacing.xs }}>
+            <View style={[local.ends, { flexWrap: 'wrap' }]}><Text style={ui.value}>{NAMES[stage]}</Text><Text style={ui.value}>{sleepText(minutes)} <Text style={ui.small}>· {share}%</Text></Text></View>
+            <View style={local.track}><View style={[local.fill, { width: `${share}%`, backgroundColor: stageColor(colors, stage) }]} /></View>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-const useLocal = themed(() => ({
+const useLocal = themed((colors) => ({
   ends: { flexDirection: 'row', justifyContent: 'space-between' },
-  phases: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md },
-  phase: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  dot: { width: 6, height: 38, borderRadius: 3 },
+  lane: { height: LANE, justifyContent: 'center' },
+  laneText: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  track: { height: 14, borderRadius: 7, backgroundColor: colors.track, overflow: 'hidden' },
+  fill: { height: 14, borderRadius: 7 },
 }));

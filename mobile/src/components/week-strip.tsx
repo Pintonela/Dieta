@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { Pressable, Text, View } from 'react-native';
 
 import { Orbit } from '@/components/orbit';

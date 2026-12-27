@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Page, SourceList } from '@/components/nutri-brain';
 import { Alert, Button, Card, ConfirmButton, LinkButton, More, Muted, useStyles } from '@/components/ui';
-import { useLive } from '@/data/live-provider';
+import { useOpenWorkout } from '@/data/live-provider';
 import { useOrbe } from '@/data/orbe-provider';
 import { useCatalog } from '@/data/use-catalog';
 import { findInLibrary, getLibrary } from '@/data/use-library';
@@ -58,7 +58,7 @@ export function PlanView({ initial, saved, notice, onKeep, onEdit, onBack, onDel
   const { training } = useOrbe();
   const { catalog } = useCatalog();
   const tools = useTools(catalog, training);
-  const { live, begin } = useLive();
+  const { live, begin } = useOpenWorkout();
   const [plan, setPlan] = useState(initial);
   const [kept, setKept] = useState(Boolean(saved));
   const [open, setOpen] = useState<number | null>(null);
