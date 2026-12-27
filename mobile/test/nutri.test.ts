@@ -6,7 +6,7 @@ import { buildWriteScript } from '../src/data/cloud-write.ts';
 import { parseCloudState } from '../src/domain/orbe-state.ts';
 import { createDraft, draftChanges, freeDayKcal, mealSlots, mealsByRules, prepareDraft, proteinWeight, type NutriAnswers } from '../src/domain/nutri-draft.ts';
 import { GOALS } from '../src/domain/goals.ts';
-import { FOOD_LABELS, foodCatalog, readFoodRules } from '../src/domain/nutri-foods.ts';
+import { FOOD_LABELS, foodCatalog, onlySoyBlocksPowder, PEA_POWDER, readFoodRules } from '../src/domain/nutri-foods.ts';
 import { parseLibrary, sourceLabel } from '../src/domain/nutri-library.ts';
 import { draftWithModel } from '../src/domain/nutri-model.ts';
 
@@ -299,4 +299,32 @@ test('sem carne: tofu e soja completam a proteína, e o pó vegetal só entra qu
   for (const key of ['tofu', 'proteinaSoja', 'proteinaVegetal']) assert.ok(readFoodRules('soja', '').excluded.has(key), key);
   const meat = createDraft(person(60, 1300, 2300, 30, 'female'), ['seg'], answers({ goal: 'hipertrofia', mealCount: 4, restrictions: '' }));
   assert.ok(!['tofu', 'proteinaSoja', 'proteinaVegetal'].some((key) => keysOf(meat).has(key)), 'quem come carne não recebe soja sem pedir');
+});
+
+test('alergia a soja: a proteína de ervilha só entra com a confirmação da pessoa e com o nome certo', () => {
+  const build = (extra: object) => createDraft(person(65, 1370, 2000, 35, 'female'), ['seg', 'ter', 'qua', 'qui'], answers({ goal: 'hipertrofia', mealCount: 4, restrictions: 'vegano, soja, glúten', ...extra }));
+  const powder = (draft: any) => [...draft.meals, ...(draft.second?.meals ?? [])].flatMap(({ items }: any) => items).filter(({ key }: any) => key === 'proteinaVegetal');
+  assert.equal(powder(build({})).length, 0);
+  const pea = build({ peaPowder: true });
+  assert.ok(powder(pea).length > 0 && powder(pea).every(({ name }: any) => name === PEA_POWDER));
+  assert.ok(pea.warnings.some((text) => /sem soja/.test(text)));
+  assert.ok(pea.total.protein > build({}).total.protein);
+  for (const other of ['vegano, soja, glúten, ervilha', 'vegano, soja, glúten, proteína vegetal']) assert.equal(powder(build({ restrictions: other, peaPowder: true })).length, 0, other);
+  assert.ok(!onlySoyBlocksPowder('vegano', '') && onlySoyBlocksPowder('alergia a soja', ''));
+});
+
+test('vegetariano que come leite recebe whey, e não duas proteínas em pó', () => {
+  const draft = createDraft(person(75, 1450, 2150, 40, 'female'), ['seg'], answers({ goal: 'emagrecimento', mealCount: 4, restrictions: 'vegetariano' }));
+  const keys = new Set(keysOf(draft));
+  assert.ok(keys.has('whey') && !keys.has('proteinaVegetal'));
+  assert.ok(draft.warnings.some((text) => /Incluí whey/.test(text)));
+});
+
+test('vegano sem soja: o seitan leva a proteína à faixa, e nunca aparece para quem não pode com glúten', () => {
+  const build = (restrictions: string) => createDraft(person(65, 1370, 2000, 35, 'female'), ['seg', 'ter', 'qua', 'qui'], answers({ goal: 'hipertrofia', mealCount: 4, restrictions }));
+  const has = (draft: any) => [...draft.meals, ...(draft.second?.meals ?? [])].some(({ items }: any) => items.some(({ key }: any) => key === 'glutenTrigo'));
+  const draft = build('vegano, soja');
+  assert.ok(has(draft) && draft.total.protein / 65 >= 1.5, String(draft.total.protein / 65));
+  assert.ok(draft.warnings.some((text: string) => /molho de soja/.test(text)));
+  for (const other of ['vegano, soja, glúten', 'vegano, soja, doença celíaca', 'vegano, soja, trigo', 'vegano', '', 'soja']) assert.ok(!has(build(other)), other);
 });

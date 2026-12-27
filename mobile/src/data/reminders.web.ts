@@ -18,6 +18,8 @@ const FRESH_MS = 30 * 86_400_000;
 export const readReminders = async (): Promise<ReminderSettings> => parseReminders(localStorage.getItem(KEY));
 export const keepReminders = async (settings: ReminderSettings) => localStorage.setItem(KEY, JSON.stringify(settings));
 export const askReminders = async () => pretend || (await Notification.requestPermission()) === 'granted';
+/** Sem perguntar: a pessoa pode ter bloqueado os avisos depois de ligar. */
+export const remindersAllowed = async () => pretend || (able && Notification.permission === 'granted');
 /** O navegador não abre as próprias configurações a pedido de uma página. */
 export const openReminderSettings: (() => void) | null = null;
 

@@ -12,12 +12,17 @@ import type { WorkoutPlan } from '@/domain/workout-plan';
 type SyncState = 'idle' | 'syncing' | 'login' | 'failed' | 'missing';
 const SYNC_INTERVAL_MS = 60_000;
 
+const watchers = new Set<() => void>();
+/** Avisa quando as rotinas e os treinos guardados mudam, venham da tela ou da nuvem. */
+export const onSavedChange = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
+
 /** Uma mudança por vez no arquivo, venha de qual tela vier. */
 let queue: Promise<unknown> = Promise.resolve();
 function changeFile(change: (items: SavedItem[]) => SavedItem[]): Promise<SavedItem[]> {
   const task = queue.then(async () => {
     const next = change(parseSaved(await readPlans()));
     await writePlans(writeSaved(next));
+    watchers.forEach((watch) => watch());
     return next;
   });
   queue = task.catch(() => {});
@@ -55,12 +60,16 @@ export function useSaved() {
   const cloud = snapshot?.source === 'cloud';
   const [items, setItems] = useState<SavedItem[] | null>(null);
   const [state, setState] = useState<SyncState>('idle');
+  /** A nuvem já respondeu: só então uma lista vazia quer dizer que não há nada guardado. */
+  const [synced, setSynced] = useState(false);
   const read = useRef(readTraining);
   useEffect(() => { read.current = readTraining; });
   const sync = useCallback(async () => {
     if (!cloud) return;
     setState('syncing');
-    setState(await syncFile((script) => read.current(script), setItems));
+    const answer = await syncFile((script) => read.current(script), setItems);
+    setState(answer);
+    if (answer === 'idle') setSynced(true);
   }, [cloud]);
 
   // A cada volta para a tela: outra pode ter guardado ou apagado algo.
@@ -70,6 +79,7 @@ export function useSaved() {
       if (!active) return;
       const next = parseSaved(content);
       setItems(next);
+      setSynced(content !== null && syncedAt > 0);
       // Sem arquivo é aparelho novo ou recém-apagado: buscar já, mesmo que tenha lido há pouco.
       if (content === null || waiting(next) || Date.now() - syncedAt > SYNC_INTERVAL_MS) sync();
     });
@@ -89,6 +99,7 @@ export function useSaved() {
     routines: items && routinesOf(items),
     waiting: items ? waiting(items) : 0,
     state,
+    synced,
     sync,
     changePlans: (action: (plans: WorkoutPlan[]) => WorkoutPlan[]) => change((list) => changePlans(list, action)),
     changeExercises: (action: (exercises: CatalogExercise[]) => CatalogExercise[]) => change((list) => changeExercises(list, action)),

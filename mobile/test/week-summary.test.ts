@@ -22,7 +22,7 @@ test('a média usa só dias registrados por inteiro, e a semana passada não con
   const { diet } = summarizeWeek(read({ ...day('qui', '2026-12-17'), ...day('sex', '2026-12-18', true, false), 'sab:cafe:0': [true, '2026-12-19'], ...day('seg', '2026-12-14') }), null, now);
   assert.deepEqual(diet.days.map(({ day: id, status }) => `${id} ${status}`), ['qui full', 'sex full', 'sab part', 'dom empty', 'seg none', 'ter none', 'qua none']);
   assert.equal(diet.full, 2);
-  assert.deepEqual([diet.average!.eaten.kcal, diet.average!.planned.kcal, diet.average!.eaten.protein], [1500, 2000, 75]);
+  assert.deepEqual([diet.average!.eaten, diet.average!.planned, diet.average!.protein], [1500, 2000, { eaten: 75, planned: diet.average!.protein!.planned, days: 2 }]);
   assert.equal(summarizeWeek(read({}), null, now).diet.average, null);
 });
 
@@ -44,9 +44,12 @@ test('os destaques não elogiam nem cobram o que não foi registrado', () => {
   assert.equal(empty.highlights.length, 1);
   assert.deepEqual([empty.training, empty.measures], [null, null]);
   const full = { ...day('qui', '2026-12-17'), ...day('sex', '2026-12-18'), ...day('sab', '2026-12-19') };
-  assert.deepEqual(summarizeWeek(read(full), null, now).highlights, ['Os registros da semana estão dentro do plano.']);
+  assert.deepEqual(summarizeWeek(read(full), null, now).highlights, ['Nos dias registrados, a dieta ficou dentro do plano.']);
   const low = { ...day('qui', '2026-12-17', true, false), ...day('sex', '2026-12-18', true, false), ...day('sab', '2026-12-19') };
   assert.match(summarizeWeek(read(low), null, now).highlights.join(' '), /abaixo do plano.*proteína ficou abaixo/);
+  const cared = summarizeWeek(read(low, [{ id: 'm', date: '2026-12-20', weight: 60, dietaryFocus: { health: 'eating' } }]), null, now).highlights.join(' ');
+  assert.match(cared, /Leve este resumo/);
+  assert.doesNotMatch(cared, /abaixo/, 'quem tem transtorno alimentar não é cobrado por números');
 });
 
 test('as medidas trazem a data e dizem quando são antigas', () => {

@@ -33,7 +33,8 @@ import { MUSCLES, outcomeOf, type SendOutcome } from '@/domain/training-catalog'
 import { describeSet, SET_NAMES, setNames } from '@/domain/workouts';
 import { useColors, themed, radius, spacing } from '@/theme';
 
-const close = () => (router.canGoBack() ? router.back() : router.replace('/treinos'));
+/** Direto à aba Treino: voltar uma tela por vez passaria de novo pelas perguntas que montaram o treino. */
+const close = () => router.dismissTo('/treinos');
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 'Não foi possível concluir.');
 const KINDS = [{ value: 'normal', label: 'Válida' }, ...Object.entries(SET_NAMES).map(([value, label]) => ({ value, label }))];
 const KEPT = 'Seu treino continua guardado neste aparelho.';

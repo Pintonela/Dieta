@@ -4,7 +4,7 @@ import { handlePush, PUSH_ROUTES, sendDue } from "./push.js";
 import { handleHistory, HISTORY_ROUTES, keepPrevious } from "./history.js";
 import { handleNutri, NUTRI_ROUTES } from "./nutri.js";
 import { handlePhotos, PHOTO_ROUTES } from "./photos.js";
-import { handlePrivacy, PRIVACY_ROUTES } from "./privacy.js";
+import { handlePrivacy, hasConsent, PRIVACY_ROUTES } from "./privacy.js";
 import { handleTraining, TRAINING_ROUTES } from "./training.js";
 
 const HEVY_API_URL = "https://api.hevyapp.com/v1/workouts";
@@ -747,6 +747,10 @@ export default {
     if (claimed) {
       const account = await getAccount(ctx, env);
       if (account && account.id.slice(0, 16) !== claimed) return jsonResponse({ error: "Another account is signed in" }, 401);
+    }
+    // Sem aceite dos termos (com a declaração de 18 anos), o app não grava nem usa a IA. Ler, aceitar, exportar e apagar continuam livres.
+    if (requestOrigin === url.origin && request.method !== "GET" && request.method !== "HEAD" && !privacyRoute && !helpRoute && url.pathname !== "/api/push/remove" && !(await hasConsent(env, await getOwnerId(ctx, env)))) {
+      return jsonResponse({ error: "Consent required" }, 403, corsHeaders(requestOrigin));
     }
     if (historyRoute) return handleHistory(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody });
     if (pushRoute) return handlePush(request, env, requestOrigin, ctx, { corsHeaders, jsonResponse, getAccount, readJsonBody });

@@ -2,10 +2,12 @@ import type { useBrain } from '@/components/nutri-brain';
 import { buildReadScript } from '@/data/cloud-workouts';
 import type { TrainingReadResult } from '@/data/orbe-provider';
 import { answerExercise, buildReadingPrompt, findExercises, readReading, type Intent } from '@/domain/chat';
+import { answerQuestion } from '@/domain/ask';
 import { goalsOf } from '@/domain/goals';
-import { checkCitations, sourcesFor, topicsForQuestion, type Source } from '@/domain/nutri-brain';
-import { buildGroundedPrompt } from '@/domain/nutri-core.mjs';
+import { sourcesFor, topicsForQuestion, type Source } from '@/domain/nutri-brain';
 import type { OrbeSnapshot } from '@/domain/orbe-state';
+import { plainAnswer } from '@/domain/plain-answers';
+import { NOT_WAIT, urgentAnswer } from '@/domain/urgent';
 import { exercisesOf, historyOf, parseExercises, parseHistory, type ExerciseSummary } from '@/domain/training';
 import type { Training } from '@/domain/workouts';
 
@@ -26,6 +28,8 @@ export async function readWithModel(brain: Brain, snapshot: OrbeSnapshot, text: 
 export type NutriReply = { text: string; written: boolean; note: string | null; sources: Source[] };
 /** Dúvida geral: mesmas fontes, instruções e conferência de citações da tela Perguntar. */
 export async function askNutri(brain: Brain, snapshot: OrbeSnapshot, question: string): Promise<NutriReply> {
+  const urgent = urgentAnswer(question) ?? plainAnswer(question);
+  if (urgent) return { text: urgent, written: false, note: null, sources: [] };
   let sources: Source[] = [];
   let missing: string | null = null;
   try {
@@ -33,11 +37,12 @@ export async function askNutri(brain: Brain, snapshot: OrbeSnapshot, question: s
     const gathered = await brain.gather(topics, question);
     sources = sourcesFor(question, topics, gathered);
     missing = gathered.failed.length ? `Não consegui ler: ${gathered.failed.join(', ')}.` : null;
-    if (!sources.length) return { text: 'Não encontrei fonte que trate disso, por isso não vou responder de cabeça. Tente com outras palavras.', written: false, note: missing, sources };
-    const { text, invented } = checkCitations(await brain.complete(buildGroundedPrompt(question, sources)), sources);
+    const { text, kind, invented } = await answerQuestion(brain.complete, question, sources);
+    if (kind === 'fixed') return { text, written: false, note: null, sources: [] };
+    if (kind === 'general') return { text, written: true, note: missing, sources: [] };
     return { text, written: true, note: [missing, invented ? 'Retirei citações de fontes que não existem. Confira a resposta com cuidado.' : null].filter(Boolean).join(' ') || null, sources };
   } catch (cause) {
-    return { text: `${messageOf(cause)}${sources.length ? ' Veja o que as fontes dizem.' : ''}`, written: false, note: missing, sources };
+    return { text: `${messageOf(cause)}${sources.length ? ' Veja o que as fontes dizem.' : ''} ${NOT_WAIT}`, written: false, note: missing, sources };
   }
 }
 

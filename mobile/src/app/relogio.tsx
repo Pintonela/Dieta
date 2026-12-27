@@ -33,6 +33,7 @@ export default function WatchScreen() {
   const { snapshot } = useOrbe();
   const { status, days, complete, partial, failed, ask, refresh } = useHealth();
   const beats = useHeart(status === 'ready' && days !== null);
+  const [asked, setAsked] = useState(false);
   const [view, setView] = useState<View3>('dia');
   const [picked, setPicked] = useState<string | null>(null);
   const age = snapshot?.measurements[0]?.body?.age ?? null;
@@ -54,7 +55,8 @@ export default function WatchScreen() {
           <Muted>O app do seu relógio grava no Health Connect, do Android. O Norbi só lê, e não grava nada.</Muted>
           <Muted>Ele lê os últimos 30 dias: passos, sono, gasto e fôlego máximo. Lê também os batimentos do dia e da noite, e os sinais do corpo no sono.</Muted>
           <Muted>Esses dados ficam neste aparelho: não vão para a nuvem.</Muted>
-          <Button label="Permitir a leitura" onPress={() => void ask()} />
+          <Button label="Permitir a leitura" onPress={() => void ask().then(() => setAsked(true))} />
+          {asked ? <><Muted>A leitura continua desligada. O Android só pergunta duas vezes. Depois disso, abra o Health Connect, toque em Norbi, permita a leitura e volte aqui.</Muted><Button variant="quiet" label="Abrir o Health Connect" onPress={openHealthSettings} /></> : null}
         </Card>
       ) : null}
       {status === 'ready' && days ? (
@@ -142,7 +144,7 @@ function DayReport({ beats, days, index, age, spend, tmb, onMove }: { beats: Ret
           </Gauge>
         </View>
         {energy ? today ? <Text style={[ui.body, ui.centered]}>{dayTip(energy.value, ready?.value ?? null, load, now)}</Text> : null : <Muted>A energia aparece quando o relógio registra o sono da noite.</Muted>}
-        {energy ? <Text style={[ui.small, ui.centered]}>Feita com {partsIn(energy)} de {energy.parts.length} partes{partsIn(energy) < 3 ? '. Ainda estou conhecendo o seu corpo, e a nota fica mais certa com os dias' : ''}.</Text> : null}
+        {energy && partsIn(energy) < energy.parts.length ? <Text style={[ui.small, ui.centered]}>Feita com {partsIn(energy)} de {energy.parts.length} partes{partsIn(energy) < 3 ? '. Ainda estou conhecendo o seu corpo, e a nota fica mais certa com os dias' : ''}.</Text> : null}
         {energy ? <More label="De onde vem a nota da manhã">{energy.note ? <Muted>{energy.note}</Muted> : null}<Parts score={energy} color={metricColor(colors, 'energy')} /></More> : null}
       </Card>
       <HeartCard key={`coracao-${date}`} days={days} index={index} beats={beats} />
@@ -154,14 +156,15 @@ function DayReport({ beats, days, index, age, spend, tmb, onMove }: { beats: Ret
               <Gauge share={ready.value / 100} size={104} color={colors.goldSoft}><Text maxFontSizeMultiplier={1.1} style={local.medium}>{ready.value}</Text></Gauge>
               <View style={ui.rowLabel}>
                 <Text style={local.medium}>{scoreWord(ready.value)}</Text>
-                <Text style={ui.small}>Mostra se o corpo se recuperou. Feita com {partsIn(ready)} de {ready.parts.length} partes</Text>
+                <Text style={ui.small}>Mostra se o corpo se recuperou.</Text>
+                {partsIn(ready) < ready.parts.length ? <Text style={ui.small}>Feita com {partsIn(ready)} de {ready.parts.length} partes.</Text> : null}
               </View>
             </View>
             {ready.note ? <Muted>{ready.note}</Muted> : null}
             <More label="De onde vem a prontidão"><Parts score={ready} color={colors.goldSoft} /></More>
           </>
         ) : <Muted>Aparece depois de 7 noites com o relógio medindo o coração.</Muted>}
-        {load ? <><Row label="Carga da semana" detail={`${load.label}: ${formatNumber(load.ratio, 2)} vez o seu normal. O ideal é de 0,8 a 1,3`} value={formatNumber(load.ratio, 2)} /><Muted>{load.tip}</Muted></> : <Muted>A carga da semana aparece depois de 20 dias com movimento medido.</Muted>}
+        {load ? <><Row label="Carga da semana" detail={`${formatNumber(load.ratio, 2)} vez o seu normal. O ideal é de 0,8 a 1,3`} value={load.label} /><Muted>{load.tip}</Muted></> : <Muted>A carga da semana aparece depois de 20 dias com movimento medido.</Muted>}
       </Card>
       <Card key={`sono-${date}`} title="Sono da noite">
         {night && sleep ? (
@@ -169,10 +172,10 @@ function DayReport({ beats, days, index, age, spend, tmb, onMove }: { beats: Ret
             <View accessible accessibilityLabel={`Nota do sono: ${sleep.value} de 100, ${scoreWord(sleep.value)}. Dormiu ${sleepText(night.minutes)}, das ${clock(night.from)} às ${clock(night.to)}. Feita com ${partsIn(sleep)} de ${sleep.parts.length} partes`} style={ui.row}>
               <Gauge share={sleep.value / 100} size={104} color={metricColor(colors, 'sleep')}><Text maxFontSizeMultiplier={1.1} style={local.medium}>{sleep.value}</Text></Gauge>
               <View style={ui.rowLabel}>
-                <Text style={ui.small}>Nota do sono · {scoreWord(sleep.value)}</Text>
                 <Text style={local.medium}>{sleepText(night.minutes)}</Text>
                 <Text style={ui.small}>Das {clock(night.from)} às {clock(night.to)}</Text>
-                <Text style={ui.small}>Feita com {partsIn(sleep)} de {sleep.parts.length} partes</Text>
+                <Text style={ui.small}>Nota: {scoreWord(sleep.value).toLowerCase()}</Text>
+                {partsIn(sleep) < sleep.parts.length ? <Text style={ui.small}>Feita com {partsIn(sleep)} de {sleep.parts.length} partes.</Text> : null}
               </View>
             </View>
             {night.patched ? <Muted>O relógio não viu a noite inteira. Completei com o registro do celular, que é menos exato.</Muted> : null}

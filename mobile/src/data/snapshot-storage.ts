@@ -9,6 +9,7 @@ const careFile = () => new File(Paths.document, 'orbe-cuidados.json');
 const draftFile = () => new File(Paths.document, 'orbe-rascunho.json');
 const lightFile = () => new File(Paths.document, 'orbe-semana-leve.json');
 const remindersFile = () => new File(Paths.document, 'orbe-lembretes.json');
+const shortFile = () => new File(Paths.document, 'orbe-refeicoes-curtas');
 const talkFile = () => new File(Paths.document, 'orbe-domingo.txt');
 const seenFile = () => new File(Paths.document, 'orbe-conquistas.json');
 const liveFile = () => new File(Paths.document, 'orbe-treino.json');
@@ -56,7 +57,7 @@ export const writeSnapshot = (content: string) => replaceFile(file(), content);
 
 /** Apaga tudo o que o app guarda, inclusive as marcações de compra, o treino aberto e o último relatório em PDF. */
 export async function deleteSnapshot() {
-  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile(), consentFile(), remindersFile(), seenFile(), talkFile(), draftFile()]) await remove(target);
+  for (const target of [file(), shoppingFile(), reportFile(), liveFile(), plansFile(), careFile(), lightFile(), guideFile(), consentFile(), remindersFile(), seenFile(), talkFile(), draftFile(), shortFile()]) await remove(target);
 }
 
 /** Marcações da lista de compras: ficam só neste aparelho. */
@@ -123,6 +124,10 @@ export async function keepWelcome() {
 
 /** Se esta conta já viu a apresentação e pode ir direto à primeira avaliação. Some ao trocar de conta. */
 const guideFile = () => new File(Paths.document, 'orbe-primeira-avaliacao');
+/** Refeições encolhidas em Hoje. */
+export const readShortMeals = async () => shortFile().exists;
+export const keepShortMeals = (short: boolean) => (short ? replaceFile(shortFile(), '1') : remove(shortFile()));
+
 export const sawGuide = async () => guideFile().exists;
 export async function keepGuide() {
   const target = guideFile();

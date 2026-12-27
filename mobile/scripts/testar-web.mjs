@@ -43,7 +43,7 @@ const row = { version: 1, state_json: JSON.stringify({
 }) };
 
 // SQLite em memória, com as migrações de verdade. A conta do dono começa com os dados inventados; as outras, vazias.
-const DB = await createTrainingDatabase();
+const DB = await createTrainingDatabase({ agreed: false });
 if (!DB) throw new Error('Este teste precisa do Node 24.');
 DB.sqlite.exec('CREATE TABLE app_state (owner_id TEXT PRIMARY KEY, state_json TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT)');
 DB.sqlite.prepare('INSERT INTO app_state VALUES (?, ?, ?, CURRENT_TIMESTAMP)').run(createHash('sha256').update('teste@example.com').digest('hex'), row.state_json, row.version);

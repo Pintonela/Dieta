@@ -1,4 +1,5 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { READ_CONSENT_SCRIPT } from '@/data/cloud-privacy';
 import { useOrbe } from '@/data/orbe-provider';
@@ -22,6 +23,8 @@ export function acceptConsent(account: string, consent: Consent) {
   keepConsent(JSON.stringify({ account, ...consent })).catch(() => {});
 }
 export const forgetConsent = () => put(null);
+/** O aceite guardado no aparelho não vale mais no servidor: pergunta ao servidor de novo. */
+export const recheckConsent = () => keepConsent('null').catch(() => {}).then(() => put(null));
 
 async function kept(account: string): Promise<Consent | null> {
   try {
@@ -42,11 +45,19 @@ export function useConsent() {
   return { account, ask, consent: current && current.account === account ? current : null };
 }
 
-/** Uma vez por conta: primeiro o aparelho, depois o servidor. */
+/** Uma vez por conta: primeiro o aparelho, depois o servidor. Se a conferência falhou, tenta de novo quando a pessoa volta ao app. */
 export function useConsentCheck() {
   const { account, ask, consent } = useConsent();
+  const [turn, setTurn] = useState(0);
+  const tried = useRef(0);
+  const status = consent?.status ?? null;
   useEffect(() => {
-    if (!account || consent) return;
+    const listener = AppState.addEventListener('change', (next) => { if (next === 'active' && state?.status === 'failed') setTurn((value) => value + 1); });
+    return () => listener.remove();
+  }, []);
+  useEffect(() => {
+    if (!account || (status !== null && (status !== 'failed' || tried.current === turn))) return;
+    tried.current = turn;
     let active = true;
     const check = async (): Promise<State> => {
       const local = await kept(account);
@@ -60,6 +71,6 @@ export function useConsentCheck() {
     };
     check().catch((): State => ({ account, status: 'failed', acceptedAt: null })).then((next) => { if (active) put(next); });
     return () => { active = false; };
-  }, [account, ask, consent]);
+  }, [account, ask, status, turn]);
   return consent;
 }

@@ -5,7 +5,7 @@ import { FreeKcal } from '@/components/free-kcal';
 import { Alert, Button, Card, formatNumber, Muted, Row, Screen, StateCard, SyncStatus, WithSnapshot } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { foodsToRestore, isFreeMeal, readFreeKcal } from '@/domain/free-meal';
-import { DAYS, type DayId } from '@/domain/orbe-state';
+import { DAYS, everyDay, type DayId } from '@/domain/orbe-state';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/planejar'));
 
@@ -47,7 +47,7 @@ export default function FreeMealScreen() {
               <>
                 <Card title={meal.title} help={`Você come o que quiser nesta refeição. Os alimentos de hoje ficam guardados para voltar depois. O dia não recebe nota se você marcar a refeição livre como consumida.`}>
                   {field}
-                  <Muted>Vale para toda {dayName}, até você desfazer. As marcações desta refeição são retiradas e a “dieta anterior” guardada para este dia é substituída.</Muted>
+                  <Muted>Vale para {everyDay(dayName)}, até você desfazer. As marcações desta refeição são retiradas e a “dieta anterior” guardada para este dia é substituída.</Muted>
                   <Alert>{error}</Alert>
                   <Button label="Tornar refeição livre" onPress={save} />
                   <SyncStatus />

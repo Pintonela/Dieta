@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from '@/components/symbol';
 import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -57,14 +57,46 @@ export function Heading({ title, subtitle, brand, mood, scene }: { title: string
 /** Espaço no fim das abas para o último cartão subir acima da barra e do Norbi flutuantes. */
 export const UNDER_BAR = BAR_HEIGHT + 104;
 
+/** Um aviso no rodapé não mostra qual pergunta ficou sem resposta: a tela rola até a primeira delas. */
+type Box = ComponentRef<typeof View>;
+const Missing = createContext<{ tries: number; show: (field: Box) => void }>({ tries: 0, show: () => {} });
+/** Para as perguntas obrigatórias: devolve a referência do campo e se ele deve aparecer destacado. */
+export function useMissing(empty: boolean) {
+  const { tries, show } = useContext(Missing);
+  const field = useRef<Box>(null);
+  const seen = useRef(0);
+  useEffect(() => {
+    if (tries === seen.current) return;
+    seen.current = tries;
+    if (tries && empty && field.current) show(field.current);
+  }, [tries, empty, show]);
+  return { field, missing: empty && tries > 0 };
+}
+
 /** Com `onBack`, a tela ganha a barra fixa de volta. `footer` fica fixo embaixo, para a ação principal estar sempre à mão. */
-export function Screen({ title, subtitle, mood, scene, onBack, footer, children }: { title: string; subtitle?: string; mood?: Mood; scene?: Scene; onBack?: () => void; footer?: ReactNode; children: ReactNode }) {
+export function Screen({ title, subtitle, mood, scene, onBack, footer, tries = 0, toEnd = 0, children }: { /** Vezes em que a pessoa tentou seguir com pergunta sem resposta. */ tries?: number; /** A cada mudança, a tela rola até o fim. */ toEnd?: number; title: string; subtitle?: string; mood?: Mood; scene?: Scene; onBack?: () => void; footer?: ReactNode; children: ReactNode }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const inner = useRef<Box>(null);
+  const highest = useRef<{ tries: number; y: number }>({ tries: 0, y: 0 });
+  const [seek] = useState(() => (field: Box) => {
+    if (!inner.current) return;
+    field.measureLayout(inner.current, (_x, y) => {
+      const now = Date.now();
+      // Várias perguntas em falta avisam juntas: vale a de cima.
+      if (now - highest.current.tries < 400 && highest.current.y <= y) return;
+      highest.current = { tries: now, y };
+      scroll.current?.scrollTo({ y: Math.max(0, y - spacing.lg), animated: true });
+    });
+  });
+  useEffect(() => {
+    if (toEnd) scroll.current?.scrollToEnd({ animated: true });
+  }, [toEnd]);
   const content = (
-    <ScrollView keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={[styles.content, onBack ? { paddingTop: spacing.sm } : { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + UNDER_BAR }]}>
+    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={[styles.content, onBack ? { paddingTop: spacing.sm } : { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + UNDER_BAR }]}>
       <Heading title={title} subtitle={subtitle} brand={!onBack} mood={mood} scene={scene} />
-      {children}
+      <View ref={inner} collapsable={false} style={styles.stack}><Missing.Provider value={{ tries, show: seek }}>{children}</Missing.Provider></View>
     </ScrollView>
   );
   if (!onBack && !footer) return content;
@@ -187,15 +219,16 @@ export function Row({ label, detail, value, strong, onPress, hint }: {
       </Pressable>
     );
   }
-  // Com letra grande, o valor desce: ao lado, ele esmagaria o nome.
-  const tall = fontScale > 1.3;
+  // Com letra grande ou valor comprido, ele desce: ao lado, ele esmagaria o nome.
+  const tall = fontScale > 1.3 || value.length * fontScale > 20;
   return (
-    <View accessible={process.env.EXPO_OS !== 'web'} style={[styles.row, tall && { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs }]}>
-      <View style={tall ? undefined : styles.rowLabel}>
-        <Text style={strong ? styles.cardTitle : styles.body}>{label}</Text>
-        {detail ? <Text style={styles.small}>{detail}</Text> : null}
+    <View accessible={process.env.EXPO_OS !== 'web'}>
+      {/* O valor fica na linha do nome; a explicação usa a largura toda, embaixo. */}
+      <View style={[styles.row, { alignItems: 'baseline' }, tall && { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs }]}>
+        <Text style={[strong ? styles.cardTitle : styles.body, !tall && styles.rowLabel]}>{label}</Text>
+        <Text style={[styles.value, { flexShrink: 1 }]}>{value}</Text>
       </View>
-      <Text style={[styles.value, { flexShrink: 1 }]}>{value}</Text>
+      {detail ? <Text style={styles.small}>{detail}</Text> : null}
     </View>
   );
 }
@@ -321,24 +354,24 @@ export function Button({ label, spoken, onPress, variant = 'primary', icon, disa
 }
 
 /** Ação secundária, sem fundo, para não competir com a principal. */
-export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function LinkButton({ label, spoken, onPress }: { label: string; /** Para o leitor de tela, quando há vários iguais. */ spoken?: string; onPress: () => void }) {
   const styles = useStyles();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken ?? label} onPress={onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
       <Text style={[styles.linkLabel, styles.linkLine, styles.centered]}>{label}</Text>
     </Pressable>
   );
 }
 
 /** Ação que substitui ou apaga dados: o primeiro toque explica, o segundo confirma. */
-export function ConfirmButton({ label, explanation, confirm, onConfirm }: { label: string; explanation: string; confirm: string; onConfirm: () => void }) {
+export function ConfirmButton({ label, explanation, confirm, calm, onConfirm }: { /** Nada se perde ao confirmar: sem o vermelho de perigo. */ calm?: boolean; label: string; explanation: string; confirm: string; onConfirm: () => void }) {
   const styles = useStyles();
   const [asking, setAsking] = useState(false);
   if (!asking) return <Button variant="quiet" label={label} onPress={() => setAsking(true)} />;
   return (
     <View style={styles.section}>
       <Muted>{explanation}</Muted>
-      <Button variant="danger" label={confirm} onPress={() => { setAsking(false); onConfirm(); }} />
+      <Button variant={calm ? 'primary' : 'danger'} label={confirm} onPress={() => { setAsking(false); onConfirm(); }} />
       <Button variant="quiet" label="Cancelar" onPress={() => setAsking(false)} />
     </View>
   );
@@ -386,6 +419,7 @@ export function WithSnapshot({ children }: { children: (snapshot: OrbeSnapshot) 
 
 export const useStyles = themed((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
+  stack: { gap: spacing.md },
   content: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
   /** Espaço para o Norbi flutuante não cobrir o último botão das abas. */
   backBar: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: spacing.xs, backgroundColor: colors.background },

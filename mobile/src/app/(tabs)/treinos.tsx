@@ -62,7 +62,9 @@ export default function TrainingScreen() {
   }
 
   const cloud = snapshot?.source === 'cloud';
-  const { plans } = useSaved();
+  const { plans, routines, synced } = useSaved();
+  /** Sem nada guardado, a lista de rotinas abriria vazia: vai direto montar o primeiro treino. */
+  const none = synced && plans?.length === 0 && routines?.length === 0;
   const session = cloud && snapshot && plans ? todaySession(snapshot, undefined, plans) : null;
   const lightWeek = light ? activeWeek(light) : null;
   const tired = useTiredness();
@@ -106,7 +108,8 @@ export default function TrainingScreen() {
           ) : cloud ? (
             <Card title={session && session !== 'descanso' ? `Hoje: ${session.name}` : 'Vamos treinar?'}>
               {session === 'descanso' ? <Muted>Hoje é descanso na sua semana. Se quiser treinar, tudo bem.</Muted> : null}
-              <Button icon={PLAY} label="Começar treino" onPress={() => router.push('/rotinas')} />
+              <Button icon={PLAY} label="Começar treino" onPress={() => router.push(none ? '/novo-treino' : '/rotinas')} />
+              {none ? <Muted>Você ainda não tem treino guardado. O Norbi monta o primeiro com você.</Muted> : null}
               {live === null ? <Button variant="quiet" label="Treino livre, sem rotina" onPress={() => { begin(startEmpty()); router.push('/treino'); }} /> : null}
             </Card>
           ) : null}

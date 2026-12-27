@@ -10,6 +10,8 @@ export type RoutineSet = Omit<SetDetail, 'rpe'> & { repsFrom: number | null; rep
 export type Routine = {
   id: string;
   title: string;
+  /** Grupo e posição que a pessoa escolheu. */
+  place?: { group: string; at: number };
   exercises: { templateId: string | null; title: string; restSeconds: number | null; sets: RoutineSet[] | null; /** O que se anota, nas rotinas do Norbi. */ type?: string }[];
 };
 

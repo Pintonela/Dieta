@@ -26,6 +26,7 @@ export default function LightWeekScreen() {
   const [reasons, setReasons] = useState<Reason[]>([]);
   const [since, setSince] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   const [answered, setAnswered] = useState(false);
   if (!light || reading) return <Screen title="Semana leve" onBack={close}><StateCard busy text="Abrindo…" /></Screen>;
   const workouts = training?.workouts ?? [];
@@ -73,14 +74,18 @@ export default function LightWeekScreen() {
     );
   }
   return (
-    <Screen title="O que houve?" subtitle="O motivo muda o que vale a pena fazer" onBack={close}>
+    <Screen tries={tries} title="O que houve?" subtitle="O motivo muda o que vale a pena fazer" onBack={close}>
       {watch}
       <Card>
-        <MultiChoice label="Pode marcar mais de um" options={REASONS} values={reasons} onChange={(values) => { setReasons(values as Reason[]); setError(null); }} />
+        <MultiChoice required label="Pode marcar mais de um" options={REASONS} values={reasons} onChange={(values) => { setReasons(values as Reason[]); setError(null); }} />
         <Choice required paired label="Desde quando?" options={SINCE} value={since} onChange={(value) => { setSince(value); setError(null); }} />
         <Muted>Suas respostas não são guardadas nem enviadas.</Muted>
         <Alert>{error}</Alert>
-        <Button label="Ver a sugestão" onPress={() => (reasons.length && since ? setAnswered(true) : setError('Marque o motivo e desde quando.'))} />
+        <Button label="Ver a sugestão" onPress={() => {
+          if (reasons.length && since) return setAnswered(true);
+          setTries(tries + 1);
+          setError('Marque o motivo e desde quando.');
+        }} />
       </Card>
     </Screen>
   );

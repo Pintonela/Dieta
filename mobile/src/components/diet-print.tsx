@@ -25,7 +25,7 @@ export function DietPrint({ snapshot, onUse }: { snapshot: OrbeSnapshot; onUse: 
   const look = async (source: 'camera' | 'library') => {
     setError(null);
     try {
-      const images = await pickPhotos(source, MAX_PRINTS, true);
+      const images = await pickPhotos(source, MAX_PRINTS, 'text');
       if (!images.length) return;
       const found: PrintItem[][] = [];
       let problem: string | null = null;

@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -5,7 +6,8 @@ import { Choice, TextField } from '@/components/form';
 import { Alert, Button, Card, CheckRow, formatNumber, LinkButton, Muted, Row, useStyles } from '@/components/ui';
 import { useOrbe } from '@/data/orbe-provider';
 import { assertPlanFood, foodOf, pickChoice, problemOf, wantedOption, writeByHand, type DraftItem, type PlanFood, type SwapPlace } from '@/domain/chat';
-import { choiceUnit, extrasOn } from '@/domain/diary';
+import { choiceUnit, extrasOn, inMeal } from '@/domain/diary';
+import { isBlankDay } from '@/domain/day-note';
 import { DAYS, formatDate, localDateKey } from '@/domain/orbe-state';
 import { findFood } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
@@ -57,9 +59,14 @@ function useMarks() {
   };
 }
 
-export function FoodDraft({ date, initial }: { date: string; initial: DraftItem[] }) {
+export function FoodDraft({ date, initial: heard }: { date: string; initial: DraftItem[] }) {
   const { snapshot, addExtra, deleteExtra } = useOrbe();
+  /** Veio do dia em branco: vale a refeição que estava aberta. */
+  const { refeicao } = useLocalSearchParams<{ refeicao?: string }>();
   const mark = useMarks();
+  // Com o dia em branco não há plano para marcar: tudo é somado.
+  const blank = isBlankDay(snapshot?.diary, date);
+  const initial: DraftItem[] = blank ? heard.map((item) => ({ ...item, planned: [], source: 'extra' })) : heard;
   const [items, setItems] = useState(initial);
   const [editing, setEditing] = useState(() => initial.some(problemOf));
   const [state, setState] = useState<'open' | 'dropped' | { ids: string[]; plan: PlanFood[]; names: string }>('open');
@@ -95,7 +102,7 @@ export function FoodDraft({ date, initial }: { date: string; initial: DraftItem[
       // Dois nomes para o mesmo alimento do plano marcariam um só: o segundo sumiria sem aviso.
       if (new Set(plan.map(({ mealId, index }) => `${mealId}:${index}`)).size < plan.length) throw new Error('O mesmo alimento do plano aparece duas vezes. Toque em Corrigir.');
       const foods = items.filter(({ source }) => source === 'extra').map((item) => foodOf(item));
-      foods.forEach((food) => { addExtra(date, food); ids.push(food.id); });
+      foods.forEach((food) => { addExtra(date, date === localDateKey() ? inMeal(food, food.meal ?? refeicao) : food); ids.push(food.id); });
       mark(plan, true);
     });
     setError(problem);
@@ -118,7 +125,7 @@ export function FoodDraft({ date, initial }: { date: string; initial: DraftItem[
       {items.map((item) => {
         const [plan] = planOf(item);
         const food = plan ? null : foodOf(item);
-        return <Row key={item.id} label={plan?.name ?? food!.name} detail={plan ? `${plan.quantity} · ${plan.title}, do seu plano` : [food!.qty, 'fora do plano'].filter(Boolean).join(' · ')} value={kcalOf(plan ? plan.kcal : food!.kcal)} />;
+        return <Row key={item.id} label={plan?.name ?? food!.name} detail={plan ? `${plan.quantity} · ${plan.title}, do seu plano` : [food!.qty, blank ? refeicao : 'fora do plano'].filter(Boolean).join(' · ')} value={kcalOf(plan ? plan.kcal : food!.kcal)} />;
       })}
       {items.some((item) => item.source === 'extra' && item.byHand) ? <Muted>O que não está na tabela conta só com as calorias que você informou. Com “—”, fica anotado, mas fora da soma.</Muted> : null}
       {already.length ? <Muted>Atenção: {already.map(({ name }) => name).join(', ')} já foi somado nesse dia.</Muted> : null}

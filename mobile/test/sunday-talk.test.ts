@@ -79,3 +79,21 @@ test('sem pesos suficientes, pede a pesagem em vez de dizer que está tudo bem',
   const { proposal } = sundayTalk(person({ diary: false }), null, now);
   assert.notEqual(proposal.kind, 'manter');
 });
+
+/** Os últimos sete dias marcados por inteiro. */
+const eatenWeek = (snapshot: OrbeSnapshot): OrbeSnapshot => ({ ...snapshot, consumedOn: Object.fromEntries(Array.from({ length: 7 }, (_, days) => back(days)).flatMap((date) => (snapshot.mealsByDay[dayIdOf(date)] ?? []).flatMap((meal) => meal.items.map((_, index) => [`${dayIdOf(date)}:${meal.id}:${index}`, localDateKey(date)])))) });
+
+test('saúde vem primeiro: nunca “seguir como está” com perda e gestação, doença ou peso baixo', () => {
+  const said = (options: Parameters<typeof person>[0]) => sundayTalk(eatenWeek(person(options)), null, now).proposal;
+  for (const health of ['pregnancy', 'eating', 'condition']) assert.match(`${said({ health, slope: -0.2 }).title} ${said({ health, slope: -0.2 }).why}`, /profissional.*caindo.*médico/, health);
+  assert.match(said({ health: 'pregnancy', slope: -0.06 }).why, /caindo/);
+  assert.match(said({ health: 'condition' }).title, /profissional/);
+});
+
+test('diz o motivo certo quando nada muda', () => {
+  const said = (options: Parameters<typeof person>[0]) => sundayTalk(eatenWeek(person(options)), null, now).proposal;
+  assert.match(said({ slope: 0.07 }).why, /peso subiu/);
+  assert.match(said({ slope: 0 }).why, /parado/);
+  assert.match(said({ tmb: 2250 }).why, /limites seguros/);
+  assert.match(said({ slope: -0.06 }).why, /ritmo tranquilo/);
+});

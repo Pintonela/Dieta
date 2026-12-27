@@ -48,6 +48,13 @@ export async function keepWelcome() {
 }
 
 /** Se esta conta já viu a apresentação e pode ir direto à primeira avaliação. Some ao trocar de conta. */
+/** Refeições encolhidas em Hoje. */
+export const readShortMeals = async () => localStorage.getItem('orbe-refeicoes-curtas') !== null;
+export async function keepShortMeals(short: boolean) {
+  if (short) localStorage.setItem('orbe-refeicoes-curtas', '1');
+  else localStorage.removeItem('orbe-refeicoes-curtas');
+}
+
 export const sawGuide = async () => localStorage.getItem(GUIDE_KEY) !== null;
 export async function keepGuide() {
   localStorage.setItem(GUIDE_KEY, '1');

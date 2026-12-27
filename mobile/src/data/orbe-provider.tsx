@@ -20,7 +20,7 @@ import { dayIdOf, isOtherAccount, onArrival, openCopy, ownerMark, parseBackup, p
 import { createAssessment } from '@/domain/assessment';
 import type { DietDraft } from '@/domain/nutri-draft';
 import type { ProjectionEdit } from '@/domain/projection';
-import type { NoteField } from '@/domain/day-note';
+import type { NoteEdit } from '@/domain/day-note';
 import { addWater } from '@/domain/water';
 import { createQuantityEdit, findFood, inputFor, type FoodTarget } from '@/domain/quantity';
 import type { SwapOption } from '@/domain/swap-table';
@@ -55,7 +55,7 @@ type OrbeData = {
   importBackup: () => Promise<void>;
   /** Recebe o texto de GET /api/state. Em caso de erro, mantém os dados que já estavam no aparelho. */
   loadFromCloud: (body: string) => Promise<void>;
-  setConsumed: (mealId: string, indexes: number[], done: boolean) => void;
+  setConsumed: (mealId: string, indexes: number[], done: boolean | 'clear') => void;
   /** Lança um erro com a explicação quando a quantidade digitada não serve. */
   setQuantity: (target: FoodTarget, input: string) => void;
   /** Vários alimentos de uma vez, em um só envio. */
@@ -73,7 +73,7 @@ type OrbeData = {
   /** Peso do dia, sem ser uma avaliação; `null` apaga. */
   weigh: (date: string, kg: number | null) => void;
   /** Resposta do diário rápido; `null` apaga. */
-  answerNote: (date: string, field: NoteField, value: string | null) => void;
+  answerNote: (date: string, field: NoteEdit['field'], value: string | null) => void;
   /** Marca como não consumido o que ainda não foi registrado hoje. */
   finishDay: (day: DayId, open: { mealId: string; indexes: number[] }[]) => void;
   /** As mudanças de dieta partem do que está na nuvem: lançam um erro se ainda há algo para enviar. */
@@ -336,7 +336,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     },
   };
 
-  function setConsumed(mealId: string, indexes: number[], done: boolean) {
+  function setConsumed(mealId: string, indexes: number[], done: boolean | 'clear') {
     const current = latest.current;
     if (!current || current.snapshot.source !== 'cloud') return;
     // Com uma troca ainda na fila, a marcação é do alimento que está na tela.
@@ -397,7 +397,7 @@ export function OrbeProvider({ children }: { children: ReactNode }) {
     enqueue(editable(), [{ kind: 'weigh', date, kg }]);
   }
 
-  function answerNote(date: string, field: NoteField, value: string | null) {
+  function answerNote(date: string, field: NoteEdit['field'], value: string | null) {
     enqueue(editable(), [{ kind: 'note', date, field, value }]);
   }
 

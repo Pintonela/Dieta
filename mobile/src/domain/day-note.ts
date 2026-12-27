@@ -9,9 +9,10 @@ export const NOTE_FIELDS = [
   { id: 'stress', label: 'Estresse', options: [{ value: 'low', label: 'Baixo' }, { value: 'mid', label: 'Médio' }, { value: 'high', label: 'Alto' }] },
 ] as const;
 export type NoteField = (typeof NOTE_FIELDS)[number]['id'];
-export type DayNote = Partial<Record<NoteField, string>>;
+/** `mode: 'blank'`: dia em branco, em que a pessoa soma cada refeição em vez de marcar a dieta. */
+export type DayNote = Partial<Record<NoteField, string>> & { mode?: 'blank' };
 /** Um campo por vez: dois aparelhos não apagam a resposta um do outro. `null` apaga. */
-export type NoteEdit = { kind: 'note'; date: string; field: NoteField; value: string | null };
+export type NoteEdit = { kind: 'note'; date: string; field: NoteField | 'mode'; value: string | null };
 
 /** Só o que o Norbi conhece: um valor estranho vira "não respondido". */
 export function parseNote(raw: unknown): DayNote | undefined {
@@ -21,14 +22,18 @@ export function parseNote(raw: unknown): DayNote | undefined {
     const value = (raw as Record<string, unknown>)[id];
     if (options.some((option) => option.value === value)) note[id] = value as string;
   }
+  if ((raw as Record<string, unknown>).mode === 'blank') note.mode = 'blank';
   return Object.keys(note).length ? note : undefined;
 }
 export function applyNote(note: DayNote | undefined, { field, value }: NoteEdit): DayNote | undefined {
-  const next = { ...note };
+  const next: DayNote = { ...note };
   if (value === null) delete next[field];
+  else if (field === 'mode') next.mode = 'blank';
   else next[field] = value;
   return Object.keys(next).length ? next : undefined;
 }
+
+export const isBlankDay = (diary: Diary | undefined, date: string) => diary?.[date]?.note?.mode === 'blank';
 
 const EFFECTS: { field: NoteField; when: string; label: string; other: string }[] = [
   { field: 'coffee', when: 'late', label: 'Café depois das 14 h', other: 'sem café à tarde' },

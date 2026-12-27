@@ -28,6 +28,7 @@ export const TOPICS: Topic[] = [
     { label: 'Trocar e ajustar', text: 'Toque no alimento para mudar a quantidade ou trocar por um parecido.' },
     { label: 'Comi algo fora do plano', text: 'Tire foto do prato, fale, leia o código de barras ou busque pelo nome.' },
     { label: 'Refeição livre', text: 'Para o dia de sair da dieta, sem perder a refeição do plano.' },
+    { label: 'Dia em branco', text: 'Em Hoje, “Mudar o dia de hoje”: limpe o dia e some cada refeição conforme come.' },
     { label: 'Água', text: 'Some copos com um toque, em Hoje.' },
   ] },
   { title: 'Dieta', open: { label: 'Abrir Dieta', path: '/planejar' }, items: [

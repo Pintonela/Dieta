@@ -47,6 +47,16 @@ async function exportAll(db, ownerId) {
   return { app: "Norbi", exportedAt: new Date().toISOString(), data };
 }
 
+/** Qualquer versão aceita vale: quem ainda usa um app antigo não perde o acesso. Sem a tabela, ou sem conta, cada rota decide. */
+export async function hasConsent(env, ownerId) {
+  if (!ownerId || !env.DB || typeof env.DB.prepare !== "function") return true;
+  try {
+    return Boolean(await env.DB.prepare("SELECT 1 AS ok FROM privacy_consents WHERE owner_id = ?1 LIMIT 1").bind(ownerId).first());
+  } catch {
+    return true;
+  }
+}
+
 export async function handlePrivacy(request, env, origin, ctx, { corsHeaders, jsonResponse, getOwnerId, readJsonBody }) {
   const cors = { ...corsHeaders(origin), "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
   const reply = (body, status) => jsonResponse(body, status, cors);

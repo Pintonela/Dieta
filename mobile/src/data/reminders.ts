@@ -29,6 +29,8 @@ export async function askReminders(): Promise<boolean> {
   await library().setNotificationChannelAsync(CHANNEL, { name: 'Lembretes', importance: library().AndroidImportance.DEFAULT });
   return (await library().requestPermissionsAsync()).granted;
 }
+/** Sem perguntar: a pessoa pode ter bloqueado os avisos depois de ligar. */
+export const remindersAllowed = async () => (await library().getPermissionsAsync()).granted;
 export const openReminderSettings: (() => void) | null = () => { void Linking.openSettings(); };
 
 let last: string | null = null;

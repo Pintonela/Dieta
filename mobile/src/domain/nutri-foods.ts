@@ -16,7 +16,7 @@ export const FOOD_LABELS: Record<string, string> = {
   whey: 'Dark Lab 100% Whey Chocolate', iogurte: 'Fazenda Bela Vista Iogurte Natural Desnatado', chocolate: 'Lindt Excellence 70% cacau',
   banana: 'Banana prata', laranja: 'Laranja-pera', pera: 'Pera', melancia: 'Melancia',
   brocolis: 'Brócolis cozido', cenoura: 'Cenoura cozida', abobrinha: 'Abobrinha cozida', alface: 'Alface', couve: 'Couve',
-  tofu: 'Tofu', proteinaSoja: 'Proteína de soja texturizada (seca)', proteinaVegetal: 'Proteína vegetal em pó',
+  tofu: 'Tofu', proteinaSoja: 'Proteína de soja texturizada (seca)', glutenTrigo: 'Glúten de trigo em pó, para seitan', proteinaVegetal: 'Proteína vegetal em pó',
   cuscuz: 'Cuscuz de milho', patinho: 'Patinho grelhado', lomboPorco: 'Lombo de porco assado',
 };
 
@@ -42,7 +42,7 @@ const BEEF = ['patinhoMoido', 'patinho'];
 const MEAT = ['frango', ...BEEF, 'lomboPorco'];
 const FISH = ['tilapia', 'atumAgua', 'sardinha'];
 const DAIRY = ['iogurte', 'whey', 'leiteDesnatado', 'chocolate', 'chocolateAoLeite', 'biscoitoChocolate', 'crackerQueijo', 'queijo', 'coalhada'];
-const WHEAT = ['pao_frances', 'paoIntegral', 'macarrao', 'aveia', 'biscoitoChocolate', 'crackerQueijo'];
+const WHEAT = ['glutenTrigo', 'pao_frances', 'paoIntegral', 'macarrao', 'aveia', 'biscoitoChocolate', 'crackerQueijo'];
 const PEANUT = ['amendoim', 'pastaAmendoim', 'pacoca'];
 const NUTS = ['nozes', 'castanhaCaju', 'amendoas', 'castanhaPara'];
 const CHOCOLATES = ['chocolate', 'chocolateAoLeite', 'biscoitoChocolate'];
@@ -66,7 +66,7 @@ const VOCABULARY: [phrases: string, keys: string[], wanted?: string[]][] = [
   ['iogurte|iogurtes', ['iogurte']], ['whey|whey protein|proteina do soro', ['whey']],
   ['gluten|doenca celiaca|celiaca|celiaco|trigo|cevada|centeio', WHEAT], ['aveia', ['aveia']],
   ['pao|paes', ['pao_frances', 'paoIntegral']], ['pao frances', ['pao_frances']], ['pao integral', ['paoIntegral']], ['macarrao|massa|massas', ['macarrao']],
-  ['ovo|ovos|clara de ovo|gema', ['ovo', 'macarrao', 'biscoitoChocolate'], ['ovo']], ['soja|lecitina de soja', SOY, SOY_FOODS], ['tofu', ['tofu']],
+  ['ovo|ovos|clara de ovo|gema', ['ovo', 'macarrao', 'biscoitoChocolate'], ['ovo']], ['soja|lecitina de soja', SOY, SOY_FOODS], ['tofu', ['tofu']], ['seitan|gluten de trigo', ['glutenTrigo']],
   ['proteina de soja|proteina de soja texturizada|proteina texturizada|carne de soja|pts', ['proteinaSoja']], ['proteina vegetal|proteina vegetal em po|proteina vegana|proteina de ervilha|whey vegano|whey vegetal', ['proteinaVegetal']],
   ['amendoim|amendoins|pasta de amendoim', PEANUT, ['amendoim', 'pastaAmendoim']],
   ['nozes|noz|castanha|castanhas|oleaginosa|oleaginosas|frutos secos', [...NUTS, ...PEANUT, 'chocolate', 'chocolateAoLeite'], NUTS],
@@ -122,6 +122,14 @@ function readPhrases(text: string, startsNegative: boolean) {
     });
   });
 }
+
+/** Soja na restrição e nenhuma outra razão para tirar a proteína vegetal em pó: só uma de ervilha, com "sem soja" no rótulo, serve. */
+export function onlySoyBlocksPowder(restrictions: string, preferences: string) {
+  const blocking = [...readPhrases(restrictions, true), ...readPhrases(preferences, false)].filter(({ phrase, negative }) => negative && KNOWN.get(phrase)?.keys.some((key) => key === 'proteinaVegetal' || key === 'ervilha'));
+  return blocking.length > 0 && blocking.every(({ phrase }) => KNOWN.get(phrase)!.keys === SOY);
+}
+/** Nome que aparece na dieta e nas compras de quem não pode com soja. */
+export const PEA_POWDER = 'Proteína de ervilha em pó, sem soja';
 
 export type FoodRules = { excluded: Set<string>; preferred: { text: string; keys: string[] }[]; unknown: string[]; ignored: string[] };
 

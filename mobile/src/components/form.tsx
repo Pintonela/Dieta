@@ -1,6 +1,6 @@
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { useStyles as useUi } from '@/components/ui';
+import { useMissing, useStyles as useUi } from '@/components/ui';
 import type { Field } from '@/domain/assessment';
 import { themed, radius, spacing } from '@/theme';
 
@@ -11,10 +11,11 @@ export function Choice({ label, options, value, onChange, required, paired }: {
 }) {
   const ui = useUi();
   const local = useLocal();
+  const { field, missing } = useMissing(Boolean(required) && !options.some((option) => option.value === value));
   return (
-    <View style={local.group}>
-      <Text style={ui.muted}>{label}</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={local.options}>
+    <View ref={field} collapsable={false} style={local.group}>
+      <Text style={missing ? local.missing : ui.muted}>{missing ? `${label} (falta responder)` : label}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={missing ? `${label} (falta responder)` : label} style={local.options}>
         {options.map((option) => {
           const active = option.value === value;
           return (
@@ -35,14 +36,15 @@ export function Choice({ label, options, value, onChange, required, paired }: {
 }
 
 /** Escolha de vários: dias da semana, alimentos. */
-export function MultiChoice({ label, options, values, onChange }: {
-  label: string; options: { value: string; label: string }[]; values: string[]; onChange: (values: string[]) => void;
+export function MultiChoice({ label, options, values, onChange, required }: {
+  required?: boolean; label: string; options: { value: string; label: string }[]; values: string[]; onChange: (values: string[]) => void;
 }) {
   const ui = useUi();
   const local = useLocal();
+  const { field, missing } = useMissing(Boolean(required) && !values.length);
   return (
-    <View role="group" aria-label={label} style={local.group}>
-      <Text style={ui.muted}>{label}</Text>
+    <View ref={field} collapsable={false} role="group" aria-label={missing ? `${label} (falta responder)` : label} style={local.group}>
+      <Text style={missing ? local.missing : ui.muted}>{missing ? `${label} (falta responder)` : label}</Text>
       <View style={local.options}>
         {options.map((option) => {
           const active = values.includes(option.value);
@@ -140,6 +142,7 @@ export function TextField({ label, value, onChange, multiline, numeric, decimal,
 
 const useLocal = themed((colors) => ({
   group: { gap: spacing.sm },
+  missing: { color: colors.danger, fontSize: 17, fontWeight: '700' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // Texto comprido quebra a linha dentro do botão, em vez de sair da tela.
   option: { maxWidth: '100%', flexShrink: 1, minHeight: 56, paddingVertical: spacing.sm, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.outline, backgroundColor: colors.surface },
